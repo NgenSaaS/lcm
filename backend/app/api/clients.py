@@ -1,46 +1,53 @@
-from typing import Any
+from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.crud.json_entity import create_doc, delete_doc, get_doc, list_docs, replace_doc
+from app.crud import client as client_crud
 from app.database import get_db
-from app.deps import CurrentUser
-from app.models.documents import ClientRow
+from app.deps import StaffUser
+from app.schemas.client import ClientWrite
 
 router = APIRouter()
-_PREFIX = "clients"
 
 
 @router.get("")
-def list_clients(_user: CurrentUser, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
-    return list_docs(db, ClientRow, _PREFIX)
+def list_clients(_user: StaffUser, db: Session = Depends(get_db)):
+    return client_crud.list_clients(db)
 
 
 @router.get("/{client_id}")
-def get_client(client_id: str, _user: CurrentUser, db: Session = Depends(get_db)) -> dict[str, Any]:
-    row = get_doc(db, ClientRow, client_id)
+def get_client(client_id: str, _user: StaffUser, db: Session = Depends(get_db)):
+    row = client_crud.get_client(db, client_id)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return row
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_client(body: dict[str, Any], _user: CurrentUser, db: Session = Depends(get_db)) -> dict[str, Any]:
-    return create_doc(db, ClientRow, body, _PREFIX)
+def create_client(body: ClientWrite, _user: StaffUser, db: Session = Depends(get_db)):
+    try:
+        return client_crud.create_client(db, body)
+    except IntegrityError as e:
+        raise HTTPException(status_code=422, detail=str(e.orig)) from e
 
 
 @router.put("/{client_id}")
 def update_client(
-    client_id: str, body: dict[str, Any], _user: CurrentUser, db: Session = Depends(get_db)
-) -> dict[str, Any]:
-    out = replace_doc(db, ClientRow, client_id, body, _PREFIX)
+    client_id: str, body: ClientWrite, _user: StaffUser, db: Session = Depends(get_db)
+):
+    try:
+        out = client_crud.replace_client(db, client_id, body)
+    except IntegrityError as e:
+        raise HTTPException(status_code=422, detail=str(e.orig)) from e
     if not out:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return out
 
 
 @router.delete("/{client_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_client(client_id: str, _user: CurrentUser, db: Session = Depends(get_db)) -> None:
-    if not delete_doc(db, ClientRow, client_id, _PREFIX):
+def remove_client(client_id: str, _user: StaffUser, db: Session = Depends(get_db)):
+    if not client_crud.delete_client(db, client_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    return None

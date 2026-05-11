@@ -5,17 +5,20 @@ import { useI18n } from '../../i18n/I18nProvider.jsx'
 
 const SECTION = {
   reports: { list: '/reports', listKey: 'breadcrumb.reports' },
+  shipments: { list: '/shipments', listKey: 'breadcrumb.shipments' },
   clients: {
     list: '/clients',
     listKey: 'breadcrumb.clients',
     newKey: 'breadcrumb.newClient',
     editKey: 'breadcrumb.editClient',
+    viewKey: 'breadcrumb.viewClient',
   },
   enquiries: {
     list: '/enquiries',
     listKey: 'breadcrumb.enquiries',
     newKey: 'breadcrumb.newEnquiry',
     editKey: 'breadcrumb.editEnquiry',
+    viewKey: 'breadcrumb.viewEnquiry',
     pricingKey: 'breadcrumb.linePricing',
   },
   quotations: {
@@ -23,12 +26,14 @@ const SECTION = {
     listKey: 'breadcrumb.quotations',
     newKey: 'breadcrumb.newQuotation',
     editKey: 'breadcrumb.editQuotation',
+    viewKey: 'breadcrumb.viewQuotation',
   },
   invoices: {
     list: '/invoices',
     listKey: 'breadcrumb.invoices',
     newKey: 'breadcrumb.newInvoice',
     editKey: 'breadcrumb.editInvoice',
+    viewKey: 'breadcrumb.viewInvoice',
   },
   users: {
     list: '/users',
@@ -80,6 +85,16 @@ function crumbsForPath(pathname) {
 
   if (parts[1] === 'new') {
     out.push({ labelKey: cfg.newKey ?? 'breadcrumb.dashboard' })
+    return out
+  }
+
+  if (
+    cfg.viewKey &&
+    parts.length === 2 &&
+    parts[1] !== 'new' &&
+    parts[1] !== 'new-legacy'
+  ) {
+    out.push({ labelKey: cfg.viewKey })
     return out
   }
 

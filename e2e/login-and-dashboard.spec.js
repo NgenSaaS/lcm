@@ -22,6 +22,7 @@ test.describe('acceptance: auth shell', () => {
     await page.getByLabel('Email').fill('nope@example.com')
     await page.getByLabel('Password').fill('x')
     await page.getByRole('button', { name: 'Sign in' }).click()
-    await expect(page.getByText(/No user with that email/i)).toBeVisible()
+    // Local mock: nope@... → store copy; API mode: 401 "Invalid credentials"
+    await expect(page.getByText(/No user with that email|Invalid credentials/i)).toBeVisible()
   })
 })

@@ -1,0 +1,26 @@
+"""Brevo / UI settings request schemas (singleton rows)."""
+from __future__ import annotations
+
+from pydantic import Field
+
+from app.schemas.common import OptStr, StrictCamelModel
+
+
+class BrevoSettingsWrite(StrictCamelModel):
+    api_key: OptStr = None
+    sender_email: OptStr = None
+    sender_name: OptStr = None
+    reply_to_email: OptStr = None
+    organization_name: OptStr = None
+
+
+class UiSettingsWrite(StrictCamelModel):
+    sidebar_collapsed: bool | None = None
+    dashboard_show_kpis: bool | None = None
+
+
+class CrmBrandingSettingsWrite(StrictCamelModel):
+    """Preserve empty strings so the API can clear logo / header."""
+
+    company_logo_url: str | None = Field(default=None)
+    document_header: str | None = Field(default=None)

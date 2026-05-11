@@ -6,18 +6,40 @@ Requires demo users in `users` (API lifespan seed or tests).
 from __future__ import annotations
 
 from datetime import date, timedelta
+from typing import Any
 
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
+from app.crud import client as client_crud
+from app.crud import email_template as email_crud
+from app.crud import enquiry as enquiry_crud
+from app.crud import invoice as invoice_crud
+from app.crud import quotation as quotation_crud
+from app.business_code import CodeAllocator
 from app.demo_image_urls import dicebear_company_logo
-from app.models.app_data import AppSettingsRow, EmailTemplateRow
-from app.models.documents import ClientRow, EnquiryRow, InvoiceRow, QuotationRow
+from app.models import (
+    BrevoSettings,
+    Client,
+    DemoSeedMarker,
+    EmailTemplate,
+    Enquiry,
+    Invoice,
+    Quotation,
+    Shipment,
+    UiSettings,
+)
 from app.redis_cache import cache_delete
+from app.schemas.client import ClientWrite
+from app.schemas.email_template import EmailTemplateWrite
+from app.schemas.enquiry import EnquiryWrite
+from app.schemas.invoice import InvoiceWrite
+from app.schemas.quotation import QuotationWrite
+from app.schemas.settings import BrevoSettingsWrite, UiSettingsWrite
+from app.seed_marshal import strip_to_model
 
-SEED_KEY = "seed"
 SAMPLE_TAG = "sampleData"
-VERSION = "v5"
+VERSION = "v6"
 
 # Bulk demo rows (ids bulk_*) — at least this many per CRM entity type, plus curated sample_* rows.
 BULK_COUNT = 100
@@ -60,32 +82,68 @@ SAMPLE_INV_IDS = [
     "sample_inv_partial",
 ]
 
+# Invoice row id → quotation PK (``invoice.quote_id`` stores the quotation's human ``quoteId``).
+SAMPLE_INVOICE_QUOTE_PK: dict[str, str] = {
+    "sample_inv_pending": "sample_q_sent",
+    "sample_inv_paid": "sample_q_accepted",
+    "sample_inv_overdue": "sample_q_rejected",
+    "sample_inv_partial": "sample_q_multiline",
+}
+
+
+class _Doc:
+    """Legacy JSON-shaped row used only to hold factory data below (id + data dict)."""
+
+    __slots__ = ("id", "data")
+
+    def __init__(self, id: str, data: dict) -> None:
+        self.id = id
+        self.data = data
+
+
+def _row(id: str, data: dict) -> _Doc:
+    return _Doc(id, data)
+
+
+# Factory helpers keep the same call shape as the old JSONB models.
+ClientRow = EnquiryRow = QuotationRow = InvoiceRow = EmailTemplateRow = _row
+
+
+class _AppSet:
+    __slots__ = ("key", "data")
+
+    def __init__(self, key: str, data: dict) -> None:
+        self.key = key
+        self.data = data
+
+
+AppSettingsRow = _AppSet
+
 
 def _delete_samples(db: Session) -> None:
+    # Tracking rows FK `shipments.client_id` → clients (RESTRICT). Clear demo shipments first so
+    # client/invoice deletes never hit FK errors (also safe if invoice CASCADE path differs by backend).
+    db.execute(delete(Shipment).where(Shipment.invoice_id.like(f"{BULK_INV_PREFIX}%")))
+    db.execute(delete(Shipment).where(Shipment.client_id.like(f"{BULK_CLI_PREFIX}%")))
+    if SAMPLE_INV_IDS:
+        db.execute(delete(Shipment).where(Shipment.invoice_id.in_(SAMPLE_INV_IDS)))
+    if SAMPLE_CLIENT_IDS:
+        db.execute(delete(Shipment).where(Shipment.client_id.in_(SAMPLE_CLIENT_IDS)))
+
     # Remove bulk demo rows (prefix) — order: invoices → quotations → enquiries → clients
-    db.execute(delete(InvoiceRow).where(InvoiceRow.id.like(f"{BULK_INV_PREFIX}%")))
-    db.execute(delete(QuotationRow).where(QuotationRow.id.like(f"{BULK_Q_PREFIX}%")))
-    db.execute(delete(EnquiryRow).where(EnquiryRow.id.like(f"{BULK_ENQ_PREFIX}%")))
-    db.execute(delete(ClientRow).where(ClientRow.id.like(f"{BULK_CLI_PREFIX}%")))
-    # Curated sample_* rows
-    for iid in SAMPLE_INV_IDS:
-        r = db.get(InvoiceRow, iid)
-        if r:
-            db.delete(r)
-    for qid in SAMPLE_QUOTE_IDS:
-        r = db.get(QuotationRow, qid)
-        if r:
-            db.delete(r)
-    for eid in SAMPLE_ENQUIRY_IDS:
-        r = db.get(EnquiryRow, eid)
-        if r:
-            db.delete(r)
-    for cid in SAMPLE_CLIENT_IDS:
-        r = db.get(ClientRow, cid)
-        if r:
-            db.delete(r)
+    db.execute(delete(Invoice).where(Invoice.id.like(f"{BULK_INV_PREFIX}%")))
+    db.execute(delete(Quotation).where(Quotation.id.like(f"{BULK_Q_PREFIX}%")))
+    db.execute(delete(Enquiry).where(Enquiry.id.like(f"{BULK_ENQ_PREFIX}%")))
+    db.execute(delete(Client).where(Client.id.like(f"{BULK_CLI_PREFIX}%")))
+
+    # Sample clients: PK deletes via db.get/delete can miss detached rows — use SQL and delete
+    # children first (clients RESTRICT on enquiries/invoices/quotations).
+    db.execute(delete(Invoice).where(Invoice.client_id.in_(SAMPLE_CLIENT_IDS)))
+    db.execute(delete(Quotation).where(Quotation.client_id.in_(SAMPLE_CLIENT_IDS)))
+    db.execute(delete(Enquiry).where(Enquiry.client_id.in_(SAMPLE_CLIENT_IDS)))
+    db.execute(delete(Client).where(Client.id.in_(SAMPLE_CLIENT_IDS)))
     for tid in ["sample_tpl_client_note", "sample_tpl_quote_client"]:
-        r = db.get(EmailTemplateRow, tid)
+        r = db.get(EmailTemplate, tid)
         if r:
             db.delete(r)
 
@@ -103,56 +161,88 @@ def _invalidate_crm_list_caches() -> None:
 
 
 def demo_data_status(db: Session) -> dict:
-    marker = db.get(AppSettingsRow, SEED_KEY)
-    ver = (marker.data or {}).get(SAMPLE_TAG) if marker else None
+    marker = db.get(DemoSeedMarker, 1)
+    ver = marker.sample_data_version if marker else None
     return {"installed": ver == VERSION, "version": ver}
 
 
-def seed_demo_data(db: Session, *, replace: bool = False) -> dict:
+def seed_demo_data(
+    db: Session,
+    *,
+    replace: bool = False,
+    code_conventions: dict[str, Any] | None = None,
+    code_counters: dict[str, Any] | None = None,
+) -> dict:
     """
     Insert curated sample_* rows plus bulk_* rows (BULK_COUNT each for clients, enquiries, quotations, invoices),
     email templates, and merged brevo/ui hints. If already installed and replace is False, returns ok=False.
+
+    ``enquiryId`` / ``quoteId`` / ``invoiceId`` on seeded CRM rows follow the same rules as the UI document
+    numbering settings (optional ``code_conventions`` / ``code_counters`` from the client; otherwise defaults).
     """
-    marker = db.get(AppSettingsRow, SEED_KEY)
-    if marker and (marker.data or {}).get(SAMPLE_TAG) == VERSION and not replace:
+    marker = db.get(DemoSeedMarker, 1)
+    if marker and marker.sample_data_version == VERSION and not replace:
         return {"ok": False, "installed": True, "detail": "Demo data already installed. Use replace=true to refresh."}
 
     if replace or not marker:
         _delete_samples(db)
 
-    for row in _clients() + _bulk_clients():
-        if not db.get(ClientRow, row.id):
-            db.add(row)
-    for row in _enquiries() + _bulk_enquiries():
-        if not db.get(EnquiryRow, row.id):
-            db.add(row)
-    for row in _quotations() + _bulk_quotations():
-        if not db.get(QuotationRow, row.id):
-            db.add(row)
-    for row in _invoices() + _bulk_invoices():
-        if not db.get(InvoiceRow, row.id):
-            db.add(row)
+    alloc = CodeAllocator.from_settings(code_conventions, code_counters)
+    sample_q_rows = _quotations(alloc)
+    bulk_q_rows = _bulk_quotations(alloc)
+    quote_display_by_pk = {r.id: r.data["quoteId"] for r in sample_q_rows}
 
-    for row in _settings_brevo_ui():
-        existing = db.get(AppSettingsRow, row.key)
-        if existing:
-            base = dict(existing.data or {})
-            existing.data = {**base, **row.data}
+    for row in _clients() + _bulk_clients():
+        if db.get(Client, row.id):
+            continue
+        client_crud.create_client(db, strip_to_model({**row.data, "id": row.id}, ClientWrite))
+    for row in _enquiries(alloc) + _bulk_enquiries(alloc):
+        if db.get(Enquiry, row.id):
+            continue
+        enquiry_crud.create_enquiry(db, strip_to_model({**row.data, "id": row.id}, EnquiryWrite))
+    for row in sample_q_rows + bulk_q_rows:
+        if db.get(Quotation, row.id):
+            continue
+        quotation_crud.create_quotation(db, strip_to_model({**row.data, "id": row.id}, QuotationWrite))
+    for row in _invoices(alloc, quote_display_by_pk) + _bulk_invoices(bulk_q_rows, alloc):
+        if db.get(Invoice, row.id):
+            continue
+        invoice_crud.create_invoice(db, strip_to_model({**row.data, "id": row.id}, InvoiceWrite))
+
+    for s in _settings_brevo_ui():
+        if s.key == "brevo":
+            row = db.get(BrevoSettings, 1)
+            if not row:
+                row = BrevoSettings(id=1)
+                db.add(row)
+            b = strip_to_model(s.data, BrevoSettingsWrite)
+            row.sender_email = b.sender_email
+            row.sender_name = b.sender_name
+            row.reply_to_email = b.reply_to_email
+            row.organization_name = b.organization_name
+            row.api_key = b.api_key
         else:
-            db.add(row)
+            row = db.get(UiSettings, 1)
+            if not row:
+                row = UiSettings(id=1)
+                db.add(row)
+            u = strip_to_model(s.data, UiSettingsWrite)
+            if u.sidebar_collapsed is not None:
+                row.sidebar_collapsed = u.sidebar_collapsed
+            if u.dashboard_show_kpis is not None:
+                row.dashboard_show_kpis = u.dashboard_show_kpis
+        db.flush()
 
     for row in _templates():
-        if not db.get(EmailTemplateRow, row.id):
-            db.add(row)
+        if db.get(EmailTemplate, row.id):
+            continue
+        email_crud.create_template(db, strip_to_model({**row.data, "id": row.id}, EmailTemplateWrite))
 
-    m = db.get(AppSettingsRow, SEED_KEY)
+    m = db.get(DemoSeedMarker, 1)
     if not m:
-        m = AppSettingsRow(key=SEED_KEY, data={})
+        m = DemoSeedMarker(id=1)
         db.add(m)
-    data = dict(m.data or {})
-    data[SAMPLE_TAG] = VERSION
-    m.data = data
-
+    m.sample_data_version = VERSION
     db.commit()
     _invalidate_crm_list_caches()
     return {"ok": True, "installed": True, "replaced": replace}
@@ -161,14 +251,9 @@ def seed_demo_data(db: Session, *, replace: bool = False) -> dict:
 def remove_demo_data(db: Session) -> dict:
     """Remove all sample_* CRM rows and the demo marker; does not remove real user data."""
     _delete_samples(db)
-    m = db.get(AppSettingsRow, SEED_KEY)
+    m = db.get(DemoSeedMarker, 1)
     if m:
-        d = dict(m.data or {})
-        d.pop(SAMPLE_TAG, None)
-        if not d:
-            db.delete(m)
-        else:
-            m.data = d
+        m.sample_data_version = None
     db.commit()
     _invalidate_crm_list_caches()
     return {"ok": True, "installed": False}
@@ -264,12 +349,11 @@ def _clients():
     ]
 
 
-def _enquiries():
-    return [
+def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
+    rows: list[EnquiryRow] = [
         EnquiryRow(
             id="sample_enq_new_air",
             data={
-                "enquiryId": "ENQ-AIR-2401",
                 "inquiryDate": YESTERDAY,
                 "enquiryTemplate": "air_export",
                 "salesChannel": "direct",
@@ -389,7 +473,6 @@ def _enquiries():
         EnquiryRow(
             id="sample_enq_sea_progress",
             data={
-                "enquiryId": "ENQ-SEA-2402",
                 "inquiryDate": LAST_WEEK,
                 "enquiryTemplate": "sea_import",
                 "salesChannel": "partner",
@@ -504,7 +587,6 @@ def _enquiries():
         EnquiryRow(
             id="sample_enq_road_quoted",
             data={
-                "enquiryId": "ENQ-ROAD-2403",
                 "inquiryDate": LAST_WEEK,
                 "enquiryTemplate": "others",
                 "salesChannel": "direct",
@@ -598,7 +680,6 @@ def _enquiries():
         EnquiryRow(
             id="sample_enq_closed",
             data={
-                "enquiryId": "ENQ-OLD-2299",
                 "inquiryDate": LAST_WEEK,
                 "enquiryTemplate": "sea_import",
                 "salesChannel": "direct",
@@ -675,7 +756,6 @@ def _enquiries():
         EnquiryRow(
             id="sample_enq_critical",
             data={
-                "enquiryId": "ENQ-URG-2405",
                 "inquiryDate": NOW,
                 "enquiryTemplate": "air_export",
                 "salesChannel": "direct",
@@ -760,14 +840,16 @@ def _enquiries():
             },
         ),
     ]
+    for r in rows:
+        r.data["enquiryId"] = alloc.allocate("enquiry")
+    return rows
 
 
-def _quotations():
-    return [
+def _quotations(alloc: CodeAllocator) -> list[QuotationRow]:
+    rows: list[QuotationRow] = [
         QuotationRow(
             id="sample_q_draft",
             data={
-                "quoteId": "Q-DRAFT-001",
                 "clientId": "sample_cli_acme",
                 "enquiryId": "sample_enq_new_air",
                 "status": "Draft",
@@ -785,7 +867,6 @@ def _quotations():
         QuotationRow(
             id="sample_q_sent",
             data={
-                "quoteId": "Q-SENT-002",
                 "clientId": "sample_cli_acme",
                 "enquiryId": "sample_enq_new_air",
                 "status": "Sent",
@@ -806,7 +887,6 @@ def _quotations():
         QuotationRow(
             id="sample_q_accepted",
             data={
-                "quoteId": "Q-ACC-003",
                 "clientId": "sample_cli_globex",
                 "enquiryId": "sample_enq_sea_progress",
                 "status": "Accepted",
@@ -826,7 +906,6 @@ def _quotations():
         QuotationRow(
             id="sample_q_rejected",
             data={
-                "quoteId": "Q-REJ-004",
                 "clientId": "sample_cli_initech",
                 "enquiryId": "sample_enq_road_quoted",
                 "status": "Rejected",
@@ -846,7 +925,6 @@ def _quotations():
         QuotationRow(
             id="sample_q_no_token",
             data={
-                "quoteId": "Q-NOTOKEN-005",
                 "clientId": "sample_cli_wayne",
                 "enquiryId": "sample_enq_closed",
                 "status": "Sent",
@@ -863,7 +941,6 @@ def _quotations():
         QuotationRow(
             id="sample_q_multiline",
             data={
-                "quoteId": "Q-MULTI-006",
                 "clientId": "sample_cli_globex",
                 "enquiryId": "sample_enq_sea_progress",
                 "status": "Sent",
@@ -883,16 +960,17 @@ def _quotations():
             },
         ),
     ]
+    for r in rows:
+        r.data["quoteId"] = alloc.allocate("quotation")
+    return rows
 
 
-def _invoices():
-    return [
+def _invoices(alloc: CodeAllocator, quote_display_by_pk: dict[str, str]) -> list[InvoiceRow]:
+    rows: list[InvoiceRow] = [
         InvoiceRow(
             id="sample_inv_pending",
             data={
-                "invoiceId": "INV-PEND-101",
                 "clientId": "sample_cli_acme",
-                "quoteId": "Q-SENT-002",
                 "billingAddress": "Acme Freight Ltd, 100 Harbor Way, San Francisco, CA, US",
                 "items": [{"name": "Freight charges", "quantity": 1, "price": 7350, "taxPercent": 0}],
                 "totalAmount": 7350,
@@ -907,9 +985,7 @@ def _invoices():
         InvoiceRow(
             id="sample_inv_paid",
             data={
-                "invoiceId": "INV-PAID-102",
                 "clientId": "sample_cli_globex",
-                "quoteId": "Q-ACC-003",
                 "billingAddress": "Globex Corporation BV, Amsterdam, NL",
                 "items": [{"name": "Ocean shipment closed", "quantity": 1, "price": 12000, "taxPercent": 0}],
                 "totalAmount": 12000,
@@ -924,9 +1000,7 @@ def _invoices():
         InvoiceRow(
             id="sample_inv_overdue",
             data={
-                "invoiceId": "INV-OVD-103",
                 "clientId": "sample_cli_initech",
-                "quoteId": "Q-REJ-004",
                 "billingAddress": "Initech GmbH, Munich, DE",
                 "items": [{"name": "Cancelled job — admin fee", "quantity": 1, "price": 350, "taxPercent": 19}],
                 "totalAmount": 416.5,
@@ -941,9 +1015,7 @@ def _invoices():
         InvoiceRow(
             id="sample_inv_partial",
             data={
-                "invoiceId": "INV-PART-104",
                 "clientId": "sample_cli_wayne",
-                "quoteId": "Q-MULTI-006",
                 "billingAddress": "Wayne Enterprises, Gotham, NY, US",
                 "items": [
                     {"name": "Multimodal bundle", "quantity": 1, "price": 8000, "taxPercent": 0},
@@ -959,6 +1031,12 @@ def _invoices():
             },
         ),
     ]
+    for r in rows:
+        r.data["invoiceId"] = alloc.allocate("invoice")
+        qpk = SAMPLE_INVOICE_QUOTE_PK.get(r.id)
+        if qpk:
+            r.data["quoteId"] = quote_display_by_pk[qpk]
+    return rows
 
 
 _CITY_POOL = [
@@ -1032,7 +1110,7 @@ def _bulk_clients() -> list[ClientRow]:
     return rows
 
 
-def _bulk_enquiries() -> list[EnquiryRow]:
+def _bulk_enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
     cids = _all_demo_client_ids()
     services = ("air", "sea", "road", "multimodal")
     statuses = ("New", "In Progress", "Quoted", "Closed")
@@ -1062,7 +1140,7 @@ def _bulk_enquiries() -> list[EnquiryRow]:
             EnquiryRow(
                 id=f"{BULK_ENQ_PREFIX}{i:03d}",
                 data={
-                    "enquiryId": f"ENQ-BULK-{i:04d}",
+                    "enquiryId": alloc.allocate("enquiry"),
                     "inquiryDate": created,
                     "enquiryTemplate": ("sea_import", "air_export", "others", "sea_import")[i % 4],
                     "salesChannel": ("direct", "partner", "")[i % 3],
@@ -1196,7 +1274,7 @@ def _bulk_enquiries() -> list[EnquiryRow]:
     return rows
 
 
-def _bulk_quotations() -> list[QuotationRow]:
+def _bulk_quotations(alloc: CodeAllocator) -> list[QuotationRow]:
     cids = _all_demo_client_ids()
     statuses = ("Draft", "Sent", "Accepted", "Rejected")
     rows: list[QuotationRow] = []
@@ -1230,7 +1308,7 @@ def _bulk_quotations() -> list[QuotationRow]:
         final_amt = max(0.0, total - discount)
         created = (date.today() - timedelta(days=(i * 3) % 180)).isoformat()
         data: dict = {
-            "quoteId": f"Q-BULK-{i:04d}",
+            "quoteId": alloc.allocate("quotation"),
             "clientId": cid,
             "enquiryId": eid,
             "status": st,
@@ -1257,12 +1335,12 @@ def _bulk_quotations() -> list[QuotationRow]:
     return rows
 
 
-def _bulk_invoices() -> list[InvoiceRow]:
+def _bulk_invoices(bulk_q_rows: list[QuotationRow], alloc: CodeAllocator) -> list[InvoiceRow]:
     cids = _all_demo_client_ids()
     rows: list[InvoiceRow] = []
     for i in range(1, BULK_COUNT + 1):
         cid = cids[(i - 1) % len(cids)]
-        q_display = f"Q-BULK-{i:04d}"
+        q_display = bulk_q_rows[i - 1].data["quoteId"]
         total = float(800 + (i * 293) % 95000)
         pay_roll = ("Paid", "Pending", "Overdue", "Pending")
         pay = pay_roll[i % len(pay_roll)]
@@ -1278,7 +1356,7 @@ def _bulk_invoices() -> list[InvoiceRow]:
             InvoiceRow(
                 id=f"{BULK_INV_PREFIX}{i:03d}",
                 data={
-                    "invoiceId": f"INV-BULK-{i:04d}",
+                    "invoiceId": alloc.allocate("invoice"),
                     "clientId": cid,
                     "quoteId": q_display,
                     "billingAddress": f"Bulk billing address {i}, Demo City",

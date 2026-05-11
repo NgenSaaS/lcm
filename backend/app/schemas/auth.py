@@ -1,4 +1,7 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic.alias_generators import to_camel
+
+from app.schemas.common import OptStr
 
 
 class LoginRequest(BaseModel):
@@ -17,17 +20,27 @@ class UserOut(BaseModel):
     name: str
     role: str
     avatar_url: str | None = None
+    client_id: str | None = None
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 class UserCreate(BaseModel):
     email: EmailStr
-    name: str
+    name: str = Field(..., min_length=1)
     role: str
     password: str | None = None
     id: str | None = None
     avatar_url: str | None = None
+    client_id: OptStr = None
+
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
+
+    @model_validator(mode="after")
+    def _portal_needs_client(self) -> "UserCreate":
+        if str(self.role).strip() == "client_portal" and not str(self.client_id or "").strip():
+            raise ValueError("clientId is required for client_portal users")
+        return self
 
 
 class UserUpdate(BaseModel):
@@ -36,3 +49,6 @@ class UserUpdate(BaseModel):
     role: str | None = None
     password: str | None = None
     avatar_url: str | None = None
+    client_id: OptStr = None
+
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)

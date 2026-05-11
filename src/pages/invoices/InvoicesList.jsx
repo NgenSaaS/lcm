@@ -18,6 +18,8 @@ import { Skeleton } from '../../components/ui/Skeleton'
 import { isInvoiceOverdue } from '../../utils/metrics'
 import { InvoiceDetailView } from '../../components/detailViews/ReadableEntityDetails'
 import { EntityShareToolbar } from '../../components/share/EntityShareToolbar'
+import { isApiMode } from '../../services/apiMode'
+import { InvoiceDocumentDownloads } from './InvoiceDocumentDownloads'
 import { toast } from 'sonner'
 
 function payTone(row) {
@@ -146,6 +148,11 @@ export function InvoicesList() {
               client={clients.find((c) => c.id === viewRow.clientId)}
               printRootRef={printDetailRef}
             />
+            {isApiMode() ? (
+              <div className="mb-4">
+                <InvoiceDocumentDownloads invoiceId={viewRow.id} />
+              </div>
+            ) : null}
             <div ref={printDetailRef} className="crm-print-root" data-crm-print-root>
               <h2 className="mb-3 hidden text-base font-bold text-slate-900 print:block dark:text-white">
                 Invoice {viewRow.invoiceId || viewRow.id}

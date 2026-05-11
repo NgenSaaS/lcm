@@ -2,14 +2,14 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.config import get_settings
-from app.deps import CurrentUser
+from app.deps import StaffUser
 from app.schemas.json_doc import BrevoProxyRequest
 
 router = APIRouter()
 
 
 @router.post("/send")
-async def brevo_send(_user: CurrentUser, body: BrevoProxyRequest):
+async def brevo_send(_user: StaffUser, body: BrevoProxyRequest):
     settings = get_settings()
     if not settings.brevo_api_key:
         raise HTTPException(

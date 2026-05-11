@@ -37,6 +37,87 @@ export async function apiBootstrap() {
   }
 }
 
+export async function apiGetCrmBranding() {
+  const { data } = await apiClient.get('/api/settings/branding')
+  return data || {}
+}
+
+/** @param {{ companyLogoUrl?: string | null, documentHeader?: string | null }} body */
+export async function apiPutCrmBranding(body) {
+  const { data } = await apiClient.put('/api/settings/branding', body)
+  return data || {}
+}
+
+function filenameFromDisposition(headerVal) {
+  if (!headerVal || typeof headerVal !== 'string') return null
+  const mUtf = headerVal.match(/filename\*=(?:UTF-8'')?([^;]+)/i)
+  if (mUtf?.[1]) {
+    try {
+      return decodeURIComponent(mUtf[1].trim().replace(/^"(.*)"$/, '$1'))
+    } catch {
+      return mUtf[1].replace(/^"(.*)"$/, '$1')
+    }
+  }
+  const m = headerVal.match(/filename="([^"]+)"/i) || headerVal.match(/filename=([^;\s]+)/i)
+  return m?.[1] ? m[1].replace(/^"(.*)"$/, '$1') : null
+}
+
+/** Best-effort message when `responseType: 'blob'` returns JSON errors. */
+async function messageFromAxiosError(err) {
+  const d = err?.response?.data
+  if (d instanceof Blob) {
+    try {
+      const t = await d.text()
+      const j = JSON.parse(t)
+      if (typeof j.detail === 'string') return j.detail
+      if (Array.isArray(j.detail)) return j.detail.map((x) => x.msg || JSON.stringify(x)).join(', ')
+    } catch {
+      /* ignore */
+    }
+  }
+  if (typeof d?.detail === 'string') return d.detail
+  return err?.message || 'Request failed'
+}
+
+/** @param {'invoice' | 'bl'} kind */
+export async function downloadInvoiceDocument(invoiceId, kind, format = 'pdf', variant) {
+  const params = { format }
+  if (variant) params.variant = variant
+  const path = `/api/invoices/${encodeURIComponent(invoiceId)}/documents/${kind}`
+  try {
+    const res = await apiClient.get(path, { params, responseType: 'blob' })
+    const ct = res.headers['content-type'] || ''
+    if (ct.includes('application/json')) {
+      const t = await res.data.text()
+      let j
+      try {
+        j = JSON.parse(t)
+      } catch {
+        throw new Error(t.slice(0, 200) || 'Download failed')
+      }
+      const msg = typeof j.detail === 'string' ? j.detail : 'Download failed'
+      throw new Error(msg)
+    }
+    const name =
+      filenameFromDisposition(res.headers['content-disposition']) ||
+      `${kind}-${invoiceId}.${format === 'doc' ? 'docx' : 'pdf'}`
+    const url = URL.createObjectURL(res.data)
+    try {
+      const a = document.createElement('a')
+      a.href = url
+      a.download = name
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  } catch (e) {
+    const msg = await messageFromAxiosError(e)
+    throw new Error(msg)
+  }
+}
+
 export async function apiCreateClient(body) {
   const { data } = await apiClient.post('/api/clients', body)
   return data
@@ -91,6 +172,27 @@ export async function apiUpdateInvoice(id, body) {
 
 export async function apiDeleteInvoice(id) {
   await apiClient.delete(`/api/invoices/${id}`)
+}
+
+/** @returns {Promise<object>} single invoice (view shape) */
+export async function apiFetchInvoice(id) {
+  const { data } = await apiClient.get(`/api/invoices/${encodeURIComponent(id)}`)
+  return data
+}
+
+export async function apiFetchQuotation(id) {
+  const { data } = await apiClient.get(`/api/quotations/${encodeURIComponent(id)}`)
+  return data
+}
+
+export async function apiFetchEnquiry(id) {
+  const { data } = await apiClient.get(`/api/enquiries/${encodeURIComponent(id)}`)
+  return data
+}
+
+export async function apiFetchClient(id) {
+  const { data } = await apiClient.get(`/api/clients/${encodeURIComponent(id)}`)
+  return data
 }
 
 export async function apiCreateUser(body) {
@@ -169,13 +271,45 @@ export async function apiDemoDataStatus() {
   return data
 }
 
-/** @param {boolean} replace - if true, removes existing sample_* rows first */
-export async function apiSeedDemoData(replace = false) {
-  const { data } = await apiClient.post('/api/admin/demo-data/seed', { replace })
+/**
+ * @param {boolean} replace - if true, removes existing sample_* rows first
+ * @param {{ codeConventions?: object, codeCounters?: object } | null} [docNumbering] - optional UI document numbering (matches Settings → Document numbering)
+ */
+export async function apiSeedDemoData(replace = false, docNumbering = null) {
+  const body = { replace, ...(docNumbering && typeof docNumbering === 'object' ? docNumbering : {}) }
+  const { data } = await apiClient.post('/api/admin/demo-data/seed', body)
   return data
 }
 
 export async function apiRemoveDemoData() {
   const { data } = await apiClient.delete('/api/admin/demo-data')
+  return data
+}
+
+/** @returns {Promise<object[]>} */
+export async function apiPortalShipments() {
+  const { data } = await apiClient.get('/api/portal/shipments')
+  return data
+}
+
+/** @param {string} trackingPublicId */
+export async function apiPortalShipmentDetail(trackingPublicId) {
+  const { data } = await apiClient.get(
+    `/api/portal/shipments/${encodeURIComponent(trackingPublicId)}`,
+  )
+  return data
+}
+
+/** @returns {Promise<object[]>} */
+export async function apiAdminShipments() {
+  const { data } = await apiClient.get('/api/shipments')
+  return data
+}
+
+/** @param {string} id - shipment row id
+ * @param {object} body - camelCase: statusCode, locationLabel, latitude, longitude
+ */
+export async function apiPatchShipment(id, body) {
+  const { data } = await apiClient.patch(`/api/shipments/${id}`, body)
   return data
 }

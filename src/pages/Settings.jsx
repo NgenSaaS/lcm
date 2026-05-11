@@ -16,6 +16,7 @@ import { I18N_LANGUAGES } from '../i18n/languages'
 import { useI18n } from '../i18n/I18nProvider.jsx'
 import { SettingsCodeConventions } from './settings/SettingsCodeConventions.jsx'
 import { SettingsAppearance } from './settings/SettingsAppearance.jsx'
+import { SettingsDocumentsBranding } from './settings/SettingsDocumentsBranding.jsx'
 
 export function SettingsPage() {
   const { t } = useI18n()
@@ -162,7 +163,7 @@ export function SettingsPage() {
       {isApiMode() && (authUser?.role === 'admin' || authUser?.role === 'boss') ? (
         <Card
           title="Demo data (database)"
-          subtitle="Adds or removes sample clients, enquiries, quotations, invoices, and templates (ids prefixed with sample_). Admin only."
+          subtitle="Adds or removes sample clients, enquiries, quotations, invoices, and templates (row ids prefixed with sample_). Human enquiry / quote / invoice references follow your Document numbering settings below. Admin only."
           accent="from-violet-600 to-indigo-900"
         >
           <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
@@ -188,7 +189,11 @@ export function SettingsPage() {
                 void (async () => {
                   setDemoBusy(true)
                   try {
-                    const out = await apiSeedDemoData(false)
+                    const s = useAppStore.getState()
+                    const out = await apiSeedDemoData(false, {
+                      codeConventions: s.codeConventions,
+                      codeCounters: s.codeCounters,
+                    })
                     if (!out.ok) {
                       toast.info(out.detail || 'Demo data already present')
                     } else {
@@ -305,6 +310,8 @@ export function SettingsPage() {
 
       <SettingsAppearance />
 
+      <SettingsDocumentsBranding />
+
       <Card
         title={t('settings.i18n.title')}
         subtitle={t('settings.i18n.subtitle')}
@@ -399,7 +406,11 @@ export function SettingsPage() {
           void (async () => {
             setDemoBusy(true)
             try {
-              await apiSeedDemoData(true)
+              const s = useAppStore.getState()
+              await apiSeedDemoData(true, {
+                codeConventions: s.codeConventions,
+                codeCounters: s.codeCounters,
+              })
               toast.success('Demo data replaced')
               await bootstrapFromApi()
               setDemoStatus(await apiDemoDataStatus())

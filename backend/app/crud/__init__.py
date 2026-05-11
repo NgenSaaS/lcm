@@ -1,3 +1,3 @@
-from app.crud import json_entity
+from app.crud import client, email_template, enquiry, invoice, quotation, settings, shipment
 
-__all__ = ["json_entity"]
+__all__ = ["client", "email_template", "enquiry", "invoice", "quotation", "settings", "shipment"]

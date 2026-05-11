@@ -16,10 +16,13 @@ os.environ.setdefault(
     "postgresql+psycopg://logistics:logistics@127.0.0.1:5432/logistics_test",
 )
 os.environ.setdefault("JWT_SECRET", "pytest-jwt-secret-key-min-32-chars-long!!")
-os.environ.setdefault("AUTH_ALLOW_EMAIL_ONLY", "true")
+# Force email-only login in tests regardless of caller shell (password optional on seeded users).
+os.environ["AUTH_ALLOW_EMAIL_ONLY"] = "true"
 os.environ.setdefault("REDIS_URL", "redis://127.0.0.1:6379/15")
 os.environ.setdefault("CORS_ORIGINS", "http://testserver")
 os.environ.setdefault("BREVO_API_KEY", "test-brevo-key")
+# Invoice/BL PDFs: default to auto (WeasyPrint when available, else Story) unless the suite sets PDF_ENGINE.
+os.environ.setdefault("PDF_ENGINE", "auto")
 
 import pytest
 from fastapi.testclient import TestClient
@@ -31,6 +34,7 @@ from app.config import get_settings
 get_settings.cache_clear()
 
 from app.database import Base, engine, get_db, SessionLocal  # noqa: E402
+from app.bootstrap_db import bootstrap, drop_views  # noqa: E402
 from app.main import app  # noqa: E402
 from app.demo_image_urls import dicebear_user_avatar  # noqa: E402
 from app.models import User  # noqa: E402
@@ -48,15 +52,24 @@ def check_db():
 
 @pytest.fixture(scope="session", autouse=True)
 def prepare_schema(check_db):
+    with engine.begin() as conn:
+        try:
+            drop_views(conn)
+        except Exception:
+            pass
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
+    bootstrap(engine)
     yield
     # Optional: leave schema for inspection; next run drops again
 
 
-@pytest.fixture(scope="session", autouse=True)
-def seed_test_user(check_db, prepare_schema):
+@pytest.fixture(autouse=True)
+def ensure_staff_seed_users(prepare_schema):
+    """Re-merge staff users before every test — per-test TRUNCATE can remove rows via FK/CASCADE."""
     with SessionLocal() as db:
+        db.execute(text("DELETE FROM users WHERE id IN ('u_test_admin', 'u_test_sales')"))
+        db.commit()
         db.merge(
             User(
                 id="u_test_admin",
@@ -80,22 +93,21 @@ def seed_test_user(check_db, prepare_schema):
         db.commit()
 
 
-_DATA_TABLES = (
-    "clients",
-    "enquiries",
-    "quotations",
-    "invoices",
-    "app_settings",
-    "email_templates",
-)
-
-
 @pytest.fixture(autouse=True)
-def clean_entity_tables():
+def clean_entity_tables(ensure_staff_seed_users):
     yield
     with SessionLocal() as db:
-        for t in _DATA_TABLES:
-            db.execute(text(f'TRUNCATE TABLE "{t}" RESTART IDENTITY CASCADE'))
+        # ``users.client_id`` references ``clients``; clear before truncating CRM parents.
+        db.execute(text("UPDATE users SET client_id = NULL"))
+        db.execute(
+            text(
+                "TRUNCATE TABLE enquiry_pricing_quotes, enquiry_line_item_pricing_users, "
+                "enquiry_line_items, enquiry_cargo_lines, enquiry_pricing_users, enquiry_service_tags, "
+                "quotation_items, shipments, invoice_items, invoices, quotations, enquiries, clients, "
+                "email_templates, brevo_settings, ui_settings, demo_seed_marker "
+                "RESTART IDENTITY CASCADE"
+            )
+        )
         db.commit()
 
 

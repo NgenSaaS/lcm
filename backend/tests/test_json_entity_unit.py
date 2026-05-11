@@ -1,30 +1,60 @@
-"""Unit tests for JSON document CRUD helpers."""
+"""Unit tests for client CRUD helpers."""
 
 import uuid
 
-from app.crud import json_entity as je
-from app.models.documents import ClientRow
+from app.crud import client as client_crud
+from app.schemas.client import ClientWrite
 
 
 def test_create_list_get_replace_delete(db_session):
-    created = je.create_doc(db_session, ClientRow, {"companyName": "Co", "email": "e@e.com"}, "clients")
+    created = client_crud.create_client(
+        db_session,
+        ClientWrite.model_validate(
+            {
+                "clientName": "Co",
+                "email": "e@e.com",
+                "phone": "+1",
+            }
+        ),
+    )
     cid = created["id"]
-    assert created["companyName"] == "Co"
+    assert created.get("clientName") == "Co"
 
-    rows = je.list_docs(db_session, ClientRow, "clients")
+    rows = client_crud.list_clients(db_session)
     assert len(rows) == 1
 
-    got = je.get_doc(db_session, ClientRow, cid)
-    assert got["email"] == "e@e.com"
+    got = client_crud.get_client(db_session, cid)
+    assert got is not None
+    assert got.get("email") == "e@e.com"
 
-    replaced = je.replace_doc(db_session, ClientRow, cid, {"companyName": "Co2"}, "clients")
-    assert replaced["companyName"] == "Co2"
+    replaced = client_crud.replace_client(
+        db_session,
+        cid,
+        ClientWrite.model_validate(
+            {
+                "clientName": "Co2",
+                "email": "e@e.com",
+                "phone": "+1",
+            }
+        ),
+    )
+    assert replaced and replaced.get("clientName") == "Co2"
 
-    assert je.delete_doc(db_session, ClientRow, cid, "clients")
-    assert je.get_doc(db_session, ClientRow, cid) is None
+    assert client_crud.delete_client(db_session, cid)
+    assert client_crud.get_client(db_session, cid) is None
 
 
 def test_create_with_explicit_id(db_session):
     cid = f"cust_{uuid.uuid4().hex[:8]}"
-    row = je.create_doc(db_session, ClientRow, {"id": cid, "name": "N"}, "clients")
+    row = client_crud.create_client(
+        db_session,
+        ClientWrite.model_validate(
+            {
+                "id": cid,
+                "clientName": "N",
+                "email": "n@n.com",
+                "phone": "1",
+            }
+        ),
+    )
     assert row["id"] == cid

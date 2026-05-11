@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.deps import AdminUser, CurrentUser
+from app.deps import AdminUser, StaffUser
 from app.models import User
 from app.schemas.auth import UserCreate, UserOut, UserUpdate
 from app.security import hash_password
@@ -15,7 +15,7 @@ router = APIRouter()
 
 
 @router.get("", response_model=list[UserOut])
-def list_users(_user: CurrentUser, db: Session = Depends(get_db)):
+def list_users(_user: StaffUser, db: Session = Depends(get_db)):
     return db.scalars(select(User).order_by(User.email)).all()
 
 
@@ -39,6 +39,7 @@ def create_user(_admin: AdminUser, body: UserCreate, db: Session = Depends(get_d
         role=body.role.strip(),
         hashed_password=hashed,
         avatar_url=avatar,
+        client_id=(str(body.client_id).strip() or None) if body.client_id else None,
     )
     db.add(row)
     db.commit()
@@ -68,6 +69,14 @@ def update_user(user_id: str, _admin: AdminUser, body: UserUpdate, db: Session =
     if "avatar_url" in patch:
         au = patch["avatar_url"]
         row.avatar_url = (str(au).strip() or None) if au is not None else None
+    if "client_id" in patch:
+        cid = patch["client_id"]
+        row.client_id = str(cid).strip() or None if cid is not None else None
+        if row.role == "client_portal" and not row.client_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="clientId is required for client_portal users",
+            )
     db.commit()
     db.refresh(row)
     return row

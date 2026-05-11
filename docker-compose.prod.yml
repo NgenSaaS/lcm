@@ -30,6 +30,25 @@ services:
       timeout: 3s
       retries: 5
 
+  weasyprint:
+    build:
+      context: ./docker/weasyprint_service
+      dockerfile: Dockerfile
+    expose:
+      - "8080"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health').read()",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
   api:
     build:
       context: ./backend
@@ -41,6 +60,8 @@ services:
       CORS_ORIGINS: http://localhost,http://127.0.0.1
       AUTH_ALLOW_EMAIL_ONLY: "true"
       BREVO_API_KEY: ${BREVO_API_KEY:-}
+      PDF_ENGINE: ${PDF_ENGINE:-weasyprint}
+      WEASYPRINT_SERVICE_URL: ${WEASYPRINT_SERVICE_URL:-http://weasyprint:8080}
     expose:
       - "8000"
     depends_on:
@@ -48,12 +69,15 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      weasyprint:
+        condition: service_healthy
 
   web:
     build:
       context: .
       dockerfile: Dockerfile.web
       args:
+        # Same-origin requests to /api/* (nginx proxy). baseURL stays ""; isApiMode follows PROD default.
         VITE_API_BASE_URL: ""
     ports:
       - "80:80"

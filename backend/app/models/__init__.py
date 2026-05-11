@@ -1,13 +1,83 @@
+"""SQLAlchemy ORM models — split per entity / topic."""
 from app.models.user import User
-from app.models.documents import ClientRow, EnquiryRow, QuotationRow, InvoiceRow
-from app.models.app_data import AppSettingsRow, EmailTemplateRow
+from app.models.client import Client
+from app.models.enquiry import (
+    Enquiry,
+    EnquiryCargoLine,
+    EnquiryLineItem,
+    EnquiryLineItemPricingUser,
+    EnquiryPricingQuote,
+    EnquiryPricingUser,
+    EnquiryServiceTag,
+)
+from app.models.quotation import Quotation, QuotationItem
+from app.models.invoice import Invoice, InvoiceItem
+from app.models.shipment import Shipment
+from app.models.email_template import EmailTemplate
+from app.models.settings import BrevoSettings, CrmBrandingSettings, DemoSeedMarker, UiSettings
+from app.models.lookups import (
+    LkAirAwbType,
+    LkCargoCategory,
+    LkCountry,
+    LkCurrency,
+    LkCustomerType,
+    LkEmailTemplateCategory,
+    LkEnquirySource,
+    LkEnquiryStatus,
+    LkIncoterm,
+    LkInvoicePaymentStatus,
+    LkModeType,
+    LkPackagingType,
+    LkPaymentCollectMode,
+    LkPickupDeliveryType,
+    LkPriority,
+    LkQuotationStatus,
+    LkSeaContainerType,
+    LkServiceType,
+    LkShipmentTrackingStatus,
+    LkShipmentType,
+    LkUserRole,
+)
 
 __all__ = [
     "User",
-    "ClientRow",
-    "EnquiryRow",
-    "QuotationRow",
-    "InvoiceRow",
-    "AppSettingsRow",
-    "EmailTemplateRow",
+    "Client",
+    "Enquiry",
+    "EnquiryCargoLine",
+    "EnquiryLineItem",
+    "EnquiryLineItemPricingUser",
+    "EnquiryPricingQuote",
+    "EnquiryPricingUser",
+    "EnquiryServiceTag",
+    "Quotation",
+    "QuotationItem",
+    "Invoice",
+    "InvoiceItem",
+    "Shipment",
+    "EmailTemplate",
+    "BrevoSettings",
+    "CrmBrandingSettings",
+    "DemoSeedMarker",
+    "UiSettings",
+    "LkAirAwbType",
+    "LkCargoCategory",
+    "LkCountry",
+    "LkCurrency",
+    "LkCustomerType",
+    "LkEmailTemplateCategory",
+    "LkEnquirySource",
+    "LkEnquiryStatus",
+    "LkIncoterm",
+    "LkInvoicePaymentStatus",
+    "LkModeType",
+    "LkPackagingType",
+    "LkPaymentCollectMode",
+    "LkPickupDeliveryType",
+    "LkPriority",
+    "LkQuotationStatus",
+    "LkSeaContainerType",
+    "LkServiceType",
+    "LkShipmentTrackingStatus",
+    "LkShipmentType",
+    "LkUserRole",
 ]

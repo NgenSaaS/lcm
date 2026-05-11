@@ -5,25 +5,24 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.documents import QuotationRow
-from app.schemas.json_doc import QuoteRespondRequest
+from app.models import Quotation
 from app.redis_cache import cache_delete
+from app.schemas.json_doc import QuoteRespondRequest
 
 router = APIRouter()
 
 
 def _apply_respond(db: Session, quotation_id: str, token: str, action: str) -> tuple[bool, str, str]:
     """Returns (success, status_or_error_code, message)."""
-    row = db.get(QuotationRow, quotation_id)
+    row = db.get(Quotation, quotation_id)
     if not row:
         return False, "not_found", "Quotation not found."
 
-    data = dict(row.data or {})
-    t = str(data.get("clientResponseToken") or "")
+    t = str(row.client_response_token or "")
     if not t or t != str(token).strip():
         return False, "forbidden", "Invalid or missing token."
 
-    st = data.get("status")
+    st = row.status_code
     if st in ("Accepted", "Rejected"):
         return False, "conflict", "This quotation has already been accepted or declined."
 
@@ -31,13 +30,13 @@ def _apply_respond(db: Session, quotation_id: str, token: str, action: str) -> t
     if act not in ("accept", "reject"):
         return False, "bad_action", "Invalid action."
 
-    data["status"] = "Accepted" if act == "accept" else "Rejected"
-    data["clientRespondedAt"] = datetime.now(timezone.utc).isoformat()
-    data["clientResponseAction"] = data["status"]
-    row.data = data
+    new_status = "Accepted" if act == "accept" else "Rejected"
+    row.status_code = new_status
+    row.client_responded_at = datetime.now(timezone.utc)
+    row.client_response_action = new_status
     db.commit()
     cache_delete("crm:quotations:list")
-    return True, data["status"], "Recorded successfully."
+    return True, new_status, "Recorded successfully."
 
 
 def _html_page(title: str, body: str, ok: bool) -> str:

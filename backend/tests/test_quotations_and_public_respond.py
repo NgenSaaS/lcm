@@ -3,10 +3,22 @@ import uuid
 import pytest
 
 
+def _client_id(client, auth_headers) -> str:
+    r = client.post(
+        "/api/clients",
+        headers=auth_headers,
+        json={"clientName": "QCo", "email": "q@test.com", "phone": "+1"},
+    )
+    assert r.status_code == 201
+    return r.json()["id"]
+
+
 def _create_quotation_with_token(client, auth_headers, *, status="Sent", token=None):
     token = token or str(uuid.uuid4())
+    cid = _client_id(client, auth_headers)
     body = {
         "quoteId": "Q-100",
+        "clientId": cid,
         "status": status,
         "clientResponseToken": token,
         "currency": "USD",
@@ -67,10 +79,16 @@ def test_public_respond_wrong_token(client, auth_headers):
 
 
 def test_public_respond_when_quotation_has_no_token(client, auth_headers):
+    cid = _client_id(client, auth_headers)
     r = client.post(
         "/api/quotations",
         headers=auth_headers,
-        json={"quoteId": "Q-notoken", "status": "Sent"},
+        json={
+            "quoteId": "Q-notoken",
+            "clientId": cid,
+            "status": "Sent",
+            "items": [{"name": "Freight", "quantity": 1, "price": 0, "taxPercent": 0}],
+        },
     )
     assert r.status_code == 201
     qid = r.json()["id"]

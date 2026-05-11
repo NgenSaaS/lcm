@@ -7,6 +7,7 @@
 #   API docs: http://localhost:8000/docs
 #
 # Env: copy backend/.env.example → backend/.env and adjust; optional root .env for JWT_SECRET.
+# PDFs: the `weasyprint` service renders HTML→PDF; the API calls it via WEASYPRINT_SERVICE_URL (set by default).
 
 services:
   postgres:
@@ -38,6 +39,26 @@ services:
       timeout: 3s
       retries: 5
 
+  # Dedicated WeasyPrint (Cairo/Pango) so the API can render full-width invoice/BL tables without host GTK.
+  weasyprint:
+    build:
+      context: ./docker/weasyprint_service
+      dockerfile: Dockerfile
+    expose:
+      - "8080"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health').read()",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
   api:
     build:
       context: ./backend
@@ -49,17 +70,25 @@ services:
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:80
       AUTH_ALLOW_EMAIL_ONLY: "true"
       BREVO_API_KEY: ${BREVO_API_KEY:-}
+      # Require WeasyPrint for correct invoice/BL table widths (image includes Cairo/Pango).
+      PDF_ENGINE: ${PDF_ENGINE:-weasyprint}
+      WEASYPRINT_SERVICE_URL: ${WEASYPRINT_SERVICE_URL:-http://weasyprint:8080}
     volumes:
       - ./backend:/app
     ports:
       - "8000:8000"
+    # Bind mount overwrites /app code but not site-packages — install deps from mounted requirements.txt
+    # so Jinja2 / WeasyPrint / pypdf stay in sync without rebuilding the image on every dependency change.
     command: >
-      sh -c "alembic upgrade head &&
+      sh -c "pip install --no-cache-dir -r /app/requirements.txt &&
+      alembic upgrade head &&
       uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      weasyprint:
         condition: service_healthy
 
   web:
@@ -67,6 +96,8 @@ services:
     working_dir: /app
     environment:
       VITE_PROXY_API: http://api:8000
+      # Paths are /api/… on same origin via Vite proxy; baseURL stays empty. Enables API mode in dev.
+      VITE_USE_BACKEND_API: "true"
     volumes:
       - .:/app
       - web_node_modules:/app/node_modules

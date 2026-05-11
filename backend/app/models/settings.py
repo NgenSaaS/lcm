@@ -1,0 +1,63 @@
+"""Singleton-row settings tables (one row per namespace, ``id`` always ``1``)."""
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, Text, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.database import Base
+
+
+class BrevoSettings(Base):
+    __tablename__ = "brevo_settings"
+    __table_args__ = (CheckConstraint("id = 1", name="brevo_settings_singleton_chk"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, server_default="1")
+    sender_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sender_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reply_to_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    organization_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    api_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class UiSettings(Base):
+    __tablename__ = "ui_settings"
+    __table_args__ = (CheckConstraint("id = 1", name="ui_settings_singleton_chk"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, server_default="1")
+    sidebar_collapsed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    dashboard_show_kpis: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class CrmBrandingSettings(Base):
+    """Logo + printable company block overlaid onto freight invoice / BL PDF templates."""
+
+    __tablename__ = "crm_branding_settings"
+    __table_args__ = (CheckConstraint("id = 1", name="crm_branding_settings_singleton_chk"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, server_default="1")
+    company_logo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    document_header: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class DemoSeedMarker(Base):
+    """Replaces the legacy ``app_settings('seed')`` row used by demo data tooling."""
+
+    __tablename__ = "demo_seed_marker"
+    __table_args__ = (CheckConstraint("id = 1", name="demo_seed_marker_singleton_chk"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, server_default="1")
+    sample_data_version: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )

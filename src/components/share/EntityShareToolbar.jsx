@@ -3,6 +3,7 @@ import { useAppStore } from '../../store/useAppStore'
 import { Button } from '../ui/Button'
 import { SendBrevoEmailModal } from '../email/SendBrevoEmailModal'
 import {
+  buildClientEmailContext,
   buildEnquiryEmailContext,
   buildInternalEnquiryEmailContext,
   buildQuotationEmailContext,
@@ -10,19 +11,15 @@ import {
   buildInvoiceShareEmailContext,
 } from '../../services/emailPlaceholders'
 import { toast } from 'sonner'
+import { getPublicSiteOrigin } from '../../services/publicSiteUrl'
 
-function respondBaseUrl() {
-  return (
-    (import.meta.env.VITE_API_BASE_URL && String(import.meta.env.VITE_API_BASE_URL).replace(/\/$/, '')) ||
-    (typeof window !== 'undefined' ? window.location.origin : '')
-  )
-}
-
-function entityEditPath(kind, id) {
+function entityShareDeepLink(kind, id) {
   if (!id) return ''
-  if (kind === 'enquiry') return `/enquiries/${id}/edit`
-  if (kind === 'quotation') return `/quotations/${id}/edit`
-  return `/invoices/${id}/edit`
+  if (kind === 'enquiry') return `/enquiries/${id}`
+  if (kind === 'quotation') return `/quotations/${id}`
+  if (kind === 'client') return `/clients/${id}`
+  if (kind === 'invoice') return `/invoices/${id}`
+  return `/invoices/${id}`
 }
 
 /**
@@ -47,8 +44,10 @@ export function EntityShareToolbar({ kind, record, client, enquiry, printRootRef
   )
 
   const shareUrl = useMemo(() => {
-    if (typeof window === 'undefined' || !record?.id) return ''
-    return `${window.location.origin}${entityEditPath(kind, record.id)}`
+    if (!record?.id) return ''
+    const origin = getPublicSiteOrigin() || (typeof window !== 'undefined' ? window.location.origin : '')
+    if (!origin) return ''
+    return `${origin}${entityShareDeepLink(kind, record.id)}`
   }, [kind, record?.id])
 
   const defaultMailTo = useMemo(() => {
@@ -65,9 +64,10 @@ export function EntityShareToolbar({ kind, record, client, enquiry, printRootRef
         client,
         enquiry: enquiry || null,
         sender,
-        respondBaseUrl: respondBaseUrl(),
+        respondBaseUrl: getPublicSiteOrigin(),
         includeClientActions: true,
       })
+    if (kind === 'client') return buildClientEmailContext({ client: record, sender })
     if (kind === 'invoice') return null
     return null
   }, [kind, record, client, enquiry, sender])
@@ -81,8 +81,9 @@ export function EntityShareToolbar({ kind, record, client, enquiry, printRootRef
         client,
         enquiry: enquiry || null,
         sender,
-        respondBaseUrl: respondBaseUrl(),
+        respondBaseUrl: getPublicSiteOrigin(),
       })
+    if (kind === 'client') return buildClientEmailContext({ client: record, sender })
     if (kind === 'invoice') return buildInvoiceShareEmailContext({ invoice: record, client, sender })
     return null
   }, [kind, record, client, enquiry, sender])
@@ -133,15 +134,34 @@ export function EntityShareToolbar({ kind, record, client, enquiry, printRootRef
       return
     }
     try {
-      await navigator.clipboard.writeText(shareUrl)
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl)
+      } else {
+        throw new Error('no clipboard')
+      }
       toast.success('Link copied — paste to share this record')
     } catch {
-      toast.error('Could not copy link')
+      try {
+        const ta = document.createElement('textarea')
+        ta.value = shareUrl
+        ta.setAttribute('readonly', '')
+        ta.style.position = 'fixed'
+        ta.style.left = '-9999px'
+        document.body.appendChild(ta)
+        ta.select()
+        const ok = document.execCommand('copy')
+        ta.remove()
+        if (ok) toast.success('Link copied — paste to share this record')
+        else throw new Error('execCommand failed')
+      } catch {
+        toast.error('Could not copy — copy the link manually from the address bar after opening the record')
+      }
     }
   }
 
-  const mailCategory = kind === 'invoice' ? 'internal_email' : kind === 'quotation' ? 'quotation' : 'enquiry'
-  const allowToggle = kind !== 'invoice'
+  const mailCategory =
+    kind === 'invoice' ? 'internal_email' : kind === 'quotation' ? 'quotation' : kind === 'client' ? 'client_email' : 'enquiry'
+  const allowToggle = kind !== 'invoice' && kind !== 'client'
   const canEmail = Boolean(record && mailInternal && (kind === 'invoice' || mailExternal))
 
   return (
@@ -172,7 +192,15 @@ export function EntityShareToolbar({ kind, record, client, enquiry, printRootRef
           placeholderContextInternal={mailInternal}
           allowAudienceToggle={allowToggle}
           defaultTo={defaultMailTo}
-          title={kind === 'invoice' ? 'Share invoice (email)' : kind === 'quotation' ? 'Share quotation (Brevo)' : 'Share enquiry (Brevo)'}
+          title={
+            kind === 'invoice'
+              ? 'Share invoice (email)'
+              : kind === 'quotation'
+                ? 'Share quotation (Brevo)'
+                : kind === 'client'
+                  ? 'Share client (Brevo)'
+                  : 'Share enquiry (Brevo)'
+          }
         />
       ) : null}
     </div>

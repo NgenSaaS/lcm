@@ -318,13 +318,22 @@ export const useAppStore = create(
           const { access_token: accessToken } = await crmApi.apiLogin(em, password || undefined)
           set({ auth: { token: accessToken, user: null } })
           const me = await crmApi.apiFetchMe()
+          const userObj = {
+            id: me.id,
+            email: me.email,
+            name: me.name,
+            role: me.role,
+            clientId: me.clientId ?? null,
+          }
           set({
             auth: {
               token: accessToken,
-              user: { id: me.id, email: me.email, name: me.name, role: me.role },
+              user: userObj,
             },
           })
-          await get().bootstrapFromApi()
+          if (userObj.role !== 'client_portal') {
+            await get().bootstrapFromApi()
+          }
           return { ok: true }
         } catch (e) {
           const d = e?.response?.data?.detail
@@ -347,6 +356,7 @@ export const useAppStore = create(
             name: u.name,
             role: u.role,
             avatar_url: u.avatar_url ?? null,
+            clientId: u.clientId ?? null,
             createdAt: u.createdAt || nowIso(),
           })),
           brevoSettings: { ...defaultBrevoSettings(), ...b.brevoSettings },
@@ -398,6 +408,8 @@ export const useAppStore = create(
             name: payload.name,
             role: payload.role,
             id: payload.id || undefined,
+            ...(payload.clientId ? { clientId: payload.clientId } : {}),
+            ...(payload.password ? { password: payload.password } : {}),
           })
           set((s) => ({
             users: [...s.users, { ...row, createdAt: row.createdAt || nowIso() }],
@@ -416,6 +428,7 @@ export const useAppStore = create(
             name: payload.name,
             role: payload.role,
             avatar_url: payload.avatar_url?.trim() || null,
+            ...(payload.clientId !== undefined ? { clientId: payload.clientId || null } : {}),
           })
           set((s) => ({
             users: s.users.map((u) => (u.id === id ? { ...u, ...row, createdAt: u.createdAt } : u)),
@@ -682,6 +695,35 @@ export const useAppStore = create(
           await crmApi.apiDeleteInvoice(id)
         }
         set((s) => ({ invoices: s.invoices.filter((inv) => inv.id !== id) }))
+      },
+
+      /** Merge one invoice row from GET /api/invoices/:id (deep links, PDF flow). */
+      upsertInvoice: (row) => {
+        if (!row?.id) return
+        set((s) => ({
+          invoices: [row, ...s.invoices.filter((inv) => inv.id !== row.id)],
+        }))
+      },
+
+      upsertQuotation: (row) => {
+        if (!row?.id) return
+        set((s) => ({
+          quotations: [row, ...s.quotations.filter((q) => q.id !== row.id)],
+        }))
+      },
+
+      upsertEnquiry: (row) => {
+        if (!row?.id) return
+        set((s) => ({
+          enquiries: [normalizeEnquiry({ ...row, id: row.id }), ...s.enquiries.filter((e) => e.id !== row.id)],
+        }))
+      },
+
+      upsertClient: (row) => {
+        if (!row?.id) return
+        set((s) => ({
+          clients: [row, ...s.clients.filter((c) => c.id !== row.id)],
+        }))
       },
 
       setBrevoSettings: (partial) => {

@@ -10,6 +10,7 @@ import { Card } from '../../components/ui/Card'
 import { useAppStore } from '../../store/useAppStore'
 import { calcInvoiceTotals } from '../../utils/quoteCalculations'
 import { emptyItem, validateInvoice, buildInvoicePayload, cloneForm } from './invoiceShared'
+import { InvoiceDocumentDownloads } from './InvoiceDocumentDownloads'
 
 export function InvoiceForm({
   defaultValues,
@@ -19,6 +20,7 @@ export function InvoiceForm({
   subtitle,
   accent,
   listPath = '/invoices',
+  invoiceRecordId,
 }) {
   const navigate = useNavigate()
   const clients = useAppStore((s) => s.clients)
@@ -114,6 +116,8 @@ export function InvoiceForm({
         <FormField label="Billing address" htmlFor="billingAddress" error={errors.billingAddress} required>
           <Textarea id="billingAddress" rows={3} value={form.billingAddress} onChange={(e) => setField('billingAddress', e.target.value)} />
         </FormField>
+
+        {invoiceRecordId ? <InvoiceDocumentDownloads invoiceId={invoiceRecordId} /> : null}
 
         <div className="rounded-none border border-slate-200 p-4 dark:border-slate-700">
           <div className="mb-3 flex items-center justify-between gap-2">

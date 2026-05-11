@@ -14,9 +14,9 @@ export function InvoicesCreate() {
   function handleSubmit(payload) {
     void (async () => {
       try {
-        await addInvoice(payload)
+        const row = await addInvoice(payload)
         toast.success('Invoice created')
-        navigate('/invoices', { replace: true })
+        navigate(`/invoices/${row.id}/edit`, { replace: true })
       } catch (e) {
         const d = e?.response?.data?.detail
         toast.error(typeof d === 'string' ? d : e?.message || 'Could not create invoice')

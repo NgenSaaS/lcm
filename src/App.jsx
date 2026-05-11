@@ -2,7 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useAppStore } from './store/useAppStore'
 import { ProtectedRoute } from './components/ProtectedRoute'
-import { RoleRoute, SalesPipelineRoute } from './components/RoleRoute'
+import { RoleRoute, SalesPipelineRoute, StaffOnlyRoute, ClientPortalRoute } from './components/RoleRoute'
 import { MainLayout } from './layouts/MainLayout'
 import { RootRedirect } from './pages/RootRedirect'
 import { LoginPage } from './pages/Login'
@@ -10,17 +10,21 @@ import { DashboardPage } from './pages/Dashboard'
 import { ClientsList } from './pages/clients/ClientsList'
 import { ClientsCreate } from './pages/clients/ClientsCreate'
 import { ClientsEdit } from './pages/clients/ClientsEdit'
+import { ClientsView } from './pages/clients/ClientsView'
 import { EnquiriesList } from './pages/enquiries/EnquiriesList'
 import { EnquiriesCreate } from './pages/enquiries/EnquiriesCreate'
 import { EnquiriesCreateLegacy } from './pages/enquiries/EnquiriesCreateLegacy'
 import { EnquiriesEdit } from './pages/enquiries/EnquiriesEdit'
+import { EnquiriesView } from './pages/enquiries/EnquiriesView'
 import { EnquiryPricing } from './pages/enquiries/EnquiryPricing'
 import { QuotationsList } from './pages/quotations/QuotationsList'
 import { QuotationsCreate } from './pages/quotations/QuotationsCreate'
 import { QuotationsEdit } from './pages/quotations/QuotationsEdit'
+import { QuotationsView } from './pages/quotations/QuotationsView'
 import { InvoicesList } from './pages/invoices/InvoicesList'
 import { InvoicesCreate } from './pages/invoices/InvoicesCreate'
 import { InvoicesEdit } from './pages/invoices/InvoicesEdit'
+import { InvoicesView } from './pages/invoices/InvoicesView'
 import { UsersList } from './pages/users/UsersList'
 import { UsersCreate } from './pages/users/UsersCreate'
 import { UsersEdit } from './pages/users/UsersEdit'
@@ -28,6 +32,10 @@ import { SettingsPage } from './pages/Settings'
 import { ReportsPage } from './pages/reports/ReportsPage'
 import { EmailTemplatesPage } from './pages/templates/EmailTemplatesPage'
 import { QuoteRespondPage } from './pages/public/QuoteRespondPage'
+import { PortalLayout } from './layouts/PortalLayout'
+import { PortalShipmentsList } from './pages/portal/PortalShipmentsList'
+import { PortalShipmentDetail } from './pages/portal/PortalShipmentDetail'
+import { ShipmentsAdminList } from './pages/shipments/ShipmentsAdminList'
 import { applyChromeThemeToDocument } from './theme/chromeThemes'
 
 function ThemeBootstrap() {
@@ -58,30 +66,36 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/respond/quotation/:id" element={<QuoteRespondPage />} />
         <Route element={<ProtectedRoute />}>
-          <Route element={<MainLayout />}>
+          <Route element={<StaffOnlyRoute />}>
+            <Route element={<MainLayout />}>
             <Route path="dashboard" element={<DashboardPage />} />
             <Route element={<RoleRoute roles={['admin', 'boss']} />}>
               <Route path="reports" element={<ReportsPage />} />
-            </Route>
-
-            <Route element={<RoleRoute roles={['admin', 'sales', 'pricing', 'boss']} />}>
-              <Route path="enquiries" element={<EnquiriesList />} />
-              <Route path="enquiries/:id/pricing" element={<EnquiryPricing />} />
+              <Route path="shipments" element={<ShipmentsAdminList />} />
             </Route>
 
             <Route element={<SalesPipelineRoute />}>
               <Route path="clients" element={<ClientsList />} />
               <Route path="clients/new" element={<ClientsCreate />} />
               <Route path="clients/:id/edit" element={<ClientsEdit />} />
+              <Route path="clients/:id" element={<ClientsView />} />
               <Route path="enquiries/new" element={<EnquiriesCreate />} />
               <Route path="enquiries/new-legacy" element={<EnquiriesCreateLegacy />} />
               <Route path="enquiries/:id/edit" element={<EnquiriesEdit />} />
               <Route path="quotations" element={<QuotationsList />} />
               <Route path="quotations/new" element={<QuotationsCreate />} />
               <Route path="quotations/:id/edit" element={<QuotationsEdit />} />
+              <Route path="quotations/:id" element={<QuotationsView />} />
               <Route path="invoices" element={<InvoicesList />} />
               <Route path="invoices/new" element={<InvoicesCreate />} />
               <Route path="invoices/:id/edit" element={<InvoicesEdit />} />
+              <Route path="invoices/:id" element={<InvoicesView />} />
+            </Route>
+
+            <Route element={<RoleRoute roles={['admin', 'sales', 'pricing', 'boss']} />}>
+              <Route path="enquiries" element={<EnquiriesList />} />
+              <Route path="enquiries/:id/pricing" element={<EnquiryPricing />} />
+              <Route path="enquiries/:id" element={<EnquiriesView />} />
             </Route>
 
             <Route element={<RoleRoute roles={['admin', 'boss']} />}>
@@ -92,6 +106,14 @@ export default function App() {
             </Route>
 
             <Route path="settings" element={<SettingsPage />} />
+            </Route>
+          </Route>
+          <Route element={<ClientPortalRoute />}>
+            <Route path="portal" element={<PortalLayout />}>
+              <Route index element={<Navigate to="shipments" replace />} />
+              <Route path="shipments" element={<PortalShipmentsList />} />
+              <Route path="shipments/:trackingPublicId" element={<PortalShipmentDetail />} />
+            </Route>
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

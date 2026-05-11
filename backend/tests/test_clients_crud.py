@@ -1,5 +1,14 @@
 def test_clients_crud_flow(client, auth_headers):
-    r = client.post("/api/clients", headers=auth_headers, json={"companyName": "Acme", "email": "a@acme.com"})
+    r = client.post(
+        "/api/clients",
+        headers=auth_headers,
+        json={
+            "clientName": "Acme",
+            "companyName": "Acme",
+            "email": "a@acme.com",
+            "phone": "+1-555-0100",
+        },
+    )
     assert r.status_code == 201
     created = r.json()
     cid = created["id"]
@@ -16,10 +25,15 @@ def test_clients_crud_flow(client, auth_headers):
     r = client.put(
         f"/api/clients/{cid}",
         headers=auth_headers,
-        json={"companyName": "Acme Ltd", "email": "a@acme.com"},
+        json={
+            "clientName": "Acme Ltd",
+            "companyName": "Acme Ltd",
+            "email": "a@acme.com",
+            "phone": "+1-555-0100",
+        },
     )
     assert r.status_code == 200
-    assert r.json()["companyName"] == "Acme Ltd"
+    assert r.json()["clientName"] == "Acme Ltd"
 
     r = client.delete(f"/api/clients/{cid}", headers=auth_headers)
     assert r.status_code == 204

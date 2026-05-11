@@ -16,6 +16,27 @@ export function RoleRoute({ roles }) {
   return <Outlet />
 }
 
+/** Staff CRM routes — client portal users go to /portal. */
+export function StaffOnlyRoute() {
+  const user = useAppStore((s) => s.auth.user)
+  const location = useLocation()
+  if (user?.role === 'client_portal') {
+    return <Navigate to="/portal/shipments" replace state={{ from: location }} />
+  }
+  return <Outlet />
+}
+
+/** Client portal routes only — others sent to dashboard. */
+export function ClientPortalRoute() {
+  const user = useAppStore((s) => s.auth.user)
+  const location = useLocation()
+  if (!user?.role) return <Outlet />
+  if (user.role !== 'client_portal') {
+    return <Navigate to="/dashboard" replace state={{ from: location }} />
+  }
+  return <Outlet />
+}
+
 /**
  * Blocks pricing-only users from sales pipeline routes (redirect to enquiries).
  */

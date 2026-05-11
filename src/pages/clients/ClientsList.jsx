@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createColumnHelper } from '@tanstack/react-table'
 import { format, parseISO } from 'date-fns'
@@ -15,6 +15,7 @@ import { icons } from '../../components/icons/TableActionIcons'
 import { useHydrated } from '../../hooks/useHydrated'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { ClientDetailView } from '../../components/detailViews/ReadableEntityDetails'
+import { EntityShareToolbar } from '../../components/share/EntityShareToolbar'
 import { toast } from 'sonner'
 import { canUseSalesPipeline } from '../../utils/permissions'
 
@@ -29,6 +30,7 @@ export function ClientsList() {
 
   const [viewRow, setViewRow] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
+  const printDetailRef = useRef(null)
 
   const columns = useMemo(
     () => [
@@ -118,7 +120,14 @@ export function ClientsList() {
       </Card>
 
       <Modal open={!!viewRow} title="Client details" onClose={() => setViewRow(null)} wide>
-        {viewRow ? <ClientDetailView client={viewRow} /> : null}
+        {viewRow ? (
+          <>
+            <EntityShareToolbar kind="client" record={viewRow} client={viewRow} printRootRef={printDetailRef} />
+            <div ref={printDetailRef} className="crm-print-root" data-crm-print-root>
+              <ClientDetailView client={viewRow} />
+            </div>
+          </>
+        ) : null}
       </Modal>
 
       <ConfirmDialog

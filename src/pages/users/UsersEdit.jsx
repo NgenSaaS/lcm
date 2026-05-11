@@ -12,7 +12,16 @@ export function UsersEdit() {
   const updateUser = useAppStore((s) => s.updateUser)
 
   const defaults = useMemo(
-    () => (user ? { email: user.email, name: user.name, role: user.role, avatar_url: user.avatar_url ?? '' } : null),
+    () =>
+      user
+        ? {
+            email: user.email,
+            name: user.name,
+            role: user.role,
+            avatar_url: user.avatar_url ?? '',
+            clientId: user.clientId ?? '',
+          }
+        : null,
     [user],
   )
 

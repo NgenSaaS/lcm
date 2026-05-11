@@ -1,6 +1,21 @@
 from fastapi import APIRouter
 
-from app.api import admin_demo, auth, brevo, clients, crm_settings, email_templates, enquiries, health, invoices, public, quotations, users
+from app.api import (
+    admin_demo,
+    auth,
+    brevo,
+    clients,
+    crm_settings,
+    email_templates,
+    enquiries,
+    health,
+    invoices,
+    portal_shipments,
+    public,
+    quotations,
+    shipments,
+    users,
+)
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["health"])
@@ -11,6 +26,8 @@ api_router.include_router(clients.router, prefix="/clients", tags=["clients"])
 api_router.include_router(enquiries.router, prefix="/enquiries", tags=["enquiries"])
 api_router.include_router(quotations.router, prefix="/quotations", tags=["quotations"])
 api_router.include_router(invoices.router, prefix="/invoices", tags=["invoices"])
+api_router.include_router(portal_shipments.router)
+api_router.include_router(shipments.router)
 api_router.include_router(crm_settings.router, prefix="/settings", tags=["settings"])
 api_router.include_router(email_templates.router, prefix="/email-templates", tags=["email-templates"])
 api_router.include_router(brevo.router, prefix="/brevo", tags=["brevo"])

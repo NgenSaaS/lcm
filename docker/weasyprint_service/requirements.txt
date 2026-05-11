@@ -1,0 +1,5 @@
+fastapi==0.115.8
+uvicorn[standard]==0.34.0
+weasyprint==62.3
+# WeasyPrint 62.x incompatible with pydyf>=0.11 (AttributeError: super has no transform).
+pydyf>=0.10.0,<0.11.0

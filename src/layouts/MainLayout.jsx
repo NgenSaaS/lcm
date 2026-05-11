@@ -14,21 +14,52 @@ import { CHROME_THEME_VUESTIC } from '../theme/chromeThemes'
 const navDef = [
   { to: '/dashboard', labelKey: 'nav.dashboard', icon: 'dashboard', roles: ['admin', 'sales', 'pricing', 'boss'] },
   { to: '/reports', labelKey: 'nav.reports', icon: 'reports', roles: ['admin', 'boss'] },
+  { to: '/shipments', labelKey: 'nav.shipments', icon: 'enquiries', roles: ['admin', 'boss'] },
   { to: '/clients', labelKey: 'nav.clients', icon: 'clients', roles: ['admin', 'sales', 'boss'] },
   { to: '/enquiries', labelKey: 'nav.enquiries', icon: 'enquiries', roles: ['admin', 'sales', 'pricing', 'boss'] },
-  {
-    to: '/enquiries/new-legacy',
-    labelKey: 'nav.enquiriesLegacy',
-    icon: 'enquiries',
-    roles: ['admin', 'sales', 'boss'],
-    navEnd: true,
-  },
   { to: '/quotations', labelKey: 'nav.quotations', icon: 'quotations', roles: ['admin', 'sales', 'boss'] },
   { to: '/invoices', labelKey: 'nav.invoices', icon: 'invoices', roles: ['admin', 'sales', 'boss'] },
   { to: '/users', labelKey: 'nav.users', icon: 'users', roles: ['admin', 'boss'] },
   { to: '/email-templates', labelKey: 'nav.emailTemplates', icon: 'mail', roles: ['admin', 'boss'] },
   { to: '/settings', labelKey: 'nav.settings', icon: 'settings', roles: ['admin', 'sales', 'pricing', 'boss'] },
 ]
+
+/** Sidebar order for everyone except `boss` (still filtered by each item's `roles`). */
+const navOrderNonBoss = [
+  '/dashboard',
+  '/clients',
+  '/enquiries',
+  '/quotations',
+  '/invoices',
+  '/shipments',
+  '/reports',
+  '/users',
+  '/email-templates',
+  '/settings',
+]
+
+/** Sidebar order for `boss` only. */
+const navOrderBoss = [
+  '/dashboard',
+  '/reports',
+  '/clients',
+  '/enquiries',
+  '/quotations',
+  '/invoices',
+  '/shipments',
+  '/users',
+  '/email-templates',
+  '/settings',
+]
+
+function sortNavForRole(items, role) {
+  const order = role === 'boss' ? navOrderBoss : navOrderNonBoss
+  const rank = (to) => {
+    const i = order.indexOf(to)
+    return i === -1 ? 999 : i
+  }
+  return [...items].sort((a, b) => rank(a.to) - rank(b.to))
+}
 
 function isNavActive(pathname, itemTo) {
   if (itemTo === '/dashboard') return pathname === '/dashboard'
@@ -43,7 +74,10 @@ function NavItems({ onNavigate, collapsed }) {
   const location = useLocation()
   const { t } = useI18n()
 
-  const nav = navDef.filter((item) => (role ? item.roles.includes(role) : true))
+  const nav = sortNavForRole(
+    navDef.filter((item) => (role ? item.roles.includes(role) : true)),
+    role,
+  )
 
   const linkClass = (itemTo) => {
     const active = isNavActive(location.pathname, itemTo)
@@ -135,8 +169,15 @@ export function MainLayout() {
 
   useEffect(() => {
     if (!isApiMode() || !token) return
-    const { clients } = useAppStore.getState()
-    if (clients.length > 0) return
+    const { clients, invoices, enquiries, quotations } = useAppStore.getState()
+    if (
+      clients.length > 0 &&
+      invoices.length > 0 &&
+      enquiries.length > 0 &&
+      quotations.length > 0
+    ) {
+      return
+    }
     void bootstrapFromApi().catch((e) => {
       console.error(e)
       toast.error('Could not load data from the server.')

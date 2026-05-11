@@ -1,0 +1,123 @@
+"""Brevo / UI singleton settings CRUD."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.models import BrevoSettings, CrmBrandingSettings, UiSettings
+from app.redis_cache import cache_delete, cache_get, cache_set
+from app.schemas.settings import BrevoSettingsWrite, CrmBrandingSettingsWrite, UiSettingsWrite
+
+_CACHE_BREVO = "crm:settings:brevo"
+_CACHE_BRANDING = "crm:settings:branding"
+
+
+def _brevo_to_dict(row: BrevoSettings | None) -> dict[str, Any]:
+    if not row:
+        return {}
+    return {
+        "senderEmail": row.sender_email,
+        "senderName": row.sender_name,
+        "replyToEmail": row.reply_to_email,
+        "organizationName": row.organization_name,
+        "apiKey": row.api_key,
+    }
+
+
+def get_brevo_settings(db: Session) -> dict[str, Any]:
+    hit = cache_get(_CACHE_BREVO)
+    if hit is not None:
+        return hit
+    row = db.get(BrevoSettings, 1)
+    out = _brevo_to_dict(row)
+    cache_set(_CACHE_BREVO, out)
+    return out
+
+
+def put_brevo_settings(db: Session, p: BrevoSettingsWrite) -> dict[str, Any]:
+    row = db.get(BrevoSettings, 1)
+    if not row:
+        row = BrevoSettings(id=1)
+        db.add(row)
+    row.sender_email = p.sender_email
+    row.sender_name = p.sender_name
+    row.reply_to_email = p.reply_to_email
+    row.organization_name = p.organization_name
+    row.api_key = p.api_key
+    row.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(row)
+    cache_delete(_CACHE_BREVO)
+    return _brevo_to_dict(row)
+
+
+def get_ui_settings(db: Session) -> dict[str, Any]:
+    row = db.get(UiSettings, 1)
+    if not row:
+        return {}
+    return {
+        "sidebarCollapsed": row.sidebar_collapsed,
+        "dashboardShowKpis": row.dashboard_show_kpis,
+    }
+
+
+def _branding_to_dict(row: CrmBrandingSettings | None) -> dict[str, Any]:
+    if not row:
+        return {"companyLogoUrl": None, "documentHeader": None}
+    return {
+        "companyLogoUrl": row.company_logo_url,
+        "documentHeader": row.document_header,
+    }
+
+
+def get_crm_branding_settings(db: Session) -> dict[str, Any]:
+    hit = cache_get(_CACHE_BRANDING)
+    if hit is not None:
+        return hit
+    row = db.get(CrmBrandingSettings, 1)
+    if not row:
+        row = CrmBrandingSettings(id=1)
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+    out = _branding_to_dict(row)
+    cache_set(_CACHE_BRANDING, out)
+    return out
+
+
+def put_crm_branding_settings(db: Session, p: CrmBrandingSettingsWrite) -> dict[str, Any]:
+    row = db.get(CrmBrandingSettings, 1)
+    if not row:
+        row = CrmBrandingSettings(id=1)
+        db.add(row)
+    if p.company_logo_url is not None:
+        v = (p.company_logo_url or "").strip()
+        row.company_logo_url = v or None
+    if p.document_header is not None:
+        v = (p.document_header or "").strip()
+        row.document_header = v or None
+    row.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(row)
+    cache_delete(_CACHE_BRANDING)
+    return _branding_to_dict(row)
+
+
+def put_ui_settings(db: Session, p: UiSettingsWrite) -> dict[str, Any]:
+    row = db.get(UiSettings, 1)
+    if not row:
+        row = UiSettings(id=1)
+        db.add(row)
+    if p.sidebar_collapsed is not None:
+        row.sidebar_collapsed = p.sidebar_collapsed
+    if p.dashboard_show_kpis is not None:
+        row.dashboard_show_kpis = p.dashboard_show_kpis
+    row.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(row)
+    return {
+        "sidebarCollapsed": row.sidebar_collapsed,
+        "dashboardShowKpis": row.dashboard_show_kpis,
+    }

@@ -14,15 +14,30 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const token = useAppStore((s) => s.auth.token)
+  const authUser = useAppStore((s) => s.auth.user)
   const login = useAppStore((s) => s.login)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState({})
 
-  const from = location.state?.from?.pathname || '/dashboard'
+  const fromLoc = location.state?.from
+  const from = fromLoc
+    ? `${fromLoc.pathname || '/'}${fromLoc.search || ''}${fromLoc.hash || ''}`
+    : '/dashboard'
 
   if (token) {
-    return <Navigate to="/dashboard" replace />
+    const deep =
+      fromLoc &&
+      typeof fromLoc.pathname === 'string' &&
+      fromLoc.pathname !== '/login' &&
+      `${fromLoc.pathname}${fromLoc.search || ''}${fromLoc.hash || ''}`
+    const dest =
+      authUser?.role === 'client_portal'
+        ? '/portal/shipments'
+        : deep && deep !== '/'
+          ? deep
+          : '/dashboard'
+    return <Navigate to={dest} replace />
   }
 
   function validate() {
@@ -46,7 +61,8 @@ export function LoginPage() {
       return
     }
     toast.success('Welcome back!')
-    navigate(from, { replace: true })
+    const role = useAppStore.getState().auth.user?.role
+    navigate(role === 'client_portal' ? '/portal/shipments' : from, { replace: true })
   }
 
   return (

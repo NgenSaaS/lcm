@@ -30,6 +30,38 @@ DbSession = Annotated[Session, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
+def require_client_portal(user: CurrentUser) -> User:
+    if user.role != "client_portal":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Client portal role required",
+        )
+    if not user.client_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Portal account is not linked to a client record",
+        )
+    return user
+
+
+PortalUser = Annotated[User, Depends(require_client_portal)]
+
+_STAFF_ROLES = frozenset({"admin", "sales", "pricing", "boss"})
+
+
+def require_staff(user: CurrentUser) -> User:
+    """Blocks ``client_portal`` from CRM bootstrap routes (clients, invoices, …)."""
+    if user.role not in _STAFF_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Staff access required",
+        )
+    return user
+
+
+StaffUser = Annotated[User, Depends(require_staff)]
+
+
 def require_admin(user: CurrentUser) -> User:
     """Admin-only API surfaces; management (boss) has the same access for parity with the app UI."""
     if user.role not in ("admin", "boss"):

@@ -1,46 +1,53 @@
-from typing import Any
+from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.crud.json_entity import create_doc, delete_doc, get_doc, list_docs, replace_doc
+from app.crud import quotation as quotation_crud
 from app.database import get_db
-from app.deps import CurrentUser
-from app.models.documents import QuotationRow
+from app.deps import StaffUser
+from app.schemas.quotation import QuotationWrite
 
 router = APIRouter()
-_PREFIX = "quotations"
 
 
 @router.get("")
-def list_quotations(_user: CurrentUser, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
-    return list_docs(db, QuotationRow, _PREFIX)
+def list_quotations(_user: StaffUser, db: Session = Depends(get_db)):
+    return quotation_crud.list_quotations(db)
 
 
 @router.get("/{quotation_id}")
-def get_quotation(quotation_id: str, _user: CurrentUser, db: Session = Depends(get_db)) -> dict[str, Any]:
-    row = get_doc(db, QuotationRow, quotation_id)
+def get_quotation(quotation_id: str, _user: StaffUser, db: Session = Depends(get_db)):
+    row = quotation_crud.get_quotation(db, quotation_id)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return row
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_quotation(body: dict[str, Any], _user: CurrentUser, db: Session = Depends(get_db)) -> dict[str, Any]:
-    return create_doc(db, QuotationRow, body, _PREFIX)
+def create_quotation(body: QuotationWrite, _user: StaffUser, db: Session = Depends(get_db)):
+    try:
+        return quotation_crud.create_quotation(db, body)
+    except IntegrityError as e:
+        raise HTTPException(status_code=422, detail=str(e.orig)) from e
 
 
 @router.put("/{quotation_id}")
 def update_quotation(
-    quotation_id: str, body: dict[str, Any], _user: CurrentUser, db: Session = Depends(get_db)
-) -> dict[str, Any]:
-    out = replace_doc(db, QuotationRow, quotation_id, body, _PREFIX)
+    quotation_id: str, body: QuotationWrite, _user: StaffUser, db: Session = Depends(get_db)
+):
+    try:
+        out = quotation_crud.replace_quotation(db, quotation_id, body)
+    except IntegrityError as e:
+        raise HTTPException(status_code=422, detail=str(e.orig)) from e
     if not out:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return out
 
 
 @router.delete("/{quotation_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_quotation(quotation_id: str, _user: CurrentUser, db: Session = Depends(get_db)) -> None:
-    if not delete_doc(db, QuotationRow, quotation_id, _PREFIX):
+def remove_quotation(quotation_id: str, _user: StaffUser, db: Session = Depends(get_db)):
+    if not quotation_crud.delete_quotation(db, quotation_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    return None

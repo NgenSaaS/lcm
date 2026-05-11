@@ -1,7 +1,8 @@
 import logging
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -14,7 +15,11 @@ router = APIRouter()
 
 
 class DemoSeedRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
     replace: bool = False
+    code_conventions: dict[str, Any] | None = Field(default=None, alias="codeConventions")
+    code_counters: dict[str, Any] | None = Field(default=None, alias="codeCounters")
 
 
 @router.get("/demo-data/status")
@@ -29,7 +34,12 @@ def post_demo_data_seed(
     body: DemoSeedRequest = DemoSeedRequest(),
 ):
     try:
-        return seed_demo_data(db, replace=body.replace)
+        return seed_demo_data(
+            db,
+            replace=body.replace,
+            code_conventions=body.code_conventions,
+            code_counters=body.code_counters,
+        )
     except Exception as e:
         log.exception("POST /admin/demo-data/seed failed")
         db.rollback()

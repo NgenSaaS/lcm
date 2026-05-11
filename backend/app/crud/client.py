@@ -1,0 +1,105 @@
+"""Client CRUD — reads from ``v_clients``, writes to ``clients``."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.models import Client
+from app.redis_cache import cache_delete, cache_get, cache_set
+from app.schemas.client import ClientWrite
+
+from app.crud.ids import new_id
+
+_LIST_KEY = "crm:clients:list"
+
+
+def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]:
+    d = dict(data or {})
+    d["id"] = row_id
+    return d
+
+
+def list_clients(db: Session) -> list[dict[str, Any]]:
+    hit = cache_get(_LIST_KEY)
+    if hit is not None:
+        return hit
+    rows = db.execute(
+        text("SELECT id, data FROM v_clients ORDER BY created_at DESC")
+    ).mappings()
+    out = [_view_row_to_api(r["id"], r["data"]) for r in rows]
+    cache_set(_LIST_KEY, out)
+    return out
+
+
+def get_client(db: Session, client_id: str) -> dict[str, Any] | None:
+    row = db.execute(
+        text("SELECT id, data FROM v_clients WHERE id = :id"),
+        {"id": client_id},
+    ).mappings().first()
+    if not row:
+        return None
+    return _view_row_to_api(row["id"], row["data"])
+
+
+def _apply_write(row: Client, p: ClientWrite) -> None:
+    row.client_name = p.client_name
+    row.company_name = p.company_name
+    row.logo_url = p.logo_url
+    row.logo_alt = p.logo_alt
+    row.email = str(p.email)
+    row.phone = p.phone
+    row.alternate_phone = p.alternate_phone
+    row.address = p.address
+    row.city = p.city
+    row.state = p.state
+    row.country_code = p.country
+    row.gst_tax_id = p.gst_tax_id
+    row.industry = p.industry
+    row.contact_person_name = p.contact_person_name
+    row.contact_person_role = p.contact_person_role
+    row.contact_person_email = p.contact_person_email
+    row.notes = p.notes
+    row.status = p.status
+    now = datetime.now(timezone.utc)
+    row.updated_at = now
+    if row.created_at is None:  # type: ignore[comparison-overlap]
+        row.created_at = now
+
+
+def create_client(db: Session, p: ClientWrite) -> dict[str, Any]:
+    cid = (p.id or "").strip() or new_id()
+    row = Client(id=cid)
+    _apply_write(row, p)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    cache_delete(_LIST_KEY)
+    g = get_client(db, cid)
+    assert g is not None
+    return g
+
+
+def replace_client(db: Session, client_id: str, p: ClientWrite) -> dict[str, Any] | None:
+    row = db.get(Client, client_id)
+    if not row:
+        return None
+    _apply_write(row, p)
+    db.commit()
+    db.refresh(row)
+    cache_delete(_LIST_KEY)
+    g = get_client(db, client_id)
+    assert g is not None
+    return g
+
+
+def delete_client(db: Session, client_id: str) -> bool:
+    row = db.get(Client, client_id)
+    if not row:
+        return False
+    db.delete(row)
+    db.commit()
+    cache_delete(_LIST_KEY)
+    return True

@@ -1,61 +1,53 @@
-from typing import Any
+from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.crud import settings as settings_crud
 from app.database import get_db
-from app.deps import CurrentUser
-from app.models.app_data import AppSettingsRow
-from app.redis_cache import cache_delete, cache_get, cache_set
+from app.deps import StaffUser
+from app.schemas.settings import BrevoSettingsWrite, CrmBrandingSettingsWrite, UiSettingsWrite
 
 router = APIRouter()
-_BREVO_KEY = "brevo"
-_UI_KEY = "ui"
-_CACHE = "crm:settings"
 
 
 @router.get("/brevo")
-def get_brevo_settings(_user: CurrentUser, db: Session = Depends(get_db)) -> dict[str, Any]:
-    ck = f"{_CACHE}:brevo"
-    hit = cache_get(ck)
-    if hit is not None:
-        return hit
-    row = db.get(AppSettingsRow, _BREVO_KEY)
-    data = dict(row.data or {}) if row else {}
-    cache_set(ck, data)
-    return data
+def get_brevo_settings(_user: StaffUser, db: Session = Depends(get_db)):
+    return settings_crud.get_brevo_settings(db)
 
 
 @router.put("/brevo")
-def put_brevo_settings(
-    body: dict[str, Any], _user: CurrentUser, db: Session = Depends(get_db)
-) -> dict[str, Any]:
-    row = db.get(AppSettingsRow, _BREVO_KEY)
-    if not row:
-        row = AppSettingsRow(key=_BREVO_KEY, data=body)
-        db.add(row)
-    else:
-        row.data = {**(row.data or {}), **body}
-    db.commit()
-    db.refresh(row)
-    cache_delete(f"{_CACHE}:brevo")
-    return dict(row.data or {})
+def put_brevo_settings(body: BrevoSettingsWrite, _user: StaffUser, db: Session = Depends(get_db)):
+    try:
+        return settings_crud.put_brevo_settings(db, body)
+    except IntegrityError as e:
+        raise HTTPException(status_code=422, detail=str(e.orig)) from e
+
+
+@router.get("/branding")
+def get_crm_branding(_user: StaffUser, db: Session = Depends(get_db)):
+    return settings_crud.get_crm_branding_settings(db)
+
+
+@router.put("/branding")
+def put_crm_branding(
+    body: CrmBrandingSettingsWrite, _user: StaffUser, db: Session = Depends(get_db)
+):
+    try:
+        return settings_crud.put_crm_branding_settings(db, body)
+    except IntegrityError as e:
+        raise HTTPException(status_code=422, detail=str(e.orig)) from e
 
 
 @router.get("/ui")
-def get_ui_settings(_user: CurrentUser, db: Session = Depends(get_db)) -> dict[str, Any]:
-    row = db.get(AppSettingsRow, _UI_KEY)
-    return dict(row.data or {}) if row else {}
+def get_ui_settings(_user: StaffUser, db: Session = Depends(get_db)):
+    return settings_crud.get_ui_settings(db)
 
 
 @router.put("/ui")
-def put_ui_settings(body: dict[str, Any], _user: CurrentUser, db: Session = Depends(get_db)) -> dict[str, Any]:
-    row = db.get(AppSettingsRow, _UI_KEY)
-    if not row:
-        row = AppSettingsRow(key=_UI_KEY, data=body)
-        db.add(row)
-    else:
-        row.data = {**(row.data or {}), **body}
-    db.commit()
-    db.refresh(row)
-    return dict(row.data or {})
+def put_ui_settings(body: UiSettingsWrite, _user: StaffUser, db: Session = Depends(get_db)):
+    try:
+        return settings_crud.put_ui_settings(db, body)
+    except IntegrityError as e:
+        raise HTTPException(status_code=422, detail=str(e.orig)) from e

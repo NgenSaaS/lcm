@@ -10,7 +10,8 @@ from sqlalchemy import select
 
 from app.api import api_router, public_router
 from app.config import get_settings
-from app.database import SessionLocal, ensure_schema_patches
+from app.database import SessionLocal, engine, ensure_schema_patches
+from app.bootstrap_db import bootstrap
 from app.models import User
 from app.demo_image_urls import dicebear_user_avatar
 from app.security import hash_password
@@ -65,6 +66,7 @@ def _seed_demo_users() -> None:
 async def lifespan(app: FastAPI):
     if not get_settings().testing:
         ensure_schema_patches()
+        bootstrap(engine)
         _seed_demo_users()
     yield
 

@@ -7,6 +7,8 @@ import { FormField } from '../../components/forms/FormField'
 import { FormActions } from '../../components/forms/FormActions'
 import { Card } from '../../components/ui/Card'
 import { validateUser, cloneForm, ROLE_OPTIONS } from './userShared'
+import { isApiMode } from '../../services/apiMode'
+import { useAppStore } from '../../store/useAppStore'
 
 export function UserForm({
   defaultValues,
@@ -17,6 +19,7 @@ export function UserForm({
   accent,
   listPath = '/users',
 }) {
+  const clients = useAppStore((s) => s.clients)
   const navigate = useNavigate()
   const snapshotRef = useRef(cloneForm(defaultValues))
   const [form, setForm] = useState(() => cloneForm(defaultValues))
@@ -82,6 +85,23 @@ export function UserForm({
             ))}
           </Select>
         </FormField>
+        {isApiMode() && form.role === 'client_portal' ? (
+          <FormField label="CRM client account" htmlFor="clientId" error={errors.clientId} required>
+            <Select
+              id="clientId"
+              value={form.clientId || ''}
+              onChange={(e) => setField('clientId', e.target.value)}
+              error={errors.clientId}
+            >
+              <option value="">Select client…</option>
+              {(clients || []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.companyName || c.clientName} ({c.email})
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        ) : null}
         <FormActions onReset={reset} onCancel={() => navigate(listPath)}>
           <Button type="submit" variant="primary">
             {submitLabel}

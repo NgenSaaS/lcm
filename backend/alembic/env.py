@@ -7,10 +7,8 @@ from sqlalchemy import engine_from_config, pool
 from app.config import get_settings
 from app.database import Base
 
-# Import models so metadata is populated
-from app.models.user import User  # noqa: F401
-from app.models.documents import ClientRow, EnquiryRow, QuotationRow, InvoiceRow  # noqa: F401
-from app.models.app_data import AppSettingsRow, EmailTemplateRow  # noqa: F401
+# Import models so metadata is populated.
+import app.models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:
