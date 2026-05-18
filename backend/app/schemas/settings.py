@@ -22,5 +22,8 @@ class UiSettingsWrite(StrictCamelModel):
 class CrmBrandingSettingsWrite(StrictCamelModel):
     """Preserve empty strings so the API can clear logo / header."""
 
+    application_name: str | None = Field(default=None)
+    application_logo_url: str | None = Field(default=None)
+    favicon_url: str | None = Field(default=None)
     company_logo_url: str | None = Field(default=None)
     document_header: str | None = Field(default=None)

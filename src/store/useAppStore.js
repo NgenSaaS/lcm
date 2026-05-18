@@ -27,6 +27,7 @@ import {
   applyChromeThemeToDocument,
   normalizeChromeTheme,
 } from '../theme/chromeThemes'
+import { defaultAppBranding, normalizeAppBranding } from '../services/appBranding'
 
 function sortLocalesByCatalog(codes) {
   const set = new Set(codes)
@@ -182,6 +183,7 @@ export const useAppStore = create(
       /** Last used sequence per module; next id uses last+1. */
       codeCounters: { enquiry: 0, quotation: 0, invoice: 0 },
       brevoSettings: defaultBrevoSettings(),
+      appBranding: defaultAppBranding(),
       emailTemplates: createDefaultEmailTemplates().map(normalizeEmailTemplate),
 
       /** Call after load / import — reads `logistics-crm-users.json` from localStorage. */
@@ -333,6 +335,9 @@ export const useAppStore = create(
           })
           if (userObj.role !== 'client_portal') {
             await get().bootstrapFromApi()
+          } else {
+            const b = await crmApi.apiGetCrmBranding()
+            set({ appBranding: normalizeAppBranding(b) })
           }
           return { ok: true }
         } catch (e) {
@@ -360,6 +365,7 @@ export const useAppStore = create(
             createdAt: u.createdAt || nowIso(),
           })),
           brevoSettings: { ...defaultBrevoSettings(), ...b.brevoSettings },
+          appBranding: normalizeAppBranding(b.appBranding),
           emailTemplates:
             b.emailTemplates?.length > 0
               ? b.emailTemplates.map(normalizeEmailTemplate)
@@ -392,12 +398,19 @@ export const useAppStore = create(
           codeConventions: defaultCodeConventions(),
           codeCounters: { enquiry: 0, quotation: 0, invoice: 0 },
           brevoSettings: defaultBrevoSettings(),
+          appBranding: defaultAppBranding(),
           emailTemplates: createDefaultEmailTemplates().map(normalizeEmailTemplate),
         })
         if (typeof document !== 'undefined') {
           document.documentElement.classList.remove('dark')
           applyChromeThemeToDocument(CHROME_THEME_FREIGHT_DESK)
         }
+      },
+
+      setAppBranding: (partial) => {
+        set((s) => ({
+          appBranding: normalizeAppBranding({ ...s.appBranding, ...partial }),
+        }))
       },
 
       // —— Users (JSON file + in-memory sync; swap service for API later) ——
@@ -870,7 +883,7 @@ export const useAppStore = create(
     }),
     {
       name: STORAGE_KEY,
-      version: 9,
+      version: 10,
       partialize: (state) => {
         const api = isApiMode()
         const base = {
@@ -881,6 +894,7 @@ export const useAppStore = create(
           enabledLocales: state.enabledLocales,
           codeConventions: state.codeConventions,
           codeCounters: state.codeCounters,
+          appBranding: state.appBranding,
         }
         if (api) return base
         return {
@@ -942,6 +956,9 @@ export const useAppStore = create(
         }
         if (version < 9) {
           next.chromeTheme = normalizeChromeTheme(next.chromeTheme)
+        }
+        if (version < 10) {
+          next.appBranding = normalizeAppBranding(next.appBranding)
         }
         return next
       },

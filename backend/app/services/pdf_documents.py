@@ -107,8 +107,12 @@ def build_invoice_pdf_bytes(
         client = db.get(Client, cid)
 
     if branding is None:
+        from app.services.branding_resolve import resolve_document_logo_url
+
         b = settings_crud.get_crm_branding_settings(db)
-        branding = fc.BrandingDoc(logo_url=b.get("companyLogoUrl"), header=b.get("documentHeader"))
+        branding = fc.BrandingDoc(
+            logo_url=resolve_document_logo_url(b), header=b.get("documentHeader")
+        )
 
     logo_uri = None
     lb = fc.fetch_url_bytes(branding.logo_url or "")
@@ -207,8 +211,12 @@ def build_bl_pdf_bytes(db: Session, invoice_id: str, *, branding: fc.BrandingDoc
         client = db.get(Client, cid)
 
     if branding is None:
+        from app.services.branding_resolve import resolve_document_logo_url
+
         b = settings_crud.get_crm_branding_settings(db)
-        branding = fc.BrandingDoc(logo_url=b.get("companyLogoUrl"), header=b.get("documentHeader"))
+        branding = fc.BrandingDoc(
+            logo_url=resolve_document_logo_url(b), header=b.get("documentHeader")
+        )
 
     logo_uri = None
     lb = fc.fetch_url_bytes(branding.logo_url or "")

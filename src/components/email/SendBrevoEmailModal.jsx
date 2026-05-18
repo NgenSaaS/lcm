@@ -90,6 +90,7 @@ export function SendBrevoEmailModal({
       category: effectiveCategory,
       bodyAfterInterpolation: innerHtml,
       branding: selected.branding,
+      appBranding: useAppStore.getState().appBranding,
     })
 
     const toList = to

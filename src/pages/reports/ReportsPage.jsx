@@ -21,6 +21,7 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { useHydrated } from '../../hooks/useHydrated'
+import { useAppBranding } from '../../hooks/useAppBranding'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { SendBrevoEmailModal } from '../../components/email/SendBrevoEmailModal'
 import { buildReportEmailContext, buildInternalReportEmailContext } from '../../services/emailPlaceholders'
@@ -81,6 +82,7 @@ const TABS = [
 ]
 
 export function ReportsPage() {
+  const { name: appName } = useAppBranding()
   const hydrated = useHydrated()
   const clients = useAppStore((s) => s.clients)
   const enquiries = useAppStore((s) => s.enquiries)
@@ -376,7 +378,7 @@ export function ReportsPage() {
       </div>
 
       <div className="print-header mb-6 hidden border-b border-slate-300 pb-4 text-center print:block">
-        <p className="text-lg font-bold text-slate-900">Logistics CRM — management report</p>
+        <p className="text-lg font-bold text-slate-900">{appName} — management report</p>
         <p className="text-sm text-slate-600">{formatRangeSubtitle(range)}</p>
         <p className="text-xs text-slate-600">{salesFocusLabel}</p>
         <p className="text-xs text-slate-500">Generated {format(new Date(), 'PPpp')}</p>

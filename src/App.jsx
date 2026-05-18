@@ -37,6 +37,8 @@ import { PortalShipmentsList } from './pages/portal/PortalShipmentsList'
 import { PortalShipmentDetail } from './pages/portal/PortalShipmentDetail'
 import { ShipmentsAdminList } from './pages/shipments/ShipmentsAdminList'
 import { applyChromeThemeToDocument } from './theme/chromeThemes'
+import { BrandingHead } from './components/branding/BrandingHead'
+import { HelpPage } from './pages/help/HelpPage'
 
 function ThemeBootstrap() {
   const uiTheme = useAppStore((s) => s.uiTheme)
@@ -60,6 +62,7 @@ export default function App() {
   return (
     <>
       <ThemeBootstrap />
+      <BrandingHead />
       <UsersJsonHydrate />
       <Routes>
         <Route path="/" element={<RootRedirect />} />
@@ -105,6 +108,7 @@ export default function App() {
               <Route path="email-templates" element={<EmailTemplatesPage />} />
             </Route>
 
+            <Route path="help" element={<HelpPage />} />
             <Route path="settings" element={<SettingsPage />} />
             </Route>
           </Route>
@@ -113,6 +117,7 @@ export default function App() {
               <Route index element={<Navigate to="shipments" replace />} />
               <Route path="shipments" element={<PortalShipmentsList />} />
               <Route path="shipments/:trackingPublicId" element={<PortalShipmentDetail />} />
+              <Route path="help" element={<HelpPage />} />
             </Route>
           </Route>
         </Route>

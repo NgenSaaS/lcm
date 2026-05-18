@@ -7,10 +7,13 @@ import { Input } from '../components/ui/Input'
 import { FormField } from '../components/forms/FormField'
 import { FormActions } from '../components/forms/FormActions'
 import { Card } from '../components/ui/Card'
+import { AppBrandMark } from '../components/branding/AppBrandMark'
+import { useAppBranding } from '../hooks/useAppBranding'
 import { toast } from 'sonner'
 import { isApiMode } from '../services/apiMode'
 
 export function LoginPage() {
+  const { name } = useAppBranding()
   const navigate = useNavigate()
   const location = useLocation()
   const token = useAppStore((s) => s.auth.token)
@@ -72,8 +75,11 @@ export function LoginPage() {
         animate={{ opacity: 1, scale: 1 }}
         className="w-full max-w-md"
       >
+        <div className="mb-4 flex justify-center">
+          <AppBrandMark size="login" />
+        </div>
         <Card
-          title="Logistics CRM"
+          title={name}
           subtitle={
             isApiMode()
               ? 'API mode: use a user from the backend database (e.g. admin@demo.com, sales@demo.com). Password may be any value when the server uses email-only sign-in.'

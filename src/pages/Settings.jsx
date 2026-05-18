@@ -16,7 +16,7 @@ import { I18N_LANGUAGES } from '../i18n/languages'
 import { useI18n } from '../i18n/I18nProvider.jsx'
 import { SettingsCodeConventions } from './settings/SettingsCodeConventions.jsx'
 import { SettingsAppearance } from './settings/SettingsAppearance.jsx'
-import { SettingsDocumentsBranding } from './settings/SettingsDocumentsBranding.jsx'
+import { SettingsApplicationBranding } from './settings/SettingsApplicationBranding.jsx'
 
 export function SettingsPage() {
   const { t } = useI18n()
@@ -94,6 +94,7 @@ export function SettingsPage() {
       category: 'internal_email',
       bodyAfterInterpolation: inner,
       branding: tpl.branding,
+      appBranding: useAppStore.getState().appBranding,
     })
     setSendingTest(true)
     try {
@@ -310,7 +311,7 @@ export function SettingsPage() {
 
       <SettingsAppearance />
 
-      <SettingsDocumentsBranding />
+      <SettingsApplicationBranding />
 
       <Card
         title={t('settings.i18n.title')}

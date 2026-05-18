@@ -37,12 +37,15 @@ class UiSettings(Base):
 
 
 class CrmBrandingSettings(Base):
-    """Logo + printable company block overlaid onto freight invoice / BL PDF templates."""
+    """App shell branding + logo/header for freight invoice / BL PDF templates."""
 
     __tablename__ = "crm_branding_settings"
     __table_args__ = (CheckConstraint("id = 1", name="crm_branding_settings_singleton_chk"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, server_default="1")
+    application_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    application_logo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    favicon_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     company_logo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     document_header: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(

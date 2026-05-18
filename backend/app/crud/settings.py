@@ -65,8 +65,17 @@ def get_ui_settings(db: Session) -> dict[str, Any]:
 
 def _branding_to_dict(row: CrmBrandingSettings | None) -> dict[str, Any]:
     if not row:
-        return {"companyLogoUrl": None, "documentHeader": None}
+        return {
+            "applicationName": None,
+            "applicationLogoUrl": None,
+            "faviconUrl": None,
+            "companyLogoUrl": None,
+            "documentHeader": None,
+        }
     return {
+        "applicationName": row.application_name,
+        "applicationLogoUrl": row.application_logo_url,
+        "faviconUrl": row.favicon_url,
         "companyLogoUrl": row.company_logo_url,
         "documentHeader": row.document_header,
     }
@@ -92,6 +101,15 @@ def put_crm_branding_settings(db: Session, p: CrmBrandingSettingsWrite) -> dict[
     if not row:
         row = CrmBrandingSettings(id=1)
         db.add(row)
+    if p.application_name is not None:
+        v = (p.application_name or "").strip()
+        row.application_name = v or None
+    if p.application_logo_url is not None:
+        v = (p.application_logo_url or "").strip()
+        row.application_logo_url = v or None
+    if p.favicon_url is not None:
+        v = (p.favicon_url or "").strip()
+        row.favicon_url = v or None
     if p.company_logo_url is not None:
         v = (p.company_logo_url or "").strip()
         row.company_logo_url = v or None

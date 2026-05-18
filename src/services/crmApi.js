@@ -15,16 +15,18 @@ export async function apiFetchMe() {
 }
 
 export async function apiBootstrap() {
-  const [clients, enquiries, quotations, invoices, users, brevo, ui, templates] = await Promise.all([
-    apiClient.get('/api/clients'),
-    apiClient.get('/api/enquiries'),
-    apiClient.get('/api/quotations'),
-    apiClient.get('/api/invoices'),
-    apiClient.get('/api/users'),
-    apiClient.get('/api/settings/brevo'),
-    apiClient.get('/api/settings/ui'),
-    apiClient.get('/api/email-templates'),
-  ])
+  const [clients, enquiries, quotations, invoices, users, brevo, ui, branding, templates] =
+    await Promise.all([
+      apiClient.get('/api/clients'),
+      apiClient.get('/api/enquiries'),
+      apiClient.get('/api/quotations'),
+      apiClient.get('/api/invoices'),
+      apiClient.get('/api/users'),
+      apiClient.get('/api/settings/brevo'),
+      apiClient.get('/api/settings/ui'),
+      apiClient.get('/api/settings/branding'),
+      apiClient.get('/api/email-templates'),
+    ])
   return {
     clients: clients.data,
     enquiries: enquiries.data,
@@ -33,6 +35,7 @@ export async function apiBootstrap() {
     users: users.data,
     brevoSettings: brevo.data || {},
     uiSettings: ui.data || {},
+    appBranding: branding.data || {},
     emailTemplates: templates.data || [],
   }
 }
@@ -42,7 +45,7 @@ export async function apiGetCrmBranding() {
   return data || {}
 }
 
-/** @param {{ companyLogoUrl?: string | null, documentHeader?: string | null }} body */
+/** @param {import('./appBranding.js').AppBranding} body */
 export async function apiPutCrmBranding(body) {
   const { data } = await apiClient.put('/api/settings/branding', body)
   return data || {}

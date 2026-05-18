@@ -68,6 +68,10 @@ Set `JWT_SECRET` (and optionally `BREVO_API_KEY`) in the environment when deploy
 | `npm run build` | Production build   |
 | `npm run preview` | Preview production build |
 
+## User manual
+
+End-user documentation (role-based, clickable index): [docs/user-manual/README.md](docs/user-manual/README.md). The same content is available in the app under **Help**.
+
 ## Features
 
 - Mock login (email + password); session token stored with persisted state.

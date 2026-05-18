@@ -1,5 +1,6 @@
 import { format } from 'date-fns'
 import { isExternalFacingCategory } from './emailTemplateCategories'
+import { mergeEmailBranding } from './appBranding'
 import { calcLineTax, calcQuoteTotals } from '../utils/quoteCalculations'
 
 function esc(s) {
@@ -215,10 +216,11 @@ export function wrapExternalEmailHtml(innerHtml, branding) {
 </div>`
 }
 
-export function buildFinalEmailHtml({ category, bodyAfterInterpolation, branding }) {
+export function buildFinalEmailHtml({ category, bodyAfterInterpolation, branding, appBranding }) {
   const inner = bodyAfterInterpolation
   if (isExternalFacingCategory(category)) {
-    return wrapExternalEmailHtml(inner, branding)
+    const merged = mergeEmailBranding(branding, appBranding)
+    return wrapExternalEmailHtml(inner, merged)
   }
   return `<div style="font-family:system-ui,sans-serif;line-height:1.5;color:#0f172a;font-size:14px">${inner}</div>`
 }

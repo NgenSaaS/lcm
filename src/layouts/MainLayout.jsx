@@ -10,6 +10,8 @@ import { isApiMode } from '../services/apiMode'
 import { AppBreadcrumbs } from '../components/navigation/AppBreadcrumbs'
 import { useI18n } from '../i18n/I18nProvider.jsx'
 import { CHROME_THEME_VUESTIC } from '../theme/chromeThemes'
+import { AppBrandMark } from '../components/branding/AppBrandMark'
+import { SidebarCollapseToggle } from '../components/navigation/SidebarCollapseToggle'
 
 const navDef = [
   { to: '/dashboard', labelKey: 'nav.dashboard', icon: 'dashboard', roles: ['admin', 'sales', 'pricing', 'boss'] },
@@ -21,6 +23,7 @@ const navDef = [
   { to: '/invoices', labelKey: 'nav.invoices', icon: 'invoices', roles: ['admin', 'sales', 'boss'] },
   { to: '/users', labelKey: 'nav.users', icon: 'users', roles: ['admin', 'boss'] },
   { to: '/email-templates', labelKey: 'nav.emailTemplates', icon: 'mail', roles: ['admin', 'boss'] },
+  { to: '/help', labelKey: 'nav.help', icon: 'help', roles: ['admin', 'sales', 'pricing', 'boss'] },
   { to: '/settings', labelKey: 'nav.settings', icon: 'settings', roles: ['admin', 'sales', 'pricing', 'boss'] },
 ]
 
@@ -35,6 +38,7 @@ const navOrderNonBoss = [
   '/reports',
   '/users',
   '/email-templates',
+  '/help',
   '/settings',
 ]
 
@@ -49,6 +53,7 @@ const navOrderBoss = [
   '/shipments',
   '/users',
   '/email-templates',
+  '/help',
   '/settings',
 ]
 
@@ -187,36 +192,21 @@ export function MainLayout() {
   return (
     <div className="app-shell flex h-svh min-h-0 overflow-hidden">
       <aside
-        className={`hidden min-h-0 shrink-0 flex-col border-r border-[var(--color-va-sidebar-border)] bg-[var(--color-va-sidebar)] text-slate-800 shadow-[1px_0_0_rgba(15,23,42,0.06)] dark:text-slate-100 md:flex ${
+        className={`relative hidden min-h-0 shrink-0 flex-col border-r border-[var(--color-va-sidebar-border)] bg-[var(--color-va-sidebar)] text-slate-800 shadow-[1px_0_0_rgba(15,23,42,0.06)] dark:text-slate-100 md:flex ${
           collapsed ? 'w-[76px]' : 'w-[260px]'
         }`}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--color-va-sidebar-border)] px-4 py-5">
+        <SidebarCollapseToggle collapsed={collapsed} onClick={() => setCollapsed((c) => !c)} />
+        <div
+          className={`border-b border-[var(--color-va-sidebar-border)] px-4 py-5 ${
+            collapsed ? 'flex items-center justify-center' : ''
+          }`}
+        >
           {!collapsed ? (
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center border border-[var(--color-va-sidebar-border)] bg-[var(--color-va-blue)] text-lg font-bold text-white shadow-sm">
-                L
-              </div>
-              <div>
-                <p className="app-chrome-brand-meta text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-va-blue)] dark:text-blue-400">
-                  Logistics
-                </p>
-                <p className="text-base font-bold leading-tight text-slate-900 dark:text-slate-100">CRM</p>
-              </div>
-            </div>
+            <AppBrandMark size="sidebar" />
           ) : (
-            <div className="mx-auto flex h-10 w-10 items-center justify-center border border-[var(--color-va-sidebar-border)] bg-[var(--color-va-blue)] text-sm font-bold text-white">
-              L
-            </div>
+            <AppBrandMark size="compact" className="mx-auto" />
           )}
-          <button
-            type="button"
-            className="border border-[var(--color-va-sidebar-border)] bg-slate-100 p-1.5 text-slate-600 transition hover:bg-slate-200/90 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/90"
-            onClick={() => setCollapsed((c) => !c)}
-            title="Toggle sidebar"
-          >
-            {collapsed ? '»' : '«'}
-          </button>
         </div>
         <div className="flex-1 overflow-y-auto px-2 py-4">
           <NavItems collapsed={collapsed} />

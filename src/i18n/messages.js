@@ -13,6 +13,7 @@ const en = {
   'nav.invoices': 'Invoices',
   'nav.users': 'Users',
   'nav.emailTemplates': 'Email templates',
+  'nav.help': 'Help',
   'nav.settings': 'Settings',
   'nav.login': 'Login',
   'nav.logout': 'Logout',

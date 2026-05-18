@@ -30,6 +30,8 @@
   --color-va-sidebar-active: rgba(37, 99, 235, 0.1);
   --color-va-canvas: #eef1f6;
   --color-va-canvas-dark: #13161b;
+  --color-va-brand-word-1: var(--color-va-blue);
+  --color-va-brand-word-2: #dc2626;
 }
 
 @layer base {
@@ -69,6 +71,11 @@ html.dark[data-chrome='vuestic'] {
   --color-va-sidebar: #ffffff;
   --color-va-sidebar-border: #e2e8f0;
   --color-va-sidebar-hover: #f1f5f9;
+}
+
+html.dark {
+  --color-va-brand-word-1: #60a5fa;
+  --color-va-brand-word-2: #f87171;
 }
 
 /* ---- Chrome: FreightDesk — IBM Plex app-wide; sidebar follows light/dark ---- */
