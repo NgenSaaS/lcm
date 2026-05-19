@@ -3,6 +3,8 @@ import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAppStore } from '../store/useAppStore'
 import { useEffectiveRole } from '../hooks/useEffectiveRole'
+import { useIsSuperUser } from '../hooks/useIsSuperUser'
+import { canAccessSettings } from '../utils/permissions'
 import { Button } from '../components/ui/Button'
 import { navIcons } from '../components/ui/NavIcons'
 import { toast } from 'sonner'
@@ -24,7 +26,7 @@ const navDef = [
   { to: '/users', labelKey: 'nav.users', icon: 'users', roles: ['admin', 'boss'] },
   { to: '/email-templates', labelKey: 'nav.emailTemplates', icon: 'mail', roles: ['admin', 'boss'] },
   { to: '/help', labelKey: 'nav.help', icon: 'help', roles: ['admin', 'sales', 'pricing', 'boss'] },
-  { to: '/settings', labelKey: 'nav.settings', icon: 'settings', roles: ['admin', 'sales', 'pricing', 'boss'] },
+  { to: '/settings', labelKey: 'nav.settings', icon: 'settings', roles: ['boss'] },
 ]
 
 /** Sidebar order for everyone except `boss` (still filtered by each item's `roles`). */
@@ -71,16 +73,22 @@ function isNavActive(pathname, itemTo) {
   return pathname === itemTo || pathname.startsWith(`${itemTo}/`)
 }
 
+function canSeeNavItem(item, role, isSuperUser) {
+  if (item.to === '/settings') return canAccessSettings(role, isSuperUser)
+  return role ? item.roles.includes(role) : true
+}
+
 function NavItems({ onNavigate, collapsed }) {
   const token = useAppStore((s) => s.auth.token)
   const role = useEffectiveRole()
+  const isSuperUser = useIsSuperUser()
   const navigate = useNavigate()
   const logout = useAppStore((s) => s.logout)
   const location = useLocation()
   const { t } = useI18n()
 
   const nav = sortNavForRole(
-    navDef.filter((item) => (role ? item.roles.includes(role) : true)),
+    navDef.filter((item) => canSeeNavItem(item, role, isSuperUser)),
     role,
   )
 
@@ -190,9 +198,9 @@ export function MainLayout() {
   }, [token, bootstrapFromApi])
 
   return (
-    <div className="app-shell flex h-svh min-h-0 overflow-hidden">
+    <div className="app-shell flex min-h-0 overflow-hidden">
       <aside
-        className={`relative hidden min-h-0 shrink-0 flex-col border-r border-[var(--color-va-sidebar-border)] bg-[var(--color-va-sidebar)] text-slate-800 shadow-[1px_0_0_rgba(15,23,42,0.06)] dark:text-slate-100 md:flex ${
+        className={`relative hidden h-full min-h-0 shrink-0 flex-col self-stretch border-r border-[var(--color-va-sidebar-border)] bg-[var(--color-va-sidebar)] text-slate-800 shadow-[1px_0_0_rgba(15,23,42,0.06)] dark:text-slate-100 md:flex ${
           collapsed ? 'w-[76px]' : 'w-[260px]'
         }`}
       >
@@ -307,16 +315,11 @@ export function MainLayout() {
             ) : null}
           </div>
         </header>
-        <main className="va-canvas min-h-0 flex-1 overflow-y-auto p-4 md:p-8">
-          <motion.div
-            className="app-outlet-frame"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22 }}
-          >
+        <main className="va-canvas min-h-0 flex-1 p-4 md:p-8">
+          <div className="app-outlet-frame app-page">
             <AppBreadcrumbs />
             <Outlet />
-          </motion.div>
+          </div>
         </main>
       </div>
     </div>

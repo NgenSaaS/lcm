@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.crud import settings as settings_crud
 from app.database import get_db
-from app.deps import CurrentUser, StaffUser
+from app.deps import CurrentUser, SettingsUser, StaffUser
 from app.schemas.settings import BrevoSettingsWrite, CrmBrandingSettingsWrite, UiSettingsWrite
 
 router = APIRouter()
@@ -18,7 +18,7 @@ def get_brevo_settings(_user: StaffUser, db: Session = Depends(get_db)):
 
 
 @router.put("/brevo")
-def put_brevo_settings(body: BrevoSettingsWrite, _user: StaffUser, db: Session = Depends(get_db)):
+def put_brevo_settings(body: BrevoSettingsWrite, _user: SettingsUser, db: Session = Depends(get_db)):
     try:
         return settings_crud.put_brevo_settings(db, body)
     except IntegrityError as e:
@@ -32,7 +32,7 @@ def get_crm_branding(_user: CurrentUser, db: Session = Depends(get_db)):
 
 @router.put("/branding")
 def put_crm_branding(
-    body: CrmBrandingSettingsWrite, _user: StaffUser, db: Session = Depends(get_db)
+    body: CrmBrandingSettingsWrite, _user: SettingsUser, db: Session = Depends(get_db)
 ):
     try:
         return settings_crud.put_crm_branding_settings(db, body)
@@ -46,7 +46,7 @@ def get_ui_settings(_user: StaffUser, db: Session = Depends(get_db)):
 
 
 @router.put("/ui")
-def put_ui_settings(body: UiSettingsWrite, _user: StaffUser, db: Session = Depends(get_db)):
+def put_ui_settings(body: UiSettingsWrite, _user: SettingsUser, db: Session = Depends(get_db)):
     try:
         return settings_crud.put_ui_settings(db, body)
     except IntegrityError as e:

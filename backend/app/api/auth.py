@@ -25,6 +25,7 @@ def _user_out(user: User) -> UserOut:
         avatar_url=user.avatar_url,
         client_id=user.client_id,
         must_change_password=must,
+        is_super_user=bool(user.is_super_user) if user.role == "admin" else False,
     )
 
 

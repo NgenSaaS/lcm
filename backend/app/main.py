@@ -55,6 +55,7 @@ def _seed_demo_users() -> None:
                     email=email.lower(),
                     name=name,
                     role=role,
+                    is_super_user=uid == "u_admin",
                     hashed_password=hash_password("demo") if not settings.auth_allow_email_only else None,
                     avatar_url=dicebear_user_avatar(f"{email}:{name}"),
                 )

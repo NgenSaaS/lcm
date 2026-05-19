@@ -62,8 +62,8 @@ function EnquiriesEditBody({ id, enquiry, defaults, client, authUser, brevoSetti
   }
 
   return (
-    <div className="fd-skin-portal -mx-4 -mt-4 px-4 pb-8 pt-4 md:-mx-8 md:px-8">
-      <div className="fd-shell mx-auto space-y-6">
+    <div className="app-page fd-skin-portal pb-8">
+      <div className="fd-shell space-y-6">
         <div className="fd-topbar">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
@@ -190,8 +190,8 @@ export function EnquiriesEdit() {
 
   if (hydrateStatus === 'loading') {
     return (
-      <div className="fd-skin-portal -mx-4 -mt-4 px-4 pb-8 pt-4 md:-mx-8 md:px-8">
-        <div className="fd-shell mx-auto space-y-4">
+      <div className="app-page fd-skin-portal pb-8">
+        <div className="fd-shell space-y-4">
           <Skeleton className="h-8 w-56" />
           <Skeleton className="h-64 w-full" />
         </div>

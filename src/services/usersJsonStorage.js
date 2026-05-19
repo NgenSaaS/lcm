@@ -24,6 +24,7 @@ export function seedUsersDefault() {
       email: 'admin@demo.com',
       name: 'Admin User',
       role: 'admin',
+      isSuperUser: true,
       avatar_url: demoUserAvatarUrl('admin@demo.com:Admin User'),
       createdAt: t,
     },
@@ -130,6 +131,7 @@ export function createUserRecord(payload) {
     email: String(payload.email).trim().toLowerCase(),
     name: payload.name?.trim() || 'User',
     role: payload.role,
+    isSuperUser: payload.role === 'admin' ? Boolean(payload.isSuperUser) : false,
     avatar_url: payload.avatar_url?.trim() || undefined,
     createdAt: payload.createdAt || nowIso(),
   }
@@ -164,6 +166,7 @@ export function replaceAllUsers(users) {
     email: String(u.email || '').trim().toLowerCase(),
     name: String(u.name || '').trim() || 'User',
     role: u.role || 'sales',
+    isSuperUser: u.role === 'admin' ? Boolean(u.isSuperUser) : false,
     avatar_url: u.avatar_url?.trim() || undefined,
     createdAt: u.createdAt || nowIso(),
   }))

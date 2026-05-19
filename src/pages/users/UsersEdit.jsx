@@ -21,6 +21,7 @@ export function UsersEdit() {
             email: user.email,
             name: user.name,
             role: user.role,
+            isSuperUser: Boolean(user.isSuperUser),
             avatar_url: user.avatar_url ?? '',
             clientId: user.clientId ?? '',
           }
@@ -50,7 +51,7 @@ export function UsersEdit() {
   const portalUser = isClientPortalUser(user)
 
   return (
-    <div className="space-y-6">
+    <div className="app-page space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
           {portalUser ? 'Edit client user' : 'Edit app user'}

@@ -691,3 +691,21 @@ export function getPricesForLine(enquiry, userId, lineItemId) {
   if (!byUser) return []
   return byUser[lineItemId] || []
 }
+
+/** 0 → A, 1 → B, … 25 → Z, 26+ → numeric suffix (27, 28, …). */
+export function priceOptionSequenceCode(index) {
+  const i = Math.max(0, Number(index) || 0)
+  if (i < 26) return String.fromCharCode(65 + i)
+  return String(i + 1)
+}
+
+/**
+ * Default label for a pricing option row, e.g. "Option A — 40HC dry".
+ * @param {number} index — 0-based row index within the line item
+ * @param {string} [lineDescription]
+ */
+export function defaultPriceOptionLabel(index, lineDescription) {
+  const code = priceOptionSequenceCode(index)
+  const item = String(lineDescription || '').trim() || 'Line item'
+  return `Option ${code} — ${item}`
+}

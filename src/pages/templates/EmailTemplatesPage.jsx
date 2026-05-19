@@ -110,7 +110,7 @@ export function EmailTemplatesPage() {
   const externalFields = isExternalFacingCategory(form.category)
 
   return (
-    <div className="space-y-6">
+    <div className="app-page space-y-6">
       <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 dark:border-slate-700 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white">Email templates</h1>

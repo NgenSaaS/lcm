@@ -79,7 +79,7 @@ export function InvoicesEdit() {
   if (!defaults || !id) return null
 
   return (
-    <div className="space-y-6">
+    <div className="app-page space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Edit invoice</h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">Save to return to the list.</p>

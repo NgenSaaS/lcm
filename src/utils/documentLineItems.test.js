@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest'
+import {
+  documentLineItemsFromEnquirySelections,
+  enquiryNeedsPriceSelection,
+  enquiryToDocumentLineItems,
+  pickMinimumPriceOptionKey,
+  priceOptionDisplayLabel,
+  parseStoredDocumentLineItem,
+  quotationToDocumentLineItems,
+} from './documentLineItems'
+
+const sampleEnquiry = {
+  lineItems: [
+    { id: 'li1', description: 'Ocean FCL', quantity: 2 },
+    { id: 'li2', description: 'Trucking', quantity: 1 },
+  ],
+  pricingByUser: {
+    u1: {
+      li1: [
+        { id: 'p1', label: 'Option A', amount: 1200 },
+        { id: 'p2', label: 'Option B', amount: 980 },
+      ],
+    },
+  },
+}
+
+describe('documentLineItems', () => {
+  it('detects when price confirmation is required', () => {
+    expect(enquiryNeedsPriceSelection(sampleEnquiry)).toBe(true)
+    expect(
+      enquiryNeedsPriceSelection({
+        lineItems: [{ id: 'li1', description: 'Only', quantity: 1 }],
+        pricingByUser: { u1: { li1: [{ label: 'Solo', amount: 100 }] } },
+      }),
+    ).toBe(false)
+  })
+
+  it('picks minimum price per line by default', () => {
+    const items = enquiryToDocumentLineItems(sampleEnquiry)
+    expect(items).toHaveLength(2)
+    expect(items[0].name).toBe('Ocean FCL')
+    expect(items[0].priceOptionLabel).toBe('Option B')
+    expect(items[0].price).toBe(980)
+    expect(items[0].quantity).toBe(2)
+    expect(items[1].name).toBe('Trucking')
+    expect(items[1].price).toBe(0)
+    expect(items[1].priceOptionLabel).toBeUndefined()
+  })
+
+  it('applies explicit per-line selections', () => {
+    const options = sampleEnquiry.pricingByUser.u1.li1
+    const keyA = `id:${options[0].id}`
+    const items = documentLineItemsFromEnquirySelections(sampleEnquiry, { li1: keyA })
+    expect(items[0].name).toBe('Ocean FCL')
+    expect(items[0].priceOptionLabel).toBe('Option A')
+    expect(items[0].price).toBe(1200)
+  })
+
+  it('strips line description from default pricing labels', () => {
+    expect(priceOptionDisplayLabel('Option A — Ocean FCL SHA→RTM', 'Ocean FCL SHA→RTM')).toBe('Option A')
+    expect(priceOptionDisplayLabel('Ocean FCL SHA→RTM — Option A', 'Ocean FCL SHA→RTM')).toBe('Option A')
+    expect(priceOptionDisplayLabel('Option A', 'Ocean FCL')).toBe('Option A')
+  })
+
+  it('uses full enquiry-style default labels on lines with description suffix', () => {
+    const enq = {
+      lineItems: [{ id: 'li1', description: 'Ocean FCL SHA→RTM', quantity: 1 }],
+      pricingByUser: {
+        u1: {
+          li1: [{ id: 'p1', label: 'Option A — Ocean FCL SHA→RTM', amount: 500 }],
+        },
+      },
+    }
+    const items = enquiryToDocumentLineItems(enq)
+    expect(items[0].name).toBe('Ocean FCL SHA→RTM')
+    expect(items[0].priceOptionLabel).toBe('Option A')
+  })
+
+  it('pickMinimumPriceOptionKey chooses lowest amount', () => {
+    const key = pickMinimumPriceOptionKey([
+      { key: 'a', label: 'A', amount: 50, currency: 'USD' },
+      { key: 'b', label: 'B', amount: 40, currency: 'USD' },
+    ])
+    expect(key).toBe('b')
+  })
+
+  it('parses legacy combined line names when loading', () => {
+    const parsed = parseStoredDocumentLineItem({
+      name: 'Ocean FCL SHA→RTM — Option A — Ocean FCL SHA→RTM',
+      quantity: 1,
+      price: 899,
+    })
+    expect(parsed.name).toBe('Ocean FCL SHA→RTM')
+    expect(parsed.priceOptionLabel).toBe('Option A')
+  })
+
+  it('copies quotation items for invoices and splits legacy names', () => {
+    const items = quotationToDocumentLineItems({
+      items: [{ name: 'Ocean FCL — Option B', quantity: 2, price: 980, taxPercent: 0 }],
+    })
+    expect(items[0]).toEqual({
+      name: 'Ocean FCL',
+      priceOptionLabel: 'Option B',
+      quantity: 2,
+      price: 980,
+      taxPercent: 0,
+    })
+  })
+})

@@ -53,6 +53,73 @@
   #root {
     @apply min-h-svh w-full max-w-none text-left;
   }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+/* App chrome: full viewport width/height; main column scrolls forms */
+.app-shell {
+  width: 100%;
+  min-height: 100dvh;
+  height: 100dvh;
+}
+
+.app-shell-main {
+  width: 100%;
+  min-width: 0;
+}
+
+.app-shell main.va-canvas {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.app-outlet-frame {
+  width: 100%;
+  max-width: none;
+  min-height: min-content;
+}
+
+/* Module pages (create/edit forms) — full width of main column */
+.app-page {
+  width: 100%;
+  max-width: none;
+}
+
+/* Quotation / invoice line-item rows — full width, aligned inputs + remove icon */
+.doc-line-items-row {
+  width: 100%;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .doc-line-items-row {
+    grid-template-columns: minmax(0, 1fr) 5.5rem 7rem 4.5rem 2.25rem;
+  }
+}
+
+.doc-line-items-row__field {
+  min-width: 0;
+}
+
+/* Offset = form label (text-xs) + FormField space-y-1 gap, aligns trash icon with inputs */
+.doc-line-items-row__remove {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 1.25rem;
 }
 
 /* ---- Chrome: Vuestic (system fonts, original surfaces) ---- */

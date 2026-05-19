@@ -5,6 +5,7 @@ import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { Textarea } from '../../components/ui/Textarea'
 import { FormField } from '../../components/forms/FormField'
+import { LineItemRemoveButton } from '../../components/forms/LineItemRemoveButton'
 import { FormActions } from '../../components/forms/FormActions'
 import { Card } from '../../components/ui/Card'
 import { LocationSelectWithAdd } from '../../components/locations/LocationSelectWithAdd'
@@ -1123,12 +1124,13 @@ export function EnquiryForm({
           <div className="space-y-3">
             {(form.lineItems || []).map((li, i) => (
               <div key={li.id || i} className="space-y-2 border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-600 dark:bg-slate-800/50">
-                <div className="grid gap-2 md:grid-cols-[1fr_100px_auto]">
+                <div className="grid items-center gap-2 md:grid-cols-[1fr_100px_auto]">
                   <Input placeholder="Line description" value={li.description} onChange={(e) => setLine(i, 'description', e.target.value)} />
                   <Input type="number" min="1" step="1" placeholder="Qty" value={li.quantity} onChange={(e) => setLine(i, 'quantity', e.target.value)} />
-                  <Button type="button" variant="ghost" className="!px-2" onClick={() => removeLine(i)} disabled={(form.lineItems || []).length <= 1}>
-                    Remove
-                  </Button>
+                  <LineItemRemoveButton
+                    disabled={(form.lineItems || []).length <= 1}
+                    onClick={() => removeLine(i)}
+                  />
                 </div>
                 {pricingUsers.length > 0 ? (
                   <div className="border-t border-slate-200 pt-2 dark:border-slate-600">

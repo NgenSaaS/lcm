@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.deps import AdminUser, StaffUser
+from app.services.user_access import user_can_assign_super_user
 from app.models import User
 from app.schemas.auth import UserCreate, UserOut, UserUpdate
 from app.security import hash_password
@@ -26,6 +27,7 @@ def _user_out(row: User) -> UserOut:
         avatar_url=row.avatar_url,
         client_id=row.client_id,
         must_change_password=must,
+        is_super_user=bool(row.is_super_user) if row.role == "admin" else False,
     )
 
 
@@ -62,14 +64,22 @@ def create_user(_admin: AdminUser, body: UserCreate, db: Session = Depends(get_d
     if not hashed and not settings.auth_allow_email_only:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password is required")
     avatar = (body.avatar_url or "").strip() or None
+    role = body.role.strip()
+    is_super = bool(body.is_super_user) if role == "admin" else False
+    if is_super and not user_can_assign_super_user(_admin):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only management or a super admin can grant super user access",
+        )
     row = User(
         id=uid,
         email=email,
         name=body.name.strip(),
-        role=body.role.strip(),
+        role=role,
         hashed_password=hashed,
         avatar_url=avatar,
         client_id=None,
+        is_super_user=is_super,
     )
     db.add(row)
     db.commit()
@@ -110,6 +120,20 @@ def update_user(user_id: str, _admin: AdminUser, body: UserUpdate, db: Session =
         row.name = str(patch["name"]).strip()
     if "role" in patch:
         row.role = str(patch["role"]).strip()
+        if row.role != "admin":
+            row.is_super_user = False
+    if "is_super_user" in patch and patch["is_super_user"] is not None:
+        if not user_can_assign_super_user(_admin):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only management or a super admin can change super user access",
+            )
+        if row.role != "admin":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Super user flag applies only to admin role",
+            )
+        row.is_super_user = bool(patch["is_super_user"])
     if "password" in patch:
         pw = patch["password"]
         row.hashed_password = hash_password(pw) if pw and str(pw).strip() else None

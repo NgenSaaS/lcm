@@ -15,6 +15,9 @@ import {
 import { createDefaultEmailTemplates } from '../services/defaultEmailTemplates'
 import { isApiMode } from '../services/apiMode'
 import * as crmApi from '../services/crmApi'
+import { enquiryToApiWrite } from '../services/enquiryApiWrite'
+import { quotationToApiWrite } from '../services/quotationApiWrite'
+import { invoiceToApiWrite } from '../services/invoiceApiWrite'
 import { I18N_DEFAULT_LOCALE, I18N_ALL_CODES } from '../i18n/languages'
 import {
   CODE_MODULE_KEYS,
@@ -206,7 +209,13 @@ export const useAppStore = create(
                 users,
                 auth: {
                   token: auth.token,
-                  user: { id: u.id, email: u.email, name: u.name, role: u.role },
+                  user: {
+                id: u.id,
+                email: u.email,
+                name: u.name,
+                role: u.role,
+                isSuperUser: u.role === 'admin' ? Boolean(u.isSuperUser) : false,
+              },
                 },
               }
             }
@@ -311,7 +320,13 @@ export const useAppStore = create(
           set({
             auth: {
               token,
-              user: { id: u.id, email: u.email, name: u.name, role: u.role },
+              user: {
+                id: u.id,
+                email: u.email,
+                name: u.name,
+                role: u.role,
+                isSuperUser: u.role === 'admin' ? Boolean(u.isSuperUser) : false,
+              },
             },
           })
           return { ok: true }
@@ -327,6 +342,7 @@ export const useAppStore = create(
             email: me.email,
             name: me.name,
             role: me.role,
+            isSuperUser: me.role === 'admin' ? Boolean(me.isSuperUser ?? me.is_super_user) : false,
             clientId: me.clientId ?? null,
             mustChangePassword: Boolean(me.mustChangePassword ?? mustChangeFromLogin),
           }
@@ -363,10 +379,10 @@ export const useAppStore = create(
             email: u.email,
             name: u.name,
             role: u.role,
-            avatar_url: u.avatar_url ?? null,
+            isSuperUser: u.role === 'admin' ? Boolean(u.isSuperUser ?? u.is_super_user) : false,
+            avatar_url: u.avatar_url ?? u.avatarUrl ?? null,
             clientId: u.clientId ?? u.client_id ?? null,
             mustChangePassword: Boolean(u.mustChangePassword),
-            clientId: u.clientId ?? null,
             createdAt: u.createdAt || nowIso(),
           })),
           brevoSettings: { ...defaultBrevoSettings(), ...b.brevoSettings },
@@ -426,6 +442,7 @@ export const useAppStore = create(
             name: payload.name,
             role: payload.role,
             id: payload.id || undefined,
+            ...(payload.role === 'admin' ? { isSuperUser: Boolean(payload.isSuperUser) } : {}),
             ...(payload.clientId ? { clientId: payload.clientId } : {}),
             ...(payload.password ? { password: payload.password } : {}),
           })
@@ -453,6 +470,7 @@ export const useAppStore = create(
                 name: payload.name,
                 role: payload.role,
                 avatar_url: payload.avatar_url?.trim() || null,
+                ...(payload.role === 'admin' ? { isSuperUser: Boolean(payload.isSuperUser) } : { isSuperUser: false }),
                 ...(payload.clientId !== undefined ? { clientId: payload.clientId || null } : {}),
               }
           const row = await crmApi.apiUpdateUser(id, body)
@@ -545,8 +563,7 @@ export const useAppStore = create(
         if (isApiMode()) {
           const id = nanoid()
           const base = normalizeEnquiry({ ...payload, id })
-          const body = { ...base, id, createdAt: payload.createdAt || nowIso() }
-          const row = await crmApi.apiCreateEnquiry(body)
+          const row = await crmApi.apiCreateEnquiry(enquiryToApiWrite({ ...base, id }))
           set((s) => ({ enquiries: [...s.enquiries, normalizeEnquiry(row)] }))
           return normalizeEnquiry(row)
         }
@@ -565,7 +582,7 @@ export const useAppStore = create(
         if (isApiMode()) {
           const cur = get().enquiries.find((e) => e.id === id)
           const merged = normalizeEnquiry({ ...cur, ...payload, id })
-          const row = await crmApi.apiUpdateEnquiry(id, merged)
+          const row = await crmApi.apiUpdateEnquiry(id, enquiryToApiWrite(merged))
           set((s) => ({
             enquiries: s.enquiries.map((e) => (e.id === id ? normalizeEnquiry(row) : e)),
           }))
@@ -584,10 +601,13 @@ export const useAppStore = create(
         if (isApiMode()) {
           const cur = get().enquiries.find((e) => e.id === enquiryId)
           if (!cur) return
-          const row = await crmApi.apiUpdateEnquiry(enquiryId, {
-            ...cur,
-            assignedPricingUserIds: [...new Set(userIds)],
-          })
+          const row = await crmApi.apiUpdateEnquiry(
+            enquiryId,
+            enquiryToApiWrite({
+              ...cur,
+              assignedPricingUserIds: [...new Set(userIds)],
+            }),
+          )
           set((s) => ({
             enquiries: s.enquiries.map((e) => (e.id === enquiryId ? normalizeEnquiry(row) : e)),
           }))
@@ -611,12 +631,13 @@ export const useAppStore = create(
       addQuotation: async (payload) => {
         if (isApiMode()) {
           const id = nanoid()
-          const row = await crmApi.apiCreateQuotation({
-            id,
-            ...payload,
-            clientResponseToken: payload.clientResponseToken || nanoid(32),
-            createdAt: payload.createdAt || nowIso(),
-          })
+          const row = await crmApi.apiCreateQuotation(
+            quotationToApiWrite({
+              id,
+              ...payload,
+              clientResponseToken: payload.clientResponseToken || nanoid(32),
+            }),
+          )
           set((s) => ({ quotations: [...s.quotations, row] }))
           return row
         }
@@ -675,7 +696,10 @@ export const useAppStore = create(
       updateQuotation: async (id, payload) => {
         if (isApiMode()) {
           const cur = get().quotations.find((q) => q.id === id)
-          const row = await crmApi.apiUpdateQuotation(id, { ...cur, ...payload, id })
+          const row = await crmApi.apiUpdateQuotation(
+            id,
+            quotationToApiWrite({ ...cur, ...payload, id }),
+          )
           set((s) => ({
             quotations: s.quotations.map((q) => (q.id === id ? row : q)),
           }))
@@ -697,11 +721,12 @@ export const useAppStore = create(
       addInvoice: async (payload) => {
         if (isApiMode()) {
           const id = nanoid()
-          const row = await crmApi.apiCreateInvoice({
-            id,
-            ...payload,
-            createdAt: payload.createdAt || nowIso(),
-          })
+          const row = await crmApi.apiCreateInvoice(
+            invoiceToApiWrite({
+              id,
+              ...payload,
+            }),
+          )
           set((s) => ({ invoices: [...s.invoices, row] }))
           return row
         }
@@ -718,7 +743,10 @@ export const useAppStore = create(
       updateInvoice: async (id, payload) => {
         if (isApiMode()) {
           const cur = get().invoices.find((i) => i.id === id)
-          const row = await crmApi.apiUpdateInvoice(id, { ...cur, ...payload, id })
+          const row = await crmApi.apiUpdateInvoice(
+            id,
+            invoiceToApiWrite({ ...cur, ...payload, id }),
+          )
           set((s) => ({
             invoices: s.invoices.map((inv) => (inv.id === id ? row : inv)),
           }))

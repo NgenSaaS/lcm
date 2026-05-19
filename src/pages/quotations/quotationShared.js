@@ -1,9 +1,10 @@
 import { nanoid } from 'nanoid'
 import { useAppStore } from '../../store/useAppStore'
 import { calcQuoteTotals } from '../../utils/quoteCalculations'
+import { parseStoredDocumentLineItem } from '../../utils/documentLineItems'
 
 export function emptyItem() {
-  return { name: '', quantity: 1, price: 0, taxPercent: 0 }
+  return { name: '', quantity: 1, price: 0, taxPercent: 0, priceOptionLabel: '' }
 }
 
 export function emptyQuotation() {
@@ -22,7 +23,7 @@ export function mapQuotationToForm(q) {
     quoteId: q.quoteId ?? '',
     clientId: q.clientId ?? '',
     enquiryId: q.enquiryId ?? '',
-    items: q.items?.length ? JSON.parse(JSON.stringify(q.items)) : [emptyItem()],
+    items: q.items?.length ? q.items.map((it) => parseStoredDocumentLineItem(it)) : [emptyItem()],
     discount: q.discount ?? 0,
     status: q.status ?? 'Draft',
   }

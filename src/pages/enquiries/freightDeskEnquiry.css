@@ -27,7 +27,8 @@
 }
 
 .fd-skin-portal .fd-shell {
-  max-width: 72rem;
+  width: 100%;
+  max-width: none;
 }
 
 .fd-skin-portal .fd-topbar {

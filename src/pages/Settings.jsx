@@ -148,7 +148,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="app-page space-y-6">
       <div>
         <h1 className="text-2xl font-black text-slate-900 dark:text-white">{t('settings.title')}</h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">{t('settings.subtitle')}</p>

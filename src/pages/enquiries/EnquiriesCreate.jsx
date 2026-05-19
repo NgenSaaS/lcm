@@ -30,8 +30,8 @@ export function EnquiriesCreate() {
   }
 
   return (
-    <div className="fd-skin-portal -mx-4 -mt-4 px-4 pb-8 pt-4 md:-mx-8 md:px-8">
-      <div className="fd-shell mx-auto space-y-6">
+    <div className="app-page fd-skin-portal pb-8">
+      <div className="fd-shell space-y-6">
         <div className="fd-topbar">
           <h1>New enquiry</h1>
           <p>

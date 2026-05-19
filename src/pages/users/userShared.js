@@ -1,5 +1,5 @@
 export const APP_ROLE_OPTIONS = [
-  { value: 'admin', label: 'Admin — full access' },
+  { value: 'admin', label: 'Admin — full CRM (Settings only if super user)' },
   { value: 'sales', label: 'Sales — clients, enquiries, quotations, invoices' },
   { value: 'pricing', label: 'Pricing — assigned enquiries & pricing only' },
   { value: 'boss', label: 'Boss — same access as admin (full CRM + reports)' },
@@ -12,7 +12,7 @@ export const ROLE_OPTIONS = [
 ]
 
 export function emptyUser() {
-  return { email: '', name: '', role: 'sales', avatar_url: '', clientId: '' }
+  return { email: '', name: '', role: 'sales', avatar_url: '', clientId: '', isSuperUser: false }
 }
 
 export function validateUser(form, { portalUser = false } = {}) {
@@ -21,6 +21,9 @@ export function validateUser(form, { portalUser = false } = {}) {
     if (!form.email?.trim()) errors.email = 'Email is required'
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'Invalid email'
     if (!form.role) errors.role = 'Role is required'
+    if (form.isSuperUser && form.role !== 'admin') {
+      errors.role = 'Super user applies only to Admin role'
+    }
   }
   if (!form.name?.trim()) errors.name = 'Name is required'
   return errors

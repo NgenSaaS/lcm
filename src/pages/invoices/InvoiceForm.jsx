@@ -1,14 +1,28 @@
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
+import { LineItemRemoveButton } from '../../components/forms/LineItemRemoveButton'
+import {
+  DocumentLineItemField,
+  DocumentLineItemRemove,
+  DocumentLineItemsRow,
+} from '../../components/forms/DocumentLineItemsRow'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { Textarea } from '../../components/ui/Textarea'
 import { FormField } from '../../components/forms/FormField'
 import { FormActions } from '../../components/forms/FormActions'
+import { SearchableSelect } from '../../components/forms/SearchableSelect'
 import { Card } from '../../components/ui/Card'
 import { useAppStore } from '../../store/useAppStore'
 import { calcInvoiceTotals } from '../../utils/quoteCalculations'
+import {
+  clientDisplayLabel,
+  clientSearchText,
+  quotationDisplayLabel,
+  quotationToDocumentLineItems,
+} from '../../utils/documentLineItems'
+import { toast } from 'sonner'
 import { emptyItem, validateInvoice, buildInvoicePayload, cloneForm } from './invoiceShared'
 import { InvoiceDocumentDownloads } from './InvoiceDocumentDownloads'
 
@@ -34,8 +48,64 @@ export function InvoiceForm({
   const paid = Number(form.paidAmount) || 0
   const dueAmount = Math.max(0, totalAmount - paid)
 
+  const clientOptions = useMemo(
+    () =>
+      clients.map((c) => ({
+        value: c.id,
+        label: clientDisplayLabel(c),
+        searchText: clientSearchText(c),
+      })),
+    [clients],
+  )
+
+  const quotationsForClient = useMemo(
+    () => quotations.filter((q) => !form.clientId || q.clientId === form.clientId),
+    [quotations, form.clientId],
+  )
+
+  const quotationOptions = useMemo(
+    () =>
+      quotationsForClient.map((q) => ({
+        value: q.id,
+        label: quotationDisplayLabel(q),
+        searchText: [q.quoteId, q.status, q.clientId].filter(Boolean).join(' '),
+      })),
+    [quotationsForClient],
+  )
+
   function setField(key, value) {
     setForm((f) => ({ ...f, [key]: value }))
+  }
+
+  function onClientChange(clientId) {
+    const client = clients.find((c) => c.id === clientId)
+    setForm((f) => {
+      const next = { ...f, clientId }
+      if (f.quoteId) {
+        const q = quotations.find((x) => x.id === f.quoteId)
+        if (!q || q.clientId !== clientId) next.quoteId = ''
+      }
+      if (client?.address && !f.billingAddress?.trim()) {
+        next.billingAddress = client.address
+      }
+      return next
+    })
+  }
+
+  function onQuoteChange(quoteId) {
+    setForm((f) => {
+      const next = { ...f, quoteId }
+      if (!quoteId) return next
+      const q = quotations.find((x) => x.id === quoteId)
+      if (!q) return next
+      const items = quotationToDocumentLineItems(q)
+      toast.success(`Loaded ${items.length} line item(s) from quotation ${q.quoteId || quoteId}`)
+      return {
+        ...next,
+        clientId: q.clientId || next.clientId,
+        items,
+      }
+    })
   }
 
   function setItem(i, key, value) {
@@ -74,24 +144,34 @@ export function InvoiceForm({
             <Input id="invoiceId" value={form.invoiceId} onChange={(e) => setField('invoiceId', e.target.value)} />
           </FormField>
           <FormField label="Client" htmlFor="clientId" error={errors.clientId} required>
-            <Select id="clientId" value={form.clientId} onChange={(e) => setField('clientId', e.target.value)}>
-              <option value="">Select…</option>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.companyName || c.clientName}
-                </option>
-              ))}
-            </Select>
+            <SearchableSelect
+              id="clientId"
+              value={form.clientId}
+              onChange={onClientChange}
+              options={clientOptions}
+              placeholder="Search client name or email…"
+              error={Boolean(errors.clientId)}
+              emptyLabel="No clients match your search"
+            />
           </FormField>
-          <FormField label="Quote reference" htmlFor="quoteId">
-            <Select id="quoteId" value={form.quoteId} onChange={(e) => setField('quoteId', e.target.value)}>
-              <option value="">None</option>
-              {quotations.map((q) => (
-                <option key={q.id} value={q.id}>
-                  {q.quoteId} — ${Number(q.finalAmount || 0).toFixed(2)}
-                </option>
-              ))}
-            </Select>
+          <FormField
+            label="Quote reference"
+            htmlFor="quoteId"
+            hint={
+              form.clientId
+                ? 'Loads the prices already chosen on that quotation (one line per item)'
+                : 'Select a client first'
+            }
+          >
+            <SearchableSelect
+              id="quoteId"
+              value={form.quoteId}
+              onChange={onQuoteChange}
+              options={quotationOptions}
+              placeholder={form.clientId ? 'Search quote ID…' : 'Select client first'}
+              disabled={!form.clientId}
+              emptyLabel={form.clientId ? 'No quotations for this client' : 'Select a client first'}
+            />
           </FormField>
           <FormField label="Due date" htmlFor="dueDate">
             <Input id="dueDate" type="date" value={form.dueDate} onChange={(e) => setField('dueDate', e.target.value)} />
@@ -119,45 +199,46 @@ export function InvoiceForm({
 
         {invoiceRecordId ? <InvoiceDocumentDownloads invoiceId={invoiceRecordId} /> : null}
 
-        <div className="rounded-none border border-slate-200 p-4 dark:border-slate-700">
+        <div className="w-full rounded-none border border-slate-200 p-4 dark:border-slate-700">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold">Items</h3>
             <Button type="button" variant="primary" className="!py-1 !text-xs" onClick={addLine}>
               + Add line
             </Button>
           </div>
-          <div className="space-y-3">
+          <div className="w-full space-y-3">
             {form.items.map((it, idx) => (
-              <div
+              <DocumentLineItemsRow
                 key={idx}
-                className="grid gap-2 rounded-none border border-dashed border-slate-300 p-3 md:grid-cols-12 dark:border-slate-600"
+                className="rounded-none border border-dashed border-slate-300 p-3 dark:border-slate-600"
               >
-                <div className="md:col-span-4">
+                <DocumentLineItemField>
                   <FormField label="Item" htmlFor={`in-${idx}`} error={errors[`item_${idx}_name`]}>
                     <Input id={`in-${idx}`} value={it.name} onChange={(e) => setItem(idx, 'name', e.target.value)} />
                   </FormField>
-                </div>
-                <div className="md:col-span-2">
+                </DocumentLineItemField>
+                <DocumentLineItemField>
                   <FormField label="Qty" htmlFor={`iq-${idx}`}>
                     <Input id={`iq-${idx}`} type="number" min="0" value={it.quantity} onChange={(e) => setItem(idx, 'quantity', e.target.value)} />
                   </FormField>
-                </div>
-                <div className="md:col-span-2">
+                </DocumentLineItemField>
+                <DocumentLineItemField>
                   <FormField label="Price" htmlFor={`ip-${idx}`}>
                     <Input id={`ip-${idx}`} type="number" min="0" step="0.01" value={it.price} onChange={(e) => setItem(idx, 'price', e.target.value)} />
                   </FormField>
-                </div>
-                <div className="md:col-span-2">
+                </DocumentLineItemField>
+                <DocumentLineItemField>
                   <FormField label="Tax %" htmlFor={`it-${idx}`}>
                     <Input id={`it-${idx}`} type="number" min="0" step="0.1" value={it.taxPercent} onChange={(e) => setItem(idx, 'taxPercent', e.target.value)} />
                   </FormField>
-                </div>
-                <div className="flex items-end md:col-span-2">
-                  <Button type="button" variant="danger" className="w-full !py-2" onClick={() => removeLine(idx)}>
-                    Remove
-                  </Button>
-                </div>
-              </div>
+                </DocumentLineItemField>
+                <DocumentLineItemRemove>
+                  <LineItemRemoveButton
+                    disabled={form.items.length <= 1}
+                    onClick={() => removeLine(idx)}
+                  />
+                </DocumentLineItemRemove>
+              </DocumentLineItemsRow>
             ))}
           </div>
         </div>

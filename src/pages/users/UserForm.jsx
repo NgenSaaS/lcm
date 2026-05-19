@@ -8,6 +8,9 @@ import { FormActions } from '../../components/forms/FormActions'
 import { Card } from '../../components/ui/Card'
 import { validateUser, cloneForm, APP_ROLE_OPTIONS } from './userShared'
 import { useAppStore } from '../../store/useAppStore'
+import { useEffectiveRole } from '../../hooks/useEffectiveRole'
+import { useIsSuperUser } from '../../hooks/useIsSuperUser'
+import { canAssignSuperUser } from '../../utils/permissions'
 
 export function UserForm({
   defaultValues,
@@ -20,6 +23,9 @@ export function UserForm({
   portalUser = false,
 }) {
   const clients = useAppStore((s) => s.clients)
+  const role = useEffectiveRole()
+  const actorIsSuperUser = useIsSuperUser()
+  const canGrantSuper = canAssignSuperUser(role, actorIsSuperUser)
   const navigate = useNavigate()
   const snapshotRef = useRef(cloneForm(defaultValues))
   const [form, setForm] = useState(() => cloneForm(defaultValues))
@@ -30,7 +36,11 @@ export function UserForm({
     : null
 
   function setField(key, value) {
-    setForm((f) => ({ ...f, [key]: value }))
+    setForm((f) => {
+      const next = { ...f, [key]: value }
+      if (key === 'role' && value !== 'admin') next.isSuperUser = false
+      return next
+    })
   }
 
   function handleSubmit(e) {
@@ -84,6 +94,27 @@ export function UserForm({
                 ))}
               </Select>
             </FormField>
+            {form.role === 'admin' && canGrantSuper ? (
+              <label className="flex cursor-pointer items-start gap-3 border border-slate-200 bg-slate-50/80 p-3 text-sm dark:border-slate-600 dark:bg-slate-800/50">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-[var(--color-va-blue)]"
+                  checked={Boolean(form.isSuperUser)}
+                  onChange={(e) => setField('isSuperUser', e.target.checked)}
+                />
+                <span>
+                  <span className="font-semibold text-slate-900 dark:text-white">Super user</span>
+                  <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-400">
+                    Grants access to Settings (appearance, branding, Brevo, demo data). Regular admins cannot open
+                    Settings.
+                  </span>
+                </span>
+              </label>
+            ) : form.role === 'admin' && !canGrantSuper ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Only management or an existing super admin can grant Settings access to another admin.
+              </p>
+            ) : null}
           </>
         )}
         <FormField label="Display name" htmlFor="name" error={errors.name} required>

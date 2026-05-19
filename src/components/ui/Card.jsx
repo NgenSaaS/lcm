@@ -12,7 +12,6 @@ export function Card({ title, subtitle, children, className = '', accent, flush,
       : `overflow-hidden rounded-none border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:border-slate-700/80 dark:bg-[#1e2130] dark:shadow-none ${className}`
   return (
     <motion.div
-      layout
       whileHover={{ y: -1 }}
       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
       className={base}

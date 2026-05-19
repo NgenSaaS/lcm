@@ -1,5 +1,19 @@
 /** @typedef {'admin' | 'sales' | 'pricing' | 'boss'} Role */
 
+/**
+ * Settings, demo data, and global app configuration.
+ * @param {string | undefined} role
+ * @param {boolean} [isSuperUser]
+ */
+export function canAccessSettings(role, isSuperUser = false) {
+  return role === ROLES.BOSS || (role === ROLES.ADMIN && Boolean(isSuperUser))
+}
+
+/** Boss or super admin can grant the super user flag on admin accounts. */
+export function canAssignSuperUser(role, isSuperUser = false) {
+  return canAccessSettings(role, isSuperUser)
+}
+
 export const ROLES = {
   ADMIN: 'admin',
   SALES: 'sales',

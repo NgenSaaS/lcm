@@ -3,6 +3,7 @@ import { FormField } from '../../components/forms/FormField'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { Button } from '../../components/ui/Button'
+import { LineItemRemoveButton } from '../../components/forms/LineItemRemoveButton'
 import {
   emptyCargoLine,
   FREIGHT_COMPLIANCE_TAG_MAP,
@@ -157,15 +158,11 @@ export function FreightCargoLinesSection({ form, setForm }) {
             <span className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               Line {i + 1}
             </span>
-            <Button
-              type="button"
-              variant="ghost"
-              className="!min-h-0 shrink-0 !py-1.5 !text-xs"
+            <LineItemRemoveButton
+              title="Remove cargo line"
               disabled={cargoLines.length <= 1}
               onClick={() => removeCargoLine(i)}
-            >
-              Remove line
-            </Button>
+            />
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="md:col-span-2">

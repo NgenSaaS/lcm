@@ -1,13 +1,28 @@
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
+import { LineItemRemoveButton } from '../../components/forms/LineItemRemoveButton'
+import {
+  DocumentLineItemField,
+  DocumentLineItemRemove,
+  DocumentLineItemsRow,
+} from '../../components/forms/DocumentLineItemsRow'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { FormField } from '../../components/forms/FormField'
 import { FormActions } from '../../components/forms/FormActions'
+import { SearchableSelect } from '../../components/forms/SearchableSelect'
 import { Card } from '../../components/ui/Card'
 import { useAppStore } from '../../store/useAppStore'
 import { calcQuoteTotals } from '../../utils/quoteCalculations'
+import { EnquiryPriceSelectionModal } from '../../components/quotations/EnquiryPriceSelectionModal'
+import {
+  clientDisplayLabel,
+  clientSearchText,
+  documentLineItemsFromEnquirySelections,
+  enquiryDisplayLabel,
+  enquiryNeedsPriceSelection,
+} from '../../utils/documentLineItems'
 import { emptyItem, validateQuotation, buildQuotationPayload, cloneForm } from './quotationShared'
 
 export function QuotationForm({
@@ -26,16 +41,98 @@ export function QuotationForm({
   const snapshotRef = useRef(cloneForm(defaultValues))
   const [form, setForm] = useState(() => cloneForm(defaultValues))
   const [errors, setErrors] = useState({})
+  const [priceModalOpen, setPriceModalOpen] = useState(false)
+  const [pendingEnquiry, setPendingEnquiry] = useState(null)
+  const [previousEnquiryId, setPreviousEnquiryId] = useState(() => defaultValues.enquiryId || '')
 
   const totals = useMemo(() => calcQuoteTotals(form.items, form.discount), [form.items, form.discount])
+
+  const clientOptions = useMemo(
+    () =>
+      clients.map((c) => ({
+        value: c.id,
+        label: clientDisplayLabel(c),
+        searchText: clientSearchText(c),
+      })),
+    [clients],
+  )
 
   const enquiriesForClient = useMemo(
     () => enquiries.filter((e) => !form.clientId || e.clientId === form.clientId),
     [enquiries, form.clientId],
   )
 
+  const enquiryOptions = useMemo(
+    () =>
+      enquiriesForClient.map((en) => ({
+        value: en.id,
+        label: enquiryDisplayLabel(en),
+        searchText: [en.enquiryId, en.commodityDescription, en.description, en.status, en.serviceType]
+          .filter(Boolean)
+          .join(' '),
+      })),
+    [enquiriesForClient],
+  )
+
   function setField(key, value) {
     setForm((f) => ({ ...f, [key]: value }))
+  }
+
+  function onClientChange(clientId) {
+    setForm((f) => {
+      const next = { ...f, clientId }
+      if (f.enquiryId) {
+        const en = enquiries.find((e) => e.id === f.enquiryId)
+        if (!en || en.clientId !== clientId) next.enquiryId = ''
+      }
+      return next
+    })
+  }
+
+  function applyEnquiryToForm(en, selectionsByLineId) {
+    setForm((f) => ({
+      ...f,
+      enquiryId: en.id,
+      clientId: en.clientId || f.clientId,
+      items: documentLineItemsFromEnquirySelections(en, selectionsByLineId),
+    }))
+    setPreviousEnquiryId(en.id)
+  }
+
+  function onEnquiryChange(enquiryId) {
+    if (!enquiryId) {
+      setForm((f) => ({ ...f, enquiryId: '' }))
+      setPreviousEnquiryId('')
+      setPendingEnquiry(null)
+      setPriceModalOpen(false)
+      return
+    }
+
+    const en = enquiries.find((e) => e.id === enquiryId)
+    if (!en) return
+
+    if (enquiryNeedsPriceSelection(en)) {
+      setPreviousEnquiryId(form.enquiryId)
+      setPendingEnquiry(en)
+      setPriceModalOpen(true)
+      setForm((f) => ({ ...f, enquiryId, clientId: en.clientId || f.clientId }))
+      return
+    }
+
+    applyEnquiryToForm(en)
+  }
+
+  function onPriceSelectionConfirm(selectionsByLineId) {
+    if (!pendingEnquiry) return
+    applyEnquiryToForm(pendingEnquiry, selectionsByLineId)
+    setPendingEnquiry(null)
+    setPriceModalOpen(false)
+  }
+
+  function onPriceSelectionCancel() {
+    setPriceModalOpen(false)
+    setPendingEnquiry(null)
+    setForm((f) => ({ ...f, enquiryId: previousEnquiryId }))
   }
 
   function setItem(i, key, value) {
@@ -67,31 +164,48 @@ export function QuotationForm({
   }
 
   return (
-    <Card title={title} subtitle={subtitle} accent={accent}>
+    <>
+      <EnquiryPriceSelectionModal
+        open={priceModalOpen}
+        enquiry={pendingEnquiry}
+        onConfirm={onPriceSelectionConfirm}
+        onCancel={onPriceSelectionCancel}
+      />
+      <Card title={title} subtitle={subtitle} accent={accent}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
           <FormField label="Quote ID" htmlFor="quoteId" hint="Auto-generated if empty">
             <Input id="quoteId" value={form.quoteId} onChange={(e) => setField('quoteId', e.target.value)} />
           </FormField>
           <FormField label="Client" htmlFor="clientId" error={errors.clientId} required>
-            <Select id="clientId" value={form.clientId} onChange={(e) => setField('clientId', e.target.value)}>
-              <option value="">Select…</option>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.companyName || c.clientName}
-                </option>
-              ))}
-            </Select>
+            <SearchableSelect
+              id="clientId"
+              value={form.clientId}
+              onChange={onClientChange}
+              options={clientOptions}
+              placeholder="Search client name or email…"
+              error={Boolean(errors.clientId)}
+              emptyLabel="No clients match your search"
+            />
           </FormField>
-          <FormField label="Enquiry reference" htmlFor="enquiryId">
-            <Select id="enquiryId" value={form.enquiryId} onChange={(e) => setField('enquiryId', e.target.value)}>
-              <option value="">None</option>
-              {enquiriesForClient.map((en) => (
-                <option key={en.id} value={en.id}>
-                  {en.enquiryId} — {en.description?.slice(0, 40)}…
-                </option>
-              ))}
-            </Select>
+          <FormField
+            label="Enquiry reference"
+            htmlFor="enquiryId"
+            hint={
+              form.clientId
+                ? 'Select an enquiry — multiple prices will prompt you to choose one per line'
+                : 'Select a client first'
+            }
+          >
+            <SearchableSelect
+              id="enquiryId"
+              value={form.enquiryId}
+              onChange={onEnquiryChange}
+              options={enquiryOptions}
+              placeholder={form.clientId ? 'Search enquiry ID…' : 'Select client first'}
+              disabled={!form.clientId}
+              emptyLabel={form.clientId ? 'No enquiries for this client' : 'Select a client first'}
+            />
           </FormField>
           <FormField label="Status" htmlFor="status">
             <Select id="status" value={form.status} onChange={(e) => setField('status', e.target.value)}>
@@ -103,25 +217,30 @@ export function QuotationForm({
           </FormField>
         </div>
 
-        <div className="rounded-none border border-slate-200 p-4 dark:border-slate-700">
+        <div className="w-full rounded-none border border-slate-200 p-4 dark:border-slate-700">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">Line items</h3>
             <Button type="button" variant="primary" className="!py-1 !text-xs" onClick={addLine}>
               + Add line
             </Button>
           </div>
-          <div className="space-y-3">
+          <div className="w-full space-y-3">
             {form.items.map((it, idx) => (
-              <div
+              <DocumentLineItemsRow
                 key={idx}
-                className="grid gap-2 rounded-none border border-dashed border-slate-300 p-3 md:grid-cols-12 dark:border-slate-600"
+                className="rounded-none border border-dashed border-slate-300 p-3 dark:border-slate-600"
               >
-                <div className="md:col-span-4">
+                <DocumentLineItemField>
                   <FormField label="Item name" htmlFor={`n-${idx}`} error={errors[`item_${idx}_name`]}>
                     <Input id={`n-${idx}`} value={it.name} onChange={(e) => setItem(idx, 'name', e.target.value)} />
+                    {it.priceOptionLabel ? (
+                      <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400" aria-label="Price option">
+                        {it.priceOptionLabel}
+                      </p>
+                    ) : null}
                   </FormField>
-                </div>
-                <div className="md:col-span-2">
+                </DocumentLineItemField>
+                <DocumentLineItemField>
                   <FormField label="Qty" htmlFor={`q-${idx}`}>
                     <Input
                       id={`q-${idx}`}
@@ -132,8 +251,8 @@ export function QuotationForm({
                       onChange={(e) => setItem(idx, 'quantity', e.target.value)}
                     />
                   </FormField>
-                </div>
-                <div className="md:col-span-2">
+                </DocumentLineItemField>
+                <DocumentLineItemField>
                   <FormField label="Price" htmlFor={`p-${idx}`}>
                     <Input
                       id={`p-${idx}`}
@@ -144,8 +263,8 @@ export function QuotationForm({
                       onChange={(e) => setItem(idx, 'price', e.target.value)}
                     />
                   </FormField>
-                </div>
-                <div className="md:col-span-2">
+                </DocumentLineItemField>
+                <DocumentLineItemField>
                   <FormField label="Tax %" htmlFor={`t-${idx}`}>
                     <Input
                       id={`t-${idx}`}
@@ -156,13 +275,14 @@ export function QuotationForm({
                       onChange={(e) => setItem(idx, 'taxPercent', e.target.value)}
                     />
                   </FormField>
-                </div>
-                <div className="flex items-end md:col-span-2">
-                  <Button type="button" variant="danger" className="w-full !py-2" onClick={() => removeLine(idx)}>
-                    Remove
-                  </Button>
-                </div>
-              </div>
+                </DocumentLineItemField>
+                <DocumentLineItemRemove>
+                  <LineItemRemoveButton
+                    disabled={form.items.length <= 1}
+                    onClick={() => removeLine(idx)}
+                  />
+                </DocumentLineItemRemove>
+              </DocumentLineItemsRow>
             ))}
           </div>
         </div>
@@ -194,5 +314,6 @@ export function QuotationForm({
         </FormActions>
       </form>
     </Card>
+    </>
   )
 }

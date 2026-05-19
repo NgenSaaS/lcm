@@ -79,6 +79,7 @@ export function UsersList() {
             email: u.email,
             name: u.name,
             role: u.role,
+            isSuperUser: u.role === 'admin' ? Boolean(u.isSuperUser ?? u.is_super_user) : false,
             avatar_url: u.avatarUrl ?? u.avatar_url,
             clientId: u.clientId ?? u.client_id,
             createdAt: u.createdAt,
@@ -126,7 +127,17 @@ export function UsersList() {
       base.push(
         columnHelper.accessor('role', {
           header: 'Role',
-          cell: (info) => <Badge tone={roleTone(info.getValue())}>{info.getValue()}</Badge>,
+          cell: (info) => {
+            const row = info.row.original
+            return (
+              <span className="flex flex-wrap items-center gap-1">
+                <Badge tone={roleTone(info.getValue())}>{info.getValue()}</Badge>
+                {row.role === 'admin' && row.isSuperUser ? (
+                  <Badge tone="blue">Super user</Badge>
+                ) : null}
+              </span>
+            )
+          },
         }),
       )
     }

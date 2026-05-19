@@ -7,18 +7,30 @@ import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { FormField } from '../../components/forms/FormField'
+import { LineItemRemoveButton } from '../../components/forms/LineItemRemoveButton'
 import { toast } from 'sonner'
-import { getPricesForLine } from './enquiryShared'
+import { defaultPriceOptionLabel, getPricesForLine } from './enquiryShared'
 
-function emptyPriceRow() {
-  return { id: nanoid(), label: '', amount: '', currency: 'USD' }
+function newPriceRow(lineItem, index) {
+  return {
+    id: nanoid(),
+    label: defaultPriceOptionLabel(index, lineItem?.description),
+    amount: '',
+    currency: 'USD',
+  }
 }
 
 function buildDraftFromEnquiry(enquiry, userId, visibleLineItems) {
   const next = {}
   for (const li of visibleLineItems) {
     const existing = getPricesForLine(enquiry, userId, li.id)
-    next[li.id] = existing.length ? existing.map((p) => ({ ...p, amount: String(p.amount) })) : [emptyPriceRow()]
+    next[li.id] = existing.length
+      ? existing.map((p, idx) => ({
+          ...p,
+          amount: String(p.amount),
+          label: String(p.label || '').trim() || defaultPriceOptionLabel(idx, li.description),
+        }))
+      : [newPriceRow(li, 0)]
   }
   return next
 }
@@ -31,8 +43,9 @@ function PricingFormSections({ enquiry, userId, enquiryInternalId, visibleLineIt
     setDraft((d) => ({ ...d, [lineItemId]: rows }))
   }
 
-  function addPriceRow(lineItemId) {
-    setRows(lineItemId, [...(draft[lineItemId] || []), emptyPriceRow()])
+  function addPriceRow(lineItem) {
+    const rows = draft[lineItem.id] || []
+    setRows(lineItem.id, [...rows, newPriceRow(lineItem, rows.length)])
   }
 
   function updatePriceRow(lineItemId, idx, key, value) {
@@ -41,9 +54,9 @@ function PricingFormSections({ enquiry, userId, enquiryInternalId, visibleLineIt
     setRows(lineItemId, rows)
   }
 
-  function removePriceRow(lineItemId, idx) {
-    const rows = (draft[lineItemId] || []).filter((_, i) => i !== idx)
-    setRows(lineItemId, rows.length ? rows : [emptyPriceRow()])
+  function removePriceRow(lineItem, idx) {
+    const rows = (draft[lineItem.id] || []).filter((_, i) => i !== idx)
+    setRows(lineItem.id, rows.length ? rows : [newPriceRow(lineItem, 0)])
   }
 
   function handleSave() {
@@ -90,10 +103,19 @@ function PricingFormSections({ enquiry, userId, enquiryInternalId, visibleLineIt
             accent="from-emerald-500 to-blue-700"
           >
             <div className="space-y-3">
-              {(draft[li.id] || [emptyPriceRow()]).map((row, idx) => (
-                <div key={row.id || idx} className="grid gap-2 border border-slate-200 p-3 dark:border-slate-600 md:grid-cols-[1fr_120px_80px_auto]">
+              {(draft[li.id] || [newPriceRow(li, 0)]).map((row, idx) => (
+                <div
+                  key={row.id || idx}
+                  className="grid items-center gap-2 border border-slate-200 p-3 dark:border-slate-600 md:grid-cols-[auto_1fr_120px_80px_auto]"
+                >
+                  <span
+                    className="flex h-10 min-w-[2.25rem] shrink-0 items-center justify-center border border-slate-200 bg-slate-50 px-2 text-xs font-bold tabular-nums text-[var(--color-va-blue)] dark:border-slate-600 dark:bg-slate-800"
+                    title={`Option ${idx + 1}`}
+                  >
+                    {idx + 1}
+                  </span>
                   <Input
-                    placeholder="Label (e.g. Option A, Sea freight)"
+                    placeholder={defaultPriceOptionLabel(idx, li.description)}
                     value={row.label}
                     onChange={(e) => updatePriceRow(li.id, idx, 'label', e.target.value)}
                   />
@@ -106,13 +128,15 @@ function PricingFormSections({ enquiry, userId, enquiryInternalId, visibleLineIt
                     onChange={(e) => updatePriceRow(li.id, idx, 'amount', e.target.value)}
                   />
                   <Input value={row.currency || 'USD'} onChange={(e) => updatePriceRow(li.id, idx, 'currency', e.target.value)} />
-                  <Button type="button" variant="ghost" className="!px-2" onClick={() => removePriceRow(li.id, idx)}>
-                    Remove
-                  </Button>
+                  <LineItemRemoveButton
+                    title="Remove price option"
+                    disabled={(draft[li.id] || []).length <= 1}
+                    onClick={() => removePriceRow(li, idx)}
+                  />
                 </div>
               ))}
-              <Button type="button" variant="outline" onClick={() => addPriceRow(li.id)}>
-                Add price
+              <Button type="button" variant="outline" onClick={() => addPriceRow(li)}>
+                Add price option
               </Button>
             </div>
           </Card>
@@ -179,7 +203,7 @@ export function EnquiryPricing() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="app-page space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Line-item pricing</h1>

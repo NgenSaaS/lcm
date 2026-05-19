@@ -2,7 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useAppStore } from './store/useAppStore'
 import { ProtectedRoute } from './components/ProtectedRoute'
-import { RoleRoute, SalesPipelineRoute, StaffOnlyRoute, ClientPortalRoute } from './components/RoleRoute'
+import { RoleRoute, SalesPipelineRoute, SettingsRoute, StaffOnlyRoute, ClientPortalRoute } from './components/RoleRoute'
 import { MainLayout } from './layouts/MainLayout'
 import { RootRedirect } from './pages/RootRedirect'
 import { LoginPage } from './pages/Login'
@@ -119,7 +119,9 @@ export default function App() {
             </Route>
 
             <Route path="help" element={<HelpPage />} />
-            <Route path="settings" element={<SettingsPage />} />
+            <Route element={<SettingsRoute />}>
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
             </Route>
           </Route>
           <Route element={<ClientPortalRoute />}>

@@ -25,6 +25,7 @@ class UserOut(BaseModel):
     avatar_url: str | None = None
     client_id: str | None = None
     must_change_password: bool = False
+    is_super_user: bool = False
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
@@ -44,6 +45,7 @@ class UserCreate(BaseModel):
     id: str | None = None
     avatar_url: str | None = None
     client_id: OptStr = None
+    is_super_user: bool = False
 
     model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
 
@@ -51,6 +53,8 @@ class UserCreate(BaseModel):
     def _portal_needs_client(self) -> "UserCreate":
         if str(self.role).strip() == "client_portal" and not str(self.client_id or "").strip():
             raise ValueError("clientId is required for client_portal users")
+        if self.is_super_user and str(self.role).strip() != "admin":
+            raise ValueError("isSuperUser applies only to admin role")
         return self
 
 
@@ -61,5 +65,6 @@ class UserUpdate(BaseModel):
     password: str | None = Field(default=None, max_length=512)
     avatar_url: str | None = None
     client_id: OptStr = None
+    is_super_user: bool | None = None
 
     model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
