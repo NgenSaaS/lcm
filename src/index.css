@@ -78,6 +78,13 @@ html.dark {
   --color-va-brand-word-2: #f87171;
 }
 
+/* Login: theme blue + red brand text (hero + form), not dark-mode tints or overlay pastels */
+.login-freight-hero-brand,
+.login-brand-colors {
+  --color-va-brand-word-1: var(--color-va-blue);
+  --color-va-brand-word-2: #dc2626;
+}
+
 /* ---- Chrome: FreightDesk — IBM Plex app-wide; sidebar follows light/dark ---- */
 html[data-chrome='freightDesk'] {
   --font-sans:
@@ -135,6 +142,15 @@ html.dark[data-chrome='freightDesk'] {
   --color-va-sidebar-border: #2a2f3d;
   --color-va-sidebar-hover: #1c202b;
   --color-va-sidebar-active: rgba(59, 130, 246, 0.14);
+}
+
+/* Form field labels — theme blue across all modules */
+.app-form-label {
+  color: var(--color-va-blue);
+}
+
+.dark .app-form-label {
+  color: #60a5fa;
 }
 
 /* Form labels: monospace micro-caps in FreightDesk only */

@@ -4,7 +4,7 @@ import { getSidebarInitials, splitAppNameForSidebar } from '../../services/appBr
 const DEFAULT_FAVICON = '/favicon.svg'
 
 /**
- * @param {{ size?: 'sidebar' | 'login' | 'portal' | 'compact', showName?: boolean, className?: string }} props
+ * @param {{ size?: 'sidebar' | 'login' | 'loginCorner' | 'loginPanel' | 'portal' | 'compact', showName?: boolean, className?: string }} props
  */
 export function AppBrandMark({ size = 'sidebar', showName = true, className = '' }) {
   const { name, logoUrl, faviconUrl } = useAppBranding()
@@ -12,14 +12,18 @@ export function AppBrandMark({ size = 'sidebar', showName = true, className = ''
   const { initial1, initial2 } = getSidebarInitials(name)
 
   const imgClass =
-    size === 'login'
-      ? 'h-14 w-auto max-w-[200px] object-contain'
+    size === 'login' || size === 'loginPanel'
+      ? 'h-14 w-auto max-w-[220px] object-contain'
+      : size === 'loginCorner'
+        ? 'h-11 w-auto max-w-[180px] object-contain'
       : size === 'portal'
         ? 'h-8 w-auto max-w-[120px] object-contain'
         : 'h-10 w-auto max-w-[140px] object-contain'
 
   const monogramClass =
-    'flex h-10 w-10 shrink-0 items-center justify-center border border-[var(--color-va-sidebar-border)] bg-[var(--color-va-blue)] text-lg font-bold text-white shadow-sm'
+    size === 'loginCorner'
+      ? 'flex h-11 w-11 shrink-0 items-center justify-center border border-slate-200 bg-[var(--color-va-blue)] text-lg font-bold text-white shadow-sm dark:border-slate-600'
+      : 'flex h-10 w-10 shrink-0 items-center justify-center border border-[var(--color-va-sidebar-border)] bg-[var(--color-va-blue)] text-lg font-bold text-white shadow-sm'
 
   const initial = (name || 'L').trim().charAt(0).toUpperCase() || 'L'
 
@@ -56,11 +60,25 @@ export function AppBrandMark({ size = 'sidebar', showName = true, className = ''
     )
   }
 
-  if (size === 'sidebar' && showName) {
+  if (size === 'loginCorner' || (size === 'login' && !showName)) {
     return (
-      <div className={`flex min-w-0 flex-1 flex-col items-center gap-2 text-center ${className}`}>
-        <div className="flex w-full justify-center">{fullLogoNode}</div>
-        <p className="w-full whitespace-nowrap text-center text-base font-bold leading-tight tracking-tight">
+      <div className={className} aria-label={name}>
+        {fullLogoNode}
+      </div>
+    )
+  }
+
+  if ((size === 'sidebar' || size === 'loginPanel') && showName) {
+    const centered = size === 'sidebar'
+    return (
+      <div
+        className={`flex min-w-0 flex-col gap-3 ${centered ? 'flex-1 items-center text-center' : 'items-start text-left'} ${className}`}
+        aria-label={name}
+      >
+        <div className={`flex w-full ${centered ? 'justify-center' : 'justify-start'}`}>{fullLogoNode}</div>
+        <p
+          className={`w-full font-bold leading-tight tracking-tight ${centered ? 'whitespace-nowrap text-center text-base' : 'text-xl sm:text-2xl'}`}
+        >
           <span className="text-[var(--color-va-brand-word-1)]">{line1}</span>
           {line2 ? <span className="text-[var(--color-va-brand-word-2)]"> {line2}</span> : null}
         </p>

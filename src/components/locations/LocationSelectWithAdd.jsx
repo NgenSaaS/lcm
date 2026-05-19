@@ -78,7 +78,7 @@ export function LocationSelectWithAdd({
       {onAddCustom ? (
         <Modal open={open} title={addTitle || 'Add entry'} onClose={() => setOpen(false)}>
           <div className="space-y-3">
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{addInputLabel}</label>
+            <label className="app-form-label block text-xs font-semibold uppercase tracking-wide">{addInputLabel}</label>
             <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={addInputLabel} autoFocus />
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="primary" disabled={busy || !draft.trim()} onClick={saveAdd}>

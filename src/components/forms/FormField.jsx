@@ -4,7 +4,7 @@ export function FormField({ label, htmlFor, error, hint, children, required }) {
       {label ? (
         <label
           htmlFor={htmlFor}
-          className="app-form-label block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
+          className="app-form-label block text-xs font-semibold uppercase tracking-wide text-[var(--color-va-blue)]"
         >
           {label}
           {required ? <span className="text-red-500"> *</span> : null}

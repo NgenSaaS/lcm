@@ -89,7 +89,7 @@ export function PortCodeInputWithAdd({
       <Modal open={open} title="Add port or airport code" onClose={() => setOpen(false)} wide>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">Type</label>
+            <label className="app-form-label mb-1 block text-xs font-semibold uppercase tracking-wide">Type</label>
             <Select value={kind} onChange={(e) => setKind(e.target.value)}>
               <option value="sea">Sea port (UNLOCODE-style)</option>
               <option value="air">Airport (IATA)</option>

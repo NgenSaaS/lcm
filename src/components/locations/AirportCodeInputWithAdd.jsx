@@ -104,7 +104,9 @@ export function AirportCodeInputWithAdd({
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">Country (for this airport)</label>
+            <label className="app-form-label mb-1 block text-xs font-semibold uppercase tracking-wide">
+              Country (for this airport)
+            </label>
             <Select value={countryCode} onChange={(e) => setCountryCode(e.target.value)}>
               <option value="">Select country…</option>
               {countries.map((c) => (

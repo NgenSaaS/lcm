@@ -86,7 +86,7 @@ export function ClientForm({
         </FormField>
         <div className="md:col-span-2 flex flex-wrap items-end gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
           <div className="min-w-[200px] flex-1 space-y-1">
-            <label htmlFor="logoUrl" className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <label htmlFor="logoUrl" className="app-form-label block text-xs font-semibold uppercase tracking-wide">
               Logo URL
             </label>
             <Input
@@ -98,7 +98,7 @@ export function ClientForm({
             />
           </div>
           <div className="min-w-[180px] flex-1 space-y-1">
-            <label htmlFor="logoAlt" className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <label htmlFor="logoAlt" className="app-form-label block text-xs font-semibold uppercase tracking-wide">
               Logo alt text
             </label>
             <Input id="logoAlt" value={form.logoAlt} onChange={(e) => setField('logoAlt', e.target.value)} />
