@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { createColumnHelper } from '@tanstack/react-table'
 import { format, parseISO } from 'date-fns'
 import { useAppStore } from '../../store/useAppStore'
@@ -9,6 +9,8 @@ import {
   parseImportedUsersJson,
   replaceAllUsers,
 } from '../../services/usersJsonStorage'
+import { apiListUsers } from '../../services/crmApi'
+import { isApiMode } from '../../services/apiMode'
 import { DataTable } from '../../components/tables/DataTable'
 import { ACTION_COLUMN_META, ROW_ACTIONS_CLASS } from '../../components/tables/tableActionColumn'
 import { Button } from '../../components/ui/Button'
@@ -21,6 +23,7 @@ import { icons } from '../../components/icons/TableActionIcons'
 import { useHydrated } from '../../hooks/useHydrated'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { UserDetailView } from '../../components/detailViews/ReadableEntityDetails'
+import { isClientPortalUser } from './userShared'
 import { toast } from 'sonner'
 
 const columnHelper = createColumnHelper()
@@ -30,28 +33,104 @@ function roleTone(role) {
   if (role === 'sales') return 'green'
   if (role === 'pricing') return 'yellow'
   if (role === 'boss') return 'violet'
+  if (role === 'client_portal') return 'neutral'
   return 'neutral'
 }
+
+const TAB_APP = 'app'
+const TAB_CLIENT = 'client'
 
 export function UsersList() {
   const hydrated = useHydrated()
   const navigate = useNavigate()
-  const users = useAppStore((s) => s.users)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') === TAB_CLIENT ? TAB_CLIENT : TAB_APP
+
+  const storeUsers = useAppStore((s) => s.users)
+  const clients = useAppStore((s) => s.clients)
   const deleteUser = useAppStore((s) => s.deleteUser)
   const hydrateUsersFromJson = useAppStore((s) => s.hydrateUsersFromJson)
 
+  const [rows, setRows] = useState([])
+  const [loadingTab, setLoadingTab] = useState(false)
   const fileInputRef = useRef(null)
   const [viewRow, setViewRow] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
 
-  const columns = useMemo(
-    () => [
+  function setTab(next) {
+    setSearchParams(next === TAB_CLIENT ? { tab: TAB_CLIENT } : {}, { replace: true })
+  }
+
+  useEffect(() => {
+    if (!hydrated) return
+    if (!isApiMode()) {
+      const filtered = (storeUsers || []).filter((u) =>
+        tab === TAB_CLIENT ? isClientPortalUser(u) : !isClientPortalUser(u),
+      )
+      setRows(filtered)
+      return
+    }
+    setLoadingTab(true)
+    void apiListUsers(tab === TAB_CLIENT ? 'client' : 'app')
+      .then((list) => {
+        setRows(
+          (list || []).map((u) => ({
+            id: u.id,
+            email: u.email,
+            name: u.name,
+            role: u.role,
+            avatar_url: u.avatarUrl ?? u.avatar_url,
+            clientId: u.clientId ?? u.client_id,
+            createdAt: u.createdAt,
+            mustChangePassword: u.mustChangePassword,
+          })),
+        )
+      })
+      .catch((e) => {
+        toast.error(e?.message || 'Could not load users')
+        setRows([])
+      })
+      .finally(() => setLoadingTab(false))
+  }, [hydrated, tab, storeUsers])
+
+  const clientLabelById = useMemo(() => {
+    const m = new Map()
+    for (const c of clients || []) {
+      m.set(c.id, c.companyName || c.clientName || c.email)
+    }
+    return m
+  }, [clients])
+
+  const columns = useMemo(() => {
+    const base = [
       columnHelper.accessor('name', { header: 'Name' }),
       columnHelper.accessor('email', { header: 'Email' }),
-      columnHelper.accessor('role', {
-        header: 'Role',
-        cell: (info) => <Badge tone={roleTone(info.getValue())}>{info.getValue()}</Badge>,
-      }),
+    ]
+    if (tab === TAB_CLIENT) {
+      base.push(
+        columnHelper.accessor('clientId', {
+          header: 'CRM client',
+          cell: (info) => clientLabelById.get(info.getValue()) || info.getValue() || '—',
+        }),
+        columnHelper.accessor('mustChangePassword', {
+          header: 'Password',
+          cell: (info) =>
+            info.getValue() ? (
+              <Badge tone="yellow">Change required</Badge>
+            ) : (
+              <Badge tone="green">Current</Badge>
+            ),
+        }),
+      )
+    } else {
+      base.push(
+        columnHelper.accessor('role', {
+          header: 'Role',
+          cell: (info) => <Badge tone={roleTone(info.getValue())}>{info.getValue()}</Badge>,
+        }),
+      )
+    }
+    base.push(
       columnHelper.accessor('createdAt', {
         header: 'Created',
         cell: (info) => {
@@ -59,7 +138,7 @@ export function UsersList() {
           try {
             return v ? format(parseISO(v), 'PP') : '—'
           } catch {
-            return v
+            return v || '—'
           }
         },
       }),
@@ -72,19 +151,21 @@ export function UsersList() {
             <IconButton action="view" title="View" onClick={() => setViewRow(row.original)}>
               {icons.eye}
             </IconButton>
-            <IconButton action="edit" title="Edit" onClick={() => navigate(`/users/${row.original.id}/edit`)}>
+            <IconButton action="edit" title="Edit" onClick={() => navigate(`/users/${row.original.id}/edit?tab=${tab}`)}>
               {icons.pencil}
             </IconButton>
-            <IconButton action="delete" title="Delete" onClick={() => setDeleteId(row.original.id)}>
-              {icons.trash}
-            </IconButton>
+            {tab === TAB_APP ? (
+              <IconButton action="delete" title="Delete" onClick={() => setDeleteId(row.original.id)}>
+                {icons.trash}
+              </IconButton>
+            ) : null}
           </div>
         ),
         enableSorting: false,
       }),
-    ],
-    [navigate],
-  )
+    )
+    return base
+  }, [navigate, tab, clientLabelById])
 
   function downloadJson() {
     const json = getUsersJsonString()
@@ -130,42 +211,71 @@ export function UsersList() {
     )
   }
 
+  const tabBtn = (id, label) => (
+    <button
+      type="button"
+      onClick={() => setTab(id)}
+      className={`rounded-none border px-4 py-2 text-sm font-semibold ${
+        tab === id
+          ? 'border-[var(--color-va-blue)] bg-[var(--color-va-blue-soft)] text-[var(--color-va-blue)]'
+          : 'border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200'
+      }`}
+    >
+      {label}
+    </button>
+  )
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Users</h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            List is driven by local JSON in <code className="text-xs font-mono text-[var(--color-va-blue)]">{USERS_JSON_STORAGE_KEY}</code>{' '}
-            (DevTools → Application → Local Storage). Create / edit / delete updates that file; next step is swapping this layer for an API.
+            {tab === TAB_APP
+              ? 'Internal staff accounts (admin, sales, pricing, management).'
+              : 'Client portal logins — created automatically when you add a CRM client. Email is the username; initial password is the MD5 hash of that email.'}
           </p>
         </div>
-        <div className="flex shrink-0">
+        {tab === TAB_APP ? (
           <Button to="/users/new" variant="primary">
-            Create user
+            Create app user
           </Button>
-        </div>
+        ) : null}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {tabBtn(TAB_APP, 'App users')}
+        {tabBtn(TAB_CLIENT, 'Client users')}
       </div>
 
       <Card
-        title="Directory"
-        subtitle={`${users.length} user(s) — source: localStorage JSON envelope { version, updatedAt, users }`}
+        title={tab === TAB_APP ? 'App users' : 'Client users'}
+        subtitle={
+          isApiMode()
+            ? `${rows.length} account(s) from the API`
+            : `${rows.length} user(s) — local JSON (${USERS_JSON_STORAGE_KEY})`
+        }
         accent="from-indigo-600 to-slate-800"
       >
-        <input ref={fileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={onImportFile} />
+        {loadingTab ? <Skeleton className="mb-4 h-48" /> : null}
+        {tab === TAB_APP ? (
+          <input ref={fileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={onImportFile} />
+        ) : null}
         <DataTable
           columns={columns}
-          data={users}
+          data={rows}
           pageSize={8}
           toolbar={
-            <>
-              <Button type="button" variant="neutral" onClick={() => fileInputRef.current?.click()}>
-                Import JSON
-              </Button>
-              <Button type="button" variant="outline" onClick={downloadJson}>
-                Export JSON
-              </Button>
-            </>
+            tab === TAB_APP ? (
+              <>
+                <Button type="button" variant="neutral" onClick={() => fileInputRef.current?.click()}>
+                  Import JSON
+                </Button>
+                <Button type="button" variant="outline" onClick={downloadJson}>
+                  Export JSON
+                </Button>
+              </>
+            ) : null
           }
         />
       </Card>
@@ -177,7 +287,7 @@ export function UsersList() {
       <ConfirmDialog
         open={!!deleteId}
         title="Delete user?"
-        message="They will no longer be able to sign in. The JSON file will be updated. Records they created remain."
+        message="They will no longer be able to sign in."
         onClose={() => setDeleteId(null)}
         onConfirm={() => {
           void (async () => {

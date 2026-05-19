@@ -6,12 +6,15 @@ from app.schemas.common import OptStr
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str | None = None
+    password: str | None = Field(default=None, max_length=512)
 
 
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    must_change_password: bool = Field(default=False, serialization_alias="mustChangePassword")
+
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class UserOut(BaseModel):
@@ -21,15 +24,23 @@ class UserOut(BaseModel):
     role: str
     avatar_url: str | None = None
     client_id: str | None = None
+    must_change_password: bool = False
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=512)
+    new_password: str = Field(..., min_length=8, max_length=512)
+
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
 
 
 class UserCreate(BaseModel):
     email: EmailStr
     name: str = Field(..., min_length=1)
     role: str
-    password: str | None = None
+    password: str | None = Field(default=None, max_length=512)
     id: str | None = None
     avatar_url: str | None = None
     client_id: OptStr = None
@@ -47,7 +58,7 @@ class UserUpdate(BaseModel):
     email: EmailStr | None = None
     name: str | None = None
     role: str | None = None
-    password: str | None = None
+    password: str | None = Field(default=None, max_length=512)
     avatar_url: str | None = None
     client_id: OptStr = None
 

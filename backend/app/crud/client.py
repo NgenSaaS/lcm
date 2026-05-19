@@ -12,6 +12,11 @@ from app.redis_cache import cache_delete, cache_get, cache_set
 from app.schemas.client import ClientWrite
 
 from app.crud.ids import new_id
+from app.services.client_portal_user import (
+    delete_portal_user_for_client,
+    ensure_portal_user_for_client,
+    sync_portal_user_for_client,
+)
 
 _LIST_KEY = "crm:clients:list"
 
@@ -74,7 +79,12 @@ def create_client(db: Session, p: ClientWrite) -> dict[str, Any]:
     row = Client(id=cid)
     _apply_write(row, p)
     db.add(row)
-    db.commit()
+    try:
+        ensure_portal_user_for_client(db, cid, str(p.email), p.client_name)
+        db.commit()
+    except ValueError as e:
+        db.rollback()
+        raise ValueError(str(e)) from e
     db.refresh(row)
     cache_delete(_LIST_KEY)
     g = get_client(db, cid)
@@ -87,7 +97,12 @@ def replace_client(db: Session, client_id: str, p: ClientWrite) -> dict[str, Any
     if not row:
         return None
     _apply_write(row, p)
-    db.commit()
+    try:
+        sync_portal_user_for_client(db, client_id, str(p.email), p.client_name)
+        db.commit()
+    except ValueError as e:
+        db.rollback()
+        raise ValueError(str(e)) from e
     db.refresh(row)
     cache_delete(_LIST_KEY)
     g = get_client(db, client_id)
@@ -99,6 +114,7 @@ def delete_client(db: Session, client_id: str) -> bool:
     row = db.get(Client, client_id)
     if not row:
         return False
+    delete_portal_user_for_client(db, client_id)
     db.delete(row)
     db.commit()
     cache_delete(_LIST_KEY)

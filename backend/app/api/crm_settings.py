@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.crud import settings as settings_crud
 from app.database import get_db
-from app.deps import StaffUser
+from app.deps import CurrentUser, StaffUser
 from app.schemas.settings import BrevoSettingsWrite, CrmBrandingSettingsWrite, UiSettingsWrite
 
 router = APIRouter()
@@ -26,7 +26,7 @@ def put_brevo_settings(body: BrevoSettingsWrite, _user: StaffUser, db: Session =
 
 
 @router.get("/branding")
-def get_crm_branding(_user: StaffUser, db: Session = Depends(get_db)):
+def get_crm_branding(_user: CurrentUser, db: Session = Depends(get_db)):
     return settings_crud.get_crm_branding_settings(db)
 
 

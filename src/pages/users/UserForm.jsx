@@ -6,8 +6,7 @@ import { Select } from '../../components/ui/Select'
 import { FormField } from '../../components/forms/FormField'
 import { FormActions } from '../../components/forms/FormActions'
 import { Card } from '../../components/ui/Card'
-import { validateUser, cloneForm, ROLE_OPTIONS } from './userShared'
-import { isApiMode } from '../../services/apiMode'
+import { validateUser, cloneForm, APP_ROLE_OPTIONS } from './userShared'
 import { useAppStore } from '../../store/useAppStore'
 
 export function UserForm({
@@ -18,6 +17,7 @@ export function UserForm({
   subtitle,
   accent,
   listPath = '/users',
+  portalUser = false,
 }) {
   const clients = useAppStore((s) => s.clients)
   const navigate = useNavigate()
@@ -25,13 +25,17 @@ export function UserForm({
   const [form, setForm] = useState(() => cloneForm(defaultValues))
   const [errors, setErrors] = useState({})
 
+  const linkedClient = portalUser
+    ? (clients || []).find((c) => c.id === (defaultValues.clientId || form.clientId))
+    : null
+
   function setField(key, value) {
     setForm((f) => ({ ...f, [key]: value }))
   }
 
   function handleSubmit(e) {
     e.preventDefault()
-    const v = validateUser(form)
+    const v = validateUser(form, { portalUser })
     setErrors(v)
     if (Object.keys(v).length) return
     onSubmitRecord(form)
@@ -45,9 +49,43 @@ export function UserForm({
   return (
     <Card title={title} subtitle={subtitle} accent={accent}>
       <form onSubmit={handleSubmit} className="grid max-w-lg gap-4">
-        <FormField label="Email" htmlFor="email" error={errors.email} required>
-          <Input id="email" type="email" autoComplete="email" value={form.email} onChange={(e) => setField('email', e.target.value)} error={errors.email} />
-        </FormField>
+        {portalUser ? (
+          <>
+            <FormField label="Login email">
+              <Input value={defaultValues.email || form.email} disabled readOnly />
+            </FormField>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Email is synced from the CRM client record. Password policy: first login and every 90 days require a reset.
+            </p>
+            {linkedClient ? (
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Linked client: <strong>{linkedClient.companyName || linkedClient.clientName}</strong>
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <FormField label="Email" htmlFor="email" error={errors.email} required>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                value={form.email}
+                onChange={(e) => setField('email', e.target.value)}
+                error={errors.email}
+              />
+            </FormField>
+            <FormField label="Role" htmlFor="role" error={errors.role} required>
+              <Select id="role" value={form.role} onChange={(e) => setField('role', e.target.value)} error={errors.role}>
+                {APP_ROLE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </>
+        )}
         <FormField label="Display name" htmlFor="name" error={errors.name} required>
           <Input id="name" value={form.name} onChange={(e) => setField('name', e.target.value)} error={errors.name} />
         </FormField>
@@ -76,33 +114,10 @@ export function UserForm({
             </div>
           ) : null}
         </div>
-        <FormField label="Role" htmlFor="role" error={errors.role} required>
-          <Select id="role" value={form.role} onChange={(e) => setField('role', e.target.value)} error={errors.role}>
-            {ROLE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-        </FormField>
-        {isApiMode() && form.role === 'client_portal' ? (
-          <FormField label="CRM client account" htmlFor="clientId" error={errors.clientId} required>
-            <Select
-              id="clientId"
-              value={form.clientId || ''}
-              onChange={(e) => setField('clientId', e.target.value)}
-              error={errors.clientId}
-            >
-              <option value="">Select client…</option>
-              {(clients || []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.companyName || c.clientName} ({c.email})
-                </option>
-              ))}
-            </Select>
-          </FormField>
-        ) : null}
-        <FormActions onReset={reset} onCancel={() => navigate(listPath)}>
+        <FormActions
+          onReset={reset}
+          onCancel={() => navigate(listPath)}
+        >
           <Button type="submit" variant="primary">
             {submitLabel}
           </Button>

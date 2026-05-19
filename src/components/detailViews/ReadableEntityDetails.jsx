@@ -116,8 +116,8 @@ export function ClientDetailView({ client }) {
   )
 }
 
-/** @param {{ enquiry: Record<string, unknown>, clientLabel?: string }} props */
-export function EnquiryDetailView({ enquiry, clientLabel }) {
+/** @param {{ enquiry: Record<string, unknown>, clientLabel?: string, portalMode?: boolean }} props */
+export function EnquiryDetailView({ enquiry, clientLabel, portalMode = false }) {
   const e = enquiry || {}
   const lines = Array.isArray(e.lineItems) ? e.lineItems : []
   return (
@@ -131,7 +131,7 @@ export function EnquiryDetailView({ enquiry, clientLabel }) {
       </div>
       <Section title="Overview">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Client" value={clientLabel} />
+          {!portalMode ? <Field label="Client" value={clientLabel} /> : null}
           <Field label="Service" value={e.serviceType ? String(e.serviceType) : ''} />
           <Field label="Mode" value={e.modeType} />
           <Field label="Shipment" value={e.shipmentType} />
@@ -211,17 +211,19 @@ export function EnquiryDetailView({ enquiry, clientLabel }) {
           <Field label="Notes" value={e.enquiryRemarks || e.notes} span="full" />
         </Section>
       )}
-      <details className="mt-4 rounded-none border border-dashed border-slate-200 p-3 text-xs text-slate-500 dark:border-slate-600 dark:text-slate-400">
-        <summary className="cursor-pointer font-medium text-slate-600 dark:text-slate-300">Technical reference</summary>
-        <p className="mt-2 font-mono text-[11px] break-all">ID: {e.id || '—'}</p>
-        {e.clientId ? <p className="mt-1 font-mono text-[11px] break-all">Client ID: {e.clientId}</p> : null}
-      </details>
+      {!portalMode ? (
+        <details className="mt-4 rounded-none border border-dashed border-slate-200 p-3 text-xs text-slate-500 dark:border-slate-600 dark:text-slate-400">
+          <summary className="cursor-pointer font-medium text-slate-600 dark:text-slate-300">Technical reference</summary>
+          <p className="mt-2 font-mono text-[11px] break-all">ID: {e.id || '—'}</p>
+          {e.clientId ? <p className="mt-1 font-mono text-[11px] break-all">Client ID: {e.clientId}</p> : null}
+        </details>
+      ) : null}
     </div>
   )
 }
 
-/** @param {{ quotation: Record<string, unknown>, clientLabel?: string }} props */
-export function QuotationDetailView({ quotation, clientLabel }) {
+/** @param {{ quotation: Record<string, unknown>, clientLabel?: string, portalMode?: boolean }} props */
+export function QuotationDetailView({ quotation, clientLabel, portalMode = false }) {
   const q = quotation || {}
   const currency = q.currency || 'USD'
   const items = Array.isArray(q.items) ? q.items : []
@@ -240,7 +242,7 @@ export function QuotationDetailView({ quotation, clientLabel }) {
       </div>
       <Section title="Parties">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Client" value={clientLabel} />
+          {!portalMode ? <Field label="Client" value={clientLabel} /> : null}
           <Field label="Linked enquiry" value={q.enquiryId} />
         </div>
       </Section>
@@ -316,19 +318,18 @@ export function QuotationDetailView({ quotation, clientLabel }) {
           </div>
         </Section>
       ) : null}
-      <details className="mt-4 rounded-none border border-dashed border-slate-200 p-3 text-xs text-slate-500 dark:border-slate-600 dark:text-slate-400">
-        <summary className="cursor-pointer font-medium text-slate-600 dark:text-slate-300">Technical reference</summary>
-        <p className="mt-2 font-mono text-[11px] break-all">ID: {q.id || '—'}</p>
-        {q.clientResponseToken ? (
-          <p className="mt-1 text-[11px] text-slate-500">Client response link: configured (token on server)</p>
-        ) : null}
-      </details>
+      {!portalMode ? (
+        <details className="mt-4 rounded-none border border-dashed border-slate-200 p-3 text-xs text-slate-500 dark:border-slate-600 dark:text-slate-400">
+          <summary className="cursor-pointer font-medium text-slate-600 dark:text-slate-300">Technical reference</summary>
+          <p className="mt-2 font-mono text-[11px] break-all">ID: {q.id || '—'}</p>
+        </details>
+      ) : null}
     </div>
   )
 }
 
-/** @param {{ invoice: Record<string, unknown>, clientLabel?: string }} props */
-export function InvoiceDetailView({ invoice, clientLabel }) {
+/** @param {{ invoice: Record<string, unknown>, clientLabel?: string, portalMode?: boolean }} props */
+export function InvoiceDetailView({ invoice, clientLabel, portalMode = false }) {
   const inv = invoice || {}
   const items = Array.isArray(inv.items) ? inv.items : []
   const currency = inv.currency || 'USD'
@@ -341,7 +342,7 @@ export function InvoiceDetailView({ invoice, clientLabel }) {
       </div>
       <Section title="Bill to">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Client" value={clientLabel} />
+          {!portalMode ? <Field label="Client" value={clientLabel} /> : null}
           <Field label="Related quote" value={inv.quoteId} />
           <Field label="Billing address" value={inv.billingAddress} span="full" />
         </div>
@@ -387,10 +388,12 @@ export function InvoiceDetailView({ invoice, clientLabel }) {
           <Field label="Method" value={inv.paymentMethod} />
         </div>
       </Section>
-      <details className="mt-4 rounded-none border border-dashed border-slate-200 p-3 text-xs text-slate-500 dark:border-slate-600 dark:text-slate-400">
-        <summary className="cursor-pointer font-medium text-slate-600 dark:text-slate-300">Technical reference</summary>
-        <p className="mt-2 font-mono text-[11px] break-all">ID: {inv.id || '—'}</p>
-      </details>
+      {!portalMode ? (
+        <details className="mt-4 rounded-none border border-dashed border-slate-200 p-3 text-xs text-slate-500 dark:border-slate-600 dark:text-slate-400">
+          <summary className="cursor-pointer font-medium text-slate-600 dark:text-slate-300">Technical reference</summary>
+          <p className="mt-2 font-mono text-[11px] break-all">ID: {inv.id || '—'}</p>
+        </details>
+      ) : null}
     </div>
   )
 }

@@ -4,16 +4,33 @@
 
 1. Open the CRM URL provided by your administrator.
 2. Enter your **email** and **password**.
-3. In local demo mode, example accounts include `admin@demo.com`, `sales@demo.com`, `pricing@demo.com`, and `boss@demo.com`.
 
-After sign-in you are routed to the **Dashboard** (staff) or **My shipments** (client portal).
+### Staff users (internal) {#sign-in-staff}
+
+In local demo mode, example staff accounts include:
+
+- `admin@demo.com` — full administration
+- `sales@demo.com` — sales pipeline
+- `pricing@demo.com` — pricing on assigned enquiries
+- `boss@demo.com` — management
+
+After sign-in, staff are routed to the **Dashboard** (`/dashboard`).
+
+### Client portal users (external) {#sign-in-client}
+
+Clients use the **same login page** as staff but must have a user account with role **Client portal**, created by an administrator and linked to one **Client** company.
+
+- After sign-in, clients go to **Enquiries** (`/portal/enquiries`), not the staff dashboard.
+- Clients only see portal pages: enquiries, quotations, invoices, shipments, reports (view-only), and **Help**.
+- Clients cannot open staff modules (dashboard, settings, users, etc.).
+
+See the full [Client portal guide](roles/client-portal.md) for login steps, every page you can open, and what is blocked.
 
 ## Navigation {#navigation}
 
-- Use the **sidebar** (staff) to move between modules. Items depend on your role.
-- **Breadcrumbs** at the top of each page show where you are.
-- **Help** in the sidebar opens this manual inside the app.
-- **Settings** (staff) covers appearance, branding, email (Brevo), languages, and document numbering.
+**Staff:** Use the **sidebar** to move between modules (items depend on your role). **Breadcrumbs** show where you are. Open **Help** in the sidebar for this manual. **Settings** covers appearance, branding, email, and languages.
+
+**Client portal:** Use the **header** links — **Enquiries**, **Quotations**, **Invoices**, **Shipments**, **Reports**, **Help**, and **Sign out**. There is no staff sidebar.
 
 ## Sign out {#sign-out}
 

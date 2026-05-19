@@ -116,7 +116,13 @@ export function ClientForm({
             </div>
           ) : null}
         </div>
-        <FormField label="Email" htmlFor="email" error={errors.email} required>
+        <FormField
+          label="Email (portal login)"
+          htmlFor="email"
+          error={errors.email}
+          required
+          hint="Required. A client portal user is created automatically using this email as the username."
+        >
           <Input id="email" type="email" value={form.email} onChange={(e) => setField('email', e.target.value)} error={errors.email} />
         </FormField>
         <FormField label="Phone" htmlFor="phone" error={errors.phone} required>

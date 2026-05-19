@@ -20,9 +20,23 @@ View KPIs for clients, revenue, and enquiries. Charts summarize pipeline health.
 
 ## Administration {#admin-admin}
 
-- **Users** — Create staff and portal users; assign roles and (for portal) a linked client.
+- **Users** — Create staff and **client portal** users (see below).
 - **Email templates** — Manage categories, subjects, bodies, and per-template branding overrides.
 - **Settings** — Application name/logo/favicon, document header, Brevo, appearance, code conventions, demo data (API).
+
+## Client portal accounts (for your customers) {#admin-client-portal}
+
+Portal logins are **created automatically** when you add a **Client** with a mandatory **email**:
+
+1. **Clients → New** — enter company details and a valid **email** (portal username).
+2. On save, the system creates a **client portal** user. The success toast shows the **initial password** (MD5 hash of the email).
+3. Share the email and initial password securely. Customers must **change the password on first login** and again every **90 days**.
+
+Manage accounts under **Users → Client users** (display name and avatar only — email syncs from the client). **Users → App users** is for internal staff.
+
+Customers sign in on the **same login URL** as staff; they are redirected to `/portal/enquiries` (or password change when required). They cannot access the staff CRM.
+
+Document your clients’ experience in the [Client portal guide](../roles/client-portal.md).
 
 ## Typical workflow {#admin-workflow}
 

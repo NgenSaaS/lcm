@@ -14,8 +14,16 @@ export function ClientsCreate() {
   function handleSubmit(form) {
     void (async () => {
       try {
-        await addClient({ ...form })
-        toast.success('Client created')
+        const row = await addClient({ ...form })
+        const initialPw = row?.portalInitialPassword
+        if (initialPw) {
+          toast.success('Client created — portal login provisioned', {
+            description: `Email: ${form.email.trim()} · Initial password (MD5): ${initialPw}`,
+            duration: 12000,
+          })
+        } else {
+          toast.success('Client created')
+        }
         navigate('/clients', { replace: true })
       } catch (e) {
         const d = e?.response?.data?.detail

@@ -317,7 +317,9 @@ export const useAppStore = create(
           return { ok: true }
         }
         try {
-          const { access_token: accessToken } = await crmApi.apiLogin(em, password || undefined)
+          const loginRes = await crmApi.apiLogin(em, password || undefined)
+          const accessToken = loginRes.accessToken ?? loginRes.access_token
+          const mustChangeFromLogin = Boolean(loginRes.mustChangePassword ?? loginRes.must_change_password)
           set({ auth: { token: accessToken, user: null } })
           const me = await crmApi.apiFetchMe()
           const userObj = {
@@ -326,6 +328,7 @@ export const useAppStore = create(
             name: me.name,
             role: me.role,
             clientId: me.clientId ?? null,
+            mustChangePassword: Boolean(me.mustChangePassword ?? mustChangeFromLogin),
           }
           set({
             auth: {
@@ -339,7 +342,7 @@ export const useAppStore = create(
             const b = await crmApi.apiGetCrmBranding()
             set({ appBranding: normalizeAppBranding(b) })
           }
-          return { ok: true }
+          return { ok: true, mustChangePassword: userObj.mustChangePassword }
         } catch (e) {
           const d = e?.response?.data?.detail
           const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x) => x.msg).join(', ') : e?.message
@@ -361,6 +364,8 @@ export const useAppStore = create(
             name: u.name,
             role: u.role,
             avatar_url: u.avatar_url ?? null,
+            clientId: u.clientId ?? u.client_id ?? null,
+            mustChangePassword: Boolean(u.mustChangePassword),
             clientId: u.clientId ?? null,
             createdAt: u.createdAt || nowIso(),
           })),
@@ -436,13 +441,21 @@ export const useAppStore = create(
 
       updateUser: async (id, payload) => {
         if (isApiMode()) {
-          const row = await crmApi.apiUpdateUser(id, {
-            email: payload.email,
-            name: payload.name,
-            role: payload.role,
-            avatar_url: payload.avatar_url?.trim() || null,
-            ...(payload.clientId !== undefined ? { clientId: payload.clientId || null } : {}),
-          })
+          const existing = get().users.find((u) => u.id === id)
+          const isPortal = existing?.role === 'client_portal'
+          const body = isPortal
+            ? {
+                name: payload.name,
+                avatar_url: payload.avatar_url?.trim() || null,
+              }
+            : {
+                email: payload.email,
+                name: payload.name,
+                role: payload.role,
+                avatar_url: payload.avatar_url?.trim() || null,
+                ...(payload.clientId !== undefined ? { clientId: payload.clientId || null } : {}),
+              }
+          const row = await crmApi.apiUpdateUser(id, body)
           set((s) => ({
             users: s.users.map((u) => (u.id === id ? { ...u, ...row, createdAt: u.createdAt } : u)),
           }))
@@ -469,7 +482,20 @@ export const useAppStore = create(
             ...payload,
             createdAt: payload.createdAt || nowIso(),
           })
-          set((s) => ({ clients: [...s.clients, row] }))
+          const users = await crmApi.apiListUsers('all')
+          set((s) => ({
+            clients: [...s.clients, row],
+            users: (users || []).map((u) => ({
+              id: u.id,
+              email: u.email,
+              name: u.name,
+              role: u.role,
+              avatar_url: u.avatarUrl ?? u.avatar_url ?? '',
+              clientId: u.clientId ?? u.client_id ?? null,
+              createdAt: u.createdAt,
+              mustChangePassword: u.mustChangePassword,
+            })),
+          }))
           return row
         }
         const id = nanoid()

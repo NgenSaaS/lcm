@@ -10,6 +10,7 @@ from app.api import (
     enquiries,
     health,
     invoices,
+    portal_crm,
     portal_shipments,
     public,
     quotations,
@@ -27,6 +28,7 @@ api_router.include_router(enquiries.router, prefix="/enquiries", tags=["enquirie
 api_router.include_router(quotations.router, prefix="/quotations", tags=["quotations"])
 api_router.include_router(invoices.router, prefix="/invoices", tags=["invoices"])
 api_router.include_router(portal_shipments.router)
+api_router.include_router(portal_crm.router)
 api_router.include_router(shipments.router)
 api_router.include_router(crm_settings.router, prefix="/settings", tags=["settings"])
 api_router.include_router(email_templates.router, prefix="/email-templates", tags=["email-templates"])

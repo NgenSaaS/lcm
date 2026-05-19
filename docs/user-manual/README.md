@@ -21,4 +21,4 @@ Clickable index for all role guides. The same content is available in the app un
 | **Boss** | Reports, shipments, users; enquiry edit/delete is sales/admin only |
 | **Sales** | Clients, enquiries, quotations, invoices |
 | **Pricing** | Assigned enquiries and line-item pricing |
-| **Client portal** | Track shipments for one linked client |
+| **Client portal** | View-only enquiries, quotations, invoices, shipments, reports, Help (see [Client portal guide](roles/client-portal.md)) |

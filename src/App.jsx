@@ -35,6 +35,16 @@ import { QuoteRespondPage } from './pages/public/QuoteRespondPage'
 import { PortalLayout } from './layouts/PortalLayout'
 import { PortalShipmentsList } from './pages/portal/PortalShipmentsList'
 import { PortalShipmentDetail } from './pages/portal/PortalShipmentDetail'
+import { PortalEnquiriesList } from './pages/portal/PortalEnquiriesList'
+import { PortalEnquiryDetail } from './pages/portal/PortalEnquiryDetail'
+import { PortalQuotationsList } from './pages/portal/PortalQuotationsList'
+import { PortalQuotationDetail } from './pages/portal/PortalQuotationDetail'
+import { PortalInvoicesList } from './pages/portal/PortalInvoicesList'
+import { PortalInvoiceDetail } from './pages/portal/PortalInvoiceDetail'
+import { PortalReportsPage } from './pages/portal/PortalReportsPage'
+import { PortalChangePassword } from './pages/portal/PortalChangePassword'
+import { PortalPasswordGate } from './components/PortalPasswordGate'
+import { PortalChangePasswordRedirect } from './components/PortalChangePasswordRedirect'
 import { ShipmentsAdminList } from './pages/shipments/ShipmentsAdminList'
 import { applyChromeThemeToDocument } from './theme/chromeThemes'
 import { BrandingHead } from './components/branding/BrandingHead'
@@ -113,11 +123,28 @@ export default function App() {
             </Route>
           </Route>
           <Route element={<ClientPortalRoute />}>
+            <Route
+              path="portal/change-password"
+              element={
+                <PortalChangePasswordRedirect>
+                  <PortalChangePassword />
+                </PortalChangePasswordRedirect>
+              }
+            />
             <Route path="portal" element={<PortalLayout />}>
-              <Route index element={<Navigate to="shipments" replace />} />
+              <Route element={<PortalPasswordGate />}>
+              <Route index element={<Navigate to="enquiries" replace />} />
+              <Route path="enquiries" element={<PortalEnquiriesList />} />
+              <Route path="enquiries/:id" element={<PortalEnquiryDetail />} />
+              <Route path="quotations" element={<PortalQuotationsList />} />
+              <Route path="quotations/:id" element={<PortalQuotationDetail />} />
+              <Route path="invoices" element={<PortalInvoicesList />} />
+              <Route path="invoices/:id" element={<PortalInvoiceDetail />} />
               <Route path="shipments" element={<PortalShipmentsList />} />
               <Route path="shipments/:trackingPublicId" element={<PortalShipmentDetail />} />
+              <Route path="reports" element={<PortalReportsPage />} />
               <Route path="help" element={<HelpPage />} />
+              </Route>
             </Route>
           </Route>
         </Route>

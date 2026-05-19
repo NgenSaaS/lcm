@@ -1,6 +1,7 @@
 import uuid
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,17 +11,46 @@ from app.deps import AdminUser, StaffUser
 from app.models import User
 from app.schemas.auth import UserCreate, UserOut, UserUpdate
 from app.security import hash_password
+from app.services.password_policy import portal_password_change_required
 
 router = APIRouter()
 
 
+def _user_out(row: User) -> UserOut:
+    must = portal_password_change_required(row) if row.role == "client_portal" else False
+    return UserOut(
+        id=row.id,
+        email=row.email,
+        name=row.name,
+        role=row.role,
+        avatar_url=row.avatar_url,
+        client_id=row.client_id,
+        must_change_password=must,
+    )
+
+
 @router.get("", response_model=list[UserOut])
-def list_users(_user: StaffUser, db: Session = Depends(get_db)):
-    return db.scalars(select(User).order_by(User.email)).all()
+def list_users(
+    _user: StaffUser,
+    db: Session = Depends(get_db),
+    category: Literal["app", "client", "all"] = Query("all"),
+):
+    q = select(User).order_by(User.email)
+    if category == "app":
+        q = q.where(User.role != "client_portal")
+    elif category == "client":
+        q = q.where(User.role == "client_portal")
+    rows = db.scalars(q).all()
+    return [_user_out(r) for r in rows]
 
 
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def create_user(_admin: AdminUser, body: UserCreate, db: Session = Depends(get_db)):
+    if str(body.role).strip() == "client_portal":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Client portal accounts are created automatically when a client is added",
+        )
     email = str(body.email).lower().strip()
     if db.scalars(select(User).where(User.email == email)).first():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already exists")
@@ -39,12 +69,12 @@ def create_user(_admin: AdminUser, body: UserCreate, db: Session = Depends(get_d
         role=body.role.strip(),
         hashed_password=hashed,
         avatar_url=avatar,
-        client_id=(str(body.client_id).strip() or None) if body.client_id else None,
+        client_id=None,
     )
     db.add(row)
     db.commit()
     db.refresh(row)
-    return row
+    return _user_out(row)
 
 
 @router.put("/{user_id}", response_model=UserOut)
@@ -52,7 +82,24 @@ def update_user(user_id: str, _admin: AdminUser, body: UserUpdate, db: Session =
     row = db.get(User, user_id)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+
     patch = body.model_dump(exclude_unset=True)
+
+    if row.role == "client_portal":
+        allowed = {"name", "avatar_url"}
+        disallowed = set(patch.keys()) - allowed
+        if disallowed:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Client portal users are managed via Clients (email/login syncs from client record)",
+            )
+
+    if row.role != "client_portal" and "role" in patch and str(patch["role"]).strip() == "client_portal":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Client portal accounts are created automatically when a client is added",
+        )
+
     if "email" in patch:
         email = str(patch["email"]).lower().strip()
         other = db.scalars(select(User).where(User.email == email, User.id != user_id)).first()
@@ -66,20 +113,18 @@ def update_user(user_id: str, _admin: AdminUser, body: UserUpdate, db: Session =
     if "password" in patch:
         pw = patch["password"]
         row.hashed_password = hash_password(pw) if pw and str(pw).strip() else None
+        if row.role == "client_portal" and row.hashed_password:
+            row.must_change_password = True
+            row.password_changed_at = None
     if "avatar_url" in patch:
         au = patch["avatar_url"]
         row.avatar_url = (str(au).strip() or None) if au is not None else None
-    if "client_id" in patch:
+    if "client_id" in patch and row.role != "client_portal":
         cid = patch["client_id"]
         row.client_id = str(cid).strip() or None if cid is not None else None
-        if row.role == "client_portal" and not row.client_id:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="clientId is required for client_portal users",
-            )
     db.commit()
     db.refresh(row)
-    return row
+    return _user_out(row)
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -89,6 +134,11 @@ def delete_user(user_id: str, _admin: AdminUser, db: Session = Depends(get_db)):
     row = db.get(User, user_id)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    if row.role == "client_portal":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Delete the CRM client record to remove the linked portal login",
+        )
     db.delete(row)
     db.commit()
     return None

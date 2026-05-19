@@ -21,7 +21,10 @@ export function StaffOnlyRoute() {
   const user = useAppStore((s) => s.auth.user)
   const location = useLocation()
   if (user?.role === 'client_portal') {
-    return <Navigate to="/portal/shipments" replace state={{ from: location }} />
+    if (user.mustChangePassword) {
+      return <Navigate to="/portal/change-password" replace state={{ from: location }} />
+    }
+    return <Navigate to="/portal/enquiries" replace state={{ from: location }} />
   }
   return <Outlet />
 }

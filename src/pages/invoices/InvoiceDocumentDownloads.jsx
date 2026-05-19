@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { isApiMode } from '../../services/apiMode'
 import { Button } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Select'
-import { downloadInvoiceDocument } from '../../services/crmApi'
+import { downloadInvoiceDocument, downloadPortalInvoiceDocument } from '../../services/crmApi'
 
 const VARIANTS = [
   { value: '', label: 'Auto (from linked enquiry)' },
@@ -13,7 +13,7 @@ const VARIANTS = [
   { value: 'sea_import', label: 'Sea import' },
 ]
 
-export function InvoiceDocumentDownloads({ invoiceId }) {
+export function InvoiceDocumentDownloads({ invoiceId, portal = false }) {
   const [busy, setBusy] = useState(false)
   const [variant, setVariant] = useState('')
 
@@ -23,7 +23,8 @@ export function InvoiceDocumentDownloads({ invoiceId }) {
     if (!invoiceId || !isApiMode()) return
     setBusy(true)
     try {
-      await downloadInvoiceDocument(invoiceId, kind, format, variant || undefined)
+      const dl = portal ? downloadPortalInvoiceDocument : downloadInvoiceDocument
+      await dl(invoiceId, kind, format, variant || undefined)
     } catch (e) {
       toast.error(typeof e?.message === 'string' ? e.message : 'Download failed')
     } finally {

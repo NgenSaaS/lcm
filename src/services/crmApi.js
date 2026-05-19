@@ -14,6 +14,20 @@ export async function apiFetchMe() {
   return data
 }
 
+export async function apiChangePassword(currentPassword, newPassword) {
+  const { data } = await apiClient.post('/api/auth/change-password', {
+    currentPassword,
+    newPassword,
+  })
+  return data
+}
+
+/** @param {'app'|'client'|'all'} [category] */
+export async function apiListUsers(category = 'all') {
+  const { data } = await apiClient.get('/api/users', { params: { category } })
+  return data
+}
+
 export async function apiBootstrap() {
   const [clients, enquiries, quotations, invoices, users, brevo, ui, branding, templates] =
     await Promise.all([
@@ -301,6 +315,80 @@ export async function apiPortalShipmentDetail(trackingPublicId) {
     `/api/portal/shipments/${encodeURIComponent(trackingPublicId)}`,
   )
   return data
+}
+
+export async function apiPortalEnquiries() {
+  const { data } = await apiClient.get('/api/portal/enquiries')
+  return data
+}
+
+export async function apiPortalEnquiry(id) {
+  const { data } = await apiClient.get(`/api/portal/enquiries/${encodeURIComponent(id)}`)
+  return data
+}
+
+export async function apiPortalQuotations() {
+  const { data } = await apiClient.get('/api/portal/quotations')
+  return data
+}
+
+export async function apiPortalQuotation(id) {
+  const { data } = await apiClient.get(`/api/portal/quotations/${encodeURIComponent(id)}`)
+  return data
+}
+
+export async function apiPortalInvoices() {
+  const { data } = await apiClient.get('/api/portal/invoices')
+  return data
+}
+
+export async function apiPortalInvoice(id) {
+  const { data } = await apiClient.get(`/api/portal/invoices/${encodeURIComponent(id)}`)
+  return data
+}
+
+export async function apiPortalReportsData() {
+  const { data } = await apiClient.get('/api/portal/reports/data')
+  return data
+}
+
+/** @param {'invoice' | 'bl'} kind */
+export async function downloadPortalInvoiceDocument(invoiceId, kind, format = 'pdf', variant) {
+  const params = { format }
+  if (variant) params.variant = variant
+  const path = `/api/portal/invoices/${encodeURIComponent(invoiceId)}/documents/${kind}`
+  try {
+    const res = await apiClient.get(path, { params, responseType: 'blob' })
+    const ct = res.headers['content-type'] || ''
+    if (ct.includes('application/json')) {
+      const t = await res.data.text()
+      let j
+      try {
+        j = JSON.parse(t)
+      } catch {
+        throw new Error(t.slice(0, 200) || 'Download failed')
+      }
+      const msg = typeof j.detail === 'string' ? j.detail : 'Download failed'
+      throw new Error(msg)
+    }
+    const name =
+      filenameFromDisposition(res.headers['content-disposition']) ||
+      `${kind}-${invoiceId}.${format === 'doc' ? 'docx' : 'pdf'}`
+    const url = URL.createObjectURL(res.data)
+    try {
+      const a = document.createElement('a')
+      a.href = url
+      a.download = name
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  } catch (e) {
+    const msg = await messageFromAxiosError(e)
+    throw new Error(msg)
+  }
 }
 
 /** @returns {Promise<object[]>} */

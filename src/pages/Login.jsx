@@ -36,7 +36,9 @@ export function LoginPage() {
       `${fromLoc.pathname}${fromLoc.search || ''}${fromLoc.hash || ''}`
     const dest =
       authUser?.role === 'client_portal'
-        ? '/portal/shipments'
+        ? authUser.mustChangePassword
+          ? '/portal/change-password'
+          : '/portal/enquiries'
         : deep && deep !== '/'
           ? deep
           : '/dashboard'
@@ -64,8 +66,14 @@ export function LoginPage() {
       return
     }
     toast.success('Welcome back!')
-    const role = useAppStore.getState().auth.user?.role
-    navigate(role === 'client_portal' ? '/portal/shipments' : from, { replace: true })
+    const u = useAppStore.getState().auth.user
+    const dest =
+      u?.role === 'client_portal'
+        ? u.mustChangePassword
+          ? '/portal/change-password'
+          : '/portal/enquiries'
+        : from
+    navigate(dest, { replace: true })
   }
 
   return (
@@ -82,7 +90,7 @@ export function LoginPage() {
           title={name}
           subtitle={
             isApiMode()
-              ? 'API mode: use a user from the backend database (e.g. admin@demo.com, sales@demo.com). Password may be any value when the server uses email-only sign-in.'
+              ? 'Staff: admin@demo.com (email-only or password demo). Client portal: use the client company email; initial password is the MD5 hash of that email (shown when the client is created).'
               : 'Sign in with a user created under Users (admin). Try admin@demo.com, sales@demo.com, pricing@demo.com, or boss@demo.com — any password.'
           }
           accent="from-[var(--color-va-blue)] via-blue-400 to-amber-400"

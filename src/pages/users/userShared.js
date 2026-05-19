@@ -1,27 +1,35 @@
-export const ROLE_OPTIONS = [
+export const APP_ROLE_OPTIONS = [
   { value: 'admin', label: 'Admin — full access' },
   { value: 'sales', label: 'Sales — clients, enquiries, quotations, invoices' },
   { value: 'pricing', label: 'Pricing — assigned enquiries & pricing only' },
   { value: 'boss', label: 'Boss — same access as admin (full CRM + reports)' },
-  { value: 'client_portal', label: 'Client portal — shipment tracking only' },
+]
+
+/** @deprecated use APP_ROLE_OPTIONS — client portal users are auto-created with clients */
+export const ROLE_OPTIONS = [
+  ...APP_ROLE_OPTIONS,
+  { value: 'client_portal', label: 'Client portal (auto-created with client)' },
 ]
 
 export function emptyUser() {
   return { email: '', name: '', role: 'sales', avatar_url: '', clientId: '' }
 }
 
-export function validateUser(form) {
+export function validateUser(form, { portalUser = false } = {}) {
   const errors = {}
-  if (!form.email?.trim()) errors.email = 'Email is required'
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'Invalid email'
-  if (!form.name?.trim()) errors.name = 'Name is required'
-  if (!form.role) errors.role = 'Role is required'
-  if (form.role === 'client_portal' && !(form.clientId || '').trim()) {
-    errors.clientId = 'Select the CRM client this login represents'
+  if (!portalUser) {
+    if (!form.email?.trim()) errors.email = 'Email is required'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'Invalid email'
+    if (!form.role) errors.role = 'Role is required'
   }
+  if (!form.name?.trim()) errors.name = 'Name is required'
   return errors
 }
 
 export function cloneForm(obj) {
   return JSON.parse(JSON.stringify(obj))
+}
+
+export function isClientPortalUser(user) {
+  return user?.role === 'client_portal'
 }

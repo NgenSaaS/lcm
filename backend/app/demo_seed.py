@@ -28,7 +28,9 @@ from app.models import (
     Quotation,
     Shipment,
     UiSettings,
+    User,
 )
+from app.services.client_portal_user import ensure_portal_user_for_client
 from app.redis_cache import cache_delete
 from app.schemas.client import ClientWrite
 from app.schemas.email_template import EmailTemplateWrite
@@ -39,7 +41,7 @@ from app.schemas.settings import BrevoSettingsWrite, UiSettingsWrite
 from app.seed_marshal import strip_to_model
 
 SAMPLE_TAG = "sampleData"
-VERSION = "v6"
+VERSION = "v7"
 
 # Bulk demo rows (ids bulk_*) — at least this many per CRM entity type, plus curated sample_* rows.
 BULK_COUNT = 100
@@ -120,7 +122,38 @@ class _AppSet:
 AppSettingsRow = _AppSet
 
 
+def _delete_demo_portal_users(db: Session) -> None:
+    """Remove portal logins tied to demo clients before client rows are deleted."""
+    if SAMPLE_CLIENT_IDS:
+        db.execute(delete(User).where(User.role == "client_portal", User.client_id.in_(SAMPLE_CLIENT_IDS)))
+    db.execute(delete(User).where(User.role == "client_portal", User.client_id.like(f"{BULK_CLI_PREFIX}%")))
+
+
+def _ensure_portal_users_for_seeded_clients(db: Session) -> int:
+    """Backfill client portal users for all demo clients (sample_* and bulk_*)."""
+    ensured = 0
+    for c in client_crud.list_clients(db):
+        cid = str(c.get("id") or "")
+        if not (cid.startswith("sample_cli_") or cid.startswith(BULK_CLI_PREFIX)):
+            continue
+        email = c.get("email")
+        if not email:
+            continue
+        try:
+            ensure_portal_user_for_client(
+                db,
+                cid,
+                str(email),
+                str(c.get("clientName") or c.get("companyName") or ""),
+            )
+            ensured += 1
+        except ValueError:
+            continue
+    return ensured
+
+
 def _delete_samples(db: Session) -> None:
+    _delete_demo_portal_users(db)
     # Tracking rows FK `shipments.client_id` → clients (RESTRICT). Clear demo shipments first so
     # client/invoice deletes never hit FK errors (also safe if invoice CASCADE path differs by backend).
     db.execute(delete(Shipment).where(Shipment.invoice_id.like(f"{BULK_INV_PREFIX}%")))
@@ -182,7 +215,14 @@ def seed_demo_data(
     """
     marker = db.get(DemoSeedMarker, 1)
     if marker and marker.sample_data_version == VERSION and not replace:
-        return {"ok": False, "installed": True, "detail": "Demo data already installed. Use replace=true to refresh."}
+        portal_ensured = _ensure_portal_users_for_seeded_clients(db)
+        db.commit()
+        return {
+            "ok": False,
+            "installed": True,
+            "detail": "Demo data already installed. Use replace=true to refresh.",
+            "portalUsersEnsured": portal_ensured,
+        }
 
     if replace or not marker:
         _delete_samples(db)
@@ -243,9 +283,10 @@ def seed_demo_data(
         m = DemoSeedMarker(id=1)
         db.add(m)
     m.sample_data_version = VERSION
+    portal_ensured = _ensure_portal_users_for_seeded_clients(db)
     db.commit()
     _invalidate_crm_list_caches()
-    return {"ok": True, "installed": True, "replaced": replace}
+    return {"ok": True, "installed": True, "replaced": replace, "portalUsersEnsured": portal_ensured}
 
 
 def remove_demo_data(db: Session) -> dict:
