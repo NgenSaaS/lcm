@@ -709,3 +709,25 @@ export function defaultPriceOptionLabel(index, lineDescription) {
   const item = String(lineDescription || '').trim() || 'Line item'
   return `Option ${code} — ${item}`
 }
+
+/** Per-user option code only, e.g. "Option A". */
+export function priceOptionCodeOnly(index, storedLabel) {
+  const m = String(storedLabel || '').trim().match(/^Option\s+([A-Z0-9]+)/i)
+  if (m) return `Option ${m[1].toUpperCase()}`
+  return `Option ${priceOptionSequenceCode(index)}`
+}
+
+/** Subtitle under quotation line item name, e.g. "Option A quoted by Jane Doe". */
+export function quotationPriceOptionSubtitle(optionCode, quotedByName) {
+  const code = String(optionCode || '').trim() || 'Option'
+  const who = String(quotedByName || '').trim()
+  return who ? `${code} quoted by ${who}` : code
+}
+
+/** Re-index a pricing user's rows so Option A, B, C… stay unique within that user. */
+export function relabelUserPriceRows(rows, lineDescription) {
+  return (rows || []).map((r, idx) => ({
+    ...r,
+    label: defaultPriceOptionLabel(idx, lineDescription),
+  }))
+}

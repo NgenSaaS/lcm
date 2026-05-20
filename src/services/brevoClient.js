@@ -1,3 +1,5 @@
+import { withRequestLoading } from './requestLoading'
+
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email'
 
 function proxyUrl() {
@@ -44,15 +46,15 @@ export async function sendTransactionalEmail({ apiKey, sender, to, subject, html
 
   const proxied = proxyUrl()
   try {
-    let res
-    if (proxied) {
-      res = await fetch(proxied, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey: apiKey.trim(), payload }),
-      })
-    } else {
-      res = await fetch(BREVO_URL, {
+    const res = await withRequestLoading(async () => {
+      if (proxied) {
+        return fetch(proxied, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ apiKey: apiKey.trim(), payload }),
+        })
+      }
+      return fetch(BREVO_URL, {
         method: 'POST',
         headers: {
           'api-key': apiKey.trim(),
@@ -61,7 +63,7 @@ export async function sendTransactionalEmail({ apiKey, sender, to, subject, html
         },
         body: JSON.stringify(payload),
       })
-    }
+    })
 
     const text = await res.text()
     let json

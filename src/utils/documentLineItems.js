@@ -1,8 +1,8 @@
 /** @typedef {{ name: string, quantity: number, price: number, taxPercent: number, priceOptionLabel?: string }} DocLineItem */
 
-/** @typedef {{ key: string, id?: string, label: string, amount: number, currency: string }} PriceOption */
+/** @typedef {{ key: string, id?: string, label: string, amount: number, currency: string, optionCode?: string, quotedByUserId?: string, quotedByName?: string, rank?: number, isTopThree?: boolean }} PriceOption */
 
-/** @typedef {{ lineItemId: string, description: string, quantity: number, options: PriceOption[], defaultSelectedKey: string }} EnquiryPriceSelectionRow */
+/** @typedef {{ lineItemId: string, description: string, quantity: number, options: PriceOption[], topThreeOptions: PriceOption[], defaultSelectedKey: string, totalQuoteCount: number }} EnquiryPriceSelectionRow */
 
 /**
  * @param {{ companyName?: string, clientName?: string, email?: string, contactPerson?: string }} client
@@ -47,8 +47,27 @@ export function quotationDisplayLabel(quotation) {
   return `${ref}${amtStr}${status}`
 }
 
+import {
+  priceOptionCodeOnly,
+  quotationPriceOptionSubtitle,
+} from '../pages/enquiries/enquiryShared'
+
 /**
- * Collect pricing rows for an enquiry line across all assigned pricing users.
+ * @param {{ id?: string, name?: string, email?: string }[]} users
+ * @returns {Record<string, string>}
+ */
+export function buildUserNameById(users) {
+  /** @type {Record<string, string>} */
+  const map = {}
+  for (const u of users || []) {
+    if (!u?.id) continue
+    map[u.id] = String(u.name || u.email || u.id).trim()
+  }
+  return map
+}
+
+/**
+ * Collect pricing rows for an enquiry line across all assigned pricing users (flat list).
  * @param {Record<string, Record<string, { id?: string, label?: string, amount?: number, currency?: string }[]>>} pricingByUser
  * @param {string} lineItemId
  */
@@ -60,6 +79,59 @@ export function collectPricesForEnquiryLine(pricingByUser, lineItemId) {
     if (Array.isArray(rows)) out.push(...rows)
   }
   return out
+}
+
+/**
+ * Consolidate all pricing users' quotes for one line; each user keeps their own Option A/B sequence.
+ * @param {Record<string, Record<string, { id?: string, label?: string, amount?: number, currency?: string }[]>>} pricingByUser
+ * @param {string} lineItemId
+ * @param {Record<string, string>} [userNameById]
+ * @returns {PriceOption[]}
+ */
+export function collectConsolidatedPriceOptions(pricingByUser, lineItemId, userNameById = {}) {
+  /** @type {PriceOption[]} */
+  const out = []
+  if (!pricingByUser || !lineItemId) return out
+
+  for (const [userId, byLine] of Object.entries(pricingByUser)) {
+    const rows = byLine?.[lineItemId]
+    if (!Array.isArray(rows)) continue
+    const quotedByName = userNameById[userId] || userId
+
+    rows.forEach((p, index) => {
+      const amount = Number(p.amount) || 0
+      if (amount <= 0 && !String(p.label || '').trim()) return
+
+      const optionCode = priceOptionCodeOnly(index, p.label)
+      const label = String(p.label || '').trim() || optionCode
+
+      out.push({
+        key: p.id ? `id:${p.id}` : `u:${userId}:i:${index}`,
+        id: p.id,
+        label,
+        optionCode,
+        quotedByUserId: userId,
+        quotedByName,
+        amount,
+        currency: p.currency ? String(p.currency) : 'USD',
+      })
+    })
+  }
+
+  const sorted = out.sort((a, b) => a.amount - b.amount || a.label.localeCompare(b.label))
+  return sorted.map((opt, idx) => ({
+    ...opt,
+    rank: idx + 1,
+    isTopThree: idx < 3,
+  }))
+}
+
+/**
+ * @param {PriceOption[]} options
+ * @returns {PriceOption[]}
+ */
+export function topThreePriceOptions(options) {
+  return (options || []).filter((o) => o.isTopThree).slice(0, 3)
 }
 
 /**
@@ -114,19 +186,21 @@ export function priceOptionDisplayLabel(optionLabel, lineDescription) {
 
 /**
  * @param {{ lineItems?: { id?: string, description?: string, quantity?: number }[], pricingByUser?: Record<string, Record<string, { id?: string, label?: string, amount?: number, currency?: string }[]>> }} enquiry
+ * @param {Record<string, string>} [userNameById]
  * @returns {EnquiryPriceSelectionRow[]}
  */
-export function buildEnquiryPriceSelectionRows(enquiry) {
+export function buildEnquiryPriceSelectionRows(enquiry, userNameById = {}) {
   const lines = enquiry?.lineItems || []
   return lines.map((li, lineIdx) => {
-    const prices = collectPricesForEnquiryLine(enquiry.pricingByUser, li.id)
-    const options = normalizePriceOptions(prices)
+    const options = collectConsolidatedPriceOptions(enquiry.pricingByUser, li.id, userNameById)
     const defaultSelectedKey = pickMinimumPriceOptionKey(options) || options[0]?.key || ''
     return {
       lineItemId: li.id || `line-${lineIdx}`,
       description: String(li.description || '').trim() || 'Line item',
       quantity: Math.max(1, Number(li.quantity) || 1),
       options,
+      topThreeOptions: topThreePriceOptions(options),
+      totalQuoteCount: options.length,
       defaultSelectedKey,
     }
   })
@@ -145,10 +219,10 @@ export function enquiryNeedsPriceSelection(enquiry) {
  * @param {{ lineItems?: { id?: string }[], pricingByUser?: Record<string, Record<string, unknown[]>> }} enquiry
  * @returns {Record<string, string>}
  */
-export function defaultEnquiryPriceSelections(enquiry) {
+export function defaultEnquiryPriceSelections(enquiry, userNameById = {}) {
   /** @type {Record<string, string>} */
   const out = {}
-  for (const row of buildEnquiryPriceSelectionRows(enquiry)) {
+  for (const row of buildEnquiryPriceSelectionRows(enquiry, userNameById)) {
     out[row.lineItemId] = row.defaultSelectedKey
   }
   return out
@@ -160,8 +234,8 @@ export function defaultEnquiryPriceSelections(enquiry) {
  * @param {Record<string, string>} [selectionsByLineId] — lineItemId → option key
  * @returns {DocLineItem[]}
  */
-export function documentLineItemsFromEnquirySelections(enquiry, selectionsByLineId = {}) {
-  const rows = buildEnquiryPriceSelectionRows(enquiry)
+export function documentLineItemsFromEnquirySelections(enquiry, selectionsByLineId = {}, userNameById = {}) {
+  const rows = buildEnquiryPriceSelectionRows(enquiry, userNameById)
   /** @type {DocLineItem[]} */
   const items = []
 
@@ -178,7 +252,7 @@ export function documentLineItemsFromEnquirySelections(enquiry, selectionsByLine
 
     const selectedKey = selectionsByLineId[row.lineItemId] || row.defaultSelectedKey
     const opt = row.options.find((o) => o.key === selectedKey) || row.options[0]
-    const priceOptionLabel = priceOptionDisplayLabel(opt.label, row.description)
+    const priceOptionLabel = quotationLinePriceSubtitle(opt, row.description)
     items.push({
       name: row.description,
       priceOptionLabel: priceOptionLabel || undefined,
@@ -196,8 +270,34 @@ export function documentLineItemsFromEnquirySelections(enquiry, selectionsByLine
  * @param {{ lineItems?: { id?: string, description?: string, quantity?: number }[], pricingByUser?: Record<string, Record<string, { id?: string, label?: string, amount?: number, currency?: string }[]>> }} enquiry
  * @returns {DocLineItem[]}
  */
-export function enquiryToDocumentLineItems(enquiry) {
-  return documentLineItemsFromEnquirySelections(enquiry, defaultEnquiryPriceSelections(enquiry))
+export function enquiryToDocumentLineItems(enquiry, userNameById = {}) {
+  return documentLineItemsFromEnquirySelections(enquiry, defaultEnquiryPriceSelections(enquiry, userNameById), userNameById)
+}
+
+/**
+ * Subtitle shown under quotation item name after price selection (e.g. "Option A quoted by Jane").
+ * @param {PriceOption} opt
+ * @param {string} [lineDescription]
+ */
+export function quotationLinePriceSubtitle(opt, lineDescription = '') {
+  if (!opt) return ''
+  const code = opt.optionCode || priceOptionCodeOnly(0, opt.label)
+  if (opt.quotedByName) {
+    return quotationPriceOptionSubtitle(code, opt.quotedByName)
+  }
+  return priceOptionDisplayLabel(opt.label, lineDescription) || code || ''
+}
+
+/**
+ * Keep UI-only priceOptionLabel on items returned from API (API stores name/qty/price only).
+ * @param {DocLineItem[]} apiItems
+ * @param {DocLineItem[]} sourceItems
+ */
+export function mergeQuotationItemLabels(apiItems, sourceItems) {
+  return (apiItems || []).map((it, i) => {
+    const label = sourceItems[i]?.priceOptionLabel
+    return label ? { ...it, priceOptionLabel: label } : it
+  })
 }
 
 /**
@@ -217,6 +317,15 @@ export function parseStoredDocumentLineItem(item) {
   }
 
   const name = String(row.name || '').trim()
+  const quotedByInName = name.match(/^(Option\s+[A-Z0-9]+)\s+quoted\s+by\s+(.+)$/i)
+  if (quotedByInName) {
+    return {
+      ...row,
+      name: String(row.name || '').trim(),
+      priceOptionLabel: `${quotedByInName[1]} quoted by ${quotedByInName[2].trim()}`,
+    }
+  }
+
   const parts = name.split(' — ').map((p) => p.trim()).filter(Boolean)
   if (parts.length >= 3 && parts[0] === parts[parts.length - 1]) {
     return {

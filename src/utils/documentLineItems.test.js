@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildEnquiryPriceSelectionRows,
   documentLineItemsFromEnquirySelections,
   enquiryNeedsPriceSelection,
   enquiryToDocumentLineItems,
@@ -36,10 +37,10 @@ describe('documentLineItems', () => {
   })
 
   it('picks minimum price per line by default', () => {
-    const items = enquiryToDocumentLineItems(sampleEnquiry)
+    const items = enquiryToDocumentLineItems(sampleEnquiry, { u1: 'Alice' })
     expect(items).toHaveLength(2)
     expect(items[0].name).toBe('Ocean FCL')
-    expect(items[0].priceOptionLabel).toBe('Option B')
+    expect(items[0].priceOptionLabel).toBe('Option B quoted by Alice')
     expect(items[0].price).toBe(980)
     expect(items[0].quantity).toBe(2)
     expect(items[1].name).toBe('Trucking')
@@ -50,10 +51,42 @@ describe('documentLineItems', () => {
   it('applies explicit per-line selections', () => {
     const options = sampleEnquiry.pricingByUser.u1.li1
     const keyA = `id:${options[0].id}`
-    const items = documentLineItemsFromEnquirySelections(sampleEnquiry, { li1: keyA })
+    const items = documentLineItemsFromEnquirySelections(sampleEnquiry, { li1: keyA }, { u1: 'Alice' })
     expect(items[0].name).toBe('Ocean FCL')
-    expect(items[0].priceOptionLabel).toBe('Option A')
+    expect(items[0].priceOptionLabel).toBe('Option A quoted by Alice')
     expect(items[0].price).toBe(1200)
+  })
+
+  it('sets quoted-by subtitle on confirm selection', () => {
+    const enq = {
+      lineItems: [{ id: 'li1', description: 'Ocean FCL', quantity: 1 }],
+      pricingByUser: {
+        u1: { li1: [{ id: 'p1', label: 'Option A — Ocean FCL', amount: 1200 }] },
+        u2: { li1: [{ id: 'p2', label: 'Option A — Ocean FCL', amount: 900 }] },
+      },
+    }
+    const items = documentLineItemsFromEnquirySelections(enq, { li1: 'id:p2' }, { u1: 'Alice', u2: 'Bob' })
+    expect(items[0].name).toBe('Ocean FCL')
+    expect(items[0].price).toBe(900)
+    expect(items[0].priceOptionLabel).toBe('Option A quoted by Bob')
+  })
+
+  it('consolidates multiple pricing users with unique sequences per user', () => {
+    const enq = {
+      lineItems: [{ id: 'li1', description: 'Ocean FCL', quantity: 1 }],
+      pricingByUser: {
+        u1: { li1: [{ id: 'p1', label: 'Option A — Ocean FCL', amount: 1200 }] },
+        u2: { li1: [{ id: 'p2', label: 'Option A — Ocean FCL', amount: 900 }] },
+      },
+    }
+    const rows = buildEnquiryPriceSelectionRows(enq, { u1: 'Alice', u2: 'Bob' })
+    expect(rows[0].totalQuoteCount).toBe(2)
+    expect(rows[0].topThreeOptions).toHaveLength(2)
+    expect(rows[0].topThreeOptions[0].quotedByName).toBe('Bob')
+    expect(rows[0].topThreeOptions[0].optionCode).toBe('Option A')
+    const items = enquiryToDocumentLineItems(enq, { u1: 'Alice', u2: 'Bob' })
+    expect(items[0].priceOptionLabel).toBe('Option A quoted by Bob')
+    expect(items[0].price).toBe(900)
   })
 
   it('strips line description from default pricing labels', () => {
@@ -71,9 +104,9 @@ describe('documentLineItems', () => {
         },
       },
     }
-    const items = enquiryToDocumentLineItems(enq)
+    const items = enquiryToDocumentLineItems(enq, { u1: 'Pricer' })
     expect(items[0].name).toBe('Ocean FCL SHA→RTM')
-    expect(items[0].priceOptionLabel).toBe('Option A')
+    expect(items[0].priceOptionLabel).toBe('Option A quoted by Pricer')
   })
 
   it('pickMinimumPriceOptionKey chooses lowest amount', () => {

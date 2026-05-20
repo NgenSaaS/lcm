@@ -27,10 +27,12 @@ def main() -> None:
             print(out.get("detail", "Nothing to do."))
             return
         print(
-            "Seeded CRM demo data: curated sample_* rows plus 100 bulk_* rows per entity (clients, enquiries, quotations, invoices),",
-            "client logo URLs + template branding logos (DiceBear), settings. Users get avatars from API startup seed.",
-            "Log in as admin@demo.com (email-only) with VITE_API_BASE_URL set.",
-            "Re-seed with replace if demo version changed: python backend/scripts/seed_sample_data.py --force",
+            "Seeded CRM demo data: curated sample_* rows plus 1000 bulk_* rows per entity",
+            "(clients, enquiries, quotations, invoices — 4000+ records),",
+            "with sales/pricing work spread across admin, sales, pricing1, pricing2, and boss demo users.",
+            "Client logo URLs + template branding logos (DiceBear), settings.",
+            "Log in as admin@demo.com / sales@demo.com / pricing1@demo.com (password: demo).",
+            "Re-seed after version bump: python backend/scripts/seed_sample_data.py --force",
         )
     finally:
         db.close()

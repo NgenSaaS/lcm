@@ -1,4 +1,5 @@
 import { apiClient } from './apiClient'
+import { withRequestLoading } from './requestLoading'
 
 /** @returns {Promise<{ access_token: string }>} */
 export async function apiLogin(email, password) {
@@ -256,11 +257,13 @@ export async function apiDeleteEmailTemplate(id) {
  */
 export async function apiPublicQuotationRespond(baseUrl, quotationId, token, action) {
   const b = String(baseUrl).replace(/\/$/, '')
-  const res = await fetch(`${b}/api/public/quotations/${quotationId}/respond`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token, action }),
-  })
+  const res = await withRequestLoading(() =>
+    fetch(`${b}/api/public/quotations/${quotationId}/respond`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, action }),
+    }),
+  )
   const text = await res.text()
   let json
   try {

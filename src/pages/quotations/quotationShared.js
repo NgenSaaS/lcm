@@ -47,9 +47,11 @@ export function buildQuotationPayload(form) {
     discount: Number(form.discount) || 0,
     items: form.items.map((it) => ({
       ...it,
+      name: String(it.name || '').trim(),
       quantity: Number(it.quantity) || 0,
       price: Number(it.price) || 0,
       taxPercent: Number(it.taxPercent) || 0,
+      priceOptionLabel: it.priceOptionLabel ? String(it.priceOptionLabel).trim() : '',
     })),
     subtotal,
     taxTotal,

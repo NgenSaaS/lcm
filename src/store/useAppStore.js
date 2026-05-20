@@ -17,6 +17,7 @@ import { isApiMode } from '../services/apiMode'
 import * as crmApi from '../services/crmApi'
 import { enquiryToApiWrite } from '../services/enquiryApiWrite'
 import { quotationToApiWrite } from '../services/quotationApiWrite'
+import { mergeQuotationItemLabels } from '../utils/documentLineItems'
 import { invoiceToApiWrite } from '../services/invoiceApiWrite'
 import { I18N_DEFAULT_LOCALE, I18N_ALL_CODES } from '../i18n/languages'
 import {
@@ -631,15 +632,18 @@ export const useAppStore = create(
       addQuotation: async (payload) => {
         if (isApiMode()) {
           const id = nanoid()
-          const row = await crmApi.apiCreateQuotation(
-            quotationToApiWrite({
-              id,
-              ...payload,
-              clientResponseToken: payload.clientResponseToken || nanoid(32),
-            }),
-          )
-          set((s) => ({ quotations: [...s.quotations, row] }))
-          return row
+          const writeBody = {
+            id,
+            ...payload,
+            clientResponseToken: payload.clientResponseToken || nanoid(32),
+          }
+          const row = await crmApi.apiCreateQuotation(quotationToApiWrite(writeBody))
+          const merged = {
+            ...row,
+            items: mergeQuotationItemLabels(row.items, payload.items),
+          }
+          set((s) => ({ quotations: [...s.quotations, merged] }))
+          return merged
         }
         const id = nanoid()
         const row = {
@@ -696,12 +700,14 @@ export const useAppStore = create(
       updateQuotation: async (id, payload) => {
         if (isApiMode()) {
           const cur = get().quotations.find((q) => q.id === id)
-          const row = await crmApi.apiUpdateQuotation(
-            id,
-            quotationToApiWrite({ ...cur, ...payload, id }),
-          )
+          const writeBody = { ...cur, ...payload, id }
+          const row = await crmApi.apiUpdateQuotation(id, quotationToApiWrite(writeBody))
+          const merged = {
+            ...row,
+            items: mergeQuotationItemLabels(row.items, writeBody.items),
+          }
           set((s) => ({
-            quotations: s.quotations.map((q) => (q.id === id ? row : q)),
+            quotations: s.quotations.map((q) => (q.id === id ? merged : q)),
           }))
           return
         }

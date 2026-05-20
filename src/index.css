@@ -432,3 +432,301 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
     border-color: #e2e8f0 !important;
   }
 }
+
+/* Global request loader — branded overlay + top progress bar */
+.app-request-loader__bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10000;
+  height: 3px;
+  pointer-events: none;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-va-blue) 18%,
+    #60a5fa 50%,
+    var(--color-va-blue) 82%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  transition: opacity 0.2s ease;
+}
+
+.app-request-loader__bar.is-visible {
+  opacity: 1;
+  animation: app-request-loader-bar 1.1s ease-in-out infinite;
+}
+
+@keyframes app-request-loader-bar {
+  0% {
+    transform: scaleX(0.12);
+    background-position: 100% 0;
+  }
+  45% {
+    transform: scaleX(0.72);
+    background-position: 0% 0;
+  }
+  100% {
+    transform: scaleX(0.35);
+    background-position: 100% 0;
+  }
+}
+
+.app-request-loader__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: app-request-loader-fade-in 0.28s ease-out;
+}
+
+.dark .app-request-loader__overlay {
+  background: rgba(2, 6, 23, 0.55);
+}
+
+.app-request-loader__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  min-width: min(100%, 18rem);
+  padding: 2rem 2.25rem 1.75rem;
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 24px 48px -12px rgba(15, 23, 42, 0.22),
+    0 0 0 1px rgba(255, 255, 255, 0.6) inset;
+  animation: app-request-loader-panel 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark .app-request-loader__panel {
+  border-color: rgba(51, 65, 85, 0.9);
+  background: rgba(30, 41, 59, 0.94);
+  box-shadow:
+    0 24px 48px -12px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(148, 163, 184, 0.08) inset;
+}
+
+.app-request-loader__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  text-align: center;
+}
+
+.app-request-loader__logo-ring {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 5.5rem;
+  height: 5.5rem;
+}
+
+.app-request-loader__logo-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(37, 99, 235, 0.2);
+  border-top-color: var(--color-va-blue);
+  animation: app-request-loader-spin 1s linear infinite;
+}
+
+.app-request-loader__logo-ring::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 25%, rgba(37, 99, 235, 0.12), transparent 65%);
+  animation: app-request-loader-pulse 1.6s ease-in-out infinite;
+}
+
+.app-request-loader__logo-img {
+  position: relative;
+  z-index: 1;
+  max-height: 3.25rem;
+  max-width: 8.5rem;
+  width: auto;
+  object-fit: contain;
+  animation: app-request-loader-logo-breathe 1.8s ease-in-out infinite;
+}
+
+.app-request-loader__monogram {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 1px solid var(--color-va-sidebar-border);
+  background: var(--color-va-blue);
+  color: #fff;
+  font-size: 1.35rem;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+}
+
+.app-request-loader__favicon {
+  width: 2.75rem;
+  height: 2.75rem;
+  object-fit: contain;
+}
+
+.app-request-loader__monogram-letter {
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.app-request-loader__name {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.app-request-loader__status {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.1rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.dark .app-request-loader__status {
+  color: #94a3b8;
+}
+
+.app-request-loader__status-text {
+  background: linear-gradient(90deg, #64748b 0%, #334155 45%, #64748b 90%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: app-request-loader-shimmer 2s linear infinite;
+}
+
+.dark .app-request-loader__status-text {
+  background: linear-gradient(90deg, #94a3b8 0%, #e2e8f0 45%, #94a3b8 90%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.app-request-loader__dots span {
+  animation: app-request-loader-dot 1.2s ease-in-out infinite;
+}
+
+.app-request-loader__dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.app-request-loader__dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes app-request-loader-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes app-request-loader-panel {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes app-request-loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes app-request-loader-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes app-request-loader-logo-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes app-request-loader-shimmer {
+  to {
+    background-position: 200% center;
+  }
+}
+
+@keyframes app-request-loader-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-request-loader__bar.is-visible,
+  .app-request-loader__logo-ring::before,
+  .app-request-loader__logo-ring::after,
+  .app-request-loader__logo-img,
+  .app-request-loader__status-text,
+  .app-request-loader__dots span,
+  .app-request-loader__overlay,
+  .app-request-loader__panel {
+    animation: none !important;
+  }
+
+  .app-request-loader__bar.is-visible {
+    transform: scaleX(0.65);
+    opacity: 1;
+  }
+}

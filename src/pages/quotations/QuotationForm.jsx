@@ -17,12 +17,14 @@ import { useAppStore } from '../../store/useAppStore'
 import { calcQuoteTotals } from '../../utils/quoteCalculations'
 import { EnquiryPriceSelectionModal } from '../../components/quotations/EnquiryPriceSelectionModal'
 import {
+  buildUserNameById,
   clientDisplayLabel,
   clientSearchText,
   documentLineItemsFromEnquirySelections,
   enquiryDisplayLabel,
   enquiryNeedsPriceSelection,
 } from '../../utils/documentLineItems'
+import { toast } from 'sonner'
 import { emptyItem, validateQuotation, buildQuotationPayload, cloneForm } from './quotationShared'
 
 export function QuotationForm({
@@ -37,6 +39,7 @@ export function QuotationForm({
   const navigate = useNavigate()
   const clients = useAppStore((s) => s.clients)
   const enquiries = useAppStore((s) => s.enquiries)
+  const users = useAppStore((s) => s.users)
 
   const snapshotRef = useRef(cloneForm(defaultValues))
   const [form, setForm] = useState(() => cloneForm(defaultValues))
@@ -46,6 +49,7 @@ export function QuotationForm({
   const [previousEnquiryId, setPreviousEnquiryId] = useState(() => defaultValues.enquiryId || '')
 
   const totals = useMemo(() => calcQuoteTotals(form.items, form.discount), [form.items, form.discount])
+  const userNameById = useMemo(() => buildUserNameById(users), [users])
 
   const clientOptions = useMemo(
     () =>
@@ -94,7 +98,7 @@ export function QuotationForm({
       ...f,
       enquiryId: en.id,
       clientId: en.clientId || f.clientId,
-      items: documentLineItemsFromEnquirySelections(en, selectionsByLineId),
+      items: documentLineItemsFromEnquirySelections(en, selectionsByLineId, userNameById),
     }))
     setPreviousEnquiryId(en.id)
   }
@@ -124,9 +128,20 @@ export function QuotationForm({
 
   function onPriceSelectionConfirm(selectionsByLineId) {
     if (!pendingEnquiry) return
+    const items = documentLineItemsFromEnquirySelections(
+      pendingEnquiry,
+      selectionsByLineId,
+      userNameById,
+    )
     applyEnquiryToForm(pendingEnquiry, selectionsByLineId)
     setPendingEnquiry(null)
     setPriceModalOpen(false)
+    const labeled = items.filter((it) => it.priceOptionLabel).length
+    toast.success(
+      labeled
+        ? `Added ${items.length} line(s) with selected prices (${labeled} include option & quoter).`
+        : `Added ${items.length} line(s) with selected prices.`,
+    )
   }
 
   function onPriceSelectionCancel() {
@@ -168,6 +183,7 @@ export function QuotationForm({
       <EnquiryPriceSelectionModal
         open={priceModalOpen}
         enquiry={pendingEnquiry}
+        users={users}
         onConfirm={onPriceSelectionConfirm}
         onCancel={onPriceSelectionCancel}
       />

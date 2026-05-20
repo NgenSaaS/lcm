@@ -9,7 +9,7 @@ import { Input } from '../../components/ui/Input'
 import { FormField } from '../../components/forms/FormField'
 import { LineItemRemoveButton } from '../../components/forms/LineItemRemoveButton'
 import { toast } from 'sonner'
-import { defaultPriceOptionLabel, getPricesForLine } from './enquiryShared'
+import { defaultPriceOptionLabel, getPricesForLine, relabelUserPriceRows } from './enquiryShared'
 
 function newPriceRow(lineItem, index) {
   return {
@@ -55,8 +55,11 @@ function PricingFormSections({ enquiry, userId, enquiryInternalId, visibleLineIt
   }
 
   function removePriceRow(lineItem, idx) {
-    const rows = (draft[lineItem.id] || []).filter((_, i) => i !== idx)
-    setRows(lineItem.id, rows.length ? rows : [newPriceRow(lineItem, 0)])
+    const filtered = (draft[lineItem.id] || []).filter((_, i) => i !== idx)
+    const rows = filtered.length
+      ? relabelUserPriceRows(filtered, lineItem.description)
+      : [newPriceRow(lineItem, 0)]
+    setRows(lineItem.id, rows)
   }
 
   function handleSave() {
@@ -65,14 +68,15 @@ function PricingFormSections({ enquiry, userId, enquiryInternalId, visibleLineIt
 
     for (const li of visibleLineItems) {
       const rows = draft[li.id] || []
-      const cleaned = rows
-        .filter((r) => String(r.label || '').trim() || Number(r.amount) > 0)
-        .map((r) => ({
-          id: r.id || nanoid(),
-          label: String(r.label || '').trim(),
-          amount: Number(r.amount) || 0,
-          currency: r.currency || 'USD',
-        }))
+      const cleaned = relabelUserPriceRows(
+        rows.filter((r) => String(r.label || '').trim() || Number(r.amount) > 0),
+        li.description,
+      ).map((r) => ({
+        id: r.id || nanoid(),
+        label: String(r.label || '').trim(),
+        amount: Number(r.amount) || 0,
+        currency: r.currency || 'USD',
+      }))
       pricingByUser[userId][li.id] = cleaned
     }
 

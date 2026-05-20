@@ -48,6 +48,7 @@ import { PortalChangePasswordRedirect } from './components/PortalChangePasswordR
 import { ShipmentsAdminList } from './pages/shipments/ShipmentsAdminList'
 import { applyChromeThemeToDocument } from './theme/chromeThemes'
 import { BrandingHead } from './components/branding/BrandingHead'
+import { AppRequestLoader } from './components/loading/AppRequestLoader'
 import { HelpPage } from './pages/help/HelpPage'
 
 function ThemeBootstrap() {
@@ -73,6 +74,7 @@ export default function App() {
     <>
       <ThemeBootstrap />
       <BrandingHead />
+      <AppRequestLoader />
       <UsersJsonHydrate />
       <Routes>
         <Route path="/" element={<RootRedirect />} />

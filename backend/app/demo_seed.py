@@ -41,10 +41,10 @@ from app.schemas.settings import BrevoSettingsWrite, UiSettingsWrite
 from app.seed_marshal import strip_to_model
 
 SAMPLE_TAG = "sampleData"
-VERSION = "v7"
+VERSION = "v8"
 
-# Bulk demo rows (ids bulk_*) — at least this many per CRM entity type, plus curated sample_* rows.
-BULK_COUNT = 100
+# Bulk demo rows (ids bulk_*) — per entity type, plus curated sample_* rows (4000+ CRM rows total).
+BULK_COUNT = 1000
 BULK_CLI_PREFIX = "bulk_cli_"
 BULK_ENQ_PREFIX = "bulk_enq_"
 BULK_Q_PREFIX = "bulk_q_"
@@ -55,6 +55,116 @@ YESTERDAY = (date.today() - timedelta(days=1)).isoformat()
 NEXT_WEEK = (date.today() + timedelta(days=7)).isoformat()
 LAST_WEEK = (date.today() - timedelta(days=10)).isoformat()
 OVERDUE = (date.today() - timedelta(days=5)).isoformat()
+
+# Must match users created in app.main._seed_demo_users()
+DEMO_STAFF_BY_ID: dict[str, dict[str, str]] = {
+    "u_admin": {"name": "Admin User", "role": "admin"},
+    "u_sales": {"name": "Sales Rep", "role": "sales"},
+    "u_pricing1": {"name": "Pricing Team", "role": "pricing"},
+    "u_pricing2": {"name": "Pricing Analyst", "role": "pricing"},
+    "u_boss": {"name": "Management (Boss)", "role": "boss"},
+}
+
+# Weighted rotation so sales owns most pipelines; every role still appears in data.
+_SALES_USER_ROTATION = (
+    "u_sales",
+    "u_sales",
+    "u_sales",
+    "u_sales",
+    "u_sales",
+    "u_admin",
+    "u_sales",
+    "u_boss",
+    "u_sales",
+    "u_boss",
+    "u_sales",
+    "u_admin",
+)
+
+_PRICING_ASSIGNMENT_PATTERNS: tuple[list[str], ...] = (
+    ["u_pricing1"],
+    ["u_pricing2"],
+    ["u_pricing1", "u_pricing2"],
+    [],
+    ["u_pricing2"],
+    ["u_pricing1"],
+    ["u_pricing1", "u_pricing2"],
+    ["u_pricing2"],
+    [],
+    ["u_pricing1", "u_pricing2"],
+    ["u_pricing1"],
+)
+
+
+def _sales_user_for_index(i: int) -> tuple[str, str]:
+    uid = _SALES_USER_ROTATION[i % len(_SALES_USER_ROTATION)]
+    return uid, DEMO_STAFF_BY_ID[uid]["name"]
+
+
+def _pricing_users_for_index(i: int, status: str) -> list[str]:
+    """Assign pricing team by row; New enquiries often have no quotes yet."""
+    pattern = list(_PRICING_ASSIGNMENT_PATTERNS[i % len(_PRICING_ASSIGNMENT_PATTERNS)])
+    if status == "New" and i % 5 != 0:
+        return []
+    if status == "Closed" and i % 3 == 0:
+        return []
+    return pattern
+
+
+def _line_pricing_assignees(line_idx: int, pricing_ids: list[str]) -> list[str]:
+    if not pricing_ids:
+        return []
+    if len(pricing_ids) == 1:
+        return pricing_ids
+    if line_idx == 0:
+        return pricing_ids
+    return [pricing_ids[min(1, len(pricing_ids) - 1)]]
+
+
+def _option_letter(opt_idx: int) -> str:
+    if opt_idx < 26:
+        return chr(65 + opt_idx)
+    return str(opt_idx + 1)
+
+
+def _build_pricing_by_user(
+    i: int,
+    line_items: list[dict],
+    pricing_user_ids: list[str],
+    currency: str,
+    *,
+    status: str,
+) -> dict[str, dict[str, list[dict]]]:
+    if not pricing_user_ids:
+        return {}
+    if status == "New" and i % 5 != 0:
+        return {}
+    if status == "Closed" and i % 4 == 0:
+        return {}
+
+    pbu: dict[str, dict[str, list[dict]]] = {}
+    base_amt = 500.0 + (i * 73) % 28000
+    for uidx, uid in enumerate(pricing_user_ids):
+        by_line: dict[str, list[dict]] = {}
+        for li_idx, li in enumerate(line_items):
+            line_id = str(li["id"])
+            n_opts = 1 + ((i + uidx + li_idx) % 3)
+            rows: list[dict] = []
+            for opt_idx in range(n_opts):
+                amt = round(base_amt * (0.82 + 0.11 * opt_idx + 0.04 * uidx + 0.03 * li_idx), 2)
+                desc = str(li.get("description", "Line"))[:55]
+                rows.append(
+                    {
+                        "id": f"pq_{i:04d}_{uid}_{li_idx}_{opt_idx}",
+                        "label": f"Option {_option_letter(opt_idx)} — {desc}",
+                        "amount": amt,
+                        "currency": currency,
+                    }
+                )
+            by_line[line_id] = rows
+        pbu[uid] = by_line
+    return pbu
+
 
 SAMPLE_CLIENT_IDS = [
     "sample_cli_acme",
@@ -207,7 +317,8 @@ def seed_demo_data(
     code_counters: dict[str, Any] | None = None,
 ) -> dict:
     """
-    Insert curated sample_* rows plus bulk_* rows (BULK_COUNT each for clients, enquiries, quotations, invoices),
+    Insert curated sample_* rows plus bulk_* rows (BULK_COUNT per clients/enquiries/quotations/invoices),
+    with sales and pricing work distributed across all demo staff users.
     email templates, and merged brevo/ui hints. If already installed and replace is False, returns ok=False.
 
     ``enquiryId`` / ``quoteId`` / ``invoiceId`` on seeded CRM rows follow the same rules as the UI document
@@ -455,8 +566,8 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                 "attachHasPackingList": True,
                 "attachHasMsds": False,
                 "attachOtherNotes": "Packing list v3 on file",
-                "assignedSalesUserId": "u_admin",
-                "salesPersonAssigned": "Admin User",
+                "assignedSalesUserId": "u_sales",
+                "salesPersonAssigned": "Sales Rep",
                 "branchLocation": "Chicago ORD",
                 "internalNotes": "Demo seed — VIP lane if space tight",
                 "followUpDate": (date.today() + timedelta(days=2)).isoformat(),
@@ -479,7 +590,24 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                     }
                 ],
                 "assignedPricingUserIds": ["u_pricing1"],
-                "pricingByUser": {},
+                "pricingByUser": {
+                    "u_pricing1": {
+                        "li_enq_air_1": [
+                            {
+                                "id": "pq_air_p1_a",
+                                "label": "Option A — Air freight ORD→FRA express",
+                                "amount": 7200,
+                                "currency": "USD",
+                            },
+                            {
+                                "id": "pq_air_p1_b",
+                                "label": "Option B — Air freight ORD→FRA express",
+                                "amount": 8100,
+                                "currency": "USD",
+                            },
+                        ],
+                    },
+                },
                 "cargoLines": [
                     {
                         "id": "cargo_air_1",
@@ -577,8 +705,8 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                 "attachHasPackingList": True,
                 "attachHasMsds": False,
                 "attachOtherNotes": "HS photos in shared drive /demo/sea",
-                "assignedSalesUserId": "u_admin",
-                "salesPersonAssigned": "Admin User",
+                "assignedSalesUserId": "u_sales",
+                "salesPersonAssigned": "Sales Rep",
                 "branchLocation": "Rotterdam gateway",
                 "internalNotes": "Demo seed — customs broker: Demo Brokers BV",
                 "followUpDate": NOW,
@@ -606,6 +734,50 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                     },
                 ],
                 "assignedPricingUserIds": ["u_pricing1", "u_pricing2"],
+                "pricingByUser": {
+                    "u_pricing1": {
+                        "li_sea_1": [
+                            {
+                                "id": "pq_sea_p1_a",
+                                "label": "Option A — Ocean FCL SHA→RTM",
+                                "amount": 8990,
+                                "currency": "EUR",
+                            },
+                            {
+                                "id": "pq_sea_p1_b",
+                                "label": "Option B — Ocean FCL SHA→RTM",
+                                "amount": 9780,
+                                "currency": "EUR",
+                            },
+                        ],
+                        "li_sea_2": [
+                            {
+                                "id": "pq_sea_p1_l2",
+                                "label": "Option A — Destination trucking",
+                                "amount": 450,
+                                "currency": "EUR",
+                            },
+                        ],
+                    },
+                    "u_pricing2": {
+                        "li_sea_1": [
+                            {
+                                "id": "pq_sea_p2_a",
+                                "label": "Option A — Ocean FCL SHA→RTM",
+                                "amount": 9200,
+                                "currency": "EUR",
+                            },
+                        ],
+                        "li_sea_2": [
+                            {
+                                "id": "pq_sea_p2_l2",
+                                "label": "Option A — Destination trucking",
+                                "amount": 389,
+                                "currency": "EUR",
+                            },
+                        ],
+                    },
+                },
                 "cargoLines": [
                     {
                         "id": "cargo_sea_1",
@@ -681,7 +853,8 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                 "attachHasPackingList": True,
                 "attachHasMsds": False,
                 "attachOtherNotes": "",
-                "assignedSalesUserId": "u_admin",
+                "assignedSalesUserId": "u_boss",
+                "salesPersonAssigned": "Management (Boss)",
                 "branchLocation": "Munich road desk",
                 "internalNotes": "Demo seed — carrier: Demo Road GmbH",
                 "followUpDate": NOW,
@@ -693,9 +866,32 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                 "customerType": "shipper",
                 "clientId": "sample_cli_initech",
                 "lineItems": [
-                    {"id": "li_road_1", "description": "FTL direct Munich–Berlin", "quantity": 1, "assignedPricingUserIds": []}
+                    {
+                        "id": "li_road_1",
+                        "description": "FTL direct Munich–Berlin",
+                        "quantity": 1,
+                        "assignedPricingUserIds": ["u_pricing2"],
+                    }
                 ],
-                "assignedPricingUserIds": [],
+                "assignedPricingUserIds": ["u_pricing2"],
+                "pricingByUser": {
+                    "u_pricing2": {
+                        "li_road_1": [
+                            {
+                                "id": "pq_road_p2_a",
+                                "label": "Option A — FTL direct Munich–Berlin",
+                                "amount": 3980,
+                                "currency": "EUR",
+                            },
+                            {
+                                "id": "pq_road_p2_b",
+                                "label": "Option B — FTL direct Munich–Berlin",
+                                "amount": 4150,
+                                "currency": "EUR",
+                            },
+                        ],
+                    },
+                },
                 "cargoLines": [
                     {
                         "id": "cargo_road_1",
@@ -763,6 +959,7 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                 "paymentTerms": "Prepaid",
                 "paymentCollectMode": "prepaid",
                 "assignedSalesUserId": "u_admin",
+                "salesPersonAssigned": "Admin User",
                 "internalNotes": "Demo seed — archived lane SIN→LAX",
                 "customerCompanyName": "Wayne Enterprises Inc",
                 "contactPerson": "Lucius Fox",
@@ -847,7 +1044,8 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                 "internalNotes": "Demo seed — escalate to duty manager",
                 "followUpDate": NOW,
                 "enquiryReceivedAt": f"{NOW}T06:00",
-                "assignedSalesUserId": "u_admin",
+                "assignedSalesUserId": "u_boss",
+                "salesPersonAssigned": "Management (Boss)",
                 "customerCompanyName": "Wayne Enterprises Inc",
                 "contactPerson": "Lucius Fox",
                 "contactEmail": "lfox@wayneenterprises.example",
@@ -855,9 +1053,42 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                 "customerType": "shipper",
                 "clientId": "sample_cli_wayne",
                 "lineItems": [
-                    {"id": "li_crit_1", "description": "Charter capacity DFW→GRU", "quantity": 1, "assignedPricingUserIds": ["u_pricing1"]}
+                    {
+                        "id": "li_crit_1",
+                        "description": "Charter capacity DFW→GRU",
+                        "quantity": 1,
+                        "assignedPricingUserIds": ["u_pricing1", "u_pricing2"],
+                    }
                 ],
-                "assignedPricingUserIds": ["u_pricing1"],
+                "assignedPricingUserIds": ["u_pricing1", "u_pricing2"],
+                "pricingByUser": {
+                    "u_pricing1": {
+                        "li_crit_1": [
+                            {
+                                "id": "pq_crit_p1",
+                                "label": "Option A — Charter capacity DFW→GRU",
+                                "amount": 88000,
+                                "currency": "USD",
+                            },
+                        ],
+                    },
+                    "u_pricing2": {
+                        "li_crit_1": [
+                            {
+                                "id": "pq_crit_p2_a",
+                                "label": "Option A — Charter capacity DFW→GRU",
+                                "amount": 91200,
+                                "currency": "USD",
+                            },
+                            {
+                                "id": "pq_crit_p2_b",
+                                "label": "Option B — Charter capacity DFW→GRU",
+                                "amount": 94500,
+                                "currency": "USD",
+                            },
+                        ],
+                    },
+                },
                 "cargoLines": [
                     {
                         "id": "cargo_crit_1",
@@ -1177,6 +1408,30 @@ def _bulk_enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
             ["Customs Clearance (Dest.)", "Warehousing"],
         )
         extra_tags = tags_pool[i % len(tags_pool)]
+        st = statuses[i % len(statuses)]
+        sales_id, sales_name = _sales_user_for_index(i)
+        currency = ("USD", "EUR", "USD")[i % 3]
+        pricing_ids = _pricing_users_for_index(i, st)
+        line_items = [
+            {
+                "id": f"li_bulk_{i}_1",
+                "description": f"{svc.title()} primary — bulk #{i}",
+                "quantity": 1,
+                "assignedPricingUserIds": _line_pricing_assignees(0, pricing_ids),
+            },
+        ]
+        if i % 3 == 0:
+            line_items.append(
+                {
+                    "id": f"li_bulk_{i}_2",
+                    "description": f"{svc.title()} ancillary — bulk #{i}",
+                    "quantity": 1 + (i % 4),
+                    "assignedPricingUserIds": _line_pricing_assignees(1, pricing_ids),
+                }
+            )
+        pricing_by_user = _build_pricing_by_user(
+            i, line_items, pricing_ids, currency, status=st
+        )
         rows.append(
             EnquiryRow(
                 id=f"{BULK_ENQ_PREFIX}{i:03d}",
@@ -1185,7 +1440,7 @@ def _bulk_enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                     "inquiryDate": created,
                     "enquiryTemplate": ("sea_import", "air_export", "others", "sea_import")[i % 4],
                     "salesChannel": ("direct", "partner", "")[i % 3],
-                    "status": statuses[i % len(statuses)],
+                    "status": st,
                     "serviceType": svc,
                     "modeType": modes[i % len(modes)],
                     "shipmentType": ("export", "import", "domestic")[i % 3],
@@ -1249,7 +1504,9 @@ def _bulk_enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                     "roadTollPermitNotes": "EU vignette OK" if svc == "road" and d_ct == "DE" else "",
                     "targetBudget": budget,
                     "expectedValue": budget,
-                    "currency": ("USD", "EUR", "USD")[i % 3],
+                    "currency": currency,
+                    "assignedSalesUserId": sales_id,
+                    "salesPersonAssigned": sales_name,
                     "paymentTerms": ("Net 30", "Net 14", "Prepaid")[i % 3],
                     "paymentCollectMode": ("prepaid", "collect")[i % 2],
                     "attachHasInvoice": i % 4 == 0,
@@ -1273,16 +1530,9 @@ def _bulk_enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                     "contactPhone": f"+1-555-01{(i % 90):02d}",
                     "gstTaxId": f"DEMO-TAX-{i:05d}",
                     "customerType": ("shipper", "consignee", "agent")[i % 3],
-                    "lineItems": [
-                        {
-                            "id": f"li_bulk_{i}",
-                            "description": f"{svc.title()} line — bulk #{i}",
-                            "quantity": 1,
-                            "assignedPricingUserIds": [],
-                        }
-                    ],
-                    "assignedPricingUserIds": [],
-                    "pricingByUser": {},
+                    "lineItems": line_items,
+                    "assignedPricingUserIds": pricing_ids,
+                    "pricingByUser": pricing_by_user,
                     "cargoLines": [
                         {
                             "id": f"cargo_bulk_{i}_a",
