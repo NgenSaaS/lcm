@@ -433,7 +433,7 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   }
 }
 
-/* Global request loader — branded overlay + top progress bar */
+/* Global request loader — top progress bar (red → blue at midpoint) */
 .app-request-loader__bar {
   position: fixed;
   top: 0;
@@ -443,79 +443,57 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   height: 3px;
   pointer-events: none;
   opacity: 0;
-  transform: scaleX(0);
+  transform: scaleX(0.08);
   transform-origin: left center;
+  /* Theme: red (brand word 2) through 50%, then blue (primary) */
   background: linear-gradient(
     90deg,
-    transparent 0%,
-    var(--color-va-blue) 18%,
-    #60a5fa 50%,
-    var(--color-va-blue) 82%,
-    transparent 100%
+    var(--color-va-brand-word-2) 0%,
+    var(--color-va-brand-word-2) 48%,
+    var(--color-va-blue) 52%,
+    var(--color-va-blue) 100%
   );
-  background-size: 200% 100%;
-  transition: opacity 0.2s ease;
+  box-shadow: 0 1px 8px rgba(37, 99, 235, 0.35);
+  transition: opacity 0.15s ease;
 }
 
 .app-request-loader__bar.is-visible {
   opacity: 1;
-  animation: app-request-loader-bar 1.1s ease-in-out infinite;
+  animation: app-request-loader-bar 1.05s ease-in-out infinite;
 }
 
 @keyframes app-request-loader-bar {
   0% {
-    transform: scaleX(0.12);
-    background-position: 100% 0;
+    transform: scaleX(0.06);
   }
-  45% {
-    transform: scaleX(0.72);
-    background-position: 0% 0;
+  50% {
+    transform: scaleX(0.58);
   }
   100% {
-    transform: scaleX(0.35);
-    background-position: 100% 0;
+    transform: scaleX(0.92);
   }
 }
 
+/* Center brand — logo + app name on soft blur (no white card) */
 .app-request-loader__overlay {
   position: fixed;
   inset: 0;
   z-index: 9999;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1rem;
   padding: 1.5rem;
-  background: rgba(15, 23, 42, 0.28);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  animation: app-request-loader-fade-in 0.28s ease-out;
+  pointer-events: none;
+  background: rgba(15, 23, 42, 0.18);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  animation: app-request-loader-fade-in 0.25s ease-out;
 }
 
 .dark .app-request-loader__overlay {
-  background: rgba(2, 6, 23, 0.55);
-}
-
-.app-request-loader__panel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.25rem;
-  min-width: min(100%, 18rem);
-  padding: 2rem 2.25rem 1.75rem;
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow:
-    0 24px 48px -12px rgba(15, 23, 42, 0.22),
-    0 0 0 1px rgba(255, 255, 255, 0.6) inset;
-  animation: app-request-loader-panel 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.dark .app-request-loader__panel {
-  border-color: rgba(51, 65, 85, 0.9);
-  background: rgba(30, 41, 59, 0.94);
-  box-shadow:
-    0 24px 48px -12px rgba(0, 0, 0, 0.45),
-    0 0 0 1px rgba(148, 163, 184, 0.08) inset;
+  background: rgba(2, 6, 23, 0.42);
 }
 
 .app-request-loader__brand {
@@ -539,7 +517,7 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   content: '';
   position: absolute;
   inset: 0;
-  border: 2px solid rgba(37, 99, 235, 0.2);
+  border: 2px solid rgba(37, 99, 235, 0.25);
   border-top-color: var(--color-va-blue);
   animation: app-request-loader-spin 1s linear infinite;
 }
@@ -549,7 +527,7 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   position: absolute;
   inset: 6px;
   border-radius: 50%;
-  background: radial-gradient(circle at 30% 25%, rgba(37, 99, 235, 0.12), transparent 65%);
+  background: radial-gradient(circle at 30% 25%, rgba(37, 99, 235, 0.14), transparent 65%);
   animation: app-request-loader-pulse 1.6s ease-in-out infinite;
 }
 
@@ -588,6 +566,7 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
 .app-request-loader__monogram-letter {
   position: absolute;
   inset: 0;
+  display: none;
   align-items: center;
   justify-content: center;
   font-size: 1.35rem;
@@ -596,10 +575,15 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
 
 .app-request-loader__name {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.25;
+  text-shadow: 0 1px 12px rgba(255, 255, 255, 0.85);
+}
+
+.dark .app-request-loader__name {
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5);
 }
 
 .app-request-loader__status {
@@ -655,17 +639,6 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   }
 }
 
-@keyframes app-request-loader-panel {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
 @keyframes app-request-loader-spin {
   to {
     transform: rotate(360deg);
@@ -714,19 +687,18 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-request-loader__bar.is-visible,
+  .app-request-loader__bar.is-visible {
+    animation: none;
+    transform: scaleX(0.55);
+    opacity: 1;
+  }
+
   .app-request-loader__logo-ring::before,
   .app-request-loader__logo-ring::after,
   .app-request-loader__logo-img,
   .app-request-loader__status-text,
   .app-request-loader__dots span,
-  .app-request-loader__overlay,
-  .app-request-loader__panel {
+  .app-request-loader__overlay {
     animation: none !important;
-  }
-
-  .app-request-loader__bar.is-visible {
-    transform: scaleX(0.65);
-    opacity: 1;
   }
 }

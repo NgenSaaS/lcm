@@ -4,9 +4,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, cast
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
+from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList, clamp_limit, clamp_offset
 from app.models import (
     Enquiry,
     EnquiryCargoLine,
@@ -30,16 +31,26 @@ def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]
     return d
 
 
-def list_enquiries(db: Session) -> list[dict[str, Any]]:
-    hit = cache_get(_LIST_KEY)
-    if hit is not None:
-        return hit
+def count_enquiries(db: Session) -> int:
+    return int(db.scalar(select(func.count()).select_from(Enquiry)) or 0)
+
+
+def list_enquiries_page(db: Session, *, limit: int, offset: int) -> PaginatedList:
+    limit = clamp_limit(limit)
+    offset = clamp_offset(offset)
+    total = count_enquiries(db)
     rows = db.execute(
-        text("SELECT id, data FROM v_enquiries ORDER BY created_at DESC")
+        text(
+            "SELECT id, data FROM v_enquiries ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
+        ),
+        {"limit": limit, "offset": offset},
     ).mappings()
-    out = [_view_row_to_api(r["id"], r["data"]) for r in rows]
-    cache_set(_LIST_KEY, out)
-    return out
+    items = [_view_row_to_api(r["id"], r["data"]) for r in rows]
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+def list_enquiries(db: Session) -> list[dict[str, Any]]:
+    return list_enquiries_page(db, limit=MAX_LIST_LIMIT, offset=0)["items"]
 
 
 def get_enquiry(db: Session, enquiry_id: str) -> dict[str, Any] | None:
@@ -262,6 +273,16 @@ def _persist_children(db: Session, enquiry_id: str, p: EnquiryWrite) -> None:
                         currency_code=_n(pr.currency),
                     )
                 )
+
+
+def stage_enquiry(db: Session, p: EnquiryWrite) -> str:
+    """Insert enquiry + children without commit (batch demo seed)."""
+    eid = (p.id or "").strip() or new_id()
+    e = Enquiry(id=eid)
+    _apply_parent(e, p)
+    db.add(e)
+    _persist_children(db, eid, p)
+    return eid
 
 
 def create_enquiry(db: Session, p: EnquiryWrite) -> dict[str, Any]:

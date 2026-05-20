@@ -4,9 +4,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import delete, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
+from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList, clamp_limit, clamp_offset
 from app.models import Quotation, QuotationItem
 from app.redis_cache import cache_delete, cache_get, cache_set
 from app.schemas.quotation import QuotationItemWrite, QuotationWrite
@@ -22,16 +23,26 @@ def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]
     return d
 
 
-def list_quotations(db: Session) -> list[dict[str, Any]]:
-    hit = cache_get(_LIST_KEY)
-    if hit is not None:
-        return hit
+def count_quotations(db: Session) -> int:
+    return int(db.scalar(select(func.count()).select_from(Quotation)) or 0)
+
+
+def list_quotations_page(db: Session, *, limit: int, offset: int) -> PaginatedList:
+    limit = clamp_limit(limit)
+    offset = clamp_offset(offset)
+    total = count_quotations(db)
     rows = db.execute(
-        text("SELECT id, data FROM v_quotations ORDER BY created_at DESC")
+        text(
+            "SELECT id, data FROM v_quotations ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
+        ),
+        {"limit": limit, "offset": offset},
     ).mappings()
-    out = [_view_row_to_api(r["id"], r["data"]) for r in rows]
-    cache_set(_LIST_KEY, out)
-    return out
+    items = [_view_row_to_api(r["id"], r["data"]) for r in rows]
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+def list_quotations(db: Session) -> list[dict[str, Any]]:
+    return list_quotations_page(db, limit=MAX_LIST_LIMIT, offset=0)["items"]
 
 
 def get_quotation(db: Session, quotation_id: str) -> dict[str, Any] | None:
@@ -107,6 +118,15 @@ def _replace_items(db: Session, quotation_id: str, items: list[Any]) -> None:
                 tax_percent=iw.tax_percent,
             )
         )
+
+
+def stage_quotation(db: Session, p: QuotationWrite) -> str:
+    qid = (p.id or "").strip() or new_id()
+    q = Quotation(id=qid)
+    _apply_parent(q, p)
+    db.add(q)
+    _replace_items(db, qid, p.items)
+    return qid
 
 
 def create_quotation(db: Session, p: QuotationWrite) -> dict[str, Any]:

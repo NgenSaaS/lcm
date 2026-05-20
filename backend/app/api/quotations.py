@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -13,8 +13,13 @@ router = APIRouter()
 
 
 @router.get("")
-def list_quotations(_user: StaffUser, db: Session = Depends(get_db)):
-    return quotation_crud.list_quotations(db)
+def list_quotations(
+    _user: StaffUser,
+    db: Session = Depends(get_db),
+    limit: int = Query(200, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+):
+    return quotation_crud.list_quotations_page(db, limit=limit, offset=offset)
 
 
 @router.get("/{quotation_id}")

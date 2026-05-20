@@ -49,6 +49,7 @@ BULK_CLI_PREFIX = "bulk_cli_"
 BULK_ENQ_PREFIX = "bulk_enq_"
 BULK_Q_PREFIX = "bulk_q_"
 BULK_INV_PREFIX = "bulk_inv_"
+BATCH_FLUSH = 200
 
 NOW = date.today().isoformat()
 YESTERDAY = (date.today() - timedelta(days=1)).isoformat()
@@ -291,6 +292,28 @@ def _delete_samples(db: Session) -> None:
             db.delete(r)
 
 
+def _seed_rows_batched(
+    db: Session,
+    rows: list,
+    model_cls: type,
+    stage_fn,
+    write_cls: type,
+) -> int:
+    """Stage many rows with periodic flush + one commit (fast demo seed)."""
+    inserted = 0
+    for row in rows:
+        if db.get(model_cls, row.id):
+            continue
+        payload = strip_to_model({**row.data, "id": row.id}, write_cls)
+        stage_fn(db, payload)
+        inserted += 1
+        if inserted % BATCH_FLUSH == 0:
+            db.flush()
+    if inserted:
+        db.commit()
+    return inserted
+
+
 def _invalidate_crm_list_caches() -> None:
     for key in (
         "crm:clients:list",
@@ -343,22 +366,34 @@ def seed_demo_data(
     bulk_q_rows = _bulk_quotations(alloc)
     quote_display_by_pk = {r.id: r.data["quoteId"] for r in sample_q_rows}
 
-    for row in _clients() + _bulk_clients():
+    for row in _clients():
         if db.get(Client, row.id):
             continue
         client_crud.create_client(db, strip_to_model({**row.data, "id": row.id}, ClientWrite))
-    for row in _enquiries(alloc) + _bulk_enquiries(alloc):
-        if db.get(Enquiry, row.id):
-            continue
-        enquiry_crud.create_enquiry(db, strip_to_model({**row.data, "id": row.id}, EnquiryWrite))
-    for row in sample_q_rows + bulk_q_rows:
-        if db.get(Quotation, row.id):
-            continue
-        quotation_crud.create_quotation(db, strip_to_model({**row.data, "id": row.id}, QuotationWrite))
-    for row in _invoices(alloc, quote_display_by_pk) + _bulk_invoices(bulk_q_rows, alloc):
-        if db.get(Invoice, row.id):
-            continue
-        invoice_crud.create_invoice(db, strip_to_model({**row.data, "id": row.id}, InvoiceWrite))
+
+    _seed_rows_batched(db, _bulk_clients(), Client, client_crud.stage_client, ClientWrite)
+    _seed_rows_batched(db, _enquiries(alloc), Enquiry, enquiry_crud.stage_enquiry, EnquiryWrite)
+    _seed_rows_batched(db, _bulk_enquiries(alloc), Enquiry, enquiry_crud.stage_enquiry, EnquiryWrite)
+    _seed_rows_batched(db, sample_q_rows, Quotation, quotation_crud.stage_quotation, QuotationWrite)
+    _seed_rows_batched(db, bulk_q_rows, Quotation, quotation_crud.stage_quotation, QuotationWrite)
+
+    def _stage_invoice_no_shipment(db_sess: Session, payload: InvoiceWrite) -> str:
+        return invoice_crud.stage_invoice(db_sess, payload, ensure_shipment=False)
+
+    _seed_rows_batched(
+        db,
+        _invoices(alloc, quote_display_by_pk),
+        Invoice,
+        _stage_invoice_no_shipment,
+        InvoiceWrite,
+    )
+    _seed_rows_batched(
+        db,
+        _bulk_invoices(bulk_q_rows, alloc),
+        Invoice,
+        _stage_invoice_no_shipment,
+        InvoiceWrite,
+    )
 
     for s in _settings_brevo_ui():
         if s.key == "brevo":

@@ -174,6 +174,8 @@ export const useAppStore = create(
       enquiries: [],
       quotations: [],
       invoices: [],
+      crmCounts: {},
+      listPageSize: 200,
       auth: initialAuth(),
       uiTheme: 'light',
       /** Visual chrome: FreightDesk (default) or Vuestic. */
@@ -375,6 +377,8 @@ export const useAppStore = create(
           enquiries: b.enquiries.map((row) => normalizeEnquiry({ ...row, id: row.id })),
           quotations: b.quotations,
           invoices: b.invoices,
+          crmCounts: b.crmCounts || {},
+          listPageSize: b.listPageSize || crmApi.DEFAULT_LIST_PAGE_SIZE,
           users: b.users.map((u) => ({
             id: u.id,
             email: u.email,

@@ -4,9 +4,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList, clamp_limit, clamp_offset
 from app.models import Client
 from app.redis_cache import cache_delete, cache_get, cache_set
 from app.schemas.client import ClientWrite
@@ -27,16 +28,36 @@ def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]
     return d
 
 
-def list_clients(db: Session) -> list[dict[str, Any]]:
-    hit = cache_get(_LIST_KEY)
-    if hit is not None:
-        return hit
+def count_clients(db: Session) -> int:
+    return int(db.scalar(select(func.count()).select_from(Client)) or 0)
+
+
+def list_clients_page(db: Session, *, limit: int, offset: int) -> PaginatedList:
+    limit = clamp_limit(limit)
+    offset = clamp_offset(offset)
+    total = count_clients(db)
     rows = db.execute(
-        text("SELECT id, data FROM v_clients ORDER BY created_at DESC")
+        text(
+            "SELECT id, data FROM v_clients ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
+        ),
+        {"limit": limit, "offset": offset},
     ).mappings()
-    out = [_view_row_to_api(r["id"], r["data"]) for r in rows]
-    cache_set(_LIST_KEY, out)
-    return out
+    items = [_view_row_to_api(r["id"], r["data"]) for r in rows]
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+def list_clients(db: Session) -> list[dict[str, Any]]:
+    """First page only (legacy callers). Prefer ``list_clients_page`` at scale."""
+    return list_clients_page(db, limit=MAX_LIST_LIMIT, offset=0)["items"]
+
+
+def stage_client(db: Session, p: ClientWrite) -> str:
+    """Insert client row without commit (batch demo seed). Skips portal user provisioning."""
+    cid = (p.id or "").strip() or new_id()
+    row = Client(id=cid)
+    _apply_write(row, p)
+    db.add(row)
+    return cid
 
 
 def get_client(db: Session, client_id: str) -> dict[str, Any] | None:

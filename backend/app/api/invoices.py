@@ -17,8 +17,13 @@ router = APIRouter()
 
 
 @router.get("")
-def list_invoices(_user: StaffUser, db: Session = Depends(get_db)):
-    return invoice_crud.list_invoices(db)
+def list_invoices(
+    _user: StaffUser,
+    db: Session = Depends(get_db),
+    limit: int = Query(200, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+):
+    return invoice_crud.list_invoices_page(db, limit=limit, offset=offset)
 
 
 @router.get("/{invoice_id}/documents/invoice")

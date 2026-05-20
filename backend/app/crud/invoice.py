@@ -4,9 +4,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import delete, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
+from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList, clamp_limit, clamp_offset
 from app.models import Invoice, InvoiceItem
 from app.services.shipment_lifecycle import ensure_shipment_for_invoice
 from app.redis_cache import cache_delete, cache_get, cache_set
@@ -23,16 +24,27 @@ def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]
     return d
 
 
-def list_invoices(db: Session) -> list[dict[str, Any]]:
-    hit = cache_get(_LIST_KEY)
-    if hit is not None:
-        return hit
+def count_invoices(db: Session) -> int:
+    return int(db.scalar(select(func.count()).select_from(Invoice)) or 0)
+
+
+def list_invoices_page(db: Session, *, limit: int, offset: int) -> PaginatedList:
+    limit = clamp_limit(limit)
+    offset = clamp_offset(offset)
+    total = count_invoices(db)
     rows = db.execute(
-        text("SELECT id, data FROM v_invoices ORDER BY created_at DESC")
+        text(
+            "SELECT id, data FROM v_invoices ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
+        ),
+        {"limit": limit, "offset": offset},
     ).mappings()
-    out = [_view_row_to_api(r["id"], r["data"]) for r in rows]
-    cache_set(_LIST_KEY, out)
-    return out
+    items = [_view_row_to_api(r["id"], r["data"]) for r in rows]
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+def list_invoices(db: Session) -> list[dict[str, Any]]:
+    """First page only (legacy callers). Prefer ``list_invoices_page`` at scale."""
+    return list_invoices_page(db, limit=MAX_LIST_LIMIT, offset=0)["items"]
 
 
 def get_invoice(db: Session, invoice_id: str) -> dict[str, Any] | None:
@@ -88,6 +100,18 @@ def _replace_items(db: Session, invoice_id: str, items: list[Any]) -> None:
                 tax_percent=iw.tax_percent,
             )
         )
+
+
+def stage_invoice(db: Session, p: InvoiceWrite, *, ensure_shipment: bool = True) -> str:
+    iid = (p.id or "").strip() or new_id()
+    inv = Invoice(id=iid)
+    _apply_parent(inv, p)
+    db.add(inv)
+    _replace_items(db, iid, p.items)
+    if ensure_shipment:
+        db.flush()
+        ensure_shipment_for_invoice(db, inv)
+    return iid
 
 
 def create_invoice(db: Session, p: InvoiceWrite) -> dict[str, Any]:

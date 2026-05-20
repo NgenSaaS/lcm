@@ -3,20 +3,19 @@ import { useRequestLoading } from '../../hooks/useRequestLoading'
 import { AppLoaderBrand } from './AppLoaderBrand'
 
 /**
- * Global overlay for in-flight API requests (axios via apiClient + requestFetch).
- * Renders at document body with branded logo/name and a slim top progress bar.
+ * Global loader: top progress bar (while any request is active) + centered logo/name
+ * after a short delay (avoids flash on fast calls). No solid white card — brand floats on blur.
  */
 export function AppRequestLoader() {
-  const { visible, active } = useRequestLoading()
+  const { active, visible } = useRequestLoading()
 
   if (!active && !visible) return null
 
   return createPortal(
     <>
-      <div
-        className={`app-request-loader__bar ${visible ? 'is-visible' : ''}`}
-        aria-hidden
-      />
+      {active ? (
+        <div className="app-request-loader__bar is-visible" aria-hidden />
+      ) : null}
       {visible ? (
         <div
           className="app-request-loader__overlay"
@@ -25,17 +24,15 @@ export function AppRequestLoader() {
           aria-busy="true"
           aria-label="Loading"
         >
-          <div className="app-request-loader__panel">
-            <AppLoaderBrand />
-            <p className="app-request-loader__status">
-              <span className="app-request-loader__status-text">Loading</span>
-              <span className="app-request-loader__dots" aria-hidden>
-                <span>.</span>
-                <span>.</span>
-                <span>.</span>
-              </span>
-            </p>
-          </div>
+          <AppLoaderBrand />
+          <p className="app-request-loader__status">
+            <span className="app-request-loader__status-text">Loading</span>
+            <span className="app-request-loader__dots" aria-hidden>
+              <span>.</span>
+              <span>.</span>
+              <span>.</span>
+            </span>
+          </p>
         </div>
       ) : null}
     </>,

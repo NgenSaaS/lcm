@@ -29,29 +29,69 @@ export async function apiListUsers(category = 'all') {
   return data
 }
 
+export const DEFAULT_LIST_PAGE_SIZE = 200
+
+/** @param {unknown} data */
+export function unwrapListPage(data) {
+  if (data && typeof data === 'object' && Array.isArray(data.items)) {
+    return {
+      items: data.items,
+      total: Number(data.total) || data.items.length,
+      limit: Number(data.limit) || DEFAULT_LIST_PAGE_SIZE,
+      offset: Number(data.offset) || 0,
+    }
+  }
+  const arr = Array.isArray(data) ? data : []
+  return { items: arr, total: arr.length, limit: DEFAULT_LIST_PAGE_SIZE, offset: 0 }
+}
+
+export async function apiListClients({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0 } = {}) {
+  const { data } = await apiClient.get('/api/clients', { params: { limit, offset } })
+  return unwrapListPage(data)
+}
+
+export async function apiListEnquiries({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0 } = {}) {
+  const { data } = await apiClient.get('/api/enquiries', { params: { limit, offset } })
+  return unwrapListPage(data)
+}
+
+export async function apiListQuotations({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0 } = {}) {
+  const { data } = await apiClient.get('/api/quotations', { params: { limit, offset } })
+  return unwrapListPage(data)
+}
+
+export async function apiListInvoices({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0 } = {}) {
+  const { data } = await apiClient.get('/api/invoices', { params: { limit, offset } })
+  return unwrapListPage(data)
+}
+
+/** Settings + counts + first page of each CRM list (bounded; safe at millions of rows). */
 export async function apiBootstrap() {
-  const [clients, enquiries, quotations, invoices, users, brevo, ui, branding, templates] =
-    await Promise.all([
-      apiClient.get('/api/clients'),
-      apiClient.get('/api/enquiries'),
-      apiClient.get('/api/quotations'),
-      apiClient.get('/api/invoices'),
-      apiClient.get('/api/users'),
-      apiClient.get('/api/settings/brevo'),
-      apiClient.get('/api/settings/ui'),
-      apiClient.get('/api/settings/branding'),
-      apiClient.get('/api/email-templates'),
-    ])
+  const { data: shell } = await apiClient.get('/api/app/shell')
+  const pageSize = shell?.listPageSize || DEFAULT_LIST_PAGE_SIZE
+  const [clients, enquiries, quotations, invoices] = await Promise.all([
+    apiListClients({ limit: pageSize, offset: 0 }),
+    apiListEnquiries({ limit: pageSize, offset: 0 }),
+    apiListQuotations({ limit: pageSize, offset: 0 }),
+    apiListInvoices({ limit: pageSize, offset: 0 }),
+  ])
   return {
-    clients: clients.data,
-    enquiries: enquiries.data,
-    quotations: quotations.data,
-    invoices: invoices.data,
-    users: users.data,
-    brevoSettings: brevo.data || {},
-    uiSettings: ui.data || {},
-    appBranding: branding.data || {},
-    emailTemplates: templates.data || [],
+    clients: clients.items,
+    enquiries: enquiries.items,
+    quotations: quotations.items,
+    invoices: invoices.items,
+    users: shell?.users || [],
+    brevoSettings: shell?.brevoSettings || {},
+    uiSettings: shell?.uiSettings || {},
+    appBranding: shell?.appBranding || {},
+    emailTemplates: shell?.emailTemplates || [],
+    crmCounts: shell?.counts || {
+      clients: clients.total,
+      enquiries: enquiries.total,
+      quotations: quotations.total,
+      invoices: invoices.total,
+    },
+    listPageSize: pageSize,
   }
 }
 

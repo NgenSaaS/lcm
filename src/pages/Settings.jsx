@@ -10,6 +10,7 @@ import { toast } from 'sonner'
 import { sendTransactionalEmail, validateBrevoConfig } from '../services/brevoClient'
 import { isApiMode } from '../services/apiMode'
 import { apiBrevoSend, apiDemoDataStatus, apiRemoveDemoData, apiSeedDemoData } from '../services/crmApi'
+import { withRequestLoading } from '../services/requestLoading'
 import { buildFinalEmailHtml, interpolateTemplate } from '../services/emailPlaceholders'
 import { pickTemplateForCategory } from '../services/emailTemplatePick'
 import { I18N_LANGUAGES } from '../i18n/languages'
@@ -190,18 +191,20 @@ export function SettingsPage() {
                 void (async () => {
                   setDemoBusy(true)
                   try {
-                    const s = useAppStore.getState()
-                    const out = await apiSeedDemoData(false, {
-                      codeConventions: s.codeConventions,
-                      codeCounters: s.codeCounters,
+                    await withRequestLoading(async () => {
+                      const s = useAppStore.getState()
+                      const out = await apiSeedDemoData(false, {
+                        codeConventions: s.codeConventions,
+                        codeCounters: s.codeCounters,
+                      })
+                      if (!out.ok) {
+                        toast.info(out.detail || 'Demo data already present')
+                      } else {
+                        toast.success('Demo data added')
+                        await bootstrapFromApi()
+                      }
+                      setDemoStatus(await apiDemoDataStatus())
                     })
-                    if (!out.ok) {
-                      toast.info(out.detail || 'Demo data already present')
-                    } else {
-                      toast.success('Demo data added')
-                      await bootstrapFromApi()
-                    }
-                    setDemoStatus(await apiDemoDataStatus())
                   } catch (e) {
                     const d = e?.response?.data?.detail
                     toast.error(typeof d === 'string' ? d : e?.message || 'Request failed')
@@ -407,14 +410,16 @@ export function SettingsPage() {
           void (async () => {
             setDemoBusy(true)
             try {
-              const s = useAppStore.getState()
-              await apiSeedDemoData(true, {
-                codeConventions: s.codeConventions,
-                codeCounters: s.codeCounters,
+              await withRequestLoading(async () => {
+                const s = useAppStore.getState()
+                await apiSeedDemoData(true, {
+                  codeConventions: s.codeConventions,
+                  codeCounters: s.codeCounters,
+                })
+                toast.success('Demo data replaced')
+                await bootstrapFromApi()
+                setDemoStatus(await apiDemoDataStatus())
               })
-              toast.success('Demo data replaced')
-              await bootstrapFromApi()
-              setDemoStatus(await apiDemoDataStatus())
             } catch (e) {
               const d = e?.response?.data?.detail
               toast.error(typeof d === 'string' ? d : e?.message || 'Request failed')
@@ -436,10 +441,12 @@ export function SettingsPage() {
           void (async () => {
             setDemoBusy(true)
             try {
-              await apiRemoveDemoData()
-              toast.success('Demo data removed')
-              await bootstrapFromApi()
-              setDemoStatus(await apiDemoDataStatus())
+              await withRequestLoading(async () => {
+                await apiRemoveDemoData()
+                toast.success('Demo data removed')
+                await bootstrapFromApi()
+                setDemoStatus(await apiDemoDataStatus())
+              })
             } catch (e) {
               const d = e?.response?.data?.detail
               toast.error(typeof d === 'string' ? d : e?.message || 'Request failed')

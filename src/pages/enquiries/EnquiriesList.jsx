@@ -45,6 +45,7 @@ export function EnquiriesList() {
   const clients = useAppStore((s) => s.clients)
   const users = useAppStore((s) => s.users)
   const enquiries = useAppStore((s) => s.enquiries)
+  const crmCounts = useAppStore((s) => s.crmCounts)
   const deleteEnquiry = useAppStore((s) => s.deleteEnquiry)
   const setEnquiryPricingAssignees = useAppStore((s) => s.setEnquiryPricingAssignees)
 
@@ -203,7 +204,15 @@ export function EnquiriesList() {
         ) : null}
       </div>
 
-      <Card title="Enquiry pipeline" accent="from-green-500 to-yellow-400">
+      <Card
+        title="Enquiry pipeline"
+        subtitle={
+          crmCounts?.enquiries > visibleEnquiries.length
+            ? `Showing ${visibleEnquiries.length} of ${crmCounts.enquiries} (newest loaded first)`
+            : undefined
+        }
+        accent="from-green-500 to-yellow-400"
+      >
         <DataTable columns={columns} data={visibleEnquiries} pageSize={8} />
       </Card>
 

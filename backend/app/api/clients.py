@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -14,8 +14,13 @@ router = APIRouter()
 
 
 @router.get("")
-def list_clients(_user: StaffUser, db: Session = Depends(get_db)):
-    return client_crud.list_clients(db)
+def list_clients(
+    _user: StaffUser,
+    db: Session = Depends(get_db),
+    limit: int = Query(200, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+):
+    return client_crud.list_clients_page(db, limit=limit, offset=offset)
 
 
 @router.get("/{client_id}")
