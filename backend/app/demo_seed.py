@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import delete
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.crud import client as client_crud
@@ -41,6 +41,7 @@ from app.models import (
     User,
 )
 from app.services.client_portal_user import ensure_portal_user_for_client
+from app.services.shipment_lifecycle import ensure_shipment_for_invoice
 from app.redis_cache import cache_delete
 from app.schemas.client import ClientWrite
 from app.schemas.email_template import EmailTemplateWrite
@@ -60,6 +61,15 @@ BULK_ENQ_PREFIX = "bulk_enq_"
 BULK_Q_PREFIX = "bulk_q_"
 BULK_INV_PREFIX = "bulk_inv_"
 BATCH_FLUSH = 200
+
+# Rotate tracking status on demo shipments (matches ``lk_shipment_tracking_status``).
+_DEMO_TRACKING_STATUSES = (
+    "to_be_picked_up",
+    "loaded",
+    "in_transit",
+    "delivered",
+    "delayed",
+)
 
 NOW = date.today().isoformat()
 YESTERDAY = (date.today() - timedelta(days=1)).isoformat()
@@ -217,6 +227,51 @@ def _commit_demo_staff_users(db: Session) -> int:
     return commit_demo_staff_users(db)
 
 
+def _ensure_demo_shipments_for_invoices(db: Session) -> int:
+    """
+    Create shipment tracking rows for demo invoices (sample_* + bulk_*).
+
+    Demo invoice staging skips per-row shipment creation for delete/replace ordering;
+    this backfills one shipment per eligible invoice with varied tracking status.
+    """
+    invs = db.scalars(
+        select(Invoice).where(
+            or_(
+                Invoice.id.in_(SAMPLE_INV_IDS),
+                Invoice.id.like(f"{BULK_INV_PREFIX}%"),
+            )
+        )
+    ).all()
+    if not invs:
+        return 0
+
+    inv_ids = [inv.id for inv in invs]
+    already = set(
+        db.scalars(select(Shipment.invoice_id).where(Shipment.invoice_id.in_(inv_ids))).all()
+    )
+
+    created = 0
+    for idx, inv in enumerate(invs):
+        if inv.id in already:
+            continue
+        row = ensure_shipment_for_invoice(db, inv)
+        if row is None:
+            continue
+        city, country = _CITY_POOL[idx % len(_CITY_POOL)]
+        row.status_code = _DEMO_TRACKING_STATUSES[idx % len(_DEMO_TRACKING_STATUSES)]
+        row.location_label = f"{city}, {country} — demo tracking"
+        if idx % 4 == 0:
+            row.latitude = round(40.0 + (idx % 20) * 0.35, 5)
+            row.longitude = round(-95.0 + (idx % 30) * 0.5, 5)
+        created += 1
+        if created % BATCH_FLUSH == 0:
+            db.flush()
+
+    if created:
+        db.flush()
+    return created
+
+
 def _ensure_portal_users_for_seeded_clients(db: Session) -> int:
     """Backfill client portal users for all demo clients (sample_* and bulk_*)."""
     ensured = 0
@@ -330,6 +385,7 @@ def seed_demo_data(
         staff_created = _commit_demo_staff_users(db)
         portal_ensured = _ensure_portal_users_for_seeded_clients(db)
         showcase = _ensure_staff_showcase_enquiries(db)
+        shipments_ensured = _ensure_demo_shipments_for_invoices(db)
         db.commit()
         return {
             "ok": False,
@@ -338,6 +394,7 @@ def seed_demo_data(
             "staffUsersCreated": staff_created,
             "portalUsersEnsured": portal_ensured,
             "staffShowcaseEnquiriesInserted": showcase,
+            "shipmentsEnsured": shipments_ensured,
         }
 
     if replace or not marker:
@@ -416,6 +473,7 @@ def seed_demo_data(
     m.sample_data_version = VERSION
     staff_created += _commit_demo_staff_users(db)
     portal_ensured = _ensure_portal_users_for_seeded_clients(db)
+    shipments_ensured = _ensure_demo_shipments_for_invoices(db)
     db.commit()
     _invalidate_crm_list_caches()
     return {
@@ -424,6 +482,7 @@ def seed_demo_data(
         "replaced": replace,
         "staffUsersCreated": staff_created,
         "portalUsersEnsured": portal_ensured,
+        "shipmentsEnsured": shipments_ensured,
     }
 
 
