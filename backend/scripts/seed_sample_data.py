@@ -29,9 +29,10 @@ def main() -> None:
         print(
             "Seeded CRM demo data: curated sample_* rows plus 1000 bulk_* rows per entity",
             "(clients, enquiries, quotations, invoices — 4000+ records),",
-            "with sales/pricing work spread across admin, sales, pricing1, pricing2, and boss demo users.",
+            "with work spread across 13 demo app users (5 default + 8 regional/role extras).",
+            "Each extra staff user has a sample_enq_staff_* enquiry; bulk rows rotate assignees.",
             "Client logo URLs + template branding logos (DiceBear), settings.",
-            "Log in as admin@demo.com / sales@demo.com / pricing1@demo.com (password: demo).",
+            "Log in as admin@demo.com, sales.apac@demo.com, pricing.emea@demo.com, etc. (password: demo).",
             "Re-seed after version bump: python backend/scripts/seed_sample_data.py --force",
         )
     finally:

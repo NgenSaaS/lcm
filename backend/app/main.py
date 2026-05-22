@@ -6,15 +6,11 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
-
 from app.api import api_router, public_router
 from app.config import get_settings
 from app.database import SessionLocal, engine, ensure_schema_patches
 from app.bootstrap_db import bootstrap
-from app.models import User
-from app.demo_image_urls import dicebear_user_avatar
-from app.security import hash_password
+from app.demo_users import commit_demo_staff_users
 
 settings = get_settings()
 _log = logging.getLogger(__name__)
@@ -37,30 +33,8 @@ def _cors_headers_for_request(request: Request) -> dict[str, str]:
 
 
 def _seed_demo_users() -> None:
-    demo = [
-        ("u_admin", "admin@demo.com", "Admin User", "admin"),
-        ("u_sales", "sales@demo.com", "Sales Rep", "sales"),
-        ("u_pricing1", "pricing@demo.com", "Pricing Team", "pricing"),
-        ("u_pricing2", "pricing2@demo.com", "Pricing Analyst", "pricing"),
-        ("u_boss", "boss@demo.com", "Management (Boss)", "boss"),
-    ]
     with SessionLocal() as db:
-        existing = db.scalars(select(User.id).limit(1)).first()
-        if existing:
-            return
-        for uid, email, name, role in demo:
-            db.add(
-                User(
-                    id=uid,
-                    email=email.lower(),
-                    name=name,
-                    role=role,
-                    is_super_user=uid == "u_admin",
-                    hashed_password=hash_password("demo") if not settings.auth_allow_email_only else None,
-                    avatar_url=dicebear_user_avatar(f"{email}:{name}"),
-                )
-            )
-        db.commit()
+        commit_demo_staff_users(db)
 
 
 @asynccontextmanager

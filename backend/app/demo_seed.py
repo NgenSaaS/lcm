@@ -18,6 +18,16 @@ from app.crud import invoice as invoice_crud
 from app.crud import quotation as quotation_crud
 from app.business_code import CodeAllocator
 from app.demo_image_urls import dicebear_company_logo
+from app.demo_users import (
+    DEMO_SEED_EXTRA_STAFF,
+    DEMO_STAFF_BY_ID,
+    DemoStaffSpec,
+    commit_demo_staff_users,
+    demo_pricing_assignment_for_index,
+    demo_pricing_user_ids,
+    demo_sales_assignee_rotation,
+    demo_staff_ids_for_role,
+)
 from app.models import (
     BrevoSettings,
     Client,
@@ -41,7 +51,7 @@ from app.schemas.settings import BrevoSettingsWrite, UiSettingsWrite
 from app.seed_marshal import strip_to_model
 
 SAMPLE_TAG = "sampleData"
-VERSION = "v8"
+VERSION = "v10"
 
 # Bulk demo rows (ids bulk_*) — per entity type, plus curated sample_* rows (4000+ CRM rows total).
 BULK_COUNT = 1000
@@ -57,44 +67,7 @@ NEXT_WEEK = (date.today() + timedelta(days=7)).isoformat()
 LAST_WEEK = (date.today() - timedelta(days=10)).isoformat()
 OVERDUE = (date.today() - timedelta(days=5)).isoformat()
 
-# Must match users created in app.main._seed_demo_users()
-DEMO_STAFF_BY_ID: dict[str, dict[str, str]] = {
-    "u_admin": {"name": "Admin User", "role": "admin"},
-    "u_sales": {"name": "Sales Rep", "role": "sales"},
-    "u_pricing1": {"name": "Pricing Team", "role": "pricing"},
-    "u_pricing2": {"name": "Pricing Analyst", "role": "pricing"},
-    "u_boss": {"name": "Management (Boss)", "role": "boss"},
-}
-
-# Weighted rotation so sales owns most pipelines; every role still appears in data.
-_SALES_USER_ROTATION = (
-    "u_sales",
-    "u_sales",
-    "u_sales",
-    "u_sales",
-    "u_sales",
-    "u_admin",
-    "u_sales",
-    "u_boss",
-    "u_sales",
-    "u_boss",
-    "u_sales",
-    "u_admin",
-)
-
-_PRICING_ASSIGNMENT_PATTERNS: tuple[list[str], ...] = (
-    ["u_pricing1"],
-    ["u_pricing2"],
-    ["u_pricing1", "u_pricing2"],
-    [],
-    ["u_pricing2"],
-    ["u_pricing1"],
-    ["u_pricing1", "u_pricing2"],
-    ["u_pricing2"],
-    [],
-    ["u_pricing1", "u_pricing2"],
-    ["u_pricing1"],
-)
+_SALES_USER_ROTATION = demo_sales_assignee_rotation()
 
 
 def _sales_user_for_index(i: int) -> tuple[str, str]:
@@ -103,13 +76,8 @@ def _sales_user_for_index(i: int) -> tuple[str, str]:
 
 
 def _pricing_users_for_index(i: int, status: str) -> list[str]:
-    """Assign pricing team by row; New enquiries often have no quotes yet."""
-    pattern = list(_PRICING_ASSIGNMENT_PATTERNS[i % len(_PRICING_ASSIGNMENT_PATTERNS)])
-    if status == "New" and i % 5 != 0:
-        return []
-    if status == "Closed" and i % 3 == 0:
-        return []
-    return pattern
+    """Assign pricing team by row across all pricing demo users."""
+    return demo_pricing_assignment_for_index(i, status)
 
 
 def _line_pricing_assignees(line_idx: int, pricing_ids: list[str]) -> list[str]:
@@ -179,6 +147,10 @@ SAMPLE_ENQUIRY_IDS = [
     "sample_enq_road_quoted",
     "sample_enq_closed",
     "sample_enq_critical",
+    "sample_enq_admin_pipeline",
+    "sample_enq_pricing1_queue",
+    "sample_enq_pricing2_queue",
+    *[f"sample_enq_staff_{u.id}" for u in DEMO_SEED_EXTRA_STAFF],
 ]
 SAMPLE_QUOTE_IDS = [
     "sample_q_draft",
@@ -238,6 +210,11 @@ def _delete_demo_portal_users(db: Session) -> None:
     if SAMPLE_CLIENT_IDS:
         db.execute(delete(User).where(User.role == "client_portal", User.client_id.in_(SAMPLE_CLIENT_IDS)))
     db.execute(delete(User).where(User.role == "client_portal", User.client_id.like(f"{BULK_CLI_PREFIX}%")))
+
+
+def _commit_demo_staff_users(db: Session) -> int:
+    """Insert missing staff demo logins and commit in their own transaction (survives client seed rollbacks)."""
+    return commit_demo_staff_users(db)
 
 
 def _ensure_portal_users_for_seeded_clients(db: Session) -> int:
@@ -348,18 +325,26 @@ def seed_demo_data(
     numbering settings (optional ``code_conventions`` / ``code_counters`` from the client; otherwise defaults).
     """
     marker = db.get(DemoSeedMarker, 1)
+
     if marker and marker.sample_data_version == VERSION and not replace:
+        staff_created = _commit_demo_staff_users(db)
         portal_ensured = _ensure_portal_users_for_seeded_clients(db)
+        showcase = _ensure_staff_showcase_enquiries(db)
         db.commit()
         return {
             "ok": False,
             "installed": True,
             "detail": "Demo data already installed. Use replace=true to refresh.",
+            "staffUsersCreated": staff_created,
             "portalUsersEnsured": portal_ensured,
+            "staffShowcaseEnquiriesInserted": showcase,
         }
 
     if replace or not marker:
         _delete_samples(db)
+        db.commit()
+
+    staff_created = _commit_demo_staff_users(db)
 
     alloc = CodeAllocator.from_settings(code_conventions, code_counters)
     sample_q_rows = _quotations(alloc)
@@ -429,10 +414,17 @@ def seed_demo_data(
         m = DemoSeedMarker(id=1)
         db.add(m)
     m.sample_data_version = VERSION
+    staff_created += _commit_demo_staff_users(db)
     portal_ensured = _ensure_portal_users_for_seeded_clients(db)
     db.commit()
     _invalidate_crm_list_caches()
-    return {"ok": True, "installed": True, "replaced": replace, "portalUsersEnsured": portal_ensured}
+    return {
+        "ok": True,
+        "installed": True,
+        "replaced": replace,
+        "staffUsersCreated": staff_created,
+        "portalUsersEnsured": portal_ensured,
+    }
 
 
 def remove_demo_data(db: Session) -> dict:
@@ -534,6 +526,294 @@ def _clients():
             },
         ),
     ]
+
+
+_SHOWCASE_CLIENTS: tuple[tuple[str, str, str, str], ...] = (
+    ("sample_cli_acme", "Acme Logistics Partner", "Jordan Lee", "jordan@acmefreight.example"),
+    ("sample_cli_globex", "Globex Corporation BV", "Elena Vogel", "elena@globex.example"),
+    ("sample_cli_initech", "Initech Systems", "Bill Lumbergh", "bill@initech.example"),
+    ("sample_cli_wayne", "Wayne Enterprises Inc", "Lucius Fox", "lfox@wayneenterprises.example"),
+)
+
+
+def _showcase_enquiry_for_staff(
+    spec: DemoStaffSpec,
+    idx: int,
+    *,
+    service: str,
+    mode: str,
+    status: str,
+    priority: str,
+    origin_city: str,
+    origin_country: str,
+    dest_city: str,
+    dest_country: str,
+    commodity: str,
+    currency: str,
+) -> EnquiryRow:
+    """One curated enquiry owned by ``spec`` (sales and/or pricing assignments)."""
+    cid, company, contact, contact_email = _SHOWCASE_CLIENTS[idx % len(_SHOWCASE_CLIENTS)]
+    pricing_pool = list(demo_pricing_user_ids())
+    sales_pool = list(demo_staff_ids_for_role("sales")) or ["u_sales"]
+
+    if spec.role == "pricing":
+        sales_id = sales_pool[idx % len(sales_pool)] if sales_pool else "u_sales"
+        pricing_ids = [spec.id]
+    elif spec.role in ("admin", "boss", "sales"):
+        sales_id = spec.id
+        pricing_ids = (
+            [pricing_pool[idx % len(pricing_pool)]]
+            if pricing_pool
+            else []
+        )
+        if spec.role == "sales" and len(pricing_pool) > 1:
+            pricing_ids = [pricing_pool[idx % len(pricing_pool)], pricing_pool[(idx + 1) % len(pricing_pool)]]
+    else:
+        sales_id = "u_sales"
+        pricing_ids = []
+
+    sales_name = DEMO_STAFF_BY_ID[sales_id]["name"]
+    line_id = f"li_staff_{spec.id}"
+    line_items = [
+        {
+            "id": line_id,
+            "description": f"{service.title()} — {spec.name}",
+            "quantity": 1,
+            "assignedPricingUserIds": pricing_ids,
+        }
+    ]
+    pricing_by_user = _build_pricing_by_user(
+        9000 + idx,
+        line_items,
+        pricing_ids,
+        currency,
+        status=status,
+    )
+    return EnquiryRow(
+        id=f"sample_enq_staff_{spec.id}",
+        data={
+            "inquiryDate": YESTERDAY if idx % 2 else NOW,
+            "status": status,
+            "serviceType": service,
+            "modeType": mode,
+            "priority": priority,
+            "originCountry": origin_country,
+            "originCity": origin_city,
+            "destCountry": dest_country,
+            "destCity": dest_city,
+            "commodityDescription": commodity,
+            "currency": currency,
+            "clientId": cid,
+            "customerCompanyName": company,
+            "contactPerson": contact,
+            "contactEmail": contact_email,
+            "assignedSalesUserId": sales_id,
+            "salesPersonAssigned": sales_name,
+            "internalNotes": (
+                f"Demo showcase for {spec.email} — log in as this user to see assigned work."
+            ),
+            "lineItems": line_items,
+            "assignedPricingUserIds": pricing_ids,
+            "pricingByUser": pricing_by_user,
+            "createdAt": NOW,
+        },
+    )
+
+
+def _staff_showcase_enquiry_rows(alloc: CodeAllocator) -> list[EnquiryRow]:
+    """Curated rows so each staff role has obvious inbox work after demo seed."""
+    rows: list[EnquiryRow] = [
+        EnquiryRow(
+            id="sample_enq_admin_pipeline",
+            data={
+                "inquiryDate": YESTERDAY,
+                "status": "In Progress",
+                "serviceType": "air",
+                "modeType": "Express",
+                "priority": "Normal",
+                "originCountry": "US",
+                "originCity": "Boston",
+                "destCountry": "GB",
+                "destCity": "London",
+                "commodityDescription": "Admin-owned pipeline — lab instruments",
+                "currency": "USD",
+                "clientId": "sample_cli_initech",
+                "customerCompanyName": "Initech Systems",
+                "contactPerson": "Bill Lumbergh",
+                "contactEmail": "bill@initech.example",
+                "assignedSalesUserId": "u_admin",
+                "salesPersonAssigned": "Admin User",
+                "internalNotes": "Demo showcase — log in as admin@demo.com to see this enquiry on your pipeline.",
+                "lineItems": [
+                    {
+                        "id": "li_admin_1",
+                        "description": "BOS→LHR air — admin sales owner",
+                        "quantity": 1,
+                        "assignedPricingUserIds": ["u_pricing1"],
+                    }
+                ],
+                "assignedPricingUserIds": ["u_pricing1"],
+                "pricingByUser": {
+                    "u_pricing1": {
+                        "li_admin_1": [
+                            {
+                                "id": "pq_admin_p1",
+                                "label": "Option A — BOS→LHR air",
+                                "amount": 4200,
+                                "currency": "USD",
+                            }
+                        ]
+                    }
+                },
+                "createdAt": NOW,
+            },
+        ),
+        EnquiryRow(
+            id="sample_enq_pricing1_queue",
+            data={
+                "inquiryDate": NOW,
+                "status": "Quoted",
+                "serviceType": "sea",
+                "modeType": "LCL",
+                "priority": "High",
+                "originCountry": "VN",
+                "originCity": "Ho Chi Minh City",
+                "destCountry": "US",
+                "destCity": "Los Angeles",
+                "commodityDescription": "Pricing Team primary queue — LCL textiles",
+                "currency": "USD",
+                "clientId": "sample_cli_acme",
+                "customerCompanyName": "Acme Logistics Partner",
+                "contactPerson": "Jordan Lee",
+                "contactEmail": "jordan@acmefreight.example",
+                "assignedSalesUserId": "u_sales",
+                "salesPersonAssigned": "Sales Rep",
+                "internalNotes": "Demo showcase — pricing@demo.com should see quotes to prepare on this enquiry.",
+                "lineItems": [
+                    {
+                        "id": "li_p1_1",
+                        "description": "SGN→LAX LCL — pricing1 only",
+                        "quantity": 1,
+                        "assignedPricingUserIds": ["u_pricing1"],
+                    }
+                ],
+                "assignedPricingUserIds": ["u_pricing1"],
+                "pricingByUser": {
+                    "u_pricing1": {
+                        "li_p1_1": [
+                            {
+                                "id": "pq_p1_a",
+                                "label": "Option A — SGN→LAX LCL",
+                                "amount": 3100,
+                                "currency": "USD",
+                            },
+                            {
+                                "id": "pq_p1_b",
+                                "label": "Option B — SGN→LAX LCL",
+                                "amount": 3450,
+                                "currency": "USD",
+                            },
+                        ]
+                    }
+                },
+                "createdAt": NOW,
+            },
+        ),
+        EnquiryRow(
+            id="sample_enq_pricing2_queue",
+            data={
+                "inquiryDate": NOW,
+                "status": "In Progress",
+                "serviceType": "road",
+                "modeType": "FTL",
+                "priority": "Normal",
+                "originCountry": "DE",
+                "originCity": "Hamburg",
+                "destCountry": "PL",
+                "destCity": "Warsaw",
+                "commodityDescription": "Pricing Analyst queue — FTL automotive parts",
+                "currency": "EUR",
+                "clientId": "sample_cli_globex",
+                "customerCompanyName": "Globex Corporation BV",
+                "contactPerson": "Elena Vogel",
+                "contactEmail": "elena@globex.example",
+                "assignedSalesUserId": "u_boss",
+                "salesPersonAssigned": "Management (Boss)",
+                "internalNotes": "Demo showcase — pricing2@demo.com owns line pricing on this enquiry.",
+                "lineItems": [
+                    {
+                        "id": "li_p2_1",
+                        "description": "HAM→WAW FTL — pricing2 only",
+                        "quantity": 1,
+                        "assignedPricingUserIds": ["u_pricing2"],
+                    }
+                ],
+                "assignedPricingUserIds": ["u_pricing2"],
+                "pricingByUser": {
+                    "u_pricing2": {
+                        "li_p2_1": [
+                            {
+                                "id": "pq_p2_a",
+                                "label": "Option A — HAM→WAW FTL",
+                                "amount": 2800,
+                                "currency": "EUR",
+                            }
+                        ]
+                    }
+                },
+                "createdAt": NOW,
+            },
+        ),
+    ]
+    _extra_specs = (
+        ("u_admin_ops", "air", "Express", "In Progress", "Normal", "Singapore", "SG", "Sydney", "AU", "Ops lane — admin pipeline", "USD"),
+        ("u_sales_apac", "sea", "FCL", "New", "High", "Shanghai", "CN", "Singapore", "SG", "APAC export FCL — Mei Chen", "USD"),
+        ("u_sales_emea", "road", "FTL", "Quoted", "Normal", "Paris", "FR", "Berlin", "DE", "EMEA FTL — James Okafor", "EUR"),
+        ("u_sales_amer", "air", "Express", "In Progress", "High", "Miami", "US", "São Paulo", "BR", "Americas air express — Sofia Rivera", "USD"),
+        ("u_pricing_apac", "sea", "LCL", "Quoted", "Normal", "Busan", "KR", "Melbourne", "AU", "APAC LCL pricing queue", "USD"),
+        ("u_pricing_emea", "air", "Standard", "In Progress", "High", "Amsterdam", "NL", "Dubai", "AE", "EMEA air pricing queue", "EUR"),
+        ("u_pricing_amer", "road", "LTL", "Quoted", "Normal", "Chicago", "US", "Toronto", "CA", "Americas LTL pricing queue", "USD"),
+        ("u_boss_regional", "multimodal", "FCL", "In Progress", "Critical", "Rotterdam", "NL", "Chicago", "US", "Regional oversight — multimodal", "USD"),
+    )
+    for idx, spec in enumerate(DEMO_SEED_EXTRA_STAFF):
+        cfg = next((c for c in _extra_specs if c[0] == spec.id), None)
+        if not cfg:
+            continue
+        _, svc, mode, st, pri, oc, oct, dc, dct, comm, cur = cfg
+        rows.append(
+            _showcase_enquiry_for_staff(
+                spec,
+                idx,
+                service=svc,
+                mode=mode,
+                status=st,
+                priority=pri,
+                origin_city=oc,
+                origin_country=oct,
+                dest_city=dc,
+                dest_country=dct,
+                commodity=comm,
+                currency=cur,
+            )
+        )
+    for r in rows:
+        r.data["enquiryId"] = alloc.allocate("enquiry")
+    return rows
+
+
+def _ensure_staff_showcase_enquiries(db: Session) -> int:
+    """Insert role-specific sample enquiries when upgrading demo data without full replace."""
+    alloc = CodeAllocator.from_settings(None, None)
+    inserted = 0
+    for row in _staff_showcase_enquiry_rows(alloc):
+        if db.get(Enquiry, row.id):
+            continue
+        cid = row.data.get("clientId")
+        if cid and db.get(Client, cid) is None:
+            continue
+        enquiry_crud.create_enquiry(db, strip_to_model({**row.data, "id": row.id}, EnquiryWrite))
+        inserted += 1
+    return inserted
 
 
 def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
@@ -1146,9 +1426,11 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                 "createdAt": NOW,
             },
         ),
+        *_staff_showcase_enquiry_rows(alloc),
     ]
     for r in rows:
-        r.data["enquiryId"] = alloc.allocate("enquiry")
+        if "enquiryId" not in r.data:
+            r.data["enquiryId"] = alloc.allocate("enquiry")
     return rows
 
 

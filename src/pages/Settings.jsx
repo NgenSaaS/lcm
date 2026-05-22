@@ -199,6 +199,10 @@ export function SettingsPage() {
                       })
                       if (!out.ok) {
                         toast.info(out.detail || 'Demo data already present')
+                        if (out.staffUsersCreated > 0) {
+                          await bootstrapFromApi()
+                          toast.success(`Created ${out.staffUsersCreated} demo app user(s)`)
+                        }
                       } else {
                         toast.success('Demo data added')
                         await bootstrapFromApi()

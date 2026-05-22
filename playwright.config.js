@@ -17,6 +17,8 @@ export default defineConfig({
     url: 'http://127.0.0.1:5173',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // CI has no FastAPI; use local JSON demo so login e2e stays deterministic.
+    env: process.env.CI ? { VITE_LOCAL_CRM_ONLY: 'true' } : {},
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 })
