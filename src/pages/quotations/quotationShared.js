@@ -31,7 +31,7 @@ export function mapQuotationToForm(q) {
 
 export function validateQuotation(form) {
   const e = {}
-  if (!form.clientId) e.clientId = 'Client is required'
+  if (!String(form.clientId || '').trim()) e.clientId = 'Client is required'
   if (!form.items?.length) e.items = 'At least one line item'
   form.items.forEach((it, idx) => {
     if (!it.name?.trim()) e[`item_${idx}_name`] = 'Item name required'
@@ -43,6 +43,8 @@ export function buildQuotationPayload(form) {
   const { subtotal, taxTotal, total, finalAmount } = calcQuoteTotals(form.items, form.discount)
   return {
     ...form,
+    clientId: String(form.clientId || '').trim(),
+    enquiryId: String(form.enquiryId || '').trim(),
     quoteId: form.quoteId?.trim() || useAppStore.getState().consumeNextDisplayCode('quotation'),
     discount: Number(form.discount) || 0,
     items: form.items.map((it) => ({

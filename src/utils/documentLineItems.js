@@ -50,7 +50,96 @@ export function quotationDisplayLabel(quotation) {
 import {
   priceOptionCodeOnly,
   quotationPriceOptionSubtitle,
+  mergeComplianceTagsFromRecord,
 } from '../pages/enquiries/enquiryShared'
+
+/** Synthetic line id prefix for enquiry additional-service tags without a pricing line item row. */
+export const ADDITIONAL_SERVICE_LINE_PREFIX = 'additional-service:'
+
+/**
+ * @param {string} tag
+ */
+export function additionalServiceLineId(tag) {
+  return `${ADDITIONAL_SERVICE_LINE_PREFIX}${encodeURIComponent(String(tag || '').trim())}`
+}
+
+/**
+ * @param {string} description
+ * @param {string} tag
+ */
+export function lineDescriptionMatchesServiceTag(description, tag) {
+  const d = String(description || '').trim().toLowerCase()
+  const t = String(tag || '').trim().toLowerCase()
+  if (!d || !t) return false
+  return d === t || d.includes(t) || t.includes(d)
+}
+
+/**
+ * @param {Record<string, Record<string, unknown[]>>} [pricingByUser]
+ * @param {string} lineItemId
+ */
+function pricingLineHasQuotes(pricingByUser, lineItemId) {
+  if (!pricingByUser || !lineItemId) return false
+  for (const byLine of Object.values(pricingByUser)) {
+    const rows = byLine?.[lineItemId]
+    if (!Array.isArray(rows)) continue
+    if (rows.some((p) => Number(p?.amount) > 0 || String(p?.label || '').trim())) return true
+  }
+  return false
+}
+
+/**
+ * Pricing line items plus additional-service tags not already covered by a line description.
+ * @param {{ lineItems?: { id?: string, description?: string, quantity?: number }[], additionalServiceTags?: string[], insuranceRequired?: string, customsClearanceOrigin?: string, customsClearanceDestination?: string }} enquiry
+ */
+export function collectEnquiryLinesForDocument(enquiry) {
+  const lineItems = enquiry?.lineItems || []
+  const tags = mergeComplianceTagsFromRecord(enquiry || {})
+  const matchedTags = new Set()
+
+  /** @type {{ lineItemId: string, description: string, quantity: number, kind: 'lineItem' | 'additionalService' }[]} */
+  const rows = lineItems.map((li, lineIdx) => {
+    const description = String(li.description || '').trim() || 'Line item'
+    for (const tag of tags) {
+      if (lineDescriptionMatchesServiceTag(description, tag)) matchedTags.add(tag)
+    }
+    return {
+      lineItemId: li.id || `line-${lineIdx}`,
+      description,
+      quantity: Math.max(1, Number(li.quantity) || 1),
+      kind: 'lineItem',
+    }
+  })
+
+  for (const tag of tags) {
+    if (matchedTags.has(tag)) continue
+    rows.push({
+      lineItemId: additionalServiceLineId(tag),
+      description: String(tag).trim(),
+      quantity: 1,
+      kind: 'additionalService',
+    })
+  }
+
+  return rows
+}
+
+/**
+ * Resolve where pricing quotes live for a document row (direct id or matching line item for services).
+ * @param {{ lineItems?: { id?: string, description?: string }[], pricingByUser?: Record<string, Record<string, unknown[]>> }} enquiry
+ * @param {{ lineItemId: string, description: string, kind: 'lineItem' | 'additionalService' }} row
+ */
+function resolvePricingLineItemId(enquiry, row) {
+  if (pricingLineHasQuotes(enquiry?.pricingByUser, row.lineItemId)) return row.lineItemId
+  if (row.kind === 'lineItem') return row.lineItemId
+
+  for (const li of enquiry?.lineItems || []) {
+    if (!li?.id) continue
+    if (!lineDescriptionMatchesServiceTag(li.description, row.description)) continue
+    if (pricingLineHasQuotes(enquiry?.pricingByUser, li.id)) return li.id
+  }
+  return row.lineItemId
+}
 
 /**
  * @param {{ id?: string, name?: string, email?: string }[]} users
@@ -190,14 +279,15 @@ export function priceOptionDisplayLabel(optionLabel, lineDescription) {
  * @returns {EnquiryPriceSelectionRow[]}
  */
 export function buildEnquiryPriceSelectionRows(enquiry, userNameById = {}) {
-  const lines = enquiry?.lineItems || []
-  return lines.map((li, lineIdx) => {
-    const options = collectConsolidatedPriceOptions(enquiry.pricingByUser, li.id, userNameById)
+  const docLines = collectEnquiryLinesForDocument(enquiry)
+  return docLines.map((row) => {
+    const pricingLineItemId = resolvePricingLineItemId(enquiry, row)
+    const options = collectConsolidatedPriceOptions(enquiry.pricingByUser, pricingLineItemId, userNameById)
     const defaultSelectedKey = pickMinimumPriceOptionKey(options) || options[0]?.key || ''
     return {
-      lineItemId: li.id || `line-${lineIdx}`,
-      description: String(li.description || '').trim() || 'Line item',
-      quantity: Math.max(1, Number(li.quantity) || 1),
+      lineItemId: row.lineItemId,
+      description: row.description,
+      quantity: row.quantity,
       options,
       topThreeOptions: topThreePriceOptions(options),
       totalQuoteCount: options.length,

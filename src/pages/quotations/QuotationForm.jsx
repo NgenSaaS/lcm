@@ -82,16 +82,27 @@ export function QuotationForm({
     [enquiriesForClient],
   )
 
+  function clearFieldError(key) {
+    setErrors((prev) => {
+      if (!prev[key]) return prev
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+  }
+
   function setField(key, value) {
+    clearFieldError(key)
     setForm((f) => ({ ...f, [key]: value }))
   }
 
   function onClientChange(clientId) {
+    clearFieldError('clientId')
     setForm((f) => {
-      const next = { ...f, clientId }
+      const next = { ...f, clientId: String(clientId || '').trim() }
       if (f.enquiryId) {
         const en = enquiriesForClient.find((e) => e.id === f.enquiryId)
-        if (!en || en.clientId !== clientId) next.enquiryId = ''
+        if (!en || en.clientId !== next.clientId) next.enquiryId = ''
       }
       return next
     })
@@ -101,9 +112,10 @@ export function QuotationForm({
     setForm((f) => ({
       ...f,
       enquiryId: en.id,
-      clientId: en.clientId || f.clientId,
+      clientId: String(en.clientId || f.clientId || '').trim(),
       items: documentLineItemsFromEnquirySelections(en, selectionsByLineId, userNameById),
     }))
+    clearFieldError('clientId')
     setPreviousEnquiryId(en.id)
   }
 
@@ -119,6 +131,13 @@ export function QuotationForm({
     let en = enquiriesForClient.find((e) => e.id === enquiryId)
     if (!en) return
 
+    setForm((f) => ({
+      ...f,
+      enquiryId,
+      clientId: String(en.clientId || f.clientId || '').trim(),
+    }))
+    clearFieldError('clientId')
+
     if (isApiMode()) {
       try {
         en = await crmApi.apiFetchEnquiry(enquiryId)
@@ -133,7 +152,11 @@ export function QuotationForm({
       setPreviousEnquiryId(form.enquiryId)
       setPendingEnquiry(en)
       setPriceModalOpen(true)
-      setForm((f) => ({ ...f, enquiryId, clientId: en.clientId || f.clientId }))
+      setForm((f) => ({
+        ...f,
+        enquiryId,
+        clientId: String(en.clientId || f.clientId || '').trim(),
+      }))
       return
     }
 
@@ -165,6 +188,7 @@ export function QuotationForm({
   }
 
   function setItem(i, key, value) {
+    clearFieldError(`item_${i}_name`)
     setForm((f) => ({
       ...f,
       items: f.items.map((row, idx) => (idx === i ? { ...row, [key]: value } : row)),

@@ -18,8 +18,14 @@ export function SearchableSelect({
   const wrapRef = useRef(null)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [pickedLabel, setPickedLabel] = useState('')
 
   const selected = useMemo(() => options.find((o) => o.value === value), [options, value])
+
+  useEffect(() => {
+    if (selected?.label) setPickedLabel(selected.label)
+    if (!value) setPickedLabel('')
+  }, [selected?.label, value])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -39,6 +45,8 @@ export function SearchableSelect({
   }, [])
 
   function pick(nextValue) {
+    const opt = options.find((o) => o.value === nextValue)
+    if (opt?.label) setPickedLabel(opt.label)
     onChange(nextValue)
     setOpen(false)
     setQuery('')
@@ -47,22 +55,24 @@ export function SearchableSelect({
   function clear() {
     onChange('')
     setQuery('')
+    setPickedLabel('')
     setOpen(false)
   }
+
+  const closedLabel = selected?.label || pickedLabel || ''
 
   return (
     <div ref={wrapRef} className="relative">
       <Input
         id={id}
-        value={open ? query : selected?.label || ''}
+        value={open ? query : closedLabel}
         onChange={(e) => {
           setQuery(e.target.value)
           setOpen(true)
-          if (!e.target.value.trim() && value) onChange('')
         }}
         onFocus={() => {
           setOpen(true)
-          setQuery(selected?.label || query)
+          setQuery(closedLabel || query)
         }}
         placeholder={placeholder}
         error={error}

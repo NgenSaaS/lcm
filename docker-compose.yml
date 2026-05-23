@@ -26,6 +26,22 @@ services:
       timeout: 5s
       retries: 10
 
+  pgbouncer:
+    image: edoburu/pgbouncer:1.22.1-p0
+    environment:
+      DATABASE_URL: postgres://logistics:logistics@postgres:5432/logistics
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 400
+      DEFAULT_POOL_SIZE: 60
+      AUTH_TYPE: plain
+    volumes:
+      - ./docker/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    ports:
+      - "6432:5432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   redis:
     image: redis:7-alpine
     command: redis-server --appendonly yes
@@ -64,7 +80,9 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     environment:
-      DATABASE_URL: postgresql+psycopg://logistics:logistics@postgres:5432/logistics
+      DATABASE_URL: postgresql+psycopg://logistics:logistics@pgbouncer:5432/logistics
+      DATABASE_DIRECT_URL: postgresql+psycopg://logistics:logistics@postgres:5432/logistics
+      DATABASE_READ_URL: postgresql+psycopg://logistics:logistics@postgres:5432/logistics
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-in-production}
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:80
@@ -73,6 +91,14 @@ services:
       # Require WeasyPrint for correct invoice/BL table widths (image includes Cairo/Pango).
       PDF_ENGINE: ${PDF_ENGINE:-weasyprint}
       WEASYPRINT_SERVICE_URL: ${WEASYPRINT_SERVICE_URL:-http://weasyprint:8080}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
+      LIST_PAGE_CACHE_TTL_SECONDS: ${LIST_PAGE_CACHE_TTL_SECONDS:-90}
+      LIST_COUNT_CACHE_TTL_SECONDS: ${LIST_COUNT_CACHE_TTL_SECONDS:-300}
+      SHELL_CACHE_TTL_SECONDS: ${SHELL_CACHE_TTL_SECONDS:-180}
+      USER_AUTH_CACHE_TTL_SECONDS: ${USER_AUTH_CACHE_TTL_SECONDS:-300}
+      DB_POOL_RECYCLE_SECONDS: ${DB_POOL_RECYCLE_SECONDS:-1800}
+      UVICORN_WORKERS: "1"
     volumes:
       - ./backend:/app
     ports:
@@ -81,9 +107,11 @@ services:
     # so Jinja2 / WeasyPrint / pypdf stay in sync without rebuilding the image on every dependency change.
     command: >
       sh -c "pip install --no-cache-dir -r /app/requirements.txt &&
-      alembic upgrade head &&
-      uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+      DATABASE_URL=$$DATABASE_DIRECT_URL alembic upgrade head &&
+      uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --workers 1"
     depends_on:
+      pgbouncer:
+        condition: service_started
       postgres:
         condition: service_healthy
       redis:

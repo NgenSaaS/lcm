@@ -81,8 +81,9 @@ export function EnquiryPriceSelectionModal({ open, enquiry, users = [], onConfir
   return (
     <Modal open={open} title="Select prices for quotation" onClose={onCancel} wide>
       <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">
-        Quotes from all assigned pricing users are combined per line. The three lowest prices are shown first
-        (lowest pre-selected). Each option shows who quoted it.
+        Quotes from all assigned pricing users are combined per line. Additional services selected on the enquiry
+        are included as separate lines. The three lowest prices are shown first (lowest pre-selected). Each option
+        shows who quoted it.
       </p>
 
       <div className="max-h-[50vh] space-y-4 overflow-y-auto pr-1">
@@ -143,7 +144,8 @@ export function EnquiryPriceSelectionModal({ open, enquiry, users = [], onConfir
 
         {rows.filter((r) => !r.options.length).length ? (
           <p className="text-sm text-slate-500">
-            Lines without pricing will be added with price 0:{' '}
+            Lines without pricing (including additional services) will be added with price 0 so you can enter rates on
+            the quotation form:{' '}
             {rows
               .filter((r) => !r.options.length)
               .map((r) => r.description)

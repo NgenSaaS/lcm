@@ -139,4 +139,63 @@ describe('documentLineItems', () => {
       taxPercent: 0,
     })
   })
+
+  it('includes additional service tags as quotation lines when not already a pricing line', () => {
+    const enq = {
+      lineItems: [{ id: 'li1', description: 'Ocean FCL', quantity: 1 }],
+      pricingByUser: {
+        u1: { li1: [{ id: 'p1', label: 'Option A', amount: 500 }] },
+      },
+      additionalServiceTags: ['Cargo Insurance', 'Inland Transport Origin'],
+    }
+    const items = enquiryToDocumentLineItems(enq, { u1: 'Alice' })
+    expect(items).toHaveLength(3)
+    expect(items[0].name).toBe('Ocean FCL')
+    expect(items[0].price).toBe(500)
+    expect(items[1].name).toBe('Cargo Insurance')
+    expect(items[1].price).toBe(0)
+    expect(items[2].name).toBe('Inland Transport Origin')
+    expect(items[2].price).toBe(0)
+  })
+
+  it('does not duplicate additional service tags already represented by a pricing line', () => {
+    const enq = {
+      lineItems: [
+        { id: 'li1', description: 'Ocean FCL', quantity: 1 },
+        { id: 'li2', description: 'Cargo Insurance', quantity: 1 },
+      ],
+      pricingByUser: {
+        u1: {
+          li1: [{ id: 'p1', label: 'Option A', amount: 500 }],
+          li2: [{ id: 'p2', label: 'Option A', amount: 120 }],
+        },
+      },
+      additionalServiceTags: ['Cargo Insurance'],
+    }
+    const items = enquiryToDocumentLineItems(enq, { u1: 'Alice' })
+    expect(items).toHaveLength(2)
+    expect(items.filter((it) => it.name === 'Cargo Insurance')).toHaveLength(1)
+    expect(items[1].price).toBe(120)
+  })
+
+  it('applies pricing to additional service lines when quotes exist on a matching line item', () => {
+    const enq = {
+      lineItems: [
+        { id: 'li1', description: 'Ocean FCL', quantity: 1 },
+        { id: 'li_ins', description: 'Cargo Insurance', quantity: 1 },
+      ],
+      pricingByUser: {
+        u1: {
+          li1: [{ id: 'p1', label: 'Option A', amount: 500 }],
+          li_ins: [{ id: 'p2', label: 'Option A', amount: 85 }],
+        },
+      },
+      additionalServiceTags: ['Cargo Insurance'],
+      insuranceRequired: 'yes',
+    }
+    const items = enquiryToDocumentLineItems(enq, { u1: 'Alice' })
+    expect(items).toHaveLength(2)
+    expect(items[1].name).toBe('Cargo Insurance')
+    expect(items[1].price).toBe(85)
+  })
 })

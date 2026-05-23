@@ -1,13 +1,16 @@
-import { useMemo, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { nanoid } from 'nanoid'
 import { useAppStore } from '../../store/useAppStore'
+import { isApiMode } from '../../services/apiMode'
+import * as crmApi from '../../services/crmApi'
 import { canEditEnquiryPricing, canPriceLineItem, collectPricingAssignmentUserIds } from '../../utils/permissions'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { FormField } from '../../components/forms/FormField'
 import { LineItemRemoveButton } from '../../components/forms/LineItemRemoveButton'
+import { Skeleton } from '../../components/ui/Skeleton'
 import { toast } from 'sonner'
 import { defaultPriceOptionLabel, getPricesForLine, relabelUserPriceRows } from './enquiryShared'
 
@@ -165,8 +168,50 @@ export function EnquiryPricing() {
   const authUser = useAppStore((s) => s.auth.user)
   const users = useAppStore((s) => s.users)
   const enquiry = useAppStore((s) => s.enquiries.find((e) => e.id === id))
+  const upsertEnquiry = useAppStore((s) => s.upsertEnquiry)
 
   const [targetUserId, setTargetUserId] = useState('')
+  const [hydrateStatus, setHydrateStatus] = useState('idle')
+
+  useEffect(() => {
+    if (!id) return
+    if (!isApiMode()) {
+      setHydrateStatus(enquiry ? 'ready' : 'missing')
+      return
+    }
+
+    let cancelled = false
+
+    if (enquiry && Array.isArray(enquiry.lineItems)) {
+      setHydrateStatus('ready')
+      return () => {
+        cancelled = true
+      }
+    }
+
+    setHydrateStatus('loading')
+    void (async () => {
+      try {
+        const row = await crmApi.apiFetchEnquiry(id)
+        if (cancelled) return
+        upsertEnquiry(row)
+        setHydrateStatus('ready')
+      } catch (e) {
+        if (cancelled) return
+        const d = e?.response?.data?.detail
+        toast.error(typeof d === 'string' ? d : e?.message || 'Enquiry not found')
+        setHydrateStatus('missing')
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [id, enquiry, upsertEnquiry])
+
+  useEffect(() => {
+    if (hydrateStatus === 'missing') navigate('/enquiries', { replace: true })
+  }, [hydrateStatus, navigate])
 
   const assigneeIds = useMemo(() => (enquiry ? collectPricingAssignmentUserIds(enquiry) : []), [enquiry])
 
@@ -187,11 +232,16 @@ export function EnquiryPricing() {
     return lines.filter((li) => canPriceLineItem(enquiry, uid, li.id))
   }, [enquiry, effectiveUserId])
 
-  if (!enquiry) {
-    return <Navigate to="/enquiries" replace />
+  if (hydrateStatus === 'loading' || (hydrateStatus === 'idle' && isApiMode() && !enquiry)) {
+    return (
+      <div className="app-page space-y-6">
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="h-64 w-full max-w-3xl" />
+      </div>
+    )
   }
 
-  if (!authUser) {
+  if (!enquiry || !authUser) {
     return null
   }
 
