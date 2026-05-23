@@ -1,0 +1,12 @@
+# Shared-host override: publish CRM web on host port 8080 for HRMS nginx to proxy.
+# Use with repo-root docker-compose.deploy.yml (unchanged):
+#
+#   docker compose -f docker-compose.deploy.yml -f vps/docker-compose.override.yml up -d
+#
+# Bind 8080 on all interfaces so hrms-nginx (another container) can reach via
+# host.docker.internal:8080 or 172.17.0.1:8080. Do not use 127.0.0.1:8080 only.
+
+services:
+  web:
+    ports:
+      - "8080:80"

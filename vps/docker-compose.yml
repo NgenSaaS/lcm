@@ -1,0 +1,16 @@
+# Convenience wrapper for shared VPS (HRMS or another app on 80/443).
+# Includes the root deploy stack and applies the host port 8080 override.
+#
+# From repository root:
+#   docker compose -f vps/docker-compose.yml --env-file vps/.env pull
+#   docker compose -f vps/docker-compose.yml --env-file vps/.env up -d
+#
+# Requires Docker Compose v2.20+ (include support).
+
+include:
+  - path: ../docker-compose.deploy.yml
+
+services:
+  web:
+    ports:
+      - "8080:80"
