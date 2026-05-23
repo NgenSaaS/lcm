@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   BarChart,
   Bar,
@@ -16,6 +16,8 @@ import { Card } from '../components/ui/Card'
 import { computeRevenue, enquiryStatusCounts, revenueTrend } from '../utils/metrics'
 import { canSeeEnquiry, canViewAllEnquiries } from '../utils/permissions'
 import { useHydrated } from '../hooks/useHydrated'
+import { isApiMode } from '../services/apiMode'
+import * as crmApi from '../services/crmApi'
 import { Skeleton } from '../components/ui/Skeleton'
 
 const tooltipStyle = {
@@ -23,6 +25,8 @@ const tooltipStyle = {
   border: '1px solid #e2e8f0',
   boxShadow: '0 4px 12px rgba(15,23,42,0.08)',
 }
+
+const STATUS_LABELS = ['New', 'In Progress', 'Quoted', 'Closed']
 
 function StatCard({ title, value, icon, iconBg, delay = 0 }) {
   return (
@@ -51,6 +55,15 @@ function StatCard({ title, value, icon, iconBg, delay = 0 }) {
   )
 }
 
+function mapApiStatusCounts(raw) {
+  const out = { New: 0, 'In Progress': 0, Quoted: 0, Closed: 0 }
+  if (!raw || typeof raw !== 'object') return out
+  for (const [k, v] of Object.entries(raw)) {
+    if (k in out) out[k] = Number(v) || 0
+  }
+  return out
+}
+
 export function DashboardPage() {
   const hydrated = useHydrated()
   const role = useAppStore((s) => s.auth.user?.role)
@@ -59,6 +72,35 @@ export function DashboardPage() {
   const enquiries = useAppStore((s) => s.enquiries)
   const quotations = useAppStore((s) => s.quotations)
   const invoices = useAppStore((s) => s.invoices)
+  const crmCounts = useAppStore((s) => s.crmCounts)
+
+  const [apiSummary, setApiSummary] = useState(null)
+  const [summaryLoading, setSummaryLoading] = useState(isApiMode())
+
+  useEffect(() => {
+    if (!isApiMode()) {
+      setSummaryLoading(false)
+      return
+    }
+    let cancelled = false
+    void crmApi
+      .apiGetDashboardSummary()
+      .then((data) => {
+        if (!cancelled) setApiSummary(data)
+      })
+      .catch(() => {
+        if (!cancelled) setApiSummary(null)
+      })
+      .finally(() => {
+        if (!cancelled) setSummaryLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const counts = apiSummary?.counts ?? crmCounts
+  const useApi = isApiMode() && apiSummary
 
   const enquiriesScoped = useMemo(() => {
     if (!role || !userId) return enquiries
@@ -68,20 +110,31 @@ export function DashboardPage() {
 
   const showSalesKpis = role !== 'pricing'
 
-  const revenue = useMemo(() => computeRevenue(invoices), [invoices])
-  const enc = useMemo(() => enquiryStatusCounts(enquiriesScoped), [enquiriesScoped])
+  const revenue = useApi
+    ? Number(apiSummary.revenuePaid) || 0
+    : computeRevenue(invoices)
+  const enc = useApi
+    ? mapApiStatusCounts(apiSummary.enquiryByStatus)
+    : enquiryStatusCounts(enquiriesScoped)
   const barData = useMemo(
-    () => [
-      { name: 'New', count: enc.New, fill: '#eab308' },
-      { name: 'In Progress', count: enc['In Progress'], fill: '#2563eb' },
-      { name: 'Quoted', count: enc.Quoted, fill: '#8b5cf6' },
-      { name: 'Closed', count: enc.Closed, fill: '#10b981' },
-    ],
+    () =>
+      STATUS_LABELS.map((name) => ({
+        name,
+        count: enc[name] ?? 0,
+        fill:
+          name === 'New'
+            ? '#eab308'
+            : name === 'In Progress'
+              ? '#2563eb'
+              : name === 'Quoted'
+                ? '#8b5cf6'
+                : '#10b981',
+      })),
     [enc],
   )
-  const trend = useMemo(() => revenueTrend(invoices), [invoices])
+  const trend = useApi && apiSummary.revenueTrend?.length ? apiSummary.revenueTrend : revenueTrend(invoices)
 
-  if (!hydrated) {
+  if (!hydrated || summaryLoading) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-10 w-64" />
@@ -100,16 +153,7 @@ export function DashboardPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white md:text-3xl">Dashboard</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          KPIs and charts from your local CRM data — layout inspired by{' '}
-          <a
-            className="font-medium text-[var(--color-va-blue)] underline-offset-2 hover:underline dark:text-blue-400"
-            href="https://admin-demo.vuestic.dev/dashboard"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Vuestic Admin
-          </a>
-          .
+          KPIs and charts{useApi ? ' from server aggregates' : ' from your local CRM data'}.
         </p>
       </div>
 
@@ -117,21 +161,21 @@ export function DashboardPage() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
             title="Total clients"
-            value={clients.length}
+            value={counts?.clients ?? clients.length}
             delay={0}
             icon="👥"
             iconBg="bg-[var(--color-va-blue-soft)] text-[var(--color-va-blue)]"
           />
           <StatCard
             title="Enquiries"
-            value={enquiriesScoped.length}
+            value={counts?.enquiries ?? enquiriesScoped.length}
             delay={0.05}
             icon="✉️"
             iconBg="bg-gradient-to-br from-amber-100 to-amber-50 text-amber-700 dark:from-amber-900/40 dark:to-amber-900/20 dark:text-amber-300"
           />
           <StatCard
             title="Quotations"
-            value={quotations.length}
+            value={counts?.quotations ?? quotations.length}
             delay={0.1}
             icon="📄"
             iconBg="bg-gradient-to-br from-emerald-100 to-emerald-50 text-emerald-700 dark:from-emerald-900/40 dark:to-emerald-900/20 dark:text-emerald-300"
@@ -148,14 +192,14 @@ export function DashboardPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <StatCard
             title="Assigned enquiries"
-            value={enquiriesScoped.length}
+            value={counts?.enquiries ?? enquiriesScoped.length}
             delay={0}
             icon="✉️"
             iconBg="bg-gradient-to-br from-violet-100 to-violet-50 text-violet-800 dark:from-violet-900/40 dark:to-violet-900/20 dark:text-violet-200"
           />
           <StatCard
             title="In progress (assigned)"
-            value={enquiriesScoped.filter((e) => e.status === 'In Progress').length}
+            value={enc['In Progress'] ?? enquiriesScoped.filter((e) => e.status === 'In Progress').length}
             delay={0.05}
             icon="⏳"
             iconBg="bg-gradient-to-br from-amber-100 to-amber-50 text-amber-800 dark:from-amber-900/40 dark:to-amber-900/20 dark:text-amber-200"
@@ -164,17 +208,18 @@ export function DashboardPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Enquiries by status" subtitle={showSalesKpis ? 'Pipeline distribution' : 'Your assignments'} accent="from-[var(--color-va-blue)] via-blue-400 to-amber-400">
+        <Card
+          title="Enquiries by status"
+          subtitle={showSalesKpis ? 'Pipeline distribution' : 'Your assignments'}
+          accent="from-[var(--color-va-blue)] via-blue-400 to-amber-400"
+        >
           <div className="h-72 w-full -mx-1">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={barData} barSize={32}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                 <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  cursor={{ fill: 'rgba(37, 99, 235, 0.06)' }}
-                  contentStyle={tooltipStyle}
-                />
+                <Tooltip cursor={{ fill: 'rgba(37, 99, 235, 0.06)' }} contentStyle={tooltipStyle} />
                 <Bar dataKey="count" radius={[0, 0, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>

@@ -10,10 +10,19 @@ export function useEffectiveRole() {
   const users = useAppStore((s) => s.users)
 
   return useMemo(() => {
-    if (!user?.email) return undefined
+    if (!user) return undefined
+    const sessionEmail = user.email ? String(user.email).toLowerCase() : ''
     if (users?.length) {
-      const u = users.find((x) => x.email.toLowerCase() === String(user.email).toLowerCase())
-      if (u?.role) return u.role
+      if (user.id) {
+        const byId = users.find((x) => x && x.id === user.id)
+        if (byId?.role) return byId.role
+      }
+      if (sessionEmail) {
+        const byEmail = users.find(
+          (x) => x?.email && String(x.email).toLowerCase() === sessionEmail,
+        )
+        if (byEmail?.role) return byEmail.role
+      }
     }
     return user.role
   }, [user, users])

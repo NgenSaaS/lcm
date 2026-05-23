@@ -26,8 +26,10 @@ def main() -> None:
         if not out.get("ok"):
             print(out.get("detail", "Nothing to do."))
             return
+        from app.demo_seed import BULK_COUNT
+
         print(
-            "Seeded CRM demo data: curated sample_* rows plus 1000 bulk_* rows per entity",
+            f"Seeded CRM demo data: curated sample_* rows plus {BULK_COUNT} bulk_* rows per entity",
             "(clients, enquiries, quotations, invoices — 4000+ records),",
             "with work spread across 13 demo app users (5 default + 8 regional/role extras).",
             "Each extra staff user has a sample_enq_staff_* enquiry; bulk rows rotate assignees.",

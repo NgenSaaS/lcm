@@ -14,6 +14,10 @@ import { FormActions } from '../../components/forms/FormActions'
 import { SearchableSelect } from '../../components/forms/SearchableSelect'
 import { Card } from '../../components/ui/Card'
 import { useAppStore } from '../../store/useAppStore'
+import { isApiMode } from '../../services/apiMode'
+import * as crmApi from '../../services/crmApi'
+import { useFormClients } from '../../hooks/useFormClients'
+import { useRecordsForClient } from '../../hooks/useRecordsForClient'
 import { calcQuoteTotals } from '../../utils/quoteCalculations'
 import { EnquiryPriceSelectionModal } from '../../components/quotations/EnquiryPriceSelectionModal'
 import {
@@ -37,9 +41,9 @@ export function QuotationForm({
   listPath = '/quotations',
 }) {
   const navigate = useNavigate()
-  const clients = useAppStore((s) => s.clients)
-  const enquiries = useAppStore((s) => s.enquiries)
+  const { clients } = useFormClients()
   const users = useAppStore((s) => s.users)
+  const upsertEnquiry = useAppStore((s) => s.upsertEnquiry)
 
   const snapshotRef = useRef(cloneForm(defaultValues))
   const [form, setForm] = useState(() => cloneForm(defaultValues))
@@ -47,6 +51,11 @@ export function QuotationForm({
   const [priceModalOpen, setPriceModalOpen] = useState(false)
   const [pendingEnquiry, setPendingEnquiry] = useState(null)
   const [previousEnquiryId, setPreviousEnquiryId] = useState(() => defaultValues.enquiryId || '')
+
+  const { items: enquiriesForClient, loading: enquiriesLoading } = useRecordsForClient(
+    form.clientId,
+    'enquiries',
+  )
 
   const totals = useMemo(() => calcQuoteTotals(form.items, form.discount), [form.items, form.discount])
   const userNameById = useMemo(() => buildUserNameById(users), [users])
@@ -59,11 +68,6 @@ export function QuotationForm({
         searchText: clientSearchText(c),
       })),
     [clients],
-  )
-
-  const enquiriesForClient = useMemo(
-    () => enquiries.filter((e) => !form.clientId || e.clientId === form.clientId),
-    [enquiries, form.clientId],
   )
 
   const enquiryOptions = useMemo(
@@ -86,7 +90,7 @@ export function QuotationForm({
     setForm((f) => {
       const next = { ...f, clientId }
       if (f.enquiryId) {
-        const en = enquiries.find((e) => e.id === f.enquiryId)
+        const en = enquiriesForClient.find((e) => e.id === f.enquiryId)
         if (!en || en.clientId !== clientId) next.enquiryId = ''
       }
       return next
@@ -103,7 +107,7 @@ export function QuotationForm({
     setPreviousEnquiryId(en.id)
   }
 
-  function onEnquiryChange(enquiryId) {
+  async function onEnquiryChange(enquiryId) {
     if (!enquiryId) {
       setForm((f) => ({ ...f, enquiryId: '' }))
       setPreviousEnquiryId('')
@@ -112,8 +116,18 @@ export function QuotationForm({
       return
     }
 
-    const en = enquiries.find((e) => e.id === enquiryId)
+    let en = enquiriesForClient.find((e) => e.id === enquiryId)
     if (!en) return
+
+    if (isApiMode()) {
+      try {
+        en = await crmApi.apiFetchEnquiry(enquiryId)
+        upsertEnquiry(en)
+      } catch {
+        toast.error('Could not load enquiry details')
+        return
+      }
+    }
 
     if (enquiryNeedsPriceSelection(en)) {
       setPreviousEnquiryId(form.enquiryId)
@@ -220,7 +234,13 @@ export function QuotationForm({
               options={enquiryOptions}
               placeholder={form.clientId ? 'Search enquiry ID…' : 'Select client first'}
               disabled={!form.clientId}
-              emptyLabel={form.clientId ? 'No enquiries for this client' : 'Select a client first'}
+              emptyLabel={
+                enquiriesLoading
+                  ? 'Loading enquiries…'
+                  : form.clientId
+                    ? 'No enquiries for this client'
+                    : 'Select a client first'
+              }
             />
           </FormField>
           <FormField label="Status" htmlFor="status">

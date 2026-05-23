@@ -19,8 +19,13 @@ import { isInvoiceOverdue } from '../../utils/metrics'
 import { InvoiceDetailView } from '../../components/detailViews/ReadableEntityDetails'
 import { EntityShareToolbar } from '../../components/share/EntityShareToolbar'
 import { isApiMode } from '../../services/apiMode'
+import * as crmApi from '../../services/crmApi'
+import { useCrmPaginatedList } from '../../hooks/useCrmPaginatedList'
+import { useDetailOnView } from '../../hooks/useDetailOnView'
 import { InvoiceDocumentDownloads } from './InvoiceDocumentDownloads'
 import { toast } from 'sonner'
+import { listClientLabel } from '../../utils/listClientLabel'
+import { useLinkedClient } from '../../hooks/useLinkedClient'
 
 function payTone(row) {
   const st = row.paymentStatus
@@ -36,12 +41,27 @@ export function InvoicesList() {
   const navigate = useNavigate()
   const role = useAppStore((s) => s.auth.user?.role)
   const clients = useAppStore((s) => s.clients)
-  const invoices = useAppStore((s) => s.invoices)
+  const storeInvoices = useAppStore((s) => s.invoices)
+  const crmCounts = useAppStore((s) => s.crmCounts)
   const deleteInvoice = useAppStore((s) => s.deleteInvoice)
+  const fetchInvoices = useCallback((opts) => crmApi.apiListInvoices(opts), [])
+  const {
+    items: apiInvoices,
+    loading: listLoading,
+    loadingMore,
+    hasMore,
+    loadMore,
+  } = useCrmPaginatedList(fetchInvoices, { enabled: isApiMode() })
+  const invoices = isApiMode() ? apiInvoices : storeInvoices
 
   const [viewRow, setViewRow] = useState(null)
+  const { detail: viewDetail, loading: viewLoading } = useDetailOnView(
+    viewRow,
+    isApiMode() ? crmApi.apiFetchInvoice : null,
+  )
   const [deleteId, setDeleteId] = useState(null)
   const printDetailRef = useRef(null)
+  const linkedClient = useLinkedClient(viewDetail)
 
   const resolveClientLabel = useCallback(
     (id) =>
@@ -54,7 +74,7 @@ export function InvoicesList() {
   const columns = useMemo(
     () => [
       columnHelper.accessor('invoiceId', { header: 'Invoice ID' }),
-      columnHelper.accessor((row) => resolveClientLabel(row.clientId), { id: 'client', header: 'Client' }),
+      columnHelper.accessor((row) => listClientLabel(row, resolveClientLabel), { id: 'client', header: 'Client' }),
       columnHelper.accessor('totalAmount', {
         header: 'Total',
         cell: (info) => `$${Number(info.getValue() || 0).toFixed(2)}`,
@@ -112,7 +132,7 @@ export function InvoicesList() {
     [navigate, resolveClientLabel],
   )
 
-  if (!hydrated) {
+  if (!hydrated || (isApiMode() && listLoading)) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-10 w-48" />
@@ -135,31 +155,50 @@ export function InvoicesList() {
         ) : null}
       </div>
 
-      <Card title="Invoices" accent="from-blue-600 to-red-600">
+      <Card
+        title="Invoices"
+        subtitle={
+          isApiMode() && (crmCounts?.invoices > invoices.length || hasMore)
+            ? `Showing ${invoices.length} of ${crmCounts?.invoices}`
+            : undefined
+        }
+        accent="from-blue-600 to-red-600"
+      >
         <DataTable columns={columns} data={invoices} pageSize={8} />
+        {isApiMode() && hasMore ? (
+          <div className="mt-4 flex justify-center">
+            <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
+              {loadingMore ? 'Loading…' : `Load more (${invoices.length} / ${crmCounts?.invoices ?? '…'})`}
+            </Button>
+          </div>
+        ) : null}
       </Card>
 
       <Modal open={!!viewRow} title="Invoice details" onClose={() => setViewRow(null)} wide>
         {viewRow ? (
-          <>
-            <EntityShareToolbar
-              kind="invoice"
-              record={viewRow}
-              client={clients.find((c) => c.id === viewRow.clientId)}
-              printRootRef={printDetailRef}
-            />
-            {isApiMode() ? (
-              <div className="mb-4">
-                <InvoiceDocumentDownloads invoiceId={viewRow.id} />
+          viewLoading ? (
+            <Skeleton className="h-64" />
+          ) : (
+            <>
+              <EntityShareToolbar
+                kind="invoice"
+                record={viewDetail}
+                client={linkedClient.client}
+                printRootRef={printDetailRef}
+              />
+              {isApiMode() ? (
+                <div className="mb-4">
+                  <InvoiceDocumentDownloads invoiceId={viewDetail.id} />
+                </div>
+              ) : null}
+              <div ref={printDetailRef} className="crm-print-root" data-crm-print-root>
+                <h2 className="mb-3 hidden text-base font-bold text-slate-900 print:block dark:text-white">
+                  Invoice {viewDetail.invoiceId || viewDetail.id}
+                </h2>
+                <InvoiceDetailView invoice={viewDetail} clientLabel={linkedClient.label} />
               </div>
-            ) : null}
-            <div ref={printDetailRef} className="crm-print-root" data-crm-print-root>
-              <h2 className="mb-3 hidden text-base font-bold text-slate-900 print:block dark:text-white">
-                Invoice {viewRow.invoiceId || viewRow.id}
-              </h2>
-              <InvoiceDetailView invoice={viewRow} clientLabel={resolveClientLabel(viewRow.clientId)} />
-            </div>
-          </>
+            </>
+          )
         ) : null}
       </Modal>
 

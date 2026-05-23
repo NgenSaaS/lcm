@@ -5,9 +5,11 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.crud.list_query import invalidate_list_cache, list_shipments_page
+from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList
 from app.models import Client, Invoice, LkShipmentTrackingStatus, Shipment
 from app.schemas.shipment import ShipmentPatch
 
@@ -25,8 +27,13 @@ def _num(v: Decimal | float | None) -> float | None:
     return float(v)
 
 
-def shipment_to_public_dict(db: Session, s: Shipment) -> dict[str, Any]:
-    labels = _status_labels(db)
+def shipment_to_public_dict(
+    s: Shipment,
+    *,
+    status_labels: dict[str, str] | None = None,
+    db: Session | None = None,
+) -> dict[str, Any]:
+    labels = status_labels if status_labels is not None else (_status_labels(db) if db is not None else {})
     return {
         "id": s.id,
         "trackingPublicId": s.tracking_public_id,
@@ -42,18 +49,65 @@ def shipment_to_public_dict(db: Session, s: Shipment) -> dict[str, Any]:
     }
 
 
+def _admin_row_from_mapping(row: Any, status_labels: dict[str, str]) -> dict[str, Any]:
+    code = row["status_code"]
+    return {
+        "id": row["id"],
+        "trackingPublicId": row["tracking_public_id"],
+        "clientId": row["client_id"],
+        "invoiceId": row["invoice_id"],
+        "statusCode": code,
+        "statusLabel": status_labels.get(code, code),
+        "locationLabel": row["location_label"],
+        "latitude": _num(row["latitude"]),
+        "longitude": _num(row["longitude"]),
+        "lastStatusAt": row["last_status_at"],
+        "updatedAt": row["updated_at"],
+        "clientName": row["client_name"],
+        "invoiceNumber": row["invoice_number"],
+    }
+
+
+def count_shipments(db: Session) -> int:
+    return int(db.scalar(select(func.count()).select_from(Shipment)) or 0)
+
+
+def list_shipments_admin_page(
+    db: Session,
+    *,
+    limit: int,
+    offset: int = 0,
+    cursor: str | None = None,
+) -> PaginatedList:
+    """Bounded page with JOINs, cached count, optional keyset cursor."""
+    status_labels = _status_labels(db)
+    return list_shipments_page(
+        db,
+        count_fn=count_shipments,
+        row_builder=_admin_row_from_mapping,
+        status_labels=status_labels,
+        limit=limit,
+        offset=offset,
+        cursor=cursor,
+    )
+
+
+def invalidate_shipment_list_caches() -> None:
+    invalidate_list_cache("crm:shipments:count", "crm:shipments:page:")
+
+
+def list_shipments_admin(db: Session) -> list[dict[str, Any]]:
+    """First page only (legacy). Prefer ``list_shipments_admin_page`` at scale."""
+    return list_shipments_admin_page(db, limit=MAX_LIST_LIMIT, offset=0)["items"]
+
+
 def shipment_admin_row(db: Session, s: Shipment) -> dict[str, Any]:
-    base = shipment_to_public_dict(db, s)
+    base = shipment_to_public_dict(s, db=db)
     cli = db.get(Client, s.client_id)
     inv = db.get(Invoice, s.invoice_id)
     base["clientName"] = (cli.company_name or cli.client_name) if cli else None
     base["invoiceNumber"] = inv.invoice_id if inv else None
     return base
-
-
-def list_shipments_admin(db: Session) -> list[dict[str, Any]]:
-    rows = db.scalars(select(Shipment).order_by(Shipment.updated_at.desc())).all()
-    return [shipment_admin_row(db, s) for s in rows]
 
 
 def patch_shipment(db: Session, shipment_id: str, body: ShipmentPatch) -> dict[str, Any] | None:
@@ -76,4 +130,5 @@ def patch_shipment(db: Session, shipment_id: str, body: ShipmentPatch) -> dict[s
         s.longitude = data["longitude"]
     db.commit()
     db.refresh(s)
+    invalidate_shipment_list_caches()
     return shipment_admin_row(db, s)

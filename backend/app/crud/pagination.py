@@ -4,15 +4,17 @@ from __future__ import annotations
 from typing import Any, TypedDict
 
 # Hard cap per request; clients may page through millions of rows without loading all at once.
-DEFAULT_LIST_LIMIT = 200
+DEFAULT_LIST_LIMIT = 100
 MAX_LIST_LIMIT = 500
 
 
-class PaginatedList(TypedDict):
+class PaginatedList(TypedDict, total=False):
     items: list[dict[str, Any]]
     total: int
     limit: int
     offset: int
+    hasMore: bool
+    nextCursor: str | None
 
 
 def clamp_limit(limit: int | None) -> int:

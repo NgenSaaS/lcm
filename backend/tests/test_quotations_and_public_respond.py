@@ -2,6 +2,8 @@ import uuid
 
 import pytest
 
+from tests.conftest import list_items
+
 
 def _client_id(client, auth_headers) -> str:
     r = client.post(
@@ -34,7 +36,7 @@ def test_quotation_list_create_get(client, auth_headers):
     qid, _ = _create_quotation_with_token(client, auth_headers)
     r = client.get("/api/quotations", headers=auth_headers)
     assert r.status_code == 200
-    assert len(r.json()) == 1
+    assert len(list_items(r)) == 1
     r = client.get(f"/api/quotations/{qid}", headers=auth_headers)
     assert r.status_code == 200
     assert r.json()["quoteId"] == "Q-100"

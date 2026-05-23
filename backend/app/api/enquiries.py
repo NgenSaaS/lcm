@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.list_params import list_pagination_params, run_list_page
 from app.crud import enquiry as enquiry_crud
 from app.database import get_db
 from app.deps import StaffUser
@@ -17,10 +18,15 @@ router = APIRouter()
 def list_enquiries(
     _user: StaffUser,
     db: Session = Depends(get_db),
-    limit: int = Query(200, ge=1, le=500),
-    offset: int = Query(0, ge=0),
+    pagination: tuple[int, int, str | None] = Depends(list_pagination_params),
+    client_id: str | None = Query(None, alias="clientId"),
 ):
-    return enquiry_crud.list_enquiries_page(db, limit=limit, offset=offset)
+    limit, offset, cursor = pagination
+    return run_list_page(
+        lambda: enquiry_crud.list_enquiries_page(
+            db, limit=limit, offset=offset, cursor=cursor, client_id=client_id
+        )
+    )
 
 
 @router.get("/{enquiry_id}")

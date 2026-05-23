@@ -9,7 +9,7 @@ import {
   parseImportedUsersJson,
   replaceAllUsers,
 } from '../../services/usersJsonStorage'
-import { apiListUsers } from '../../services/crmApi'
+import { apiListUsers, DEFAULT_LIST_PAGE_SIZE } from '../../services/crmApi'
 import { isApiMode } from '../../services/apiMode'
 import { DataTable } from '../../components/tables/DataTable'
 import { ACTION_COLUMN_META, ROW_ACTIONS_CLASS } from '../../components/tables/tableActionColumn'
@@ -52,7 +52,9 @@ export function UsersList() {
   const hydrateUsersFromJson = useAppStore((s) => s.hydrateUsersFromJson)
 
   const [rows, setRows] = useState([])
+  const [total, setTotal] = useState(0)
   const [loadingTab, setLoadingTab] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const fileInputRef = useRef(null)
   const [viewRow, setViewRow] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
@@ -70,28 +72,41 @@ export function UsersList() {
       setRows(filtered)
       return
     }
-    setLoadingTab(true)
-    void apiListUsers(tab === TAB_CLIENT ? 'client' : 'app')
-      .then((list) => {
-        setRows(
-          (list || []).map((u) => ({
-            id: u.id,
-            email: u.email,
-            name: u.name,
-            role: u.role,
-            isSuperUser: u.role === 'admin' ? Boolean(u.isSuperUser ?? u.is_super_user) : false,
-            avatar_url: u.avatarUrl ?? u.avatar_url,
-            clientId: u.clientId ?? u.client_id,
-            createdAt: u.createdAt,
-            mustChangePassword: u.mustChangePassword,
-          })),
-        )
+    const mapUser = (u) => ({
+      id: u.id,
+      email: u.email,
+      name: u.name,
+      role: u.role,
+      isSuperUser: u.role === 'admin' ? Boolean(u.isSuperUser ?? u.is_super_user) : false,
+      avatar_url: u.avatarUrl ?? u.avatar_url,
+      clientId: u.clientId ?? u.client_id,
+      createdAt: u.createdAt,
+      mustChangePassword: u.mustChangePassword,
+    })
+
+    const fetchPage = (offset, append) => {
+      if (append) setLoadingMore(true)
+      else setLoadingTab(true)
+      void apiListUsers(tab === TAB_CLIENT ? 'client' : 'app', {
+        limit: DEFAULT_LIST_PAGE_SIZE,
+        offset,
       })
-      .catch((e) => {
-        toast.error(e?.message || 'Could not load users')
-        setRows([])
-      })
-      .finally(() => setLoadingTab(false))
+        .then((page) => {
+          setTotal(page.total)
+          const mapped = (page.items || []).map(mapUser)
+          setRows((prev) => (append ? [...prev, ...mapped] : mapped))
+        })
+        .catch((e) => {
+          toast.error(e?.message || 'Could not load users')
+          if (!append) setRows([])
+        })
+        .finally(() => {
+          setLoadingTab(false)
+          setLoadingMore(false)
+        })
+    }
+
+    fetchPage(0, false)
   }, [hydrated, tab, storeUsers])
 
   const clientLabelById = useMemo(() => {
@@ -263,7 +278,9 @@ export function UsersList() {
         title={tab === TAB_APP ? 'App users' : 'Client users'}
         subtitle={
           isApiMode()
-            ? `${rows.length} account(s) from the API`
+            ? total > rows.length
+              ? `Showing ${rows.length} of ${total}`
+              : `${rows.length} account(s) from the API`
             : `${rows.length} user(s) — local JSON (${USERS_JSON_STORAGE_KEY})`
         }
         accent="from-indigo-600 to-slate-800"
@@ -289,6 +306,43 @@ export function UsersList() {
             ) : null
           }
         />
+        {isApiMode() && total > rows.length ? (
+          <div className="mt-4 flex justify-center">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loadingMore}
+              onClick={() => {
+                setLoadingMore(true)
+                void apiListUsers(tab === TAB_CLIENT ? 'client' : 'app', {
+                  limit: DEFAULT_LIST_PAGE_SIZE,
+                  offset: rows.length,
+                })
+                  .then((page) => {
+                    setTotal(page.total)
+                    setRows((prev) => [
+                      ...prev,
+                      ...(page.items || []).map((u) => ({
+                        id: u.id,
+                        email: u.email,
+                        name: u.name,
+                        role: u.role,
+                        isSuperUser: u.role === 'admin' ? Boolean(u.isSuperUser ?? u.is_super_user) : false,
+                        avatar_url: u.avatarUrl ?? u.avatar_url,
+                        clientId: u.clientId ?? u.client_id,
+                        createdAt: u.createdAt,
+                        mustChangePassword: u.mustChangePassword,
+                      })),
+                    ])
+                  })
+                  .catch((e) => toast.error(e?.message || 'Could not load more'))
+                  .finally(() => setLoadingMore(false))
+              }}
+            >
+              {loadingMore ? 'Loading…' : `Load more (${rows.length} / ${total})`}
+            </Button>
+          </div>
+        ) : null}
       </Card>
 
       <Modal open={!!viewRow} title="User details" onClose={() => setViewRow(null)} wide>

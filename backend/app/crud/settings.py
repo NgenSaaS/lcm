@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import BrevoSettings, CrmBrandingSettings, UiSettings
 from app.redis_cache import cache_delete, cache_get, cache_set
+from app.services.app_shell_cache import invalidate_app_shell_cache
 from app.schemas.settings import BrevoSettingsWrite, CrmBrandingSettingsWrite, UiSettingsWrite
 
 _CACHE_BREVO = "crm:settings:brevo"
@@ -50,6 +51,7 @@ def put_brevo_settings(db: Session, p: BrevoSettingsWrite) -> dict[str, Any]:
     db.commit()
     db.refresh(row)
     cache_delete(_CACHE_BREVO)
+    invalidate_app_shell_cache()
     return _brevo_to_dict(row)
 
 
@@ -120,6 +122,7 @@ def put_crm_branding_settings(db: Session, p: CrmBrandingSettingsWrite) -> dict[
     db.commit()
     db.refresh(row)
     cache_delete(_CACHE_BRANDING)
+    invalidate_app_shell_cache()
     return _branding_to_dict(row)
 
 
@@ -135,6 +138,7 @@ def put_ui_settings(db: Session, p: UiSettingsWrite) -> dict[str, Any]:
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
+    invalidate_app_shell_cache()
     return {
         "sidebarCollapsed": row.sidebar_collapsed,
         "dashboardShowKpis": row.dashboard_show_kpis,

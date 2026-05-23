@@ -5,10 +5,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from app.api import api_router, public_router
 from app.config import get_settings
-from app.database import SessionLocal, engine, ensure_schema_patches
+from app.database import SessionLocal, engine, ensure_schema_patches, migration_engine
+from app.services.report_views import ensure_report_materialized_views
 from app.bootstrap_db import bootstrap
 from app.demo_users import commit_demo_staff_users
 
@@ -41,12 +43,18 @@ def _seed_demo_users() -> None:
 async def lifespan(app: FastAPI):
     if not get_settings().testing:
         ensure_schema_patches()
-        bootstrap(engine)
+        bootstrap(migration_engine)
         _seed_demo_users()
+        if get_settings().report_mv_refresh_on_startup:
+            try:
+                ensure_report_materialized_views(migration_engine)
+            except Exception:
+                _log.warning("report MV ensure on startup failed", exc_info=True)
     yield
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],

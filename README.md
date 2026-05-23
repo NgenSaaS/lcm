@@ -60,6 +60,14 @@ docker compose -f docker-compose.prod.yml up --build
 
 Set `JWT_SECRET` (and optionally `BREVO_API_KEY`) in the environment when deploying.
 
+### CI/CD (GitHub Actions)
+
+On every PR and push to `main` / `develop`: backend pytest, frontend Vitest, ESLint, Playwright e2e.
+
+After a **successful** test run on push: images are built and pushed to Docker Hub; then the VPS is updated over SSH (`develop` → staging, `main` → production).
+
+Setup: [`.github/DEPLOY.md`](.github/DEPLOY.md). VPS compose file: [`docker-compose.deploy.yml`](docker-compose.deploy.yml).
+
 ## Scripts
 
 | Command       | Description        |

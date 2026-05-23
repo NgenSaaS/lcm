@@ -1,3 +1,6 @@
+from tests.conftest import list_items
+
+
 def test_clients_crud_flow(client, auth_headers):
     r = client.post(
         "/api/clients",
@@ -16,7 +19,7 @@ def test_clients_crud_flow(client, auth_headers):
 
     r = client.get("/api/clients", headers=auth_headers)
     assert r.status_code == 200
-    assert len(r.json()) == 1
+    assert len(list_items(r)) == 1
 
     r = client.get(f"/api/clients/{cid}", headers=auth_headers)
     assert r.status_code == 200

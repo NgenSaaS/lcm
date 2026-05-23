@@ -25,33 +25,8 @@ import { useAppBranding } from '../../hooks/useAppBranding'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { SendBrevoEmailModal } from '../../components/email/SendBrevoEmailModal'
 import { buildReportEmailContext, buildInternalReportEmailContext } from '../../services/emailPlaceholders'
-import {
-  REPORT_PRESETS,
-  getRangeFromPreset,
-  rangeFromInputs,
-  formatRangeSubtitle,
-  executiveKpis,
-  enquiriesByField,
-  quotationsByStatus,
-  invoicesByPaymentStatus,
-  monthlyTrend,
-  topClientsByPaidRevenue,
-  overdueInvoicesSummary,
-  arAgingBuckets,
-  rowsToCsv,
-  downloadCsv,
-  getSalesTeamUsers,
-  deriveSalesFilteredEntities,
-  salesTeamLeaderboard,
-  filterInvoicesForSalesUserLedger,
-  pipelineFunnelCounts,
-  quoteOutcomeTable,
-  cycleTimeStats,
-  pricingUserWorkload,
-  topFieldCounts,
-  monthlyBilledVsPaid,
-  invoicesByPaymentMethod,
-} from '../../utils/reporting'
+import { REPORT_PRESETS, rowsToCsv, downloadCsv, getSalesTeamUsers } from '../../utils/reporting'
+import { useReportsBundle } from '../../hooks/useReportsBundle'
 
 const tooltipStyle = {
   borderRadius: 0,
@@ -101,87 +76,47 @@ export function ReportsPage() {
   const [mailOpen, setMailOpen] = useState(false)
   const [mailKey, setMailKey] = useState(0)
 
-  const range = useMemo(() => {
-    if (rangeMode === 'custom') return rangeFromInputs(fromStr, toStr)
-    return getRangeFromPreset(preset)
-  }, [rangeMode, preset, fromStr, toStr])
-
   const salesTeamUsers = useMemo(() => getSalesTeamUsers(users), [users])
 
-  const { ce, cq, ci } = useMemo(
-    () =>
-      deriveSalesFilteredEntities(
-        clients,
-        enquiries,
-        quotations,
-        invoices,
-        range,
-        salesUserFilter || null,
-        salesTeamUsers,
-      ),
-    [clients, enquiries, quotations, invoices, range, salesUserFilter, salesTeamUsers],
-  )
-
-  const kpis = useMemo(
-    () =>
-      executiveKpis({
-        clients,
-        enquiries,
-        quotations,
-        invoices,
-        range,
-        salesUserId: salesUserFilter || undefined,
-        salesTeamUsers,
-      }),
-    [clients, enquiries, quotations, invoices, range, salesUserFilter, salesTeamUsers],
-  )
-
-  const salesLeaderboard = useMemo(
-    () => salesTeamLeaderboard(clients, enquiries, quotations, invoices, range, salesTeamUsers),
-    [clients, enquiries, quotations, invoices, range, salesTeamUsers],
-  )
-
-  const byService = useMemo(() => enquiriesByField(ce, 'serviceType'), [ce])
-  const byTemplate = useMemo(() => enquiriesByField(ce, 'enquiryTemplate'), [ce])
-  const byStatus = useMemo(() => enquiriesByField(ce, 'status'), [ce])
-  const quoteStatus = useMemo(() => quotationsByStatus(cq), [cq])
-  const invPay = useMemo(() => invoicesByPaymentStatus(ci), [ci])
-  const trend = useMemo(() => monthlyTrend(ce, cq, ci, range), [ce, cq, ci, range])
-  const topClients = useMemo(() => topClientsByPaidRevenue(ci, clients, 15), [ci, clients])
-
-  const invoicesForAr = useMemo(
-    () =>
-      salesUserFilter
-        ? filterInvoicesForSalesUserLedger(invoices, quotations, enquiries, salesUserFilter, salesTeamUsers)
-        : invoices,
-    [salesUserFilter, invoices, quotations, enquiries, salesTeamUsers],
-  )
-
-  const overdue = useMemo(() => overdueInvoicesSummary(invoicesForAr), [invoicesForAr])
-  const aging = useMemo(() => arAgingBuckets(invoicesForAr), [invoicesForAr])
-
-  const funnel = useMemo(() => pipelineFunnelCounts(ce, cq, ci), [ce, cq, ci])
-  const quoteOutcomes = useMemo(() => quoteOutcomeTable(cq), [cq])
-  const cycleStats = useMemo(() => cycleTimeStats(ce, cq, ci), [ce, cq, ci])
-  const pricingLoad = useMemo(() => {
-    const rows = pricingUserWorkload(ce)
-    return rows.map((r) => {
-      const u = users.find((x) => x.id === r.userId)
-      return {
-        ...r,
-        name: u?.name || r.userId,
-        email: u?.email || '',
-        role: u?.role || '',
-      }
-    })
-  }, [ce, users])
-  const topOrigins = useMemo(() => topFieldCounts(ce, 'originCountry', 14), [ce])
-  const topDests = useMemo(() => topFieldCounts(ce, 'destCountry', 14), [ce])
-  const byShipment = useMemo(() => enquiriesByField(ce, 'shipmentType'), [ce])
-  const bySalesChannel = useMemo(() => enquiriesByField(ce, 'salesChannel'), [ce])
-  const byCustomerType = useMemo(() => enquiriesByField(ce, 'customerType'), [ce])
-  const billedVsPaidTrend = useMemo(() => monthlyBilledVsPaid(ci, range), [ci, range])
-  const invoicesByMethod = useMemo(() => invoicesByPaymentMethod(ci), [ci])
+  const {
+    range,
+    rangeSubtitle,
+    loading: reportsLoading,
+    kpis,
+    salesLeaderboard,
+    byService,
+    byTemplate,
+    byStatus,
+    quoteStatus,
+    invPay,
+    trend,
+    topClients,
+    overdue,
+    aging,
+    funnel,
+    quoteOutcomes,
+    cycleStats,
+    pricingLoad,
+    topOrigins,
+    topDests,
+    byShipment,
+    bySalesChannel,
+    byCustomerType,
+    billedVsPaidTrend,
+    invoicesByMethod,
+    useServerReports,
+  } = useReportsBundle({
+    clients,
+    enquiries,
+    quotations,
+    invoices,
+    users,
+    preset,
+    rangeMode,
+    fromStr,
+    toStr,
+    salesUserFilter,
+  })
 
   const salesFocusLabel = useMemo(() => {
     if (!salesUserFilter) return 'All sales team (aggregate charts follow focus below)'
@@ -202,7 +137,7 @@ export function ReportsPage() {
     () =>
       buildReportEmailContext({
         kpis,
-        rangeSubtitle: formatRangeSubtitle(range),
+        rangeSubtitle: rangeSubtitle,
         salesFocusLabel,
         sender,
       }),
@@ -213,7 +148,7 @@ export function ReportsPage() {
     () =>
       buildInternalReportEmailContext({
         kpis,
-        rangeSubtitle: formatRangeSubtitle(range),
+        rangeSubtitle: rangeSubtitle,
         salesFocusLabel,
         sender,
       }),
@@ -231,7 +166,7 @@ export function ReportsPage() {
       { header: 'Value', access: (r) => r.value },
     ]
     const rows = [
-      { metric: 'Period', value: formatRangeSubtitle(range) },
+      { metric: 'Period', value: rangeSubtitle },
       { metric: 'Sales focus', value: salesUserFilter ? salesFocusLabel : 'All team' },
       { metric: salesUserFilter ? 'Clients (with rep enquiries)' : 'New clients', value: kpis.newClients },
       { metric: 'Enquiries', value: kpis.enquiries },
@@ -275,7 +210,7 @@ export function ReportsPage() {
             Consolidated operational and financial metrics from CRM data. Filter by period, review charts and tables, then print or export CSV
             for leadership packs.
           </p>
-          <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">{formatRangeSubtitle(range)}</p>
+          <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">{rangeSubtitle}</p>
           <p className="mt-1 text-xs text-violet-700 dark:text-violet-300">{salesFocusLabel}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -332,11 +267,11 @@ export function ReportsPage() {
               <>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">From</label>
-                  <Input type="date" value={fromStr} onChange={(e) => setFromStr(e.target.value)} />
+                  <Input type="date" value={fromStr ?? ''} onChange={(e) => setFromStr(e.target.value)} />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">To</label>
-                  <Input type="date" value={toStr} onChange={(e) => setToStr(e.target.value)} />
+                  <Input type="date" value={toStr ?? ''} onChange={(e) => setToStr(e.target.value)} />
                 </div>
               </>
             )}
@@ -344,7 +279,7 @@ export function ReportsPage() {
               <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
                 Sales rep focus
               </label>
-              <Select value={salesUserFilter} onChange={(e) => setSalesUserFilter(e.target.value)}>
+              <Select value={salesUserFilter ?? ''} onChange={(e) => setSalesUserFilter(e.target.value)}>
                 <option value="">All team — charts aggregate everyone (use Sales tab to compare reps)</option>
                 {salesTeamUsers.map((u) => (
                   <option key={u.id} value={u.id}>
@@ -379,7 +314,7 @@ export function ReportsPage() {
 
       <div className="print-header mb-6 hidden border-b border-slate-300 pb-4 text-center print:block">
         <p className="text-lg font-bold text-slate-900">{appName} — management report</p>
-        <p className="text-sm text-slate-600">{formatRangeSubtitle(range)}</p>
+        <p className="text-sm text-slate-600">{rangeSubtitle}</p>
         <p className="text-xs text-slate-600">{salesFocusLabel}</p>
         <p className="text-xs text-slate-500">Generated {format(new Date(), 'PPpp')}</p>
       </div>
@@ -478,7 +413,7 @@ export function ReportsPage() {
         <h2 className="mb-4 hidden text-base font-bold text-slate-900 print:block">Sales team performance</h2>
         <Card
           title="Leaderboard by sales owner"
-          subtitle={`${formatRangeSubtitle(range)} — each row is that user\u2019s enquiry → quotation → invoice chain`}
+          subtitle={`${rangeSubtitle} — each row is that user\u2019s enquiry → quotation → invoice chain`}
           accent="from-violet-500 to-[var(--color-va-blue)]"
         >
           <div className="no-print mb-3 flex justify-end">

@@ -1,9 +1,10 @@
 """Admin — list and manually update shipments."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.api.list_params import list_pagination_params, run_list_page
 from app.crud import shipment as shipment_crud
 from app.database import get_db
 from app.deps import AdminUser
@@ -13,8 +14,17 @@ router = APIRouter(prefix="/shipments", tags=["shipments"])
 
 
 @router.get("")
-def list_shipments_admin(_admin: AdminUser, db: Session = Depends(get_db)):
-    return shipment_crud.list_shipments_admin(db)
+def list_shipments_admin(
+    _admin: AdminUser,
+    db: Session = Depends(get_db),
+    pagination: tuple[int, int, str | None] = Depends(list_pagination_params),
+):
+    limit, offset, cursor = pagination
+    return run_list_page(
+        lambda: shipment_crud.list_shipments_admin_page(
+            db, limit=limit, offset=offset, cursor=cursor
+        )
+    )
 
 
 @router.patch("/{shipment_id}")

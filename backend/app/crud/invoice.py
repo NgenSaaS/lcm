@@ -7,15 +7,17 @@ from typing import Any
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
-from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList, clamp_limit, clamp_offset
+from app.crud.list_query import invalidate_list_cache, list_view_page
+from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList
 from app.models import Invoice, InvoiceItem
 from app.services.shipment_lifecycle import ensure_shipment_for_invoice
-from app.redis_cache import cache_delete, cache_get, cache_set
+from app.redis_cache import cache_delete
 from app.schemas.invoice import InvoiceItemWrite, InvoiceWrite
 
 from app.crud.ids import new_id
 
-_LIST_KEY = "crm:invoices:list"
+_COUNT_KEY = "crm:invoices:count"
+_PAGE_PREFIX = "crm:invoices:page:"
 
 
 def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]:
@@ -28,18 +30,24 @@ def count_invoices(db: Session) -> int:
     return int(db.scalar(select(func.count()).select_from(Invoice)) or 0)
 
 
-def list_invoices_page(db: Session, *, limit: int, offset: int) -> PaginatedList:
-    limit = clamp_limit(limit)
-    offset = clamp_offset(offset)
-    total = count_invoices(db)
-    rows = db.execute(
-        text(
-            "SELECT id, data FROM v_invoices ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
-        ),
-        {"limit": limit, "offset": offset},
-    ).mappings()
-    items = [_view_row_to_api(r["id"], r["data"]) for r in rows]
-    return {"items": items, "total": total, "limit": limit, "offset": offset}
+def list_invoices_page(
+    db: Session,
+    *,
+    limit: int,
+    offset: int = 0,
+    cursor: str | None = None,
+) -> PaginatedList:
+    return list_view_page(
+        db,
+        view_name="v_invoices_list",
+        count_cache_key=_COUNT_KEY,
+        page_cache_prefix=_PAGE_PREFIX,
+        count_fn=count_invoices,
+        row_to_api=_view_row_to_api,
+        limit=limit,
+        offset=offset,
+        cursor=cursor,
+    )
 
 
 def list_invoices(db: Session) -> list[dict[str, Any]]:
@@ -124,7 +132,7 @@ def create_invoice(db: Session, p: InvoiceWrite) -> dict[str, Any]:
     ensure_shipment_for_invoice(db, inv)
     db.commit()
     db.refresh(inv)
-    cache_delete(_LIST_KEY)
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     g = get_invoice(db, iid)
     assert g is not None
     return g
@@ -140,7 +148,7 @@ def replace_invoice(db: Session, invoice_id: str, p: InvoiceWrite) -> dict[str, 
     ensure_shipment_for_invoice(db, inv)
     db.commit()
     db.refresh(inv)
-    cache_delete(_LIST_KEY)
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     g = get_invoice(db, invoice_id)
     assert g is not None
     return g
@@ -152,5 +160,5 @@ def delete_invoice(db: Session, invoice_id: str) -> bool:
         return False
     db.delete(inv)
     db.commit()
-    cache_delete(_LIST_KEY)
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     return True

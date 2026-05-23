@@ -1,3 +1,6 @@
+from tests.conftest import list_items
+
+
 def test_enquiry_rejects_unknown_field(client, auth_headers):
     r = client.post(
         "/api/clients",
@@ -138,7 +141,7 @@ def test_enquiry_crud(client, auth_headers):
 
     r = client.get("/api/enquiries", headers=auth_headers)
     assert r.status_code == 200
-    assert len(r.json()) == 1
+    assert len(list_items(r)) == 1
 
     r = client.delete(f"/api/enquiries/{eid}", headers=auth_headers)
     assert r.status_code == 204
@@ -215,7 +218,7 @@ def test_invoice_crud(client, auth_headers):
 
     r = client.get("/api/invoices", headers=auth_headers)
     assert r.status_code == 200
-    assert len(r.json()) == 1
+    assert len(list_items(r)) == 1
 
     r = client.put(
         f"/api/invoices/{iid}",

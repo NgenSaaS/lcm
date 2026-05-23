@@ -24,6 +24,7 @@ import {
   getPortCodeOptions,
 } from '../../services/locationRegistry'
 import { useAppStore } from '../../store/useAppStore'
+import { useFormClients } from '../../hooks/useFormClients'
 import {
   validateEnquiry,
   buildEnquiryPayload,
@@ -67,7 +68,7 @@ export function EnquiryForm({
   listPath = '/enquiries',
 }) {
   const navigate = useNavigate()
-  const clients = useAppStore((s) => s.clients)
+  const { clients, ensureClient } = useFormClients()
   const users = useAppStore((s) => s.users)
   const isControlled = controlledForm != null && controlledSetForm != null
   const salesOwnerUsers = useMemo(
@@ -233,21 +234,22 @@ export function EnquiryForm({
     })
   }
 
-  function onClientChange(clientId) {
-    setForm((f) => {
-      const next = { ...f, clientId }
-      if (!clientId) return next
-      const c = clients.find((x) => x.id === clientId)
-      if (!c) return next
-      return {
-        ...next,
-        customerCompanyName: f.customerCompanyName || c.companyName || c.clientName || '',
-        contactPerson: f.contactPerson || c.contactPersonName || '',
-        contactEmail: f.contactEmail || c.email || '',
-        contactPhone: f.contactPhone || c.phone || '',
-        gstTaxId: f.gstTaxId || c.gstTaxId || '',
-      }
-    })
+  async function onClientChange(clientId) {
+    if (!clientId) {
+      setForm((f) => ({ ...f, clientId: '' }))
+      return
+    }
+    const c = (await ensureClient(clientId)) || clients.find((x) => x.id === clientId)
+    if (!c) return
+    setForm((f) => ({
+      ...f,
+      clientId,
+      customerCompanyName: f.customerCompanyName || c.companyName || c.clientName || '',
+      contactPerson: f.contactPerson || c.contactPersonName || c.contactPerson || '',
+      contactEmail: f.contactEmail || c.email || c.contactPersonEmail || '',
+      contactPhone: f.contactPhone || c.phone || '',
+      gstTaxId: f.gstTaxId || c.gstTaxId || '',
+    }))
   }
 
   function setLine(i, key, value) {
@@ -493,7 +495,7 @@ export function EnquiryForm({
               <Select
                 id="clientId"
                 value={form.clientId}
-                onChange={(e) => onClientChange(e.target.value)}
+                onChange={(e) => void onClientChange(e.target.value)}
                 error={errors.clientId}
               >
                 <option value="">Select client…</option>

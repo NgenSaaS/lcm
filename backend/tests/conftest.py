@@ -57,9 +57,20 @@ def prepare_schema(check_db):
             drop_views(conn)
         except Exception:
             pass
+    with engine.begin() as conn:
+        for mv in (
+            "mv_rpt_clients",
+            "mv_rpt_invoices",
+            "mv_rpt_quotations",
+            "mv_rpt_enquiries",
+        ):
+            conn.execute(text(f"DROP MATERIALIZED VIEW IF EXISTS {mv}"))
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     bootstrap(engine)
+    from app.services.report_views import ensure_report_materialized_views
+
+    ensure_report_materialized_views(engine)
     yield
     # Optional: leave schema for inspection; next run drops again
 
@@ -76,6 +87,7 @@ def ensure_staff_seed_users(prepare_schema):
                 email="admin@test.com",
                 name="Test Admin",
                 role="admin",
+                is_super_user=True,
                 hashed_password=None,
                 avatar_url=dicebear_user_avatar("admin@test.com:Test Admin"),
             )
@@ -135,6 +147,14 @@ def auth_token(client: TestClient) -> str:
 @pytest.fixture
 def auth_headers(auth_token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {auth_token}"}
+
+
+def list_items(response) -> list:
+    """Extract rows from a list API response (paginated page or legacy array)."""
+    data = response.json()
+    if isinstance(data, list):
+        return data
+    return data.get("items") or []
 
 
 @pytest.fixture

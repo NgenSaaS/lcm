@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     debug: bool = False
 
     database_url: str = "postgresql+psycopg://logistics:logistics@localhost:5432/logistics"
+    # Migrations / DDL — direct Postgres (not via PgBouncer). Defaults to database_url.
+    database_direct_url: str = ""
+    # Optional read replica for reporting (defaults to primary).
+    database_read_url: str = ""
     redis_url: str = "redis://localhost:6379/0"
 
     jwt_secret: str = "change-me-in-production-use-openssl-rand"
@@ -35,6 +39,20 @@ class Settings(BaseSettings):
     auth_allow_email_only: bool = True
 
     cache_ttl_seconds: int = 30
+    list_count_cache_ttl_seconds: int = 300
+    list_page_cache_ttl_seconds: int = 90
+    user_auth_cache_ttl_seconds: int = 300
+
+    # Per Uvicorn worker. Keep (workers × (pool_size + max_overflow)) near PgBouncer default_pool_size.
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
+    db_pool_recycle_seconds: int = 1800
+
+    # Uvicorn worker processes (production). Dev compose uses 1 worker + --reload.
+    uvicorn_workers: int = 4
+    shell_cache_ttl_seconds: int = 180
+    reports_cache_ttl_seconds: int = 90
+    report_mv_refresh_on_startup: bool = True
 
     # When true (e.g. TESTING=true), skip demo user seed on startup — tests seed their own data.
     testing: bool = False

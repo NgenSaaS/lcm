@@ -1,4 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
+import { isApiMode } from '../../services/apiMode'
+import * as crmApi from '../../services/crmApi'
+import { useFormClients } from '../../hooks/useFormClients'
+import { useRecordsForClient } from '../../hooks/useRecordsForClient'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { LineItemRemoveButton } from '../../components/forms/LineItemRemoveButton'
@@ -37,8 +41,8 @@ export function InvoiceForm({
   invoiceRecordId,
 }) {
   const navigate = useNavigate()
-  const clients = useAppStore((s) => s.clients)
-  const quotations = useAppStore((s) => s.quotations)
+  const { clients, ensureClient } = useFormClients()
+  const upsertQuotation = useAppStore((s) => s.upsertQuotation)
 
   const snapshotRef = useRef(cloneForm(defaultValues))
   const [form, setForm] = useState(() => cloneForm(defaultValues))
@@ -58,9 +62,9 @@ export function InvoiceForm({
     [clients],
   )
 
-  const quotationsForClient = useMemo(
-    () => quotations.filter((q) => !form.clientId || q.clientId === form.clientId),
-    [quotations, form.clientId],
+  const { items: quotationsForClient, loading: quotationsLoading } = useRecordsForClient(
+    form.clientId,
+    'quotations',
   )
 
   const quotationOptions = useMemo(
@@ -77,12 +81,12 @@ export function InvoiceForm({
     setForm((f) => ({ ...f, [key]: value }))
   }
 
-  function onClientChange(clientId) {
-    const client = clients.find((c) => c.id === clientId)
+  async function onClientChange(clientId) {
+    const client = (await ensureClient(clientId)) || clients.find((c) => c.id === clientId)
     setForm((f) => {
       const next = { ...f, clientId }
       if (f.quoteId) {
-        const q = quotations.find((x) => x.id === f.quoteId)
+        const q = quotationsForClient.find((x) => x.id === f.quoteId)
         if (!q || q.clientId !== clientId) next.quoteId = ''
       }
       if (client?.address && !f.billingAddress?.trim()) {
@@ -92,20 +96,32 @@ export function InvoiceForm({
     })
   }
 
-  function onQuoteChange(quoteId) {
-    setForm((f) => {
-      const next = { ...f, quoteId }
-      if (!quoteId) return next
-      const q = quotations.find((x) => x.id === quoteId)
-      if (!q) return next
-      const items = quotationToDocumentLineItems(q)
-      toast.success(`Loaded ${items.length} line item(s) from quotation ${q.quoteId || quoteId}`)
-      return {
-        ...next,
-        clientId: q.clientId || next.clientId,
-        items,
+  async function onQuoteChange(quoteId) {
+    if (!quoteId) {
+      setForm((f) => ({ ...f, quoteId: '' }))
+      return
+    }
+    let q = quotationsForClient.find((x) => x.id === quoteId)
+    if (!q) return
+
+    if (isApiMode()) {
+      try {
+        q = await crmApi.apiFetchQuotation(quoteId)
+        upsertQuotation(q)
+      } catch {
+        toast.error('Could not load quotation details')
+        return
       }
-    })
+    }
+
+    const items = quotationToDocumentLineItems(q)
+    toast.success(`Loaded ${items.length} line item(s) from quotation ${q.quoteId || quoteId}`)
+    setForm((f) => ({
+      ...f,
+      quoteId,
+      clientId: q.clientId || f.clientId,
+      items,
+    }))
   }
 
   function setItem(i, key, value) {
@@ -170,7 +186,13 @@ export function InvoiceForm({
               options={quotationOptions}
               placeholder={form.clientId ? 'Search quote ID…' : 'Select client first'}
               disabled={!form.clientId}
-              emptyLabel={form.clientId ? 'No quotations for this client' : 'Select a client first'}
+              emptyLabel={
+                quotationsLoading
+                  ? 'Loading quotations…'
+                  : form.clientId
+                    ? 'No quotations for this client'
+                    : 'Select a client first'
+              }
             />
           </FormField>
           <FormField label="Due date" htmlFor="dueDate">

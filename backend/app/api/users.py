@@ -5,7 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.list_params import list_pagination_params, run_list_page
 from app.config import get_settings
+from app.crud.user_list import invalidate_user_list_caches, list_users_page
 from app.database import get_db
 from app.deps import AdminUser, StaffUser
 from app.services.user_access import user_can_assign_super_user
@@ -13,6 +15,8 @@ from app.models import User
 from app.schemas.auth import UserCreate, UserOut, UserUpdate
 from app.security import hash_password
 from app.services.password_policy import portal_password_change_required
+from app.services.app_shell_cache import invalidate_app_shell_cache
+from app.services.user_auth_cache import invalidate_user_auth_cache, set_user_auth_cache
 
 router = APIRouter()
 
@@ -31,19 +35,28 @@ def _user_out(row: User) -> UserOut:
     )
 
 
-@router.get("", response_model=list[UserOut])
+def _user_out_dict(row: User) -> dict:
+    return _user_out(row).model_dump(by_alias=True)
+
+
+@router.get("")
 def list_users(
     _user: StaffUser,
     db: Session = Depends(get_db),
     category: Literal["app", "client", "all"] = Query("all"),
+    pagination: tuple[int, int, str | None] = Depends(list_pagination_params),
 ):
-    q = select(User).order_by(User.email)
-    if category == "app":
-        q = q.where(User.role != "client_portal")
-    elif category == "client":
-        q = q.where(User.role == "client_portal")
-    rows = db.scalars(q).all()
-    return [_user_out(r) for r in rows]
+    limit, offset, cursor = pagination
+    return run_list_page(
+        lambda: list_users_page(
+            db,
+            category=category,
+            limit=limit,
+            offset=offset,
+            cursor=cursor,
+            row_to_api=_user_out_dict,
+        )
+    )
 
 
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -84,6 +97,9 @@ def create_user(_admin: AdminUser, body: UserCreate, db: Session = Depends(get_d
     db.add(row)
     db.commit()
     db.refresh(row)
+    set_user_auth_cache(row)
+    invalidate_user_list_caches()
+    invalidate_app_shell_cache()
     return _user_out(row)
 
 
@@ -148,6 +164,9 @@ def update_user(user_id: str, _admin: AdminUser, body: UserUpdate, db: Session =
         row.client_id = str(cid).strip() or None if cid is not None else None
     db.commit()
     db.refresh(row)
+    set_user_auth_cache(row)
+    invalidate_user_list_caches()
+    invalidate_app_shell_cache()
     return _user_out(row)
 
 
@@ -165,4 +184,7 @@ def delete_user(user_id: str, _admin: AdminUser, db: Session = Depends(get_db)):
         )
     db.delete(row)
     db.commit()
+    invalidate_user_auth_cache(user_id)
+    invalidate_user_list_caches()
+    invalidate_app_shell_cache()
     return None

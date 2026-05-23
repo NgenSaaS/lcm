@@ -7,19 +7,23 @@ from typing import Any
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList, clamp_limit, clamp_offset
+from app.crud.list_query import invalidate_list_cache, list_view_page
+from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList
 from app.models import Client
-from app.redis_cache import cache_delete, cache_get, cache_set
+from app.redis_cache import cache_delete
 from app.schemas.client import ClientWrite
 
 from app.crud.ids import new_id
 from app.services.client_portal_user import (
     delete_portal_user_for_client,
     ensure_portal_user_for_client,
+    invalidate_portal_user_auth_cache,
+    refresh_portal_user_auth_cache,
     sync_portal_user_for_client,
 )
 
-_LIST_KEY = "crm:clients:list"
+_COUNT_KEY = "crm:clients:count"
+_PAGE_PREFIX = "crm:clients:page:"
 
 
 def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]:
@@ -32,18 +36,24 @@ def count_clients(db: Session) -> int:
     return int(db.scalar(select(func.count()).select_from(Client)) or 0)
 
 
-def list_clients_page(db: Session, *, limit: int, offset: int) -> PaginatedList:
-    limit = clamp_limit(limit)
-    offset = clamp_offset(offset)
-    total = count_clients(db)
-    rows = db.execute(
-        text(
-            "SELECT id, data FROM v_clients ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
-        ),
-        {"limit": limit, "offset": offset},
-    ).mappings()
-    items = [_view_row_to_api(r["id"], r["data"]) for r in rows]
-    return {"items": items, "total": total, "limit": limit, "offset": offset}
+def list_clients_page(
+    db: Session,
+    *,
+    limit: int,
+    offset: int = 0,
+    cursor: str | None = None,
+) -> PaginatedList:
+    return list_view_page(
+        db,
+        view_name="v_clients",
+        count_cache_key=_COUNT_KEY,
+        page_cache_prefix=_PAGE_PREFIX,
+        count_fn=count_clients,
+        row_to_api=_view_row_to_api,
+        limit=limit,
+        offset=offset,
+        cursor=cursor,
+    )
 
 
 def list_clients(db: Session) -> list[dict[str, Any]]:
@@ -107,7 +117,8 @@ def create_client(db: Session, p: ClientWrite) -> dict[str, Any]:
         db.rollback()
         raise ValueError(str(e)) from e
     db.refresh(row)
-    cache_delete(_LIST_KEY)
+    refresh_portal_user_auth_cache(db, cid)
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     g = get_client(db, cid)
     assert g is not None
     return g
@@ -125,7 +136,8 @@ def replace_client(db: Session, client_id: str, p: ClientWrite) -> dict[str, Any
         db.rollback()
         raise ValueError(str(e)) from e
     db.refresh(row)
-    cache_delete(_LIST_KEY)
+    refresh_portal_user_auth_cache(db, client_id)
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     g = get_client(db, client_id)
     assert g is not None
     return g
@@ -138,5 +150,5 @@ def delete_client(db: Session, client_id: str) -> bool:
     delete_portal_user_for_client(db, client_id)
     db.delete(row)
     db.commit()
-    cache_delete(_LIST_KEY)
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     return True

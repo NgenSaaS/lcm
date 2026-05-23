@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api import (
     admin_demo,
+    analytics,
     app_shell,
     auth,
     brevo,
@@ -22,6 +23,7 @@ from app.api import (
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["health"])
 api_router.include_router(app_shell.router, prefix="/app", tags=["app"])
+api_router.include_router(analytics.router)
 api_router.include_router(admin_demo.router, prefix="/admin", tags=["admin"])
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(users.router, prefix="/users", tags=["users"])

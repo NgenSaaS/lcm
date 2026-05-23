@@ -7,7 +7,8 @@ from typing import Any, cast
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
-from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList, clamp_limit, clamp_offset
+from app.crud.list_query import invalidate_list_cache, list_view_page
+from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList, clamp_limit
 from app.models import (
     Enquiry,
     EnquiryCargoLine,
@@ -17,12 +18,13 @@ from app.models import (
     EnquiryPricingUser,
     EnquiryServiceTag,
 )
-from app.redis_cache import cache_delete, cache_get, cache_set
+from app.redis_cache import cache_delete
 from app.schemas.enquiry import EnquiryWrite, PricingQuoteRow
 
 from app.crud.ids import new_id
 
-_LIST_KEY = "crm:enquiries:list"
+_COUNT_KEY = "crm:enquiries:count"
+_PAGE_PREFIX = "crm:enquiries:page:"
 
 
 def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]:
@@ -35,18 +37,63 @@ def count_enquiries(db: Session) -> int:
     return int(db.scalar(select(func.count()).select_from(Enquiry)) or 0)
 
 
-def list_enquiries_page(db: Session, *, limit: int, offset: int) -> PaginatedList:
+def list_enquiries_page(
+    db: Session,
+    *,
+    limit: int,
+    offset: int = 0,
+    cursor: str | None = None,
+    client_id: str | None = None,
+) -> PaginatedList:
+    if client_id:
+        return _list_enquiries_for_client_page(db, client_id=client_id, limit=limit)
+    return list_view_page(
+        db,
+        view_name="v_enquiries_list",
+        count_cache_key=_COUNT_KEY,
+        page_cache_prefix=_PAGE_PREFIX,
+        count_fn=count_enquiries,
+        row_to_api=_view_row_to_api,
+        limit=limit,
+        offset=offset,
+        cursor=cursor,
+    )
+
+
+def _list_enquiries_for_client_page(
+    db: Session, *, client_id: str, limit: int
+) -> PaginatedList:
+    """Dropdown helper — enquiries for one client (indexed on enquiries.client_id)."""
     limit = clamp_limit(limit)
-    offset = clamp_offset(offset)
-    total = count_enquiries(db)
-    rows = db.execute(
-        text(
-            "SELECT id, data FROM v_enquiries ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
-        ),
-        {"limit": limit, "offset": offset},
-    ).mappings()
-    items = [_view_row_to_api(r["id"], r["data"]) for r in rows]
-    return {"items": items, "total": total, "limit": limit, "offset": offset}
+    params: dict[str, Any] = {"client_id": client_id, "limit": limit + 1}
+    rows = list(
+        db.execute(
+            text(
+                """
+                SELECT v.id, v.data, v.created_at
+                FROM v_enquiries_list v
+                INNER JOIN enquiries e ON e.id = v.id
+                WHERE e.client_id = :client_id
+                ORDER BY v.created_at DESC, v.id DESC
+                LIMIT :limit
+                """
+            ),
+            params,
+        ).mappings()
+    )
+    has_more = len(rows) > limit
+    if has_more:
+        rows = rows[:limit]
+    items = [_view_row_to_api(str(r["id"]), r["data"]) for r in rows]
+    n = len(items)
+    return {
+        "items": items,
+        "total": n,
+        "limit": limit,
+        "offset": 0,
+        "hasMore": has_more,
+        "nextCursor": None,
+    }
 
 
 def list_enquiries(db: Session) -> list[dict[str, Any]]:
@@ -293,7 +340,7 @@ def create_enquiry(db: Session, p: EnquiryWrite) -> dict[str, Any]:
     _persist_children(db, eid, p)
     db.commit()
     db.refresh(e)
-    cache_delete(_LIST_KEY)
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     g = get_enquiry(db, eid)
     assert g is not None
     return g
@@ -309,7 +356,7 @@ def replace_enquiry(db: Session, enquiry_id: str, p: EnquiryWrite) -> dict[str, 
     _persist_children(db, enquiry_id, p)
     db.commit()
     db.refresh(e)
-    cache_delete(_LIST_KEY)
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     g = get_enquiry(db, enquiry_id)
     assert g is not None
     return g
@@ -321,5 +368,5 @@ def delete_enquiry(db: Session, enquiry_id: str) -> bool:
         return False
     db.delete(e)
     db.commit()
-    cache_delete(_LIST_KEY)
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     return True

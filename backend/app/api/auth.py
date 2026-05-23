@@ -10,6 +10,7 @@ from app.deps import CurrentUser
 from app.models import User
 from app.schemas.auth import ChangePasswordRequest, LoginRequest, TokenResponse, UserOut
 from app.security import create_access_token, hash_password, verify_password
+from app.services.user_auth_cache import invalidate_user_auth_cache, set_user_auth_cache
 from app.services.password_policy import portal_password_change_required, validate_new_portal_password
 
 router = APIRouter()
@@ -80,4 +81,5 @@ def change_password(body: ChangePasswordRequest, user: CurrentUser, db: Session 
     row.password_changed_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
+    set_user_auth_cache(row)
     return _user_out(row)

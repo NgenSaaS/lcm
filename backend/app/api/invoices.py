@@ -7,6 +7,7 @@ from fastapi.responses import Response
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.list_params import list_pagination_params, run_list_page
 from app.crud import invoice as invoice_crud
 from app.database import get_db
 from app.deps import StaffUser
@@ -20,10 +21,12 @@ router = APIRouter()
 def list_invoices(
     _user: StaffUser,
     db: Session = Depends(get_db),
-    limit: int = Query(200, ge=1, le=500),
-    offset: int = Query(0, ge=0),
+    pagination: tuple[int, int, str | None] = Depends(list_pagination_params),
 ):
-    return invoice_crud.list_invoices_page(db, limit=limit, offset=offset)
+    limit, offset, cursor = pagination
+    return run_list_page(
+        lambda: invoice_crud.list_invoices_page(db, limit=limit, offset=offset, cursor=cursor)
+    )
 
 
 @router.get("/{invoice_id}/documents/invoice")

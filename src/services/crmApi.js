@@ -24,74 +24,109 @@ export async function apiChangePassword(currentPassword, newPassword) {
 }
 
 /** @param {'app'|'client'|'all'} [category] */
-export async function apiListUsers(category = 'all') {
-  const { data } = await apiClient.get('/api/users', { params: { category } })
+export async function apiListUsers(
+  category = 'all',
+  { limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor } = {},
+) {
+  const { data } = await apiClient.get('/api/users', {
+    params: listParams({ limit, offset, cursor, category }),
+  })
+  return unwrapListPage(data)
+}
+
+export async function apiGetDashboardSummary() {
+  const { data } = await apiClient.get('/api/analytics/dashboard')
   return data
 }
 
-export const DEFAULT_LIST_PAGE_SIZE = 200
+/** @param {{ preset?: string, from?: string, to?: string, salesUserId?: string }} params */
+export async function apiGetReportsBundle(params = {}) {
+  const { data } = await apiClient.get('/api/analytics/reports', { params })
+  return data
+}
 
-/** @param {unknown} data */
+export const DEFAULT_LIST_PAGE_SIZE = 100
+
+/**
+ * @typedef {{ items: object[], total: number, limit: number, offset: number, hasMore?: boolean, nextCursor?: string | null }} ListPage
+ */
+
+/** @param {unknown} data @returns {ListPage} */
 export function unwrapListPage(data) {
   if (data && typeof data === 'object' && Array.isArray(data.items)) {
+    const total = Number(data.total) || data.items.length
+    const hasMore = Boolean(data.hasMore ?? data.has_more)
+    const nextCursor = data.nextCursor ?? data.next_cursor ?? null
     return {
       items: data.items,
-      total: Number(data.total) || data.items.length,
+      total,
       limit: Number(data.limit) || DEFAULT_LIST_PAGE_SIZE,
       offset: Number(data.offset) || 0,
+      hasMore: hasMore || (nextCursor != null && nextCursor !== ''),
+      nextCursor: nextCursor || null,
     }
   }
   const arr = Array.isArray(data) ? data : []
-  return { items: arr, total: arr.length, limit: DEFAULT_LIST_PAGE_SIZE, offset: 0 }
+  return { items: arr, total: arr.length, limit: DEFAULT_LIST_PAGE_SIZE, offset: 0, hasMore: false, nextCursor: null }
 }
 
-export async function apiListClients({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0 } = {}) {
-  const { data } = await apiClient.get('/api/clients', { params: { limit, offset } })
+function listParams({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor, category, clientId } = {}) {
+  const params = { limit, offset }
+  if (cursor) params.cursor = cursor
+  if (category != null) params.category = category
+  if (clientId) params.clientId = clientId
+  return params
+}
+
+export async function apiListClients({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor } = {}) {
+  const { data } = await apiClient.get('/api/clients', { params: listParams({ limit, offset, cursor }) })
   return unwrapListPage(data)
 }
 
-export async function apiListEnquiries({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0 } = {}) {
-  const { data } = await apiClient.get('/api/enquiries', { params: { limit, offset } })
+export async function apiListEnquiries({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor, clientId } = {}) {
+  const { data } = await apiClient.get('/api/enquiries', {
+    params: listParams({ limit, offset, cursor, clientId }),
+  })
   return unwrapListPage(data)
 }
 
-export async function apiListQuotations({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0 } = {}) {
-  const { data } = await apiClient.get('/api/quotations', { params: { limit, offset } })
+export async function apiListQuotations({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor, clientId } = {}) {
+  const { data } = await apiClient.get('/api/quotations', {
+    params: listParams({ limit, offset, cursor, clientId }),
+  })
   return unwrapListPage(data)
 }
 
-export async function apiListInvoices({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0 } = {}) {
-  const { data } = await apiClient.get('/api/invoices', { params: { limit, offset } })
+export async function apiListInvoices({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor } = {}) {
+  const { data } = await apiClient.get('/api/invoices', { params: listParams({ limit, offset, cursor }) })
   return unwrapListPage(data)
 }
 
-/** Settings + counts + first page of each CRM list (bounded; safe at millions of rows). */
-export async function apiBootstrap() {
+/** Shell only — counts, settings, staff users (no bulk CRM list payloads). */
+export async function apiBootstrapLight() {
   const { data: shell } = await apiClient.get('/api/app/shell')
-  const pageSize = shell?.listPageSize || DEFAULT_LIST_PAGE_SIZE
-  const [clients, enquiries, quotations, invoices] = await Promise.all([
-    apiListClients({ limit: pageSize, offset: 0 }),
-    apiListEnquiries({ limit: pageSize, offset: 0 }),
-    apiListQuotations({ limit: pageSize, offset: 0 }),
-    apiListInvoices({ limit: pageSize, offset: 0 }),
-  ])
   return {
-    clients: clients.items,
-    enquiries: enquiries.items,
-    quotations: quotations.items,
-    invoices: invoices.items,
     users: shell?.users || [],
     brevoSettings: shell?.brevoSettings || {},
     uiSettings: shell?.uiSettings || {},
     appBranding: shell?.appBranding || {},
     emailTemplates: shell?.emailTemplates || [],
-    crmCounts: shell?.counts || {
-      clients: clients.total,
-      enquiries: enquiries.total,
-      quotations: quotations.total,
-      invoices: invoices.total,
-    },
-    listPageSize: pageSize,
+    crmCounts: shell?.counts || {},
+    listPageSize: shell?.listPageSize || DEFAULT_LIST_PAGE_SIZE,
+  }
+}
+
+/** Login bootstrap: shell + first client page (dropdowns); other lists load on demand. */
+export async function apiBootstrap() {
+  const shell = await apiBootstrapLight()
+  const pageSize = shell.listPageSize
+  const clients = await apiListClients({ limit: pageSize, offset: 0 })
+  return {
+    ...shell,
+    clients: clients.items,
+    enquiries: [],
+    quotations: [],
+    invoices: [],
   }
 }
 
@@ -434,10 +469,14 @@ export async function downloadPortalInvoiceDocument(invoiceId, kind, format = 'p
   }
 }
 
-/** @returns {Promise<object[]>} */
+export async function apiListShipments({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor } = {}) {
+  const { data } = await apiClient.get('/api/shipments', { params: listParams({ limit, offset, cursor }) })
+  return unwrapListPage(data)
+}
+
+/** @deprecated use apiListShipments */
 export async function apiAdminShipments() {
-  const { data } = await apiClient.get('/api/shipments')
-  return data
+  return (await apiListShipments()).items
 }
 
 /** @param {string} id - shipment row id

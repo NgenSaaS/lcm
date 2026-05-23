@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { createColumnHelper } from '@tanstack/react-table'
 import { isApiMode } from '../../services/apiMode'
 import * as crmApi from '../../services/crmApi'
+import { useCrmPaginatedList } from '../../hooks/useCrmPaginatedList'
 import { SHIPMENT_TRACKING_STATUSES } from '../../constants/shipmentTracking'
 import { DataTable } from '../../components/tables/DataTable'
 import { ACTION_COLUMN_META, ROW_ACTIONS_CLASS } from '../../components/tables/tableActionColumn'
@@ -34,28 +35,19 @@ const emptyEdit = () => ({
 })
 
 export function ShipmentsAdminList() {
-  const [rows, setRows] = useState([])
-  const [loading, setLoading] = useState(true)
+  const fetchShipments = useCallback((opts) => crmApi.apiListShipments(opts), [])
+  const {
+    items: rows,
+    total,
+    loading,
+    loadingMore,
+    hasMore,
+    loadMore,
+    reload,
+  } = useCrmPaginatedList(fetchShipments, { enabled: isApiMode() })
+
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(emptyEdit)
-
-  async function load() {
-    if (!isApiMode()) return
-    try {
-      const data = await crmApi.apiAdminShipments()
-      setRows(Array.isArray(data) ? data : [])
-    } catch (e) {
-      const d = e?.response?.data?.detail
-      toast.error(typeof d === 'string' ? d : e?.message || 'Could not load shipments')
-      setRows([])
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    void load()
-  }, [])
 
   const columns = useMemo(
     () => [
@@ -115,7 +107,7 @@ export function ShipmentsAdminList() {
         })
         toast.success('Shipment updated')
         setEditing(null)
-        await load()
+        await reload()
       } catch (e) {
         const d = e?.response?.data?.detail
         toast.error(typeof d === 'string' ? d : e?.message || 'Update failed')
@@ -149,8 +141,23 @@ export function ShipmentsAdminList() {
           client visibility on the portal.
         </p>
       </div>
-      <Card title="Shipment registry" subtitle="Manual updates drive the client portal map" accent="from-violet-600 to-indigo-900">
+      <Card
+        title="Shipment registry"
+        subtitle={
+          hasMore || total > rows.length
+            ? `Showing ${rows.length} of ${total} (newest first). Load more for older rows.`
+            : `${rows.length} shipment${rows.length === 1 ? '' : 's'}`
+        }
+        accent="from-violet-600 to-indigo-900"
+      >
         <DataTable columns={columns} data={rows} pageSize={10} />
+        {hasMore ? (
+          <div className="mt-4 flex justify-center">
+            <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
+              {loadingMore ? 'Loading…' : `Load more (${rows.length} / ${total})`}
+            </Button>
+          </div>
+        ) : null}
       </Card>
 
       <Modal open={!!editing} title="Edit shipment" onClose={() => setEditing(null)} wide>

@@ -5,6 +5,7 @@ Requires demo users in `users` (API lifespan seed or tests).
 """
 from __future__ import annotations
 
+import os
 from datetime import date, timedelta
 from typing import Any
 
@@ -54,8 +55,9 @@ from app.seed_marshal import strip_to_model
 SAMPLE_TAG = "sampleData"
 VERSION = "v10"
 
-# Bulk demo rows (ids bulk_*) — per entity type, plus curated sample_* rows (4000+ CRM rows total).
-BULK_COUNT = 1000
+# Bulk demo rows (ids bulk_*) — per entity type, plus curated sample_* rows.
+# Override for load tests: DEMO_BULK_COUNT=25000 (~100k CRM rows across clients/enquiries/quotations/invoices).
+BULK_COUNT = max(0, int(os.environ.get("DEMO_BULK_COUNT", "1000")))
 BULK_CLI_PREFIX = "bulk_cli_"
 BULK_ENQ_PREFIX = "bulk_enq_"
 BULK_Q_PREFIX = "bulk_q_"
@@ -107,34 +109,35 @@ def _option_letter(opt_idx: int) -> str:
 
 
 def _build_pricing_by_user(
-    i: int,
+    scope: str,
     line_items: list[dict],
     pricing_user_ids: list[str],
     currency: str,
     *,
     status: str,
+    seed: int = 0,
 ) -> dict[str, dict[str, list[dict]]]:
     if not pricing_user_ids:
         return {}
-    if status == "New" and i % 5 != 0:
+    if status == "New" and seed % 5 != 0:
         return {}
-    if status == "Closed" and i % 4 == 0:
+    if status == "Closed" and seed % 4 == 0:
         return {}
 
     pbu: dict[str, dict[str, list[dict]]] = {}
-    base_amt = 500.0 + (i * 73) % 28000
+    base_amt = 500.0 + (seed * 73) % 28000
     for uidx, uid in enumerate(pricing_user_ids):
         by_line: dict[str, list[dict]] = {}
         for li_idx, li in enumerate(line_items):
             line_id = str(li["id"])
-            n_opts = 1 + ((i + uidx + li_idx) % 3)
+            n_opts = 1 + ((seed + uidx + li_idx) % 3)
             rows: list[dict] = []
             for opt_idx in range(n_opts):
                 amt = round(base_amt * (0.82 + 0.11 * opt_idx + 0.04 * uidx + 0.03 * li_idx), 2)
                 desc = str(li.get("description", "Line"))[:55]
                 rows.append(
                     {
-                        "id": f"pq_{i:04d}_{uid}_{li_idx}_{opt_idx}",
+                        "id": f"pq_{scope}_{uid}_{li_idx}_{opt_idx}",
                         "label": f"Option {_option_letter(opt_idx)} — {desc}",
                         "amount": amt,
                         "currency": currency,
@@ -347,15 +350,34 @@ def _seed_rows_batched(
 
 
 def _invalidate_crm_list_caches() -> None:
-    for key in (
-        "crm:clients:list",
-        "crm:enquiries:list",
-        "crm:quotations:list",
-        "crm:invoices:list",
-        "crm:email-templates:list",
-        "crm:settings:brevo",
+    from app.crud.list_query import invalidate_list_cache
+
+    for count_key, prefix in (
+        ("crm:clients:count", "crm:clients:page:"),
+        ("crm:enquiries:count", "crm:enquiries:page:"),
+        ("crm:quotations:count", "crm:quotations:page:"),
+        ("crm:invoices:count", "crm:invoices:page:"),
+        ("crm:shipments:count", "crm:shipments:page:"),
     ):
+        invalidate_list_cache(count_key, prefix)
+    for key in ("crm:email-templates:list", "crm:settings:brevo"):
         cache_delete(key)
+    from app.services.app_shell_cache import invalidate_app_shell_cache
+
+    invalidate_app_shell_cache()
+    from app.redis_cache import cache_invalidate_prefix
+
+    cache_invalidate_prefix("crm:reports:")
+    from app.crud.user_list import invalidate_user_list_caches
+
+    invalidate_user_list_caches()
+    try:
+        from app.database import migration_engine
+        from app.services.report_views import refresh_report_materialized_views
+
+        refresh_report_materialized_views(migration_engine, concurrent=False)
+    except Exception:
+        pass
 
 
 def demo_data_status(db: Session) -> dict:
@@ -642,11 +664,12 @@ def _showcase_enquiry_for_staff(
         }
     ]
     pricing_by_user = _build_pricing_by_user(
-        9000 + idx,
+        f"staff_{spec.id}",
         line_items,
         pricing_ids,
         currency,
         status=status,
+        seed=9000 + idx,
     )
     return EnquiryRow(
         id=f"sample_enq_staff_{spec.id}",
@@ -1806,7 +1829,7 @@ def _bulk_enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                 }
             )
         pricing_by_user = _build_pricing_by_user(
-            i, line_items, pricing_ids, currency, status=st
+            f"bulk_{i}", line_items, pricing_ids, currency, status=st, seed=i
         )
         rows.append(
             EnquiryRow(

@@ -9,17 +9,20 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from app.models import Invoice, Shipment
+from app.services.portal_credentials import portal_initial_password_plain
 from app.services.shipment_lifecycle import invoice_eligible_for_tracking
+from tests.conftest import list_items
 
 
 @pytest.fixture
 def portal_token(client, auth_headers) -> str:
-    """Create CRM client + invoice (triggers shipment), then a portal user linked to that client."""
+    """Create CRM client (auto portal user) + invoice (triggers shipment)."""
     uid = uuid.uuid4().hex[:10]
+    pem = f"portalco-{uid}@test.com"
     r = client.post(
         "/api/clients",
         headers=auth_headers,
-        json={"clientName": f"PortalCo-{uid}", "email": f"portalco-{uid}@test.com", "phone": "+1"},
+        json={"clientName": f"PortalCo-{uid}", "email": pem, "phone": "+1"},
     )
     assert r.status_code == 201
     cid = r.json()["id"]
@@ -37,21 +40,7 @@ def portal_token(client, auth_headers) -> str:
     )
     assert r.status_code == 201, r.text
 
-    pem = f"portal.{uid}@test.com"
-    r = client.post(
-        "/api/users",
-        headers=auth_headers,
-        json={
-            "email": pem,
-            "name": "Portal Person",
-            "role": "client_portal",
-            "clientId": cid,
-            "password": "demo",
-        },
-    )
-    assert r.status_code == 201, r.text
-
-    r = client.post("/api/auth/login", json={"email": pem, "password": "demo"})
+    r = client.post("/api/auth/login", json={"email": pem, "password": portal_initial_password_plain(pem)})
     assert r.status_code == 200, r.text
     return r.json()["access_token"]
 
@@ -134,7 +123,7 @@ def test_admin_lists_and_patches_shipment(client, auth_headers, db_session: Sess
 
     r = client.get("/api/shipments", headers=auth_headers)
     assert r.status_code == 200
-    ids = {x["id"] for x in r.json()}
+    ids = {x["id"] for x in list_items(r)}
     assert ship.id in ids
 
     r = client.patch(

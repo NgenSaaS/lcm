@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models import User
 from app.security import hash_password
 from app.services.portal_credentials import portal_initial_password_plain
+from app.services.user_auth_cache import invalidate_user_auth_cache, set_user_auth_cache
 
 
 def _portal_user_for_client(db: Session, client_id: str) -> User | None:
@@ -79,6 +80,19 @@ def sync_portal_user_for_client(
     return row
 
 
+def refresh_portal_user_auth_cache(db: Session, client_id: str) -> None:
+    row = _portal_user_for_client(db, client_id)
+    if row is not None:
+        set_user_auth_cache(row)
+
+
+def invalidate_portal_user_auth_cache(db: Session, client_id: str) -> None:
+    row = _portal_user_for_client(db, client_id)
+    if row is not None:
+        invalidate_user_auth_cache(row.id)
+
+
 def delete_portal_user_for_client(db: Session, client_id: str) -> None:
     for row in db.scalars(select(User).where(User.client_id == client_id, User.role == "client_portal")).all():
+        invalidate_user_auth_cache(row.id)
         db.delete(row)

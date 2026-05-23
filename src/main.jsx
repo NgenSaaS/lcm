@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import './index.css'
 import App from './App.jsx'
+import { QueryProvider } from './providers/QueryProvider.jsx'
 import { I18nProvider } from './i18n/I18nProvider.jsx'
 import { bindApiAuth } from './services/apiClient'
 import { useAppStore } from './store/useAppStore'
@@ -44,8 +45,10 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <I18nProvider>
-        <App />
-        <Toaster richColors position="top-right" closeButton />
+        <QueryProvider>
+          <App />
+          <Toaster richColors position="top-right" closeButton />
+        </QueryProvider>
       </I18nProvider>
     </BrowserRouter>
   </StrictMode>,

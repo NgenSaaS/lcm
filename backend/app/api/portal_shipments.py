@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.crud.shipment import shipment_to_public_dict
+from app.crud.shipment import _status_labels, shipment_to_public_dict
 from app.database import get_db
 from app.deps import PortalUser
 from app.models import Shipment
@@ -18,7 +18,8 @@ def list_my_shipments(user: PortalUser, db: Session = Depends(get_db)):
     rows = db.scalars(
         select(Shipment).where(Shipment.client_id == user.client_id).order_by(Shipment.updated_at.desc())
     ).all()
-    return [shipment_to_public_dict(db, s) for s in rows]
+    labels = _status_labels(db)
+    return [shipment_to_public_dict(s, status_labels=labels) for s in rows]
 
 
 @router.get("/{tracking_public_id}")
@@ -31,4 +32,4 @@ def get_shipment_detail(tracking_public_id: str, user: PortalUser, db: Session =
     ).first()
     if not s:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
-    return shipment_to_public_dict(db, s)
+    return shipment_to_public_dict(s, db=db)

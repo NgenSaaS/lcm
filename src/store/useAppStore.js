@@ -175,7 +175,7 @@ export const useAppStore = create(
       quotations: [],
       invoices: [],
       crmCounts: {},
-      listPageSize: 200,
+      listPageSize: 100,
       auth: initialAuth(),
       uiTheme: 'light',
       /** Visual chrome: FreightDesk (default) or Vuestic. */
@@ -205,7 +205,9 @@ export const useAppStore = create(
             !hasSessionRole(auth.user.role)
           ) {
             const u = users.find(
-              (x) => x.email.toLowerCase() === String(auth.user.email).toLowerCase(),
+              (x) =>
+                x?.email &&
+                String(x.email).toLowerCase() === String(auth.user.email).toLowerCase(),
             )
             if (hasSessionRole(u?.role)) {
               return {
@@ -315,7 +317,7 @@ export const useAppStore = create(
         const em = String(email).trim().toLowerCase()
         if (!isApiMode()) {
           const list = get().users || []
-          const u = list.find((x) => x.email.toLowerCase() === em)
+          const u = list.find((x) => x?.email && String(x.email).toLowerCase() === em)
           if (!u) {
             return { ok: false, error: 'No user with that email. An admin must create your account first.' }
           }
@@ -379,17 +381,19 @@ export const useAppStore = create(
           invoices: b.invoices,
           crmCounts: b.crmCounts || {},
           listPageSize: b.listPageSize || crmApi.DEFAULT_LIST_PAGE_SIZE,
-          users: b.users.map((u) => ({
-            id: u.id,
-            email: u.email,
-            name: u.name,
-            role: u.role,
-            isSuperUser: u.role === 'admin' ? Boolean(u.isSuperUser ?? u.is_super_user) : false,
-            avatar_url: u.avatar_url ?? u.avatarUrl ?? null,
-            clientId: u.clientId ?? u.client_id ?? null,
-            mustChangePassword: Boolean(u.mustChangePassword),
-            createdAt: u.createdAt || nowIso(),
-          })),
+          users: (b.users || [])
+            .filter((u) => u && typeof u === 'object' && (u.email || u.id))
+            .map((u) => ({
+              id: u.id,
+              email: u.email || '',
+              name: u.name || '',
+              role: u.role || 'sales',
+              isSuperUser: u.role === 'admin' ? Boolean(u.isSuperUser ?? u.is_super_user) : false,
+              avatar_url: u.avatar_url ?? u.avatarUrl ?? null,
+              clientId: u.clientId ?? u.client_id ?? null,
+              mustChangePassword: Boolean(u.mustChangePassword),
+              createdAt: u.createdAt || nowIso(),
+            })),
           brevoSettings: { ...defaultBrevoSettings(), ...b.brevoSettings },
           appBranding: normalizeAppBranding(b.appBranding),
           emailTemplates:
@@ -505,10 +509,10 @@ export const useAppStore = create(
             ...payload,
             createdAt: payload.createdAt || nowIso(),
           })
-          const users = await crmApi.apiListUsers('all')
+          const usersPage = await crmApi.apiListUsers('all', { limit: crmApi.DEFAULT_LIST_PAGE_SIZE, offset: 0 })
           set((s) => ({
             clients: [...s.clients, row],
-            users: (users || []).map((u) => ({
+            users: (usersPage.items || []).map((u) => ({
               id: u.id,
               email: u.email,
               name: u.name,
@@ -644,6 +648,8 @@ export const useAppStore = create(
           const row = await crmApi.apiCreateQuotation(quotationToApiWrite(writeBody))
           const merged = {
             ...row,
+            clientId: row.clientId ?? payload.clientId,
+            enquiryId: row.enquiryId ?? payload.enquiryId,
             items: mergeQuotationItemLabels(row.items, payload.items),
           }
           set((s) => ({ quotations: [...s.quotations, merged] }))
@@ -737,8 +743,13 @@ export const useAppStore = create(
               ...payload,
             }),
           )
-          set((s) => ({ invoices: [...s.invoices, row] }))
-          return row
+          const merged = {
+            ...row,
+            clientId: row.clientId ?? payload.clientId,
+            quoteId: row.quoteId ?? payload.quoteId,
+          }
+          set((s) => ({ invoices: [...s.invoices, merged] }))
+          return merged
         }
         const id = nanoid()
         const row = {

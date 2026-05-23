@@ -15,7 +15,9 @@
     "test:report": "node scripts/generate-test-reports.mjs"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.100.11",
     "@tanstack/react-table": "^8.21.3",
+    "@tanstack/react-virtual": "^3.13.25",
     "axios": "^1.13.6",
     "date-fns": "^4.1.0",
     "framer-motion": "^12.38.0",

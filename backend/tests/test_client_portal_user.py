@@ -7,6 +7,7 @@ import uuid
 import pytest
 
 from app.services.portal_credentials import portal_initial_password_plain
+from tests.conftest import list_items
 
 
 def _md5_email(email: str) -> str:
@@ -32,7 +33,7 @@ def test_create_client_provisions_portal_user(client, auth_headers):
 
     users = client.get("/api/users?category=client", headers=auth_headers)
     assert users.status_code == 200
-    match = [u for u in users.json() if u["email"] == email.lower()]
+    match = [u for u in list_items(users) if u["email"] == email.lower()]
     assert len(match) == 1
     assert match[0]["role"] == "client_portal"
     assert match[0]["mustChangePassword"] is True
@@ -96,7 +97,7 @@ def test_demo_seed_backfill_creates_portal_user_for_sample_client(client, auth_h
     assert n >= 1
 
     users = client.get("/api/users?category=client", headers=auth_headers)
-    match = [u for u in users.json() if (u.get("clientId") or u.get("client_id")) == cid]
+    match = [u for u in list_items(users) if (u.get("clientId") or u.get("client_id")) == cid]
     assert len(match) == 1
     assert match[0]["email"] == email.lower()
 

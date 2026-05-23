@@ -7,14 +7,16 @@ from typing import Any
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
-from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList, clamp_limit, clamp_offset
+from app.crud.list_query import invalidate_list_cache, list_view_page
+from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList, clamp_limit
 from app.models import Quotation, QuotationItem
-from app.redis_cache import cache_delete, cache_get, cache_set
+from app.redis_cache import cache_delete
 from app.schemas.quotation import QuotationItemWrite, QuotationWrite
 
 from app.crud.ids import new_id
 
-_LIST_KEY = "crm:quotations:list"
+_COUNT_KEY = "crm:quotations:count"
+_PAGE_PREFIX = "crm:quotations:page:"
 
 
 def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]:
@@ -27,18 +29,62 @@ def count_quotations(db: Session) -> int:
     return int(db.scalar(select(func.count()).select_from(Quotation)) or 0)
 
 
-def list_quotations_page(db: Session, *, limit: int, offset: int) -> PaginatedList:
+def list_quotations_page(
+    db: Session,
+    *,
+    limit: int,
+    offset: int = 0,
+    cursor: str | None = None,
+    client_id: str | None = None,
+) -> PaginatedList:
+    if client_id:
+        return _list_quotations_for_client_page(db, client_id=client_id, limit=limit)
+    return list_view_page(
+        db,
+        view_name="v_quotations_list",
+        count_cache_key=_COUNT_KEY,
+        page_cache_prefix=_PAGE_PREFIX,
+        count_fn=count_quotations,
+        row_to_api=_view_row_to_api,
+        limit=limit,
+        offset=offset,
+        cursor=cursor,
+    )
+
+
+def _list_quotations_for_client_page(
+    db: Session, *, client_id: str, limit: int
+) -> PaginatedList:
     limit = clamp_limit(limit)
-    offset = clamp_offset(offset)
-    total = count_quotations(db)
-    rows = db.execute(
-        text(
-            "SELECT id, data FROM v_quotations ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
-        ),
-        {"limit": limit, "offset": offset},
-    ).mappings()
-    items = [_view_row_to_api(r["id"], r["data"]) for r in rows]
-    return {"items": items, "total": total, "limit": limit, "offset": offset}
+    params: dict[str, Any] = {"client_id": client_id, "limit": limit + 1}
+    rows = list(
+        db.execute(
+            text(
+                """
+                SELECT v.id, v.data, v.created_at
+                FROM v_quotations_list v
+                INNER JOIN quotations q ON q.id = v.id
+                WHERE q.client_id = :client_id
+                ORDER BY v.created_at DESC, v.id DESC
+                LIMIT :limit
+                """
+            ),
+            params,
+        ).mappings()
+    )
+    has_more = len(rows) > limit
+    if has_more:
+        rows = rows[:limit]
+    items = [_view_row_to_api(str(r["id"]), r["data"]) for r in rows]
+    n = len(items)
+    return {
+        "items": items,
+        "total": n,
+        "limit": limit,
+        "offset": 0,
+        "hasMore": has_more,
+        "nextCursor": None,
+    }
 
 
 def list_quotations(db: Session) -> list[dict[str, Any]]:
@@ -137,7 +183,7 @@ def create_quotation(db: Session, p: QuotationWrite) -> dict[str, Any]:
     _replace_items(db, qid, p.items)
     db.commit()
     db.refresh(q)
-    cache_delete(_LIST_KEY)
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     g = get_quotation(db, qid)
     assert g is not None
     return g
@@ -151,7 +197,7 @@ def replace_quotation(db: Session, quotation_id: str, p: QuotationWrite) -> dict
     _replace_items(db, quotation_id, p.items)
     db.commit()
     db.refresh(q)
-    cache_delete(_LIST_KEY)
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     g = get_quotation(db, quotation_id)
     assert g is not None
     return g
@@ -163,5 +209,5 @@ def delete_quotation(db: Session, quotation_id: str) -> bool:
         return False
     db.delete(q)
     db.commit()
-    cache_delete(_LIST_KEY)
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     return True

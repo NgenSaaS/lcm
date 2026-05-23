@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createColumnHelper } from '@tanstack/react-table'
 import { format, parseISO } from 'date-fns'
@@ -18,6 +18,9 @@ import { ClientDetailView } from '../../components/detailViews/ReadableEntityDet
 import { EntityShareToolbar } from '../../components/share/EntityShareToolbar'
 import { toast } from 'sonner'
 import { canUseSalesPipeline } from '../../utils/permissions'
+import { isApiMode } from '../../services/apiMode'
+import * as crmApi from '../../services/crmApi'
+import { useCrmPaginatedList } from '../../hooks/useCrmPaginatedList'
 
 const columnHelper = createColumnHelper()
 
@@ -25,8 +28,20 @@ export function ClientsList() {
   const hydrated = useHydrated()
   const navigate = useNavigate()
   const role = useAppStore((s) => s.auth.user?.role)
-  const clients = useAppStore((s) => s.clients)
+  const storeClients = useAppStore((s) => s.clients)
+  const crmCounts = useAppStore((s) => s.crmCounts)
   const deleteClient = useAppStore((s) => s.deleteClient)
+  const fetchClients = useCallback((opts) => crmApi.apiListClients(opts), [])
+  const {
+    items: apiClients,
+    total: clientsTotal,
+    loading: listLoading,
+    loadingMore,
+    hasMore,
+    loadMore,
+    reload: reloadClients,
+  } = useCrmPaginatedList(fetchClients, { enabled: isApiMode() })
+  const clients = isApiMode() ? apiClients : storeClients
 
   const [viewRow, setViewRow] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
@@ -92,7 +107,7 @@ export function ClientsList() {
     [navigate],
   )
 
-  if (!hydrated) {
+  if (!hydrated || (isApiMode() && listLoading)) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-10 w-48" />
@@ -115,8 +130,23 @@ export function ClientsList() {
         ) : null}
       </div>
 
-      <Card title="Client directory" subtitle="Sort, search, filter, paginate" accent="from-amber-400 to-red-600">
+      <Card
+        title="Client directory"
+        subtitle={
+          isApiMode() && (crmCounts?.clients > clients.length || hasMore)
+            ? `Showing ${clients.length} of ${crmCounts?.clients ?? clientsTotal} (newest first)`
+            : 'Sort, search, filter, paginate'
+        }
+        accent="from-amber-400 to-red-600"
+      >
         <DataTable columns={columns} data={clients} pageSize={8} />
+        {isApiMode() && hasMore ? (
+          <div className="mt-4 flex justify-center">
+            <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
+              {loadingMore ? 'Loading…' : `Load more (${clients.length} / ${crmCounts?.clients ?? clientsTotal})`}
+            </Button>
+          </div>
+        ) : null}
       </Card>
 
       <Modal open={!!viewRow} title="Client details" onClose={() => setViewRow(null)} wide>
@@ -140,7 +170,10 @@ export function ClientsList() {
             try {
               const res = await deleteClient(deleteId)
               if (!res.ok) toast.error(res.error)
-              else toast.success('Client deleted')
+              else {
+                toast.success('Client deleted')
+                if (isApiMode()) void reloadClients()
+              }
             } catch (e) {
               const d = e?.response?.data?.detail
               toast.error(typeof d === 'string' ? d : e?.message || 'Delete failed')

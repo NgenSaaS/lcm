@@ -1,4 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { isApiMode } from '../../services/apiMode'
+import * as crmApi from '../../services/crmApi'
+import { useCrmPaginatedList } from '../../hooks/useCrmPaginatedList'
+import { useDetailOnView } from '../../hooks/useDetailOnView'
 import { useNavigate } from 'react-router-dom'
 import { createColumnHelper } from '@tanstack/react-table'
 import { format, parseISO } from 'date-fns'
@@ -18,6 +22,8 @@ import { Skeleton } from '../../components/ui/Skeleton'
 import { QuotationDetailView } from '../../components/detailViews/ReadableEntityDetails'
 import { EntityShareToolbar } from '../../components/share/EntityShareToolbar'
 import { toast } from 'sonner'
+import { listClientLabel } from '../../utils/listClientLabel'
+import { useLinkedClient } from '../../hooks/useLinkedClient'
 
 const columnHelper = createColumnHelper()
 
@@ -26,13 +32,28 @@ export function QuotationsList() {
   const navigate = useNavigate()
   const role = useAppStore((s) => s.auth.user?.role)
   const clients = useAppStore((s) => s.clients)
-  const quotations = useAppStore((s) => s.quotations)
+  const storeQuotations = useAppStore((s) => s.quotations)
   const enquiries = useAppStore((s) => s.enquiries)
+  const crmCounts = useAppStore((s) => s.crmCounts)
+  const fetchQuotations = useCallback((opts) => crmApi.apiListQuotations(opts), [])
+  const {
+    items: apiQuotations,
+    loading: listLoading,
+    loadingMore,
+    hasMore,
+    loadMore,
+  } = useCrmPaginatedList(fetchQuotations, { enabled: isApiMode() })
+  const quotations = isApiMode() ? apiQuotations : storeQuotations
   const deleteQuotation = useAppStore((s) => s.deleteQuotation)
 
   const [viewRow, setViewRow] = useState(null)
+  const { detail: viewDetail, loading: viewLoading } = useDetailOnView(
+    viewRow,
+    isApiMode() ? crmApi.apiFetchQuotation : null,
+  )
   const [deleteId, setDeleteId] = useState(null)
   const printDetailRef = useRef(null)
+  const linkedClient = useLinkedClient(viewDetail)
 
   const resolveClientLabel = useCallback(
     (id) =>
@@ -45,7 +66,7 @@ export function QuotationsList() {
   const columns = useMemo(
     () => [
       columnHelper.accessor('quoteId', { header: 'Quote ID' }),
-      columnHelper.accessor((row) => resolveClientLabel(row.clientId), { id: 'client', header: 'Client' }),
+      columnHelper.accessor((row) => listClientLabel(row, resolveClientLabel), { id: 'client', header: 'Client' }),
       columnHelper.accessor('finalAmount', {
         header: 'Amount',
         cell: (info) => `$${Number(info.getValue() || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
@@ -94,7 +115,7 @@ export function QuotationsList() {
     [navigate, resolveClientLabel],
   )
 
-  if (!hydrated) {
+  if (!hydrated || (isApiMode() && listLoading)) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-10 w-48" />
@@ -117,27 +138,46 @@ export function QuotationsList() {
         ) : null}
       </div>
 
-      <Card title="Quotations" accent="from-red-500 to-amber-400">
+      <Card
+        title="Quotations"
+        subtitle={
+          isApiMode() && (crmCounts?.quotations > quotations.length || hasMore)
+            ? `Showing ${quotations.length} of ${crmCounts?.quotations}`
+            : undefined
+        }
+        accent="from-red-500 to-amber-400"
+      >
         <DataTable columns={columns} data={quotations} pageSize={8} />
+        {isApiMode() && hasMore ? (
+          <div className="mt-4 flex justify-center">
+            <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
+              {loadingMore ? 'Loading…' : `Load more (${quotations.length} / ${crmCounts?.quotations ?? '…'})`}
+            </Button>
+          </div>
+        ) : null}
       </Card>
 
       <Modal open={!!viewRow} title="Quotation details" onClose={() => setViewRow(null)} wide>
         {viewRow ? (
-          <>
-            <EntityShareToolbar
-              kind="quotation"
-              record={viewRow}
-              client={clients.find((c) => c.id === viewRow.clientId)}
-              enquiry={enquiries.find((e) => e.id === viewRow.enquiryId)}
-              printRootRef={printDetailRef}
-            />
-            <div ref={printDetailRef} className="crm-print-root" data-crm-print-root>
-              <h2 className="mb-3 hidden text-base font-bold text-slate-900 print:block dark:text-white">
-                Quotation {viewRow.quoteId || viewRow.id}
-              </h2>
-              <QuotationDetailView quotation={viewRow} clientLabel={resolveClientLabel(viewRow.clientId)} />
-            </div>
-          </>
+          viewLoading ? (
+            <Skeleton className="h-64" />
+          ) : (
+            <>
+              <EntityShareToolbar
+                kind="quotation"
+                record={viewDetail}
+                client={linkedClient.client}
+                enquiry={enquiries.find((e) => e.id === viewDetail.enquiryId)}
+                printRootRef={printDetailRef}
+              />
+              <div ref={printDetailRef} className="crm-print-root" data-crm-print-root>
+                <h2 className="mb-3 hidden text-base font-bold text-slate-900 print:block dark:text-white">
+                  Quotation {viewDetail.quoteId || viewDetail.id}
+                </h2>
+                <QuotationDetailView quotation={viewDetail} clientLabel={linkedClient.label} />
+              </div>
+            </>
+          )
         ) : null}
       </Modal>
 

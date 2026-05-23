@@ -269,6 +269,96 @@ FROM enquiries e;
 """
 
 
+# Lightweight list views — no line-item / pricing aggregates (used by paginated list APIs).
+_V_ENQUIRIES_LIST = """
+CREATE OR REPLACE VIEW v_enquiries_list AS
+SELECT
+    e.id,
+    e.created_at,
+    e.updated_at,
+    jsonb_build_object(
+        'id', e.id,
+        'enquiryId', e.enquiry_id,
+        'clientId', e.client_id,
+        'clientName', COALESCE(NULLIF(TRIM(c.company_name), ''), c.client_name),
+        'serviceType', e.service_type_code,
+        'source', e.enquiry_source_code,
+        'priority', e.priority_code,
+        'status', e.status_code,
+        'expectedValue', e.target_budget,
+        'followUpDate', e.follow_up_date,
+        'assignedSalesUserId', e.assigned_sales_user_id,
+        'assignedTo', e.assigned_to,
+        'createdAt', to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+        'updatedAt', to_char(e.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+        'assignedPricingUserIds', COALESCE((
+            SELECT jsonb_agg(epu.user_id ORDER BY epu.user_id)
+            FROM enquiry_pricing_users epu WHERE epu.enquiry_id = e.id
+        ), '[]'::jsonb)
+    ) AS data
+FROM enquiries e
+LEFT JOIN clients c ON c.id = e.client_id;
+"""
+
+
+_V_QUOTATIONS_LIST = """
+CREATE OR REPLACE VIEW v_quotations_list AS
+SELECT
+    q.id,
+    q.created_at,
+    q.updated_at,
+    jsonb_build_object(
+        'id', q.id,
+        'quoteId', q.quote_id,
+        'clientId', q.client_id,
+        'clientName', COALESCE(NULLIF(TRIM(c.company_name), ''), c.client_name),
+        'enquiryId', q.enquiry_id,
+        'status', q.status_code,
+        'currency', q.currency_code,
+        'finalAmount', q.final_amount,
+        'total', q.total,
+        'createdAt', to_char(q.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+        'updatedAt', to_char(q.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+    ) AS data
+FROM quotations q
+LEFT JOIN clients c ON c.id = q.client_id;
+"""
+
+
+_V_INVOICES_LIST = """
+CREATE OR REPLACE VIEW v_invoices_list AS
+SELECT
+    i.id,
+    i.created_at,
+    i.updated_at,
+    jsonb_build_object(
+        'id', i.id,
+        'invoiceId', i.invoice_id,
+        'clientId', i.client_id,
+        'clientName', COALESCE(NULLIF(TRIM(c.company_name), ''), c.client_name),
+        'quoteId', i.quote_id_text,
+        'totalAmount', i.total_amount,
+        'paidAmount', i.paid_amount,
+        'dueAmount', i.due_amount,
+        'paymentStatus', i.payment_status_code,
+        'paymentMethod', i.payment_method,
+        'currency', i.currency_code,
+        'dueDate', i.due_date,
+        'createdAt', to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+        'updatedAt', to_char(i.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+    ) AS data
+FROM invoices i
+LEFT JOIN clients c ON c.id = i.client_id;
+"""
+
+
+_LIST_VIEWS: tuple[tuple[str, str], ...] = (
+    ("v_enquiries_list", _V_ENQUIRIES_LIST),
+    ("v_quotations_list", _V_QUOTATIONS_LIST),
+    ("v_invoices_list", _V_INVOICES_LIST),
+)
+
+
 _V_QUOTATIONS = """
 CREATE OR REPLACE VIEW v_quotations AS
 SELECT
@@ -382,14 +472,23 @@ _VIEWS: tuple[tuple[str, str], ...] = (
 )
 
 
+def create_list_views(conn: Connection) -> None:
+    """Idempotently (re)create slim list read views."""
+    for _name, sql in _LIST_VIEWS:
+        conn.execute(text(sql))
+
+
 def create_views(conn: Connection) -> None:
     """Idempotently (re)create the JSON-shaped read views."""
+    create_list_views(conn)
     for _name, sql in _VIEWS:
         conn.execute(text(sql))
 
 
 def drop_views(conn: Connection) -> None:
-    for name, _ in _VIEWS:
+    for name, _ in reversed(_VIEWS):
+        conn.execute(text(f"DROP VIEW IF EXISTS {name}"))
+    for name, _ in reversed(_LIST_VIEWS):
         conn.execute(text(f"DROP VIEW IF EXISTS {name}"))
 
 

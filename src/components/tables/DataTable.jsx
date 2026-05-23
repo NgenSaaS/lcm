@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   flexRender,
   getCoreRowModel,
@@ -7,9 +7,13 @@ import {
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { Input } from '../ui/Input'
 import { Select } from '../ui/Select'
 import { Button } from '../ui/Button'
+
+const VIRTUALIZE_MIN_ROWS = 80
+const VIRTUAL_ROW_HEIGHT = 48
 
 function defaultGlobalFilter(row, _columnId, filterValue) {
   const q = String(filterValue || '').toLowerCase()
@@ -30,6 +34,8 @@ export function DataTable({
   onGlobalFilterChange,
   /** Extra controls (e.g. Import / Export) — rendered in the toolbar row next to filters, above the table */
   toolbar = null,
+  /** Virtualize body when row count exceeds threshold (smoother with 200+ loaded rows). */
+  virtualize = null,
 }) {
   const [sorting, setSorting] = useState([])
   const [columnFilters, setColumnFilters] = useState([])
@@ -37,6 +43,9 @@ export function DataTable({
   const [internalGlobal, setInternalGlobal] = useState('')
   const globalFilter = controlledGlobal ?? internalGlobal
   const setGlobalFilter = onGlobalFilterChange ?? setInternalGlobal
+
+  const useVirtual =
+    virtualize ?? (Array.isArray(data) && data.length >= VIRTUALIZE_MIN_ROWS)
 
   const table = useReactTable({
     data,
@@ -51,14 +60,33 @@ export function DataTable({
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize } },
+    ...(useVirtual
+      ? {}
+      : {
+          getPaginationRowModel: getPaginationRowModel(),
+          initialState: { pagination: { pageSize } },
+        }),
+  })
+
+  const { rows } = table.getRowModel()
+  const parentRef = useRef(null)
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => VIRTUAL_ROW_HEIGHT,
+    overscan: 8,
   })
 
   const filterableColumns = useMemo(
     () => table.getAllColumns().filter((c) => c.columnDef.meta?.filter),
     [table],
   )
+
+  const virtualRows = useVirtual ? virtualizer.getVirtualItems() : null
+  const paddingTop = virtualRows?.length ? virtualRows[0].start : 0
+  const paddingBottom = virtualRows?.length
+    ? virtualizer.getTotalSize() - virtualRows[virtualRows.length - 1].end
+    : 0
 
   return (
     <div className="crm-data-table space-y-3">
@@ -122,49 +150,93 @@ export function DataTable({
         ) : null}
       </div>
 
-      <div className="overflow-x-auto rounded-none border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:border-slate-700/80 dark:bg-[#1e2130]">
+      {useVirtual ? (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Showing {rows.length} rows (virtualized scroll). Use filters to narrow results.
+        </p>
+      ) : null}
+
+      <div
+        ref={useVirtual ? parentRef : undefined}
+        className={
+          useVirtual
+            ? 'max-h-[min(70vh,640px)] overflow-auto rounded-none border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:border-slate-700/80 dark:bg-[#1e2130]'
+            : 'overflow-x-auto rounded-none border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:border-slate-700/80 dark:bg-[#1e2130]'
+        }
+      >
         <table className="min-w-[720px] w-full border-collapse text-left text-sm">
-          <thead>
+          <thead className={useVirtual ? 'sticky top-0 z-10' : undefined}>
             {table.getHeaderGroups().map((hg) => (
               <tr key={hg.id} className="border-b border-slate-100 bg-[#f8f9fb] dark:border-slate-700/80 dark:bg-[#262a3d]">
                 {hg.headers.map((header) => {
                   const thMeta = header.column.columnDef.meta?.thClassName ?? ''
                   return (
-                  <th
-                    key={header.id}
-                    className={`whitespace-nowrap px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 ${thMeta}`}
-                  >
-                    {header.isPlaceholder ? null : (
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 text-slate-700 transition hover:text-[var(--color-va-blue)] dark:text-slate-200 dark:hover:text-blue-400"
-                        onClick={header.column.getToggleSortingHandler()}
-                      >
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                        {{
-                          asc: ' ▲',
-                          desc: ' ▼',
-                        }[header.column.getIsSorted()] ?? null}
-                      </button>
-                    )}
-                  </th>
+                    <th
+                      key={header.id}
+                      className={`whitespace-nowrap px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 ${thMeta}`}
+                    >
+                      {header.isPlaceholder ? null : (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 text-slate-700 transition hover:text-[var(--color-va-blue)] dark:text-slate-200 dark:hover:text-blue-400"
+                          onClick={header.column.getToggleSortingHandler()}
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          {{
+                            asc: ' ▲',
+                            desc: ' ▼',
+                          }[header.column.getIsSorted()] ?? null}
+                        </button>
+                      )}
+                    </th>
                   )
                 })}
               </tr>
             ))}
           </thead>
           <tbody>
-            {table.getRowModel().rows.length === 0 ? (
+            {rows.length === 0 ? (
               <tr>
-                <td
-                  colSpan={columns.length}
-                  className="px-3 py-8 text-center text-slate-500"
-                >
+                <td colSpan={columns.length} className="px-3 py-8 text-center text-slate-500">
                   No rows match your filters.
                 </td>
               </tr>
+            ) : useVirtual ? (
+              <>
+                {paddingTop > 0 ? (
+                  <tr>
+                    <td colSpan={columns.length} style={{ height: paddingTop }} />
+                  </tr>
+                ) : null}
+                {virtualRows.map((vRow) => {
+                  const row = rows[vRow.index]
+                  return (
+                    <tr
+                      key={row.id}
+                      className="border-b border-slate-100/90 transition-colors odd:bg-white even:bg-slate-50/50 hover:bg-[var(--color-va-blue-soft)]/50 dark:border-slate-800 dark:odd:bg-[#1e2130] dark:even:bg-[#1a1d2e]/80 dark:hover:bg-blue-950/30"
+                    >
+                      {row.getVisibleCells().map((cell) => {
+                        const tdMeta = cell.column.columnDef.meta?.tdClassName ?? ''
+                        return (
+                          <td
+                            key={cell.id}
+                            className={`px-4 py-3 align-middle text-slate-700 dark:text-slate-200 ${tdMeta}`}
+                          >
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
+                })}
+                {paddingBottom > 0 ? (
+                  <tr>
+                    <td colSpan={columns.length} style={{ height: paddingBottom }} />
+                  </tr>
+                ) : null}
+              </>
             ) : (
-              table.getRowModel().rows.map((row) => (
+              rows.map((row) => (
                 <tr
                   key={row.id}
                   className="border-b border-slate-100/90 transition-colors odd:bg-white even:bg-slate-50/50 hover:bg-[var(--color-va-blue-soft)]/50 dark:border-slate-800 dark:odd:bg-[#1e2130] dark:even:bg-[#1a1d2e]/80 dark:hover:bg-blue-950/30"
@@ -172,12 +244,12 @@ export function DataTable({
                   {row.getVisibleCells().map((cell) => {
                     const tdMeta = cell.column.columnDef.meta?.tdClassName ?? ''
                     return (
-                    <td
-                      key={cell.id}
-                      className={`px-4 py-3 align-middle text-slate-700 dark:text-slate-200 ${tdMeta}`}
-                    >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
+                      <td
+                        key={cell.id}
+                        className={`px-4 py-3 align-middle text-slate-700 dark:text-slate-200 ${tdMeta}`}
+                      >
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </td>
                     )
                   })}
                 </tr>
@@ -187,48 +259,35 @@ export function DataTable({
         </table>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-slate-500">
-          Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount() || 1}
-          {enableRowSelection && Object.keys(rowSelection).length
-            ? ` · ${Object.keys(rowSelection).length} selected`
-            : ''}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={!table.getCanPreviousPage()}
-            onClick={() => table.setPageIndex(0)}
-          >
-            First
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={!table.getCanPreviousPage()}
-            onClick={() => table.previousPage()}
-          >
-            Prev
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={!table.getCanNextPage()}
-            onClick={() => table.nextPage()}
-          >
-            Next
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={!table.getCanNextPage()}
-            onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-          >
-            Last
-          </Button>
+      {!useVirtual ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-slate-500">
+            Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount() || 1}
+            {enableRowSelection && Object.keys(rowSelection).length
+              ? ` · ${Object.keys(rowSelection).length} selected`
+              : ''}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="ghost" disabled={!table.getCanPreviousPage()} onClick={() => table.setPageIndex(0)}>
+              First
+            </Button>
+            <Button type="button" variant="ghost" disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()}>
+              Prev
+            </Button>
+            <Button type="button" variant="ghost" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
+              Next
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={!table.getCanNextPage()}
+              onClick={() => table.setPageIndex(table.getPageCount() - 1)}
+            >
+              Last
+            </Button>
+          </div>
         </div>
-      </div>
+      ) : null}
     </div>
   )
 }

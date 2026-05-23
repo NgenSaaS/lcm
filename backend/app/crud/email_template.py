@@ -8,7 +8,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models import EmailTemplate
-from app.redis_cache import cache_delete, cache_get, cache_set
+from app.redis_cache import cache_delete
+from app.services.app_shell_cache import invalidate_app_shell_cache, cache_get, cache_set
 from app.schemas.email_template import EmailTemplateWrite
 
 from app.crud.ids import new_id
@@ -72,6 +73,7 @@ def create_template(db: Session, p: EmailTemplateWrite) -> dict[str, Any]:
     db.commit()
     db.refresh(row)
     cache_delete(_LIST_KEY)
+    invalidate_app_shell_cache()
     d = get_template_data(db, tid)
     assert d is not None
     return d
@@ -85,6 +87,7 @@ def replace_template(db: Session, template_id: str, p: EmailTemplateWrite) -> di
     db.commit()
     db.refresh(row)
     cache_delete(_LIST_KEY)
+    invalidate_app_shell_cache()
     return get_template_data(db, template_id)
 
 
@@ -95,4 +98,5 @@ def delete_template(db: Session, template_id: str) -> bool:
     db.delete(row)
     db.commit()
     cache_delete(_LIST_KEY)
+    invalidate_app_shell_cache()
     return True
