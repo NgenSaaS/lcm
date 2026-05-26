@@ -52,6 +52,15 @@ function scheduleBrevoSettingsSync(get) {
   }, 750)
 }
 
+/** Persist Brevo settings immediately (call before send when API key was just typed). */
+export async function flushBrevoSettingsToApi() {
+  if (!isApiMode()) return
+  clearTimeout(brevoApiSyncTimer)
+  brevoApiSyncTimer = null
+  const { brevoSettings } = useAppStore.getState()
+  await crmApi.apiPutBrevoSettings(brevoSettings)
+}
+
 function nowIso() {
   return new Date().toISOString()
 }

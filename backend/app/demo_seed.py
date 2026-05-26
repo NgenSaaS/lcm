@@ -309,11 +309,22 @@ def _delete_samples(db: Session) -> None:
     if SAMPLE_CLIENT_IDS:
         db.execute(delete(Shipment).where(Shipment.client_id.in_(SAMPLE_CLIENT_IDS)))
 
-    # Remove bulk demo rows (prefix) — order: invoices → quotations → enquiries → clients
-    db.execute(delete(Invoice).where(Invoice.id.like(f"{BULK_INV_PREFIX}%")))
-    db.execute(delete(Quotation).where(Quotation.id.like(f"{BULK_Q_PREFIX}%")))
-    db.execute(delete(Enquiry).where(Enquiry.id.like(f"{BULK_ENQ_PREFIX}%")))
-    db.execute(delete(Client).where(Client.id.like(f"{BULK_CLI_PREFIX}%")))
+    # Remove bulk demo rows — by id prefix and by client_id (UI-created rows may not use bulk_* ids).
+    bulk_cli = Client.id.like(f"{BULK_CLI_PREFIX}%")
+    db.execute(
+        delete(Invoice).where(or_(Invoice.id.like(f"{BULK_INV_PREFIX}%"), Invoice.client_id.like(f"{BULK_CLI_PREFIX}%")))
+    )
+    db.execute(
+        delete(Quotation).where(
+            or_(Quotation.id.like(f"{BULK_Q_PREFIX}%"), Quotation.client_id.like(f"{BULK_CLI_PREFIX}%"))
+        )
+    )
+    db.execute(
+        delete(Enquiry).where(
+            or_(Enquiry.id.like(f"{BULK_ENQ_PREFIX}%"), Enquiry.client_id.like(f"{BULK_CLI_PREFIX}%"))
+        )
+    )
+    db.execute(delete(Client).where(bulk_cli))
 
     # Sample clients: PK deletes via db.get/delete can miss detached rows — use SQL and delete
     # children first (clients RESTRICT on enquiries/invoices/quotations).

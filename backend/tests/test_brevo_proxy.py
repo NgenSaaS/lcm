@@ -55,3 +55,39 @@ def test_brevo_proxy_no_api_key(client, auth_headers):
         )
     assert r.status_code == 503
     assert "Brevo" in r.json()["detail"]
+
+
+@respx.mock
+def test_brevo_proxy_uses_db_api_key_when_env_empty(client, auth_headers):
+    from unittest.mock import MagicMock, patch
+
+    route = respx.post("https://api.brevo.com/v3/smtp/email").mock(
+        return_value=httpx.Response(201, json={"messageId": "mid-db"})
+    )
+    fake = MagicMock()
+    fake.brevo_api_key = ""
+    fake.brevo_api_url = "https://api.brevo.com/v3/smtp/email"
+    client.put(
+        "/api/settings/brevo",
+        headers=auth_headers,
+        json={
+            "senderEmail": "noreply@test.com",
+            "apiKey": "xkeysib-from-settings",
+        },
+    )
+    with patch("app.api.brevo.get_settings", return_value=fake):
+        r = client.post(
+            "/api/brevo/send",
+            headers=auth_headers,
+            json={
+                "payload": {
+                    "sender": {"email": "noreply@test.com"},
+                    "to": [{"email": "b@test.com"}],
+                    "subject": "Hi",
+                    "htmlContent": "<p>x</p>",
+                }
+            },
+        )
+    assert r.status_code == 200
+    assert route.called
+    assert route.calls.last.request.headers["api-key"] == "xkeysib-from-settings"

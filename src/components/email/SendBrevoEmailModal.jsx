@@ -4,8 +4,9 @@ import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { Select } from '../ui/Select'
 import { Textarea } from '../ui/Textarea'
-import { useAppStore } from '../../store/useAppStore'
+import { flushBrevoSettingsToApi, useAppStore } from '../../store/useAppStore'
 import { sendTransactionalEmail } from '../../services/brevoClient'
+import { formatBrevoSentToast, validateBrevoSendReady } from '../../services/brevoSendHelpers'
 import { isApiMode } from '../../services/apiMode'
 import { apiBrevoSend } from '../../services/crmApi'
 import { buildFinalEmailHtml, interpolateTemplate } from '../../services/emailPlaceholders'
@@ -101,10 +102,16 @@ export function SendBrevoEmailModal({
       toast.error('Add at least one recipient.')
       return
     }
+    const ready = validateBrevoSendReady(brevoSettings, toList, { apiMode: isApiMode() })
+    if (!ready.ok) {
+      toast.error(ready.error)
+      return
+    }
 
     setSending(true)
     try {
       if (isApiMode()) {
+        await flushBrevoSettingsToApi()
         const payload = {
           sender: {
             email: brevoSettings.senderEmail,
@@ -119,8 +126,8 @@ export function SendBrevoEmailModal({
             ? { replyTo: { email: brevoSettings.replyToEmail.trim() } }
             : {}),
         }
-        await apiBrevoSend(payload)
-        toast.success('Email sent (server Brevo proxy)')
+        const res = await apiBrevoSend(payload)
+        toast.success(formatBrevoSentToast(res), { duration: 10000 })
       } else {
         const result = await sendTransactionalEmail({
           apiKey: brevoSettings.apiKey,
@@ -137,7 +144,7 @@ export function SendBrevoEmailModal({
           toast.error(result.error || 'Send failed')
           return
         }
-        toast.success('Email sent via Brevo')
+        toast.success(formatBrevoSentToast({ messageId: result.messageId }), { duration: 10000 })
       }
       onClose?.()
     } catch (e) {

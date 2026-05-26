@@ -1,0 +1,344 @@
+================================================================================
+LOGISTICS CRM — SHARED VPS DEPLOYMENT STEPS
+================================================================================
+Document version : 1.0
+Date             : May 2026
+Docker Hub user  : praburaj0605
+
+Images (replace <TAG> with latest, staging, or commit SHA from Docker Hub):
+  praburaj0605/logistics-crm-api:<TAG>
+  praburaj0605/logistics-crm-web:<TAG>
+  praburaj0605/logistics-crm-weasyprint:<TAG>
+
+Use this guide when your VPS already runs nginx on ports 80/443 (HRMS or other
+apps). CRM publishes on host port 8080; existing nginx reverse-proxies to it.
+
+================================================================================
+ARCHITECTURE
+================================================================================
+
+  Browser
+     |
+     v
+  Your existing nginx (:443, TLS termination)
+     |
+     v  proxy_pass → host:8080
+  logistics-crm-web (nginx + Vite static)
+     |
+     +-- /api/* --> logistics-crm-api --> postgres, redis, pgbouncer, weasyprint
+
+Postgres and Redis use official Docker images on the server (not pushed to Hub).
+
+================================================================================
+FILES TO COPY TO THE VPS
+================================================================================
+
+Create deploy directory on the VPS:
+
+  mkdir -p ~/logistics-crm-deploy
+  cd ~/logistics-crm-deploy
+
+Copy these files FROM the repository TO the VPS:
+
+  REPO FILE                          VPS PATH
+  ---------------------------------  ------------------------------------------
+  docker-compose.deploy.yml          ~/logistics-crm-deploy/docker-compose.deploy.yml
+  vps/docker-compose.override.yml    ~/logistics-crm-deploy/docker-compose.override.yml
+  vps/.env.example                   ~/logistics-crm-deploy/.env  (edit secrets)
+  vps/deploy.sh                      ~/logistics-crm-deploy/deploy.sh  (optional)
+
+  chmod +x ~/logistics-crm-deploy/deploy.sh   # if you copied deploy.sh
+
+Do NOT copy the entire repository — only the files above.
+
+================================================================================
+FILE: .env  (create on VPS — never commit to git)
+================================================================================
+
+Edit ~/logistics-crm-deploy/.env:
+
+  DOCKERHUB_USER=praburaj0605
+  IMAGE_TAG=latest
+
+  POSTGRES_PASSWORD=<generate-with-openssl-rand-hex-16>
+  JWT_SECRET=<generate-with-openssl-rand-hex-32>
+
+  # Must match your public CRM URL exactly (include http AND https)
+  CORS_ORIGINS=https://ngenfreight.tsvhrms.online,http://ngenfreight.tsvhrms.online
+
+  AUTH_ALLOW_EMAIL_ONLY=false
+  BREVO_API_KEY=
+
+Generate secrets on the VPS:
+
+  openssl rand -hex 32    # use for JWT_SECRET
+  openssl rand -hex 16    # use for POSTGRES_PASSWORD
+
+Replace ngenfreight.tsvhrms.online with your actual CRM subdomain if different.
+
+================================================================================
+FILE: docker-compose.override.yml  (required for shared VPS)
+================================================================================
+
+This file MUST exist at ~/logistics-crm-deploy/docker-compose.override.yml.
+Copy unchanged from vps/docker-compose.override.yml in the repo.
+
+It maps CRM web to host port 8080 instead of 80 (avoids conflict with existing
+nginx):
+
+  services:
+    web:
+      ports:
+        - "8080:80"
+
+Without this file, CRM will try to bind port 80 and fail.
+
+================================================================================
+STEP 1 — DNS
+================================================================================
+
+  1. Create an A record for your CRM subdomain (e.g. ngenfreight.tsvhrms.online).
+  2. Point it to the same VPS public IP as your other services.
+  3. Wait for DNS propagation before testing HTTPS.
+
+================================================================================
+STEP 2 — PULL AND START CRM STACK
+================================================================================
+
+SSH into the VPS, then run:
+
+  cd ~/logistics-crm-deploy
+
+  docker login
+
+  export DOCKERHUB_USER=praburaj0605
+  export IMAGE_TAG=latest
+
+  docker compose -f docker-compose.deploy.yml -f docker-compose.override.yml pull
+  docker compose -f docker-compose.deploy.yml -f docker-compose.override.yml up -d
+  docker compose -f docker-compose.deploy.yml -f docker-compose.override.yml ps
+
+Alternative (if deploy.sh was copied):
+
+  export DOCKERHUB_USER=praburaj0605
+  ./deploy.sh latest
+
+Expected running services:
+  postgres, redis, pgbouncer, weasyprint, api, web
+
+================================================================================
+STEP 3 — VERIFY CRM BEFORE TOUCHING NGINX
+================================================================================
+
+  curl -sI http://127.0.0.1:8080/
+
+You should get HTTP 200 (or 304). If not, check logs:
+
+  docker compose -f docker-compose.deploy.yml -f docker-compose.override.yml logs api
+  docker compose -f docker-compose.deploy.yml -f docker-compose.override.yml logs web
+
+Ensure port 8080 is not blocked by firewall (ufw/iptables).
+
+================================================================================
+STEP 4 — NGINX CONFIGURATION
+================================================================================
+
+Pick ONE case below depending on how nginx runs on your VPS.
+
+--------------------------------------------------------------------------------
+CASE A — nginx runs on the HOST (systemd, not in Docker)
+--------------------------------------------------------------------------------
+
+Create a new site config, e.g. /etc/nginx/sites-available/crm.conf
+
+Reference template in repo: vps/nginx-crm-subdomain.conf.example
+
+Example (adjust domain and SSL cert paths):
+
+  server {
+      listen 80;
+      server_name ngenfreight.tsvhrms.online;
+      return 301 https://$host$request_uri;
+  }
+
+  server {
+      listen 443 ssl;
+      http2 on;
+      server_name ngenfreight.tsvhrms.online;
+
+      ssl_certificate     /etc/letsencrypt/live/tsvhrms.online/fullchain.pem;
+      ssl_certificate_key /etc/letsencrypt/live/tsvhrms.online/privkey.pem;
+
+      location / {
+          proxy_pass http://127.0.0.1:8080;
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+      }
+  }
+
+Enable and reload:
+
+  sudo ln -s /etc/nginx/sites-available/crm.conf /etc/nginx/sites-enabled/
+  sudo nginx -t
+  sudo systemctl reload nginx
+
+--------------------------------------------------------------------------------
+CASE B — nginx runs INSIDE Docker (e.g. hrms-nginx container)
+--------------------------------------------------------------------------------
+
+IMPORTANT: Do NOT use 127.0.0.1:8080 inside the nginx container — that points
+to the nginx container itself, NOT Logistics CRM on the host.
+
+A) Edit your existing HRMS/main nginx config inside the http { } block.
+
+   Reference template in repo: vps/nginx-hrms-integration.example.conf
+
+   Add upstream and server blocks:
+
+     upstream logistics_crm {
+         server host.docker.internal:8080;
+     }
+
+     server {
+         listen 80;
+         server_name ngenfreight.tsvhrms.online;
+         return 301 https://$host$request_uri;
+     }
+
+     server {
+         listen 443 ssl;
+         server_name ngenfreight.tsvhrms.online;
+
+         ssl_certificate     /etc/letsencrypt/live/tsvhrms.online/fullchain.pem;
+         ssl_certificate_key /etc/letsencrypt/live/tsvhrms.online/privkey.pem;
+         ssl_protocols TLSv1.2 TLSv1.3;
+         ssl_ciphers HIGH:!aNULL:!MD5;
+
+         location / {
+             proxy_pass http://logistics_crm;
+             proxy_http_version 1.1;
+             proxy_set_header Host $host;
+             proxy_set_header X-Real-IP $remote_addr;
+             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+             proxy_set_header X-Forwarded-Proto $scheme;
+         }
+     }
+
+B) Edit your HRMS docker-compose.yml — on the nginx service add:
+
+     extra_hosts:
+       - "host.docker.internal:host-gateway"
+
+C) Reload nginx inside the container:
+
+     docker exec <your-nginx-container-name> nginx -t
+     docker exec <your-nginx-container-name> nginx -s reload
+
+D) If host.docker.internal does not work on Linux, use Docker bridge gateway:
+
+     upstream logistics_crm {
+         server 172.17.0.1:8080;
+     }
+
+   Test from inside nginx container:
+
+     docker exec <your-nginx-container-name> wget -qO- http://172.17.0.1:8080/
+
+================================================================================
+STEP 5 — TLS CERTIFICATE
+================================================================================
+
+  - Reuse existing cert if it covers your CRM subdomain (wildcard *.tsvhrms.online
+    or SAN entry).
+  - Otherwise extend cert:
+
+      certbot certonly --nginx -d ngenfreight.tsvhrms.online
+
+  - Reload nginx after cert update.
+
+================================================================================
+STEP 6 — FINAL VERIFICATION
+================================================================================
+
+  1. Open https://ngenfreight.tsvhrms.online in a browser.
+  2. Log in and test API calls (no CORS errors in browser dev tools).
+  3. Test PDF generation (WeasyPrint sidecar).
+  4. Confirm CORS_ORIGINS in .env matches the exact browser URL (http vs https).
+
+================================================================================
+FILES SUMMARY — CREATE vs EDIT
+================================================================================
+
+  LOCATION                                      ACTION
+  --------------------------------------------  ------------------------------
+  ~/logistics-crm-deploy/docker-compose.deploy.yml   COPY from repo (replace on updates)
+  ~/logistics-crm-deploy/docker-compose.override.yml COPY from vps/ (keep always)
+  ~/logistics-crm-deploy/.env                        CREATE once, edit secrets/CORS
+  ~/logistics-crm-deploy/deploy.sh                   COPY optional helper
+  Existing nginx config (host or container)          EDIT — add CRM upstream + vhost
+  HRMS docker-compose.yml (if nginx in Docker)       EDIT — add extra_hosts
+  TLS certificate                                    EXTEND if subdomain not covered
+
+Nothing on Docker Hub needs replacing — images are pulled by tag.
+
+================================================================================
+UPDATING AFTER NEW IMAGE PUSH
+================================================================================
+
+On dev machine: build and push images with same or new tag.
+
+On VPS:
+
+  cd ~/logistics-crm-deploy
+  export DOCKERHUB_USER=praburaj0605
+  export IMAGE_TAG=latest
+
+  docker compose -f docker-compose.deploy.yml -f docker-compose.override.yml pull
+  docker compose -f docker-compose.deploy.yml -f docker-compose.override.yml up -d
+
+Update IMAGE_TAG in .env if you want the tag persisted for future deploys.
+
+================================================================================
+DEPLOYMENT CHECKLIST
+================================================================================
+
+  [ ] DNS A record points CRM subdomain to VPS IP
+  [ ] .env created with DOCKERHUB_USER=praburaj0605 and strong secrets
+  [ ] docker-compose.override.yml present (port 8080)
+  [ ] docker compose pull && up -d succeeded
+  [ ] curl http://127.0.0.1:8080/ returns 200
+  [ ] nginx proxies CRM subdomain to :8080
+  [ ] CORS_ORIGINS matches public URL
+  [ ] TLS works on HTTPS
+  [ ] Login and PDF generation tested
+
+================================================================================
+TROUBLESHOOTING
+================================================================================
+
+  Symptom                    Check
+  -------------------------  --------------------------------------------------
+  502 / blank API            docker compose logs api — DB ready? migrations OK?
+  CORS errors in browser     CORS_ORIGINS must match exact URL (http vs https)
+  PDF generation fails       weasyprint container healthy; check api logs
+  Cannot pull images         docker login on VPS; verify tag exists on Hub
+  nginx 502 to CRM           CRM on 8080? wrong proxy target (127.0.0.1 in container?)
+  Port 80 conflict           Ensure override file maps web to 8080:80, not 80:80
+
+================================================================================
+QUICK COMMAND REFERENCE
+================================================================================
+
+  docker login
+  docker compose -f docker-compose.deploy.yml -f docker-compose.override.yml pull
+  docker compose -f docker-compose.deploy.yml -f docker-compose.override.yml up -d
+  docker compose -f docker-compose.deploy.yml -f docker-compose.override.yml ps
+  docker compose -f docker-compose.deploy.yml -f docker-compose.override.yml logs -f api
+  curl -sI http://127.0.0.1:8080/
+
+================================================================================
+END OF DOCUMENT
+================================================================================

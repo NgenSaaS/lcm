@@ -8,8 +8,10 @@ import { Input } from '../components/ui/Input'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { toast } from 'sonner'
 import { sendTransactionalEmail, validateBrevoConfig } from '../services/brevoClient'
+import { formatBrevoSentToast, isNonMailboxEmail, validateBrevoSendReady } from '../services/brevoSendHelpers'
 import { isApiMode } from '../services/apiMode'
 import { apiBrevoSend, apiDemoDataStatus, apiRemoveDemoData, apiSeedDemoData } from '../services/crmApi'
+import { flushBrevoSettingsToApi } from '../store/useAppStore'
 import { withRequestLoading } from '../services/requestLoading'
 import { buildFinalEmailHtml, interpolateTemplate } from '../services/emailPlaceholders'
 import { pickTemplateForCategory } from '../services/emailTemplatePick'
@@ -60,6 +62,16 @@ export function SettingsPage() {
   }, [authUser?.role, authUser?.id])
 
   async function sendTestNotification() {
+    const to = testTo.trim()
+    if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      toast.error('Enter your real inbox in “Send test to” (demo logins like admin@demo.com cannot receive mail).')
+      return
+    }
+    const ready = validateBrevoSendReady(brevoSettings, [to], { apiMode: isApiMode() })
+    if (!ready.ok) {
+      toast.error(ready.error)
+      return
+    }
     if (!isApiMode()) {
       const v = validateBrevoConfig({
         apiKey: brevoSettings.apiKey,
@@ -69,14 +81,6 @@ export function SettingsPage() {
         toast.error(v.error)
         return
       }
-    } else if (!brevoSettings.senderEmail?.trim()) {
-      toast.error('Sender email is required for test send')
-      return
-    }
-    const to = (testTo.trim() || authUser?.email || '').trim()
-    if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
-      toast.error('Enter a valid test recipient email (or stay logged in to default to your user email)')
-      return
     }
     const tpl = pickTemplateForCategory(emailTemplates, 'internal_email', null)
     if (!tpl) {
@@ -100,19 +104,23 @@ export function SettingsPage() {
     setSendingTest(true)
     try {
       if (isApiMode()) {
-        await apiBrevoSend({
-          sender: {
-            email: brevoSettings.senderEmail,
-            name: brevoSettings.senderName || brevoSettings.organizationName || undefined,
-          },
-          to: [{ email: to }],
-          subject,
-          htmlContent: html,
-          ...(brevoSettings.replyToEmail?.trim()
-            ? { replyTo: { email: brevoSettings.replyToEmail.trim() } }
-            : {}),
-        })
-        toast.success('Test email sent (server Brevo proxy)')
+        await flushBrevoSettingsToApi()
+      }
+      const payload = {
+        sender: {
+          email: brevoSettings.senderEmail.trim(),
+          name: brevoSettings.senderName || brevoSettings.organizationName || undefined,
+        },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+        ...(brevoSettings.replyToEmail?.trim()
+          ? { replyTo: { email: brevoSettings.replyToEmail.trim() } }
+          : {}),
+      }
+      if (isApiMode()) {
+        const res = await apiBrevoSend(payload)
+        toast.success(formatBrevoSentToast(res), { duration: 10000 })
       } else {
         const result = await sendTransactionalEmail({
           apiKey: brevoSettings.apiKey,
@@ -126,7 +134,7 @@ export function SettingsPage() {
           replyTo: brevoSettings.replyToEmail || undefined,
         })
         if (!result.ok) toast.error(result.error || 'Send failed')
-        else toast.success('Test email sent')
+        else toast.success(formatBrevoSentToast({ messageId: result.messageId }), { duration: 10000 })
       }
     } catch (e) {
       const d = e?.response?.data?.detail
@@ -255,7 +263,9 @@ export function SettingsPage() {
           >
             Brevo → SMTP &amp; API
           </a>
-          . Use a verified sender domain or single sender in Brevo. In <code className="text-[11px]">npm run dev</code> the
+          . Use a <strong>verified sender</strong> in Brevo (not <code className="text-[11px]">noreply@demo-logistics.local</code>).
+          Test recipients must be a <strong>real inbox</strong> you can open — not <code className="text-[11px]">@demo.com</code>.
+          In <code className="text-[11px]">npm run dev</code> the
           Vite dev server proxies sends to avoid browser CORS; for production hosting, set{' '}
           <code className="text-[11px]">VITE_BREVO_PROXY_URL</code> to your own backend route that forwards to Brevo.
         </p>
@@ -305,14 +315,26 @@ export function SettingsPage() {
             />
           </div>
         </div>
-        <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 dark:border-slate-700 sm:flex-row sm:items-end">
-          <div className="min-w-0 flex-1">
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">Send test to</label>
-            <Input type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="you@company.com" />
+        <div className="mt-4 border-t border-slate-100 pt-4 dark:border-slate-700">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1">
+              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">Send test to</label>
+              <Input
+                type="email"
+                value={testTo}
+                onChange={(e) => setTestTo(e.target.value)}
+                placeholder="your.real@gmail.com"
+              />
+            </div>
+            <Button type="button" variant="primary" disabled={sendingTest} onClick={sendTestNotification}>
+              {sendingTest ? 'Sending…' : 'Send test notification'}
+            </Button>
           </div>
-          <Button type="button" variant="primary" disabled={sendingTest} onClick={sendTestNotification}>
-            {sendingTest ? 'Sending…' : 'Send test notification'}
-          </Button>
+          {authUser?.email && isNonMailboxEmail(authUser.email) ? (
+            <p className="mt-2 text-xs text-amber-800 dark:text-amber-200">
+              Logged in as {authUser.email} — that address cannot receive mail. Type a real inbox above.
+            </p>
+          ) : null}
         </div>
       </Card>
 
