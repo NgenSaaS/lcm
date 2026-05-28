@@ -278,5 +278,9 @@ SIMPLE_LOOKUP_TABLES: Final[dict[str, list[LookupRow]]] = {
     "lk_air_awb_type": AIR_AWB_TYPES,
     "lk_email_template_category": EMAIL_TEMPLATE_CATEGORIES,
     "lk_user_role": USER_ROLES,
+}
+
+# Seeded after migration 005 creates ``lk_shipment_tracking_status`` (not in 004 _CREATE_LOOKUPS).
+SHIPMENT_TRACKING_LOOKUP_TABLE: Final[dict[str, list[LookupRow]]] = {
     "lk_shipment_tracking_status": SHIPMENT_TRACKING_STATUSES,
 }

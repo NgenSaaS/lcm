@@ -1,12 +1,9 @@
-# Shared-host override: publish CRM web on host port 8080 for HRMS nginx to proxy.
-# Use with repo-root docker-compose.deploy.yml (unchanged):
+# Optional — only if you cannot replace docker-compose.deploy.yml with the latest from the repo.
+# Current docker-compose.deploy.yml already defaults to WEB_PORT=8080 and direct Postgres (no PgBouncer).
 #
-#   docker compose -f docker-compose.deploy.yml -f vps/docker-compose.override.yml up -d
-#
-# Bind 8080 on all interfaces so hrms-nginx (another container) can reach via
-# host.docker.internal:8080 or 172.17.0.1:8080. Do not use 127.0.0.1:8080 only.
+# If you still use an old deploy file that defaults to port 80, use ports: !reset below.
 
 services:
   web:
-    ports:
+    ports: !reset
       - "8080:80"

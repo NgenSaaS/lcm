@@ -200,6 +200,8 @@ jobs:
             export DOCKERHUB_USER="${{ secrets.DOCKERHUB_USERNAME }}"
             export IMAGE_TAG="${{ github.sha }}"
             cd "$DEPLOY_DIR"
+            set -a && [ -f .env ] && . ./.env && set +a
+            printf '"logistics" "%s"\n' "$POSTGRES_PASSWORD" > pgbouncer-userlist.txt
             docker login -u "$DOCKERHUB_USER" -p "${{ secrets.DOCKERHUB_TOKEN }}"
             docker compose -f docker-compose.deploy.yml pull
             docker compose -f docker-compose.deploy.yml up -d --remove-orphans
@@ -236,6 +238,8 @@ jobs:
             export DOCKERHUB_USER="${{ secrets.DOCKERHUB_USERNAME }}"
             export IMAGE_TAG="${{ github.sha }}"
             cd "$DEPLOY_DIR"
+            set -a && [ -f .env ] && . ./.env && set +a
+            printf '"logistics" "%s"\n' "$POSTGRES_PASSWORD" > pgbouncer-userlist.txt
             docker login -u "$DOCKERHUB_USER" -p "${{ secrets.DOCKERHUB_TOKEN }}"
             docker compose -f docker-compose.deploy.yml pull
             docker compose -f docker-compose.deploy.yml up -d --remove-orphans

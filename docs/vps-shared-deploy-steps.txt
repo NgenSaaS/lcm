@@ -46,6 +46,7 @@ Copy these files FROM the repository TO the VPS:
   vps/docker-compose.override.yml    ~/logistics-crm-deploy/docker-compose.override.yml
   vps/.env.example                   ~/logistics-crm-deploy/.env  (edit secrets)
   vps/deploy.sh                      ~/logistics-crm-deploy/deploy.sh  (optional)
+  vps/generate-pgbouncer-userlist.sh ~/logistics-crm-deploy/generate-pgbouncer-userlist.sh
 
   chmod +x ~/logistics-crm-deploy/deploy.sh   # if you copied deploy.sh
 
@@ -74,6 +75,12 @@ Generate secrets on the VPS:
   openssl rand -hex 32    # use for JWT_SECRET
   openssl rand -hex 16    # use for POSTGRES_PASSWORD
 
+Then create PgBouncer userlist (plain password — required for Postgres 16 + SCRAM):
+
+  cd ~/logistics-crm-deploy
+  chmod +x generate-pgbouncer-userlist.sh
+  ./generate-pgbouncer-userlist.sh
+
 Replace ngenfreight.tsvhrms.online with your actual CRM subdomain if different.
 
 ================================================================================
@@ -92,6 +99,7 @@ nginx):
         - "8080:80"
 
 Without this file, CRM will try to bind port 80 and fail.
+Must use ports: !reset (see vps/docker-compose.override.yml) or Compose merges 80:80 + 8080:80.
 
 ================================================================================
 STEP 1 — DNS
@@ -324,6 +332,18 @@ TROUBLESHOOTING
   502 / blank API            docker compose logs api — DB ready? migrations OK?
   CORS errors in browser     CORS_ORIGINS must match exact URL (http vs https)
   PDF generation fails       weasyprint container healthy; check api logs
+  PgBouncer "wrong password type" on api startup
+                             Run: ./generate-pgbouncer-userlist.sh (from deploy dir)
+                             Ensure docker-compose.deploy.yml has AUTH_TYPE: scram-sha-256
+                             and mounts ./pgbouncer-userlist.txt; then:
+                             docker compose ... up -d pgbouncer api
+  lk_shipment_tracking_status does not exist
+                             Pull latest API image (fixes migration 004 seed order), then:
+                             docker compose ... stop api
+                             docker compose ... run --rm --no-deps api sh -c
+                               'DATABASE_URL=$DATABASE_DIRECT_URL alembic upgrade head'
+                             docker compose ... up -d api
+                             If api keeps restarting, use "run --rm" not "exec api"
   Cannot pull images         docker login on VPS; verify tag exists on Hub
   nginx 502 to CRM           CRM on 8080? wrong proxy target (127.0.0.1 in container?)
   Port 80 conflict           Ensure override file maps web to 8080:80, not 80:80

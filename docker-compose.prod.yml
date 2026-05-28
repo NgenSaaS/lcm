@@ -9,9 +9,12 @@ services:
     image: edoburu/pgbouncer:1.22.1-p0
     environment:
       DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      AUTH_TYPE: scram-sha-256
       POOL_MODE: transaction
       MAX_CLIENT_CONN: 400
       DEFAULT_POOL_SIZE: 60
+    volumes:
+      - ./pgbouncer-userlist.txt:/etc/pgbouncer/userlist.txt:ro
     depends_on:
       postgres:
         condition: service_healthy

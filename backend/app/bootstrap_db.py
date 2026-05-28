@@ -13,7 +13,7 @@ import logging
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
-from app.lookup_data import MODE_TYPES, SIMPLE_LOOKUP_TABLES
+from app.lookup_data import MODE_TYPES, SHIPMENT_TRACKING_LOOKUP_TABLE, SIMPLE_LOOKUP_TABLES
 
 _log = logging.getLogger(__name__)
 
@@ -32,8 +32,21 @@ def _insert_simple_lookup(conn: Connection, table: str, rows: list[tuple[str, st
     )
 
 
+def _table_exists(conn: Connection, table_name: str) -> bool:
+    row = conn.execute(
+        text(
+            "SELECT EXISTS ("
+            "  SELECT 1 FROM information_schema.tables "
+            "  WHERE table_schema = 'public' AND table_name = :name"
+            ")"
+        ),
+        {"name": table_name},
+    ).scalar()
+    return bool(row)
+
+
 def seed_lookup_tables(conn: Connection) -> None:
-    """Idempotent upsert of all canonical lookup-table rows."""
+    """Idempotent upsert of lookup rows for tables created through migration 004."""
     for table, rows in SIMPLE_LOOKUP_TABLES.items():
         _insert_simple_lookup(conn, table, rows)
     if MODE_TYPES:
@@ -50,6 +63,14 @@ def seed_lookup_tables(conn: Connection) -> None:
                 for c, lbl, svc, s in MODE_TYPES
             ],
         )
+
+
+def seed_shipment_tracking_lookups(conn: Connection) -> None:
+    """Upsert shipment tracking statuses after migration 005 (table may be absent during 004)."""
+    for table, rows in SHIPMENT_TRACKING_LOOKUP_TABLE.items():
+        if not _table_exists(conn, table):
+            continue
+        _insert_simple_lookup(conn, table, rows)
 
 
 # ---------------------------------------------------------------------------
@@ -497,6 +518,7 @@ def bootstrap(engine: Engine) -> None:
     try:
         with engine.begin() as conn:
             seed_lookup_tables(conn)
+            seed_shipment_tracking_lookups(conn)
             create_views(conn)
     except Exception:
         _log.exception("bootstrap_db.bootstrap failed")

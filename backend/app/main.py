@@ -9,7 +9,13 @@ from starlette.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from app.api import api_router, public_router
 from app.config import get_settings
-from app.database import SessionLocal, engine, ensure_schema_patches, migration_engine
+from app.database import (
+    SessionLocal,
+    engine,
+    ensure_schema_patches,
+    ensure_shipment_schema_patches,
+    migration_engine,
+)
 from app.services.report_views import ensure_report_materialized_views
 from app.bootstrap_db import bootstrap
 from app.demo_users import commit_demo_staff_users
@@ -43,6 +49,7 @@ def _seed_demo_users() -> None:
 async def lifespan(app: FastAPI):
     if not get_settings().testing:
         ensure_schema_patches()
+        ensure_shipment_schema_patches()
         bootstrap(migration_engine)
         _seed_demo_users()
         if get_settings().report_mv_refresh_on_startup:

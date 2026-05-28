@@ -1,25 +1,33 @@
 #!/usr/bin/env bash
-# Shared-VPS deploy: root docker-compose.deploy.yml + vps port override.
-# Run on the server from ~/logistics-crm-deploy after copying:
-#   - docker-compose.deploy.yml (repo root)
-#   - docker-compose.override.yml (from vps/docker-compose.override.yml)
-#   - .env (from vps/.env.example)
+# VPS deploy: docker-compose.deploy.yml + .env (generates pgbouncer-userlist.txt automatically).
 set -euo pipefail
 
 DEPLOY_DIR="${DEPLOY_DIR:-$HOME/logistics-crm-deploy}"
-BASE_COMPOSE="${BASE_COMPOSE:-docker-compose.deploy.yml}"
-OVERRIDE_COMPOSE="${OVERRIDE_COMPOSE:-docker-compose.override.yml}"
+COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.deploy.yml}"
 IMAGE_TAG="${1:?Usage: deploy.sh <image-tag>}"
 
 DOCKERHUB_USER="${DOCKERHUB_USER:?Set DOCKERHUB_USER}"
 
 cd "$DEPLOY_DIR"
 
+if [ -f .env ]; then
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+fi
+
+: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}"
+
 export IMAGE_TAG
 export DOCKERHUB_USER
 
-echo "Deploying ${DOCKERHUB_USER}/logistics-crm-*:${IMAGE_TAG} (shared host, web on host port 8080)"
+# PgBouncer + Postgres 16 SCRAM: userlist must hold the plain password (not the dev default "logistics").
+printf '"logistics" "%s"\n' "$POSTGRES_PASSWORD" >pgbouncer-userlist.txt
+chmod 600 pgbouncer-userlist.txt 2>/dev/null || true
 
-docker compose -f "$BASE_COMPOSE" -f "$OVERRIDE_COMPOSE" pull
-docker compose -f "$BASE_COMPOSE" -f "$OVERRIDE_COMPOSE" up -d --remove-orphans
-docker compose -f "$BASE_COMPOSE" -f "$OVERRIDE_COMPOSE" ps
+echo "Deploying ${DOCKERHUB_USER}/logistics-crm-*:${IMAGE_TAG} (pgbouncer + WEB_PORT=${WEB_PORT:-8080})"
+
+docker compose -f "$COMPOSE_FILE" pull
+docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
+docker compose -f "$COMPOSE_FILE" ps

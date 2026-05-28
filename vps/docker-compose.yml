@@ -12,5 +12,5 @@ include:
 
 services:
   web:
-    ports:
+    ports: !reset
       - "8080:80"
