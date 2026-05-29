@@ -37,12 +37,12 @@ export function PortalLayout() {
               Sign out
             </Button>
           </div>
-          <nav className="mt-4 flex flex-wrap gap-2">
+          <nav className="mt-4 -mx-1 flex gap-2 overflow-x-auto pb-1">
             {PORTAL_NAV.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
-                className={navLinkClass}
+                className={`${navLinkClass} shrink-0 whitespace-nowrap`}
                 data-tour={`portal-nav${item.to.replace(/^\/portal/, '').replace(/\//g, '-') || '-home'}`}
               >
                 {item.label}
@@ -51,7 +51,7 @@ export function PortalLayout() {
           </nav>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+      <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-3 py-6 sm:px-4 sm:py-8">
         <Outlet />
       </main>
     </div>

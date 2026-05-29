@@ -176,7 +176,7 @@ export function EnquiryDetailView({ enquiry, clientLabel, portalMode = false }) 
       </Section>
       {lines.length > 0 ? (
         <Section title="Line items">
-          <div className="overflow-x-auto rounded-none border border-slate-200 dark:border-slate-600">
+          <div className="crm-table-scroll overflow-x-auto rounded-none border border-slate-200 dark:border-slate-600">
             <table className="w-full min-w-[280px] text-left text-sm">
               <thead className="bg-slate-100 text-[10px] font-bold uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <tr>
@@ -248,7 +248,7 @@ export function QuotationDetailView({ quotation, clientLabel, portalMode = false
       </Section>
       {items.length > 0 ? (
         <Section title="Quoted items">
-          <div className="overflow-x-auto rounded-none border border-slate-200 dark:border-slate-600">
+          <div className="crm-table-scroll overflow-x-auto rounded-none border border-slate-200 dark:border-slate-600">
             <table className="w-full min-w-[320px] text-left text-sm">
               <thead className="bg-slate-100 text-[10px] font-bold uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <tr>
@@ -349,7 +349,7 @@ export function InvoiceDetailView({ invoice, clientLabel, portalMode = false }) 
       </Section>
       {items.length > 0 ? (
         <Section title="Line items">
-          <div className="overflow-x-auto rounded-none border border-slate-200 dark:border-slate-600">
+          <div className="crm-table-scroll overflow-x-auto rounded-none border border-slate-200 dark:border-slate-600">
             <table className="w-full min-w-[300px] text-left text-sm">
               <thead className="bg-slate-100 text-[10px] font-bold uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <tr>

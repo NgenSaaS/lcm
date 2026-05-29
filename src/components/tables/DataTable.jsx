@@ -8,9 +8,11 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { useIsLgScreen } from '../../hooks/useMediaQuery'
 import { Input } from '../ui/Input'
 import { Select } from '../ui/Select'
 import { Button } from '../ui/Button'
+import { DataTableMobileCards } from './DataTableMobileCards'
 
 const VIRTUALIZE_MIN_ROWS = 80
 const VIRTUAL_ROW_HEIGHT = 48
@@ -37,6 +39,7 @@ export function DataTable({
   /** Virtualize body when row count exceeds threshold (smoother with 200+ loaded rows). */
   virtualize = null,
 }) {
+  const isLg = useIsLgScreen()
   const [sorting, setSorting] = useState([])
   const [columnFilters, setColumnFilters] = useState([])
   const [rowSelection, setRowSelection] = useState({})
@@ -45,7 +48,7 @@ export function DataTable({
   const setGlobalFilter = onGlobalFilterChange ?? setInternalGlobal
 
   const useVirtual =
-    virtualize ?? (Array.isArray(data) && data.length >= VIRTUALIZE_MIN_ROWS)
+    isLg && (virtualize ?? (Array.isArray(data) && data.length >= VIRTUALIZE_MIN_ROWS))
 
   const table = useReactTable({
     data,
@@ -89,9 +92,9 @@ export function DataTable({
     : 0
 
   return (
-    <div className="crm-data-table space-y-3">
+    <div className="crm-data-table min-w-0 space-y-3">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div className="w-full max-w-md">
+        <div className="w-full min-w-0 md:max-w-md">
           <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Search
           </label>
@@ -102,15 +105,15 @@ export function DataTable({
           />
         </div>
         {filterableColumns.length > 0 || toolbar ? (
-          <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end md:w-auto md:max-w-none md:flex-1 md:justify-end">
+          <div className="flex w-full min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end md:w-auto md:max-w-none md:flex-1 md:justify-end">
             {filterableColumns.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                 {filterableColumns.map((col) => {
                   const meta = col.columnDef.meta
                   const val = col.getFilterValue() ?? ''
                   if (meta.filter === 'select') {
                     return (
-                      <div key={col.id} className="min-w-[140px]">
+                      <div key={col.id} className="min-w-0 flex-1 sm:min-w-[140px] sm:flex-none">
                         <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                           {meta.filterLabel || col.id}
                         </label>
@@ -129,7 +132,7 @@ export function DataTable({
                     )
                   }
                   return (
-                    <div key={col.id} className="min-w-[120px]">
+                    <div key={col.id} className="min-w-0 flex-1 sm:min-w-[120px] sm:flex-none">
                       <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                         {meta.filterLabel || col.id}
                       </label>
@@ -144,7 +147,9 @@ export function DataTable({
               </div>
             ) : null}
             {toolbar ? (
-              <div className="flex flex-shrink-0 flex-wrap items-center gap-2 sm:justify-end">{toolbar}</div>
+              <div className="flex w-full flex-shrink-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+                {toolbar}
+              </div>
             ) : null}
           </div>
         ) : null}
@@ -156,108 +161,110 @@ export function DataTable({
         </p>
       ) : null}
 
-      <div
-        ref={useVirtual ? parentRef : undefined}
-        className={
-          useVirtual
-            ? 'max-h-[min(70vh,640px)] overflow-auto rounded-none border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:border-slate-700/80 dark:bg-[#1e2130]'
-            : 'overflow-x-auto rounded-none border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:border-slate-700/80 dark:bg-[#1e2130]'
-        }
-      >
-        <table className="min-w-[720px] w-full border-collapse text-left text-sm">
-          <thead className={useVirtual ? 'sticky top-0 z-10' : undefined}>
-            {table.getHeaderGroups().map((hg) => (
-              <tr key={hg.id} className="border-b border-slate-100 bg-[#f8f9fb] dark:border-slate-700/80 dark:bg-[#262a3d]">
-                {hg.headers.map((header) => {
-                  const thMeta = header.column.columnDef.meta?.thClassName ?? ''
-                  return (
-                    <th
-                      key={header.id}
-                      className={`whitespace-nowrap px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 ${thMeta}`}
-                    >
-                      {header.isPlaceholder ? null : (
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1 text-slate-700 transition hover:text-[var(--color-va-blue)] dark:text-slate-200 dark:hover:text-blue-400"
-                          onClick={header.column.getToggleSortingHandler()}
-                        >
-                          {flexRender(header.column.columnDef.header, header.getContext())}
-                          {{
-                            asc: ' ▲',
-                            desc: ' ▼',
-                          }[header.column.getIsSorted()] ?? null}
-                        </button>
-                      )}
-                    </th>
-                  )
-                })}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className="px-3 py-8 text-center text-slate-500">
-                  No rows match your filters.
-                </td>
-              </tr>
-            ) : useVirtual ? (
-              <>
-                {paddingTop > 0 ? (
-                  <tr>
-                    <td colSpan={columns.length} style={{ height: paddingTop }} />
-                  </tr>
-                ) : null}
-                {virtualRows.map((vRow) => {
-                  const row = rows[vRow.index]
-                  return (
-                    <tr
-                      key={row.id}
-                      className="border-b border-slate-100/90 transition-colors odd:bg-white even:bg-slate-50/50 hover:bg-[var(--color-va-blue-soft)]/50 dark:border-slate-800 dark:odd:bg-[#1e2130] dark:even:bg-[#1a1d2e]/80 dark:hover:bg-blue-950/30"
-                    >
-                      {row.getVisibleCells().map((cell) => {
-                        const tdMeta = cell.column.columnDef.meta?.tdClassName ?? ''
-                        return (
-                          <td
-                            key={cell.id}
-                            className={`px-4 py-3 align-middle text-slate-700 dark:text-slate-200 ${tdMeta}`}
-                          >
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                          </td>
-                        )
-                      })}
-                    </tr>
-                  )
-                })}
-                {paddingBottom > 0 ? (
-                  <tr>
-                    <td colSpan={columns.length} style={{ height: paddingBottom }} />
-                  </tr>
-                ) : null}
-              </>
-            ) : (
-              rows.map((row) => (
-                <tr
-                  key={row.id}
-                  className="border-b border-slate-100/90 transition-colors odd:bg-white even:bg-slate-50/50 hover:bg-[var(--color-va-blue-soft)]/50 dark:border-slate-800 dark:odd:bg-[#1e2130] dark:even:bg-[#1a1d2e]/80 dark:hover:bg-blue-950/30"
-                >
-                  {row.getVisibleCells().map((cell) => {
-                    const tdMeta = cell.column.columnDef.meta?.tdClassName ?? ''
+      {!isLg ? (
+        <DataTableMobileCards table={table} rows={rows} />
+      ) : (
+        <div
+          ref={useVirtual ? parentRef : undefined}
+          className={`crm-table-scroll crm-data-table__scroll rounded-none border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:border-slate-700/80 dark:bg-[#1e2130] ${
+            useVirtual ? 'max-h-[min(70vh,640px)] overflow-auto' : ''
+          }`}
+        >
+          <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+            <thead className={useVirtual ? 'sticky top-0 z-10' : undefined}>
+              {table.getHeaderGroups().map((hg) => (
+                <tr key={hg.id} className="border-b border-slate-100 bg-[#f8f9fb] dark:border-slate-700/80 dark:bg-[#262a3d]">
+                  {hg.headers.map((header) => {
+                    const thMeta = header.column.columnDef.meta?.thClassName ?? ''
                     return (
-                      <td
-                        key={cell.id}
-                        className={`px-4 py-3 align-middle text-slate-700 dark:text-slate-200 ${tdMeta}`}
+                      <th
+                        key={header.id}
+                        className={`whitespace-nowrap px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 lg:px-4 ${thMeta}`}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
+                        {header.isPlaceholder ? null : (
+                          <button
+                            type="button"
+                            className="inline-flex max-w-[12rem] items-center gap-1 truncate text-slate-700 transition hover:text-[var(--color-va-blue)] dark:text-slate-200 dark:hover:text-blue-400 xl:max-w-none"
+                            onClick={header.column.getToggleSortingHandler()}
+                          >
+                            {flexRender(header.column.columnDef.header, header.getContext())}
+                            {{
+                              asc: ' ▲',
+                              desc: ' ▼',
+                            }[header.column.getIsSorted()] ?? null}
+                          </button>
+                        )}
+                      </th>
                     )
                   })}
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ))}
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={columns.length} className="px-3 py-8 text-center text-slate-500">
+                    No rows match your filters.
+                  </td>
+                </tr>
+              ) : useVirtual ? (
+                <>
+                  {paddingTop > 0 ? (
+                    <tr>
+                      <td colSpan={columns.length} style={{ height: paddingTop }} />
+                    </tr>
+                  ) : null}
+                  {virtualRows.map((vRow) => {
+                    const row = rows[vRow.index]
+                    return (
+                      <tr
+                        key={row.id}
+                        className="border-b border-slate-100/90 transition-colors odd:bg-white even:bg-slate-50/50 hover:bg-[var(--color-va-blue-soft)]/50 dark:border-slate-800 dark:odd:bg-[#1e2130] dark:even:bg-[#1a1d2e]/80 dark:hover:bg-blue-950/30"
+                      >
+                        {row.getVisibleCells().map((cell) => {
+                          const tdMeta = cell.column.columnDef.meta?.tdClassName ?? ''
+                          return (
+                            <td
+                              key={cell.id}
+                              className={`px-3 py-3 align-middle text-slate-700 dark:text-slate-200 lg:px-4 ${tdMeta}`}
+                            >
+                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    )
+                  })}
+                  {paddingBottom > 0 ? (
+                    <tr>
+                      <td colSpan={columns.length} style={{ height: paddingBottom }} />
+                    </tr>
+                  ) : null}
+                </>
+              ) : (
+                rows.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="border-b border-slate-100/90 transition-colors odd:bg-white even:bg-slate-50/50 hover:bg-[var(--color-va-blue-soft)]/50 dark:border-slate-800 dark:odd:bg-[#1e2130] dark:even:bg-[#1a1d2e]/80 dark:hover:bg-blue-950/30"
+                  >
+                    {row.getVisibleCells().map((cell) => {
+                      const tdMeta = cell.column.columnDef.meta?.tdClassName ?? ''
+                      return (
+                        <td
+                          key={cell.id}
+                          className={`px-3 py-3 align-middle text-slate-700 dark:text-slate-200 lg:px-4 ${tdMeta}`}
+                        >
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {!useVirtual ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

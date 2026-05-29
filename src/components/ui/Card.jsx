@@ -8,8 +8,8 @@ const freightTone =
 export function Card({ title, subtitle, children, className = '', accent, flush, tone = 'default' }) {
   const base =
     tone === 'freight'
-      ? `overflow-hidden rounded-none border ${freightTone} ${className}`
-      : `overflow-hidden rounded-none border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:border-slate-700/80 dark:bg-[#1e2130] dark:shadow-none ${className}`
+      ? `min-w-0 overflow-x-auto rounded-none border ${freightTone} ${className}`
+      : `min-w-0 overflow-x-auto rounded-none border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:border-slate-700/80 dark:bg-[#1e2130] dark:shadow-none ${className}`
   return (
     <motion.div
       whileHover={{ y: -1 }}
@@ -24,7 +24,7 @@ export function Card({ title, subtitle, children, className = '', accent, flush,
           aria-hidden
         />
       )}
-      <div className={flush ? '' : 'p-6'}>
+      <div className={flush ? 'min-w-0' : 'min-w-0 p-4 sm:p-6'}>
         {title ? (
           <div className="mb-4">
             <h3

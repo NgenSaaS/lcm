@@ -32,8 +32,8 @@ export function Modal({ open, title, children, onClose, wide }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-            className={`relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-none border border-slate-200/90 bg-white p-6 shadow-[0_24px_48px_rgba(38,44,73,0.12)] dark:border-slate-700 dark:bg-[#1e2130] ${
-              wide ? 'max-w-4xl' : 'max-w-lg'
+            className={`relative z-10 max-h-[min(90dvh,720px)] w-full max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-none border border-slate-200/90 bg-white p-4 shadow-[0_24px_48px_rgba(38,44,73,0.12)] dark:border-slate-700 dark:bg-[#1e2130] sm:max-h-[90vh] sm:max-w-[calc(100vw-2rem)] sm:p-6 ${
+              wide ? 'sm:max-w-4xl' : 'sm:max-w-lg'
             }`}
           >
             <div className="no-print mb-4 flex items-start justify-between gap-4">

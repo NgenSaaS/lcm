@@ -293,7 +293,7 @@ export function ReportsPage() {
               </p>
             </div>
           </div>
-          <div className="no-print flex flex-wrap gap-1 border-t border-slate-100 pt-3 lg:border-0 lg:pt-0 dark:border-slate-700">
+          <div className="no-print flex gap-1 overflow-x-auto pb-1 -mx-1 sm:flex-wrap sm:overflow-visible sm:pb-0 sm:mx-0 border-t border-slate-100 pt-3 lg:border-0 lg:pt-0 dark:border-slate-700">
             {TABS.map((t) => (
               <button
                 key={t.id}
@@ -452,7 +452,7 @@ export function ReportsPage() {
           ) : salesLeaderboard.length === 0 ? (
             <p className="text-sm text-slate-600 dark:text-slate-400">No rows to display.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto crm-table-scroll">
               <table className="w-full min-w-[880px] text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-left dark:border-slate-600">
@@ -653,7 +653,7 @@ export function ReportsPage() {
                 Export CSV
               </Button>
             </div>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto crm-table-scroll">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-left dark:border-slate-600">
@@ -769,7 +769,7 @@ export function ReportsPage() {
               Export CSV
             </Button>
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto crm-table-scroll">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-left dark:border-slate-600">
@@ -963,7 +963,7 @@ export function ReportsPage() {
                 Export CSV
               </Button>
             </div>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto crm-table-scroll">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-left dark:border-slate-600">
@@ -1012,7 +1012,7 @@ export function ReportsPage() {
                 Export CSV
               </Button>
             </div>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto crm-table-scroll">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-left dark:border-slate-600">
@@ -1068,7 +1068,7 @@ export function ReportsPage() {
           {pricingLoad.length === 0 ? (
             <p className="text-sm text-slate-600 dark:text-slate-400">No pricing assignments in filtered enquiries.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto crm-table-scroll">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-left dark:border-slate-600">
@@ -1152,7 +1152,7 @@ export function ReportsPage() {
               Export CSV
             </Button>
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto crm-table-scroll">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-left dark:border-slate-600">
@@ -1226,7 +1226,7 @@ export function ReportsPage() {
             </Button>
           </div>
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto crm-table-scroll">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-left dark:border-slate-600">

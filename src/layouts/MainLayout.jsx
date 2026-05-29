@@ -294,7 +294,7 @@ export function MainLayout() {
             ) : null}
           </div>
         </header>
-        <main className="va-canvas flex-1 p-4 md:p-8">
+        <main className="va-canvas min-w-0 flex-1 p-3 sm:p-4 md:p-6 lg:p-8">
           <div className="app-outlet-frame app-page">
             <AppBreadcrumbs />
             <Outlet />

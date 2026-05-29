@@ -38,13 +38,11 @@
   html {
     @apply antialiased;
     font-family: var(--font-sans);
-    overflow-x: hidden;
   }
 
   body {
     @apply m-0 min-h-svh text-slate-800;
     background-color: var(--color-va-canvas);
-    overflow-x: hidden;
   }
 
   .dark body {
@@ -78,8 +76,8 @@
 
 .app-shell main.va-canvas {
   width: 100%;
+  min-width: 0;
   flex: 1 1 auto;
-  overflow-x: hidden;
 }
 
 .app-outlet-frame {
@@ -92,6 +90,23 @@
 .app-page {
   width: 100%;
   max-width: none;
+  min-width: 0;
+}
+
+/* Horizontal scroll for wide tables — touch-friendly on phones/tablets */
+.crm-table-scroll,
+.crm-data-table__scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.crm-data-table-cards {
+  width: 100%;
+  min-width: 0;
 }
 
 /* Quotation / invoice line-item rows — full width, aligned inputs + remove icon */

@@ -179,7 +179,7 @@ export function HelpPage() {
           ) : null}
         </aside>
 
-        <article className="min-w-0 flex-1 border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">
+        <article className="min-w-0 flex-1 border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 sm:p-6">
           <MarkdownBody markdown={active?.markdown || ''} />
         </article>
       </div>
