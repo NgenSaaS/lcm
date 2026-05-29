@@ -58,10 +58,11 @@ def put_brevo_settings(db: Session, p: BrevoSettingsWrite) -> dict[str, Any]:
 def get_ui_settings(db: Session) -> dict[str, Any]:
     row = db.get(UiSettings, 1)
     if not row:
-        return {}
+        return {"appTourEnabled": True}
     return {
         "sidebarCollapsed": row.sidebar_collapsed,
         "dashboardShowKpis": row.dashboard_show_kpis,
+        "appTourEnabled": bool(row.app_tour_enabled),
     }
 
 
@@ -135,6 +136,8 @@ def put_ui_settings(db: Session, p: UiSettingsWrite) -> dict[str, Any]:
         row.sidebar_collapsed = p.sidebar_collapsed
     if p.dashboard_show_kpis is not None:
         row.dashboard_show_kpis = p.dashboard_show_kpis
+    if p.app_tour_enabled is not None:
+        row.app_tour_enabled = bool(p.app_tour_enabled)
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
@@ -142,4 +145,5 @@ def put_ui_settings(db: Session, p: UiSettingsWrite) -> dict[str, Any]:
     return {
         "sidebarCollapsed": row.sidebar_collapsed,
         "dashboardShowKpis": row.dashboard_show_kpis,
+        "appTourEnabled": bool(row.app_tour_enabled),
     }

@@ -8,7 +8,6 @@ import { FormField } from '../components/forms/FormField'
 import { AppBrandMark } from '../components/branding/AppBrandMark'
 import { useAppBranding } from '../hooks/useAppBranding'
 import { toast } from 'sonner'
-import { isApiMode } from '../services/apiMode'
 import { LoginFreightHeroDesktop, LoginFreightHeroMobile } from '../components/login/LoginFreightHero'
 
 export function LoginPage() {
@@ -153,18 +152,6 @@ export function LoginPage() {
               </Button>
             </form>
 
-            {isApiMode() ? (
-              <p className="mt-8 border-t border-slate-200 pt-6 text-xs leading-relaxed text-slate-500 dark:border-slate-700 dark:text-slate-500">
-                Staff demo: <span className="font-mono text-[var(--color-va-blue)]">admin@demo.com</span>
-                {` `}(password optional when email-only auth is enabled). Client users: company email and
-                initial password from your administrator.
-              </p>
-            ) : (
-              <p className="mt-8 border-t border-slate-200 pt-6 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-500">
-                Local demo: try <span className="font-mono text-[var(--color-va-blue)]">admin@demo.com</span> with
-                any password.
-              </p>
-            )}
           </motion.div>
         </div>
 

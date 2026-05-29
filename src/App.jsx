@@ -50,6 +50,7 @@ import { applyChromeThemeToDocument } from './theme/chromeThemes'
 import { BrandingHead } from './components/branding/BrandingHead'
 import { AppRequestLoader } from './components/loading/AppRequestLoader'
 import { HelpPage } from './pages/help/HelpPage'
+import { AppTourHost } from './components/appTour/AppTourHost'
 
 function ThemeBootstrap() {
   const uiTheme = useAppStore((s) => s.uiTheme)
@@ -76,6 +77,7 @@ export default function App() {
       <BrandingHead />
       <AppRequestLoader />
       <UsersJsonHydrate />
+      <AppTourHost />
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<LoginPage />} />

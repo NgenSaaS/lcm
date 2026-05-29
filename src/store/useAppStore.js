@@ -190,6 +190,8 @@ export const useAppStore = create(
       uiTheme: 'light',
       /** Visual chrome: FreightDesk (default) or Vuestic. */
       chromeTheme: CHROME_THEME_FREIGHT_DESK,
+      /** Global guided tour (synced to API ui_settings when in API mode). */
+      appTourEnabled: true,
       /** BCP 47 locale; must be one of `enabledLocales`. */
       locale: I18N_DEFAULT_LOCALE,
       /** Subset of `I18N_ALL_CODES`; at least one code. */
@@ -250,6 +252,14 @@ export const useAppStore = create(
         const next = normalizeChromeTheme(chromeTheme)
         set({ chromeTheme: next })
         applyChromeThemeToDocument(next)
+      },
+
+      setAppTourEnabled: async (enabled) => {
+        const on = Boolean(enabled)
+        set({ appTourEnabled: on })
+        if (isApiMode()) {
+          await crmApi.apiPutUiSettings({ appTourEnabled: on })
+        }
       },
 
       setI18nLocale: (code) => {
@@ -406,6 +416,7 @@ export const useAppStore = create(
             })),
           brevoSettings: { ...defaultBrevoSettings(), ...b.brevoSettings },
           appBranding: normalizeAppBranding(b.appBranding),
+          appTourEnabled: b.uiSettings?.appTourEnabled !== false,
           emailTemplates:
             b.emailTemplates?.length > 0
               ? b.emailTemplates.map(normalizeEmailTemplate)
@@ -981,13 +992,14 @@ export const useAppStore = create(
     }),
     {
       name: STORAGE_KEY,
-      version: 10,
+      version: 11,
       partialize: (state) => {
         const api = isApiMode()
         const base = {
           auth: state.auth,
           uiTheme: state.uiTheme,
           chromeTheme: state.chromeTheme,
+          appTourEnabled: state.appTourEnabled,
           locale: state.locale,
           enabledLocales: state.enabledLocales,
           codeConventions: state.codeConventions,
@@ -1057,6 +1069,9 @@ export const useAppStore = create(
         }
         if (version < 10) {
           next.appBranding = normalizeAppBranding(next.appBranding)
+        }
+        if (version < 11) {
+          next.appTourEnabled = next.appTourEnabled !== false
         }
         return next
       },

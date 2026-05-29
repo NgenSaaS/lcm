@@ -2,7 +2,10 @@ import { useMemo, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useEffectiveRole } from '../../hooks/useEffectiveRole'
+import { useAppStore } from '../../store/useAppStore'
 import { sectionsForRole } from './helpManifest'
+import { Button } from '../../components/ui/Button'
+import { clearTourCompletedForRole, dispatchStartAppTour } from '../../services/appTour/tourStorage'
 
 function slugify(text) {
   return String(text)
@@ -74,6 +77,7 @@ function MarkdownBody({ markdown }) {
 
 export function HelpPage() {
   const role = useEffectiveRole()
+  const appTourEnabled = useAppStore((s) => s.appTourEnabled)
   const canViewAll = role === 'admin' || role === 'boss'
   const isPortal = role === 'client_portal'
   const [viewAll, setViewAll] = useState(false)
@@ -108,6 +112,20 @@ export function HelpPage() {
               </>
             )}
         </p>
+        {appTourEnabled ? (
+          <div className="mt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (role) clearTourCompletedForRole(role)
+                dispatchStartAppTour()
+              }}
+            >
+              Take the app tour
+            </Button>
+          </div>
+        ) : null}
         {canViewAll ? (
           <label className="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
             <input

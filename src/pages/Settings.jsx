@@ -19,6 +19,7 @@ import { I18N_LANGUAGES } from '../i18n/languages'
 import { useI18n } from '../i18n/I18nProvider.jsx'
 import { SettingsCodeConventions } from './settings/SettingsCodeConventions.jsx'
 import { SettingsAppearance } from './settings/SettingsAppearance.jsx'
+import { SettingsAppTour } from './settings/SettingsAppTour.jsx'
 import { SettingsApplicationBranding } from './settings/SettingsApplicationBranding.jsx'
 
 export function SettingsPage() {
@@ -339,6 +340,7 @@ export function SettingsPage() {
       </Card>
 
       <SettingsAppearance />
+      <SettingsAppTour />
 
       <SettingsApplicationBranding />
 

@@ -39,7 +39,12 @@ export function PortalLayout() {
           </div>
           <nav className="mt-4 flex flex-wrap gap-2">
             {PORTAL_NAV.map((item) => (
-              <NavLink key={item.to} to={item.to} className={navLinkClass}>
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={navLinkClass}
+                data-tour={`portal-nav${item.to.replace(/^\/portal/, '').replace(/\//g, '-') || '-home'}`}
+              >
                 {item.label}
               </NavLink>
             ))}

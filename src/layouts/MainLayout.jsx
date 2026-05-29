@@ -11,7 +11,6 @@ import { toast } from 'sonner'
 import { isApiMode } from '../services/apiMode'
 import { AppBreadcrumbs } from '../components/navigation/AppBreadcrumbs'
 import { useI18n } from '../i18n/I18nProvider.jsx'
-import { CHROME_THEME_VUESTIC } from '../theme/chromeThemes'
 import { AppBrandMark } from '../components/branding/AppBrandMark'
 import { SidebarCollapseToggle } from '../components/navigation/SidebarCollapseToggle'
 
@@ -119,6 +118,7 @@ function NavItems({ onNavigate, collapsed }) {
             onClick={onNavigate}
             className={linkClass(item.to)}
             title={collapsed ? t(item.labelKey) : undefined}
+            data-tour={`nav${item.to.replace(/\//g, '-')}`}
           >
             <span className={iconClass}>{navIcons[item.icon]}</span>
             {!collapsed ? <span>{t(item.labelKey)}</span> : null}
@@ -219,27 +219,6 @@ export function MainLayout() {
         <div className="flex-1 overflow-y-auto px-2 py-4">
           <NavItems collapsed={collapsed} />
         </div>
-        {!collapsed ? (
-          <div className="border-t border-[var(--color-va-sidebar-border)] p-4">
-            {chromeTheme === CHROME_THEME_VUESTIC ? (
-              <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
-                UI inspired by{' '}
-                <a
-                  className="font-medium text-[var(--color-va-blue)] underline-offset-2 hover:underline dark:text-blue-400"
-                  href="https://admin-demo.vuestic.dev/dashboard"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Vuestic Admin
-                </a>
-              </p>
-            ) : (
-              <p className="app-chrome-brand-meta text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
-                FreightDesk chrome — IBM Plex & panel layout. Switch to <strong className="font-semibold text-slate-700 dark:text-slate-300">Vuestic</strong> in Settings → Appearance.
-              </p>
-            )}
-          </div>
-        ) : null}
       </aside>
 
       <AnimatePresence>
