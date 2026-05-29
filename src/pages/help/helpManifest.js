@@ -23,6 +23,9 @@ export const HELP_SECTIONS = [
 
 export function sectionsForRole(role, { includeAllRoles = false } = {}) {
   if (!role) return HELP_SECTIONS.filter((s) => s.id === 'getting-started')
+  if (role === 'client_portal') {
+    return HELP_SECTIONS.filter((s) => s.id === 'client-portal')
+  }
   if (includeAllRoles && (role === 'admin' || role === 'boss')) {
     return HELP_SECTIONS
   }

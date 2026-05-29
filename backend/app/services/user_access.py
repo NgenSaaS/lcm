@@ -9,4 +9,4 @@ def user_can_access_settings(user: User) -> bool:
 
 
 def user_can_assign_super_user(actor: User) -> bool:
-    return user.role == "boss" or (user.role == "admin" and bool(actor.is_super_user))
+    return actor.role == "boss" or (actor.role == "admin" and bool(actor.is_super_user))

@@ -12,10 +12,19 @@ export const ROLE_OPTIONS = [
 ]
 
 export function emptyUser() {
-  return { email: '', name: '', role: 'sales', avatar_url: '', clientId: '', isSuperUser: false }
+  return {
+    email: '',
+    name: '',
+    role: 'sales',
+    avatar_url: '',
+    clientId: '',
+    isSuperUser: false,
+    password: '',
+    confirmPassword: '',
+  }
 }
 
-export function validateUser(form, { portalUser = false } = {}) {
+export function validateUser(form, { portalUser = false, allowPasswordReset = false } = {}) {
   const errors = {}
   if (!portalUser) {
     if (!form.email?.trim()) errors.email = 'Email is required'
@@ -26,6 +35,14 @@ export function validateUser(form, { portalUser = false } = {}) {
     }
   }
   if (!form.name?.trim()) errors.name = 'Name is required'
+  if (allowPasswordReset) {
+    const pw = form.password?.trim()
+    const cp = form.confirmPassword?.trim()
+    if (pw || cp) {
+      if (pw.length < 8) errors.password = 'Password must be at least 8 characters'
+      if (pw !== cp) errors.confirmPassword = 'Passwords do not match'
+    }
+  }
   return errors
 }
 

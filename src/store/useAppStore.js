@@ -15,6 +15,7 @@ import {
 import { createDefaultEmailTemplates } from '../services/defaultEmailTemplates'
 import { isApiMode } from '../services/apiMode'
 import * as crmApi from '../services/crmApi'
+import { clientToApiWrite } from '../services/clientApiWrite'
 import { enquiryToApiWrite } from '../services/enquiryApiWrite'
 import { quotationToApiWrite } from '../services/quotationApiWrite'
 import { mergeQuotationItemLabels } from '../utils/documentLineItems'
@@ -482,6 +483,7 @@ export const useAppStore = create(
             ? {
                 name: payload.name,
                 avatar_url: payload.avatar_url?.trim() || null,
+                ...(payload.password?.trim() ? { password: payload.password.trim() } : {}),
               }
             : {
                 email: payload.email,
@@ -490,6 +492,7 @@ export const useAppStore = create(
                 avatar_url: payload.avatar_url?.trim() || null,
                 ...(payload.role === 'admin' ? { isSuperUser: Boolean(payload.isSuperUser) } : { isSuperUser: false }),
                 ...(payload.clientId !== undefined ? { clientId: payload.clientId || null } : {}),
+                ...(payload.password?.trim() ? { password: payload.password.trim() } : {}),
               }
           const row = await crmApi.apiUpdateUser(id, body)
           set((s) => ({
@@ -514,10 +517,9 @@ export const useAppStore = create(
       // —— Clients ——
       addClient: async (payload) => {
         if (isApiMode()) {
-          const row = await crmApi.apiCreateClient({
-            ...payload,
-            createdAt: payload.createdAt || nowIso(),
-          })
+          const row = await crmApi.apiCreateClient(
+            clientToApiWrite({ ...payload, id: payload.id || undefined }),
+          )
           const usersPage = await crmApi.apiListUsers('all', { limit: crmApi.DEFAULT_LIST_PAGE_SIZE, offset: 0 })
           set((s) => ({
             clients: [...s.clients, row],
@@ -546,7 +548,7 @@ export const useAppStore = create(
 
       updateClient: async (id, payload) => {
         if (isApiMode()) {
-          const row = await crmApi.apiUpdateClient(id, { ...payload, id })
+          const row = await crmApi.apiUpdateClient(id, clientToApiWrite({ ...payload, id }))
           set((s) => ({
             clients: s.clients.map((c) => (c.id === id ? row : c)),
           }))
@@ -831,8 +833,20 @@ export const useAppStore = create(
         scheduleBrevoSettingsSync(get)
       },
 
-      resetEmailTemplatesToDefaults: () => {
-        set({ emailTemplates: createDefaultEmailTemplates().map(normalizeEmailTemplate) })
+      resetEmailTemplatesToDefaults: async () => {
+        const defaults = createDefaultEmailTemplates().map(normalizeEmailTemplate)
+        if (!isApiMode()) {
+          set({ emailTemplates: defaults })
+          return
+        }
+        const existing = [...get().emailTemplates]
+        await Promise.all(existing.map((t) => crmApi.apiDeleteEmailTemplate(t.id)))
+        const created = []
+        for (const row of defaults) {
+          const saved = await crmApi.apiCreateEmailTemplate({ ...row })
+          created.push(normalizeEmailTemplate(saved))
+        }
+        set({ emailTemplates: created })
       },
 
       addEmailTemplate: async (payload) => {

@@ -10,6 +10,7 @@ from app.config import get_settings
 from app.crud.user_list import invalidate_user_list_caches, list_users_page
 from app.database import get_db
 from app.deps import AdminUser, StaffUser
+from app.services.super_admin import user_can_reset_any_password
 from app.services.user_access import user_can_assign_super_user
 from app.models import User
 from app.schemas.auth import UserCreate, UserOut, UserUpdate
@@ -37,6 +38,14 @@ def _user_out(row: User) -> UserOut:
 
 def _user_out_dict(row: User) -> dict:
     return _user_out(row).model_dump(by_alias=True)
+
+
+@router.get("/{user_id}", response_model=UserOut)
+def get_user(user_id: str, _admin: AdminUser, db: Session = Depends(get_db)):
+    row = db.get(User, user_id)
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    return _user_out(row)
 
 
 @router.get("")
@@ -111,8 +120,12 @@ def update_user(user_id: str, _admin: AdminUser, body: UserUpdate, db: Session =
 
     patch = body.model_dump(exclude_unset=True)
 
+    actor_may_reset_pw = user_can_reset_any_password(_admin)
+
     if row.role == "client_portal":
         allowed = {"name", "avatar_url"}
+        if actor_may_reset_pw:
+            allowed = allowed | {"password"}
         disallowed = set(patch.keys()) - allowed
         if disallowed:
             raise HTTPException(
@@ -151,9 +164,19 @@ def update_user(user_id: str, _admin: AdminUser, body: UserUpdate, db: Session =
             )
         row.is_super_user = bool(patch["is_super_user"])
     if "password" in patch:
+        if not actor_may_reset_pw:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the primary super admin can reset passwords",
+            )
         pw = patch["password"]
-        row.hashed_password = hash_password(pw) if pw and str(pw).strip() else None
-        if row.role == "client_portal" and row.hashed_password:
+        if not pw or not str(pw).strip():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Password is required",
+            )
+        row.hashed_password = hash_password(str(pw).strip())
+        if row.role == "client_portal":
             row.must_change_password = True
             row.password_changed_at = None
     if "avatar_url" in patch:

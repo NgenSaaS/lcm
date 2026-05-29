@@ -11,6 +11,7 @@ import { useAppStore } from '../../store/useAppStore'
 import { useEffectiveRole } from '../../hooks/useEffectiveRole'
 import { useIsSuperUser } from '../../hooks/useIsSuperUser'
 import { canAssignSuperUser } from '../../utils/permissions'
+import { useCanResetPasswords } from '../../hooks/useCanResetPasswords'
 
 export function UserForm({
   defaultValues,
@@ -26,6 +27,7 @@ export function UserForm({
   const role = useEffectiveRole()
   const actorIsSuperUser = useIsSuperUser()
   const canGrantSuper = canAssignSuperUser(role, actorIsSuperUser)
+  const canResetPassword = useCanResetPasswords()
   const navigate = useNavigate()
   const snapshotRef = useRef(cloneForm(defaultValues))
   const [form, setForm] = useState(() => cloneForm(defaultValues))
@@ -45,7 +47,7 @@ export function UserForm({
 
   function handleSubmit(e) {
     e.preventDefault()
-    const v = validateUser(form, { portalUser })
+    const v = validateUser(form, { portalUser, allowPasswordReset: canResetPassword })
     setErrors(v)
     if (Object.keys(v).length) return
     onSubmitRecord(form)
@@ -120,6 +122,35 @@ export function UserForm({
         <FormField label="Display name" htmlFor="name" error={errors.name} required>
           <Input id="name" value={form.name} onChange={(e) => setField('name', e.target.value)} error={errors.name} />
         </FormField>
+        {canResetPassword ? (
+          <>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              As the primary super admin you can set a new password for this account (including your own and client
+              portal logins). Leave blank to keep the current password.
+            </p>
+            <FormField label="New password" htmlFor="password" error={errors.password}>
+              <Input
+                id="password"
+                type="password"
+                autoComplete="new-password"
+                value={form.password || ''}
+                onChange={(e) => setField('password', e.target.value)}
+                error={errors.password}
+                placeholder="Min. 8 characters (optional)"
+              />
+            </FormField>
+            <FormField label="Confirm password" htmlFor="confirmPassword" error={errors.confirmPassword}>
+              <Input
+                id="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                value={form.confirmPassword || ''}
+                onChange={(e) => setField('confirmPassword', e.target.value)}
+                error={errors.confirmPassword}
+              />
+            </FormField>
+          </>
+        ) : null}
         <div className="flex flex-wrap items-end gap-4">
           <div className="min-w-[240px] flex-1">
             <FormField label="Profile picture URL" htmlFor="avatar_url">

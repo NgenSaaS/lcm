@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     # When true (e.g. TESTING=true), skip demo user seed on startup — tests seed their own data.
     testing: bool = False
 
+    # Only this user id may reset/override passwords for any account (including client portal and self).
+    first_super_admin_user_id: str = "u_admin"
+
     # HTML → PDF: WeasyPrint matches CSS layout; PyMuPDF Story shrink-wraps some tables on Windows without GTK.
     # Env: PDF_ENGINE=auto | weasyprint | story (case-insensitive). Docker/production should use weasyprint.
     pdf_engine: Literal["auto", "weasyprint", "story"] = Field(default="auto")

@@ -1,9 +1,24 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAppStore } from '../../store/useAppStore'
 import { UserForm } from './UserForm'
 import { cloneForm, isClientPortalUser } from './userShared'
+import { apiFetchUser } from '../../services/crmApi'
+import { isApiMode } from '../../services/apiMode'
+import { Skeleton } from '../../components/ui/Skeleton'
 import { toast } from 'sonner'
+
+function mapApiUser(u) {
+  if (!u) return null
+  return {
+    email: u.email,
+    name: u.name,
+    role: u.role,
+    isSuperUser: u.role === 'admin' ? Boolean(u.isSuperUser ?? u.is_super_user) : false,
+    avatar_url: u.avatarUrl ?? u.avatar_url ?? '',
+    clientId: u.clientId ?? u.client_id ?? '',
+  }
+}
 
 export function UsersEdit() {
   const { id } = useParams()
@@ -11,27 +26,27 @@ export function UsersEdit() {
   const [searchParams] = useSearchParams()
   const tab = searchParams.get('tab')
   const listPath = tab === 'client' ? '/users?tab=client' : '/users'
-  const user = useAppStore((s) => s.users.find((u) => u.id === id))
+  const storeUser = useAppStore((s) => s.users.find((u) => u.id === id))
   const updateUser = useAppStore((s) => s.updateUser)
+  const [fetched, setFetched] = useState(null)
+  const [loading, setLoading] = useState(false)
 
-  const defaults = useMemo(
-    () =>
-      user
-        ? {
-            email: user.email,
-            name: user.name,
-            role: user.role,
-            isSuperUser: Boolean(user.isSuperUser),
-            avatar_url: user.avatar_url ?? '',
-            clientId: user.clientId ?? '',
-          }
-        : null,
-    [user],
-  )
+  const user = storeUser || fetched
 
   useEffect(() => {
-    if (!user) navigate('/users', { replace: true })
-  }, [user, navigate])
+    if (storeUser || !id || !isApiMode()) return
+    setLoading(true)
+    void apiFetchUser(id)
+      .then((row) => setFetched({ ...row, id: row.id }))
+      .catch((e) => {
+        const d = e?.response?.data?.detail
+        toast.error(typeof d === 'string' ? d : e?.message || 'User not found')
+        navigate(listPath, { replace: true })
+      })
+      .finally(() => setLoading(false))
+  }, [storeUser, id, listPath, navigate])
+
+  const defaults = useMemo(() => (user ? mapApiUser(user) : null), [user])
 
   function handleSubmit(form) {
     void (async () => {
@@ -44,6 +59,15 @@ export function UsersEdit() {
         toast.error(typeof d === 'string' ? d : e?.message || 'Could not update user')
       }
     })()
+  }
+
+  if (loading) {
+    return (
+      <div className="app-page space-y-6">
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-96 max-w-lg" />
+      </div>
+    )
   }
 
   if (!defaults) return null

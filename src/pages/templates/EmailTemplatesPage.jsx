@@ -353,10 +353,17 @@ export function EmailTemplatesPage() {
         confirmLabel="Restore"
         onClose={() => setConfirmReset(false)}
         onConfirm={() => {
-          resetEmailTemplatesToDefaults()
-          toast.success('Templates reset to defaults')
-          setConfirmReset(false)
-          cancelEditor()
+          void (async () => {
+            try {
+              await resetEmailTemplatesToDefaults()
+              toast.success('Templates reset to defaults')
+              setConfirmReset(false)
+              cancelEditor()
+            } catch (e) {
+              const d = e?.response?.data?.detail
+              toast.error(typeof d === 'string' ? d : e?.message || 'Restore failed')
+            }
+          })()
         }}
       />
 

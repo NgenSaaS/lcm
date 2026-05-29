@@ -9,6 +9,26 @@ export function emptyLineItem() {
   return { id: nanoid(), description: '', quantity: 1, assignedPricingUserIds: [] }
 }
 
+/** Build pricing line items from cargo lines (descriptions + quantities). */
+export function pricingLinesFromCargoLines(cargoLines, existingLineItems = []) {
+  const described = (cargoLines || []).filter((c) => String(c.description || '').trim())
+  if (!described.length) {
+    return existingLineItems?.length ? existingLineItems : [emptyLineItem()]
+  }
+  return described.map((c, i) => {
+    const prev = existingLineItems[i]
+    const qtyRaw = c.quantity
+    const qty =
+      qtyRaw === '' || qtyRaw == null ? 1 : Math.max(1, Math.floor(Number(qtyRaw) || 1))
+    return {
+      id: prev?.id || nanoid(),
+      description: String(c.description).trim(),
+      quantity: qty,
+      assignedPricingUserIds: [...(prev?.assignedPricingUserIds || [])],
+    }
+  })
+}
+
 /** Physical cargo lines (FreightDesk-style); separate from pricing `lineItems`. */
 export function emptyCargoLine() {
   return {

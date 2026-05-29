@@ -75,6 +75,7 @@ function MarkdownBody({ markdown }) {
 export function HelpPage() {
   const role = useEffectiveRole()
   const canViewAll = role === 'admin' || role === 'boss'
+  const isPortal = role === 'client_portal'
   const [viewAll, setViewAll] = useState(false)
 
   const sections = useMemo(
@@ -94,10 +95,18 @@ export function HelpPage() {
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">User manual</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+          {isPortal ? 'Client portal help' : 'User manual'}
+        </h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Role-based guides for using the CRM. Content matches the documentation in{' '}
-          <code className="text-xs">docs/user-manual/</code>.
+          {isPortal
+            ? 'How to sign in, change your password, and use your portal pages.'
+            : (
+              <>
+                Role-based guides for using the CRM. Content matches the documentation in{' '}
+                <code className="text-xs">docs/user-manual/</code>.
+              </>
+            )}
         </p>
         {canViewAll ? (
           <label className="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">

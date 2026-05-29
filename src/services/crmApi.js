@@ -293,6 +293,11 @@ export async function apiCreateUser(body) {
   return data
 }
 
+export async function apiFetchUser(id) {
+  const { data } = await apiClient.get(`/api/users/${encodeURIComponent(id)}`)
+  return data
+}
+
 export async function apiUpdateUser(id, body) {
   const { data } = await apiClient.put(`/api/users/${id}`, body)
   return data

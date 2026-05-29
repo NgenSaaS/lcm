@@ -12,6 +12,7 @@ import {
   SHIPMENT_TYPES,
   modeOptionsForService,
   PACKAGING_TYPES,
+  pricingLinesFromCargoLines,
 } from './enquiryShared'
 
 function useFreightHandlers(form, setForm) {
@@ -27,22 +28,33 @@ function useFreightHandlers(form, setForm) {
     setForm((f) => ({ ...f, serviceType: value, modeType: nextMode || f.modeType }))
   }
 
+  function syncPricingFromCargo(nextForm) {
+    return {
+      ...nextForm,
+      lineItems: pricingLinesFromCargoLines(nextForm.cargoLines, nextForm.lineItems),
+    }
+  }
+
   function setCargoLine(i, key, value) {
-    setForm((f) => ({
-      ...f,
-      cargoLines: (f.cargoLines || []).map((row, idx) => (idx === i ? { ...row, [key]: value } : row)),
-    }))
+    setForm((f) =>
+      syncPricingFromCargo({
+        ...f,
+        cargoLines: (f.cargoLines || []).map((row, idx) => (idx === i ? { ...row, [key]: value } : row)),
+      }),
+    )
   }
 
   function addCargoLine() {
-    setForm((f) => ({ ...f, cargoLines: [...(f.cargoLines || []), emptyCargoLine()] }))
+    setForm((f) =>
+      syncPricingFromCargo({ ...f, cargoLines: [...(f.cargoLines || []), emptyCargoLine()] }),
+    )
   }
 
   function removeCargoLine(i) {
     setForm((f) => {
       const lines = f.cargoLines || []
       if (lines.length <= 1) return f
-      return { ...f, cargoLines: lines.filter((_, idx) => idx !== i) }
+      return syncPricingFromCargo({ ...f, cargoLines: lines.filter((_, idx) => idx !== i) })
     })
   }
 
