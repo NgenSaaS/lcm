@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAppStore } from '../../store/useAppStore'
 import { useEffectiveRole } from '../../hooks/useEffectiveRole'
@@ -14,11 +14,21 @@ export function AppTourHost() {
   const role = useEffectiveRole()
   const location = useLocation()
   const [open, setOpen] = useState(false)
+  const autoStartAttemptedRef = useRef(false)
+
+  useEffect(() => {
+    if (!token) autoStartAttemptedRef.current = false
+  }, [token])
 
   useEffect(() => {
     if (!token || !appTourEnabled || !role) return
     if (location.pathname === '/login' || location.pathname.startsWith('/q/')) return
-    if (isTourCompletedForRole(role)) return
+    if (autoStartAttemptedRef.current) return
+    if (isTourCompletedForRole(role)) {
+      autoStartAttemptedRef.current = true
+      return
+    }
+    autoStartAttemptedRef.current = true
     const t = window.setTimeout(() => setOpen(true), 900)
     return () => window.clearTimeout(t)
   }, [token, appTourEnabled, role, location.pathname])

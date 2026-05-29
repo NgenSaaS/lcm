@@ -51,13 +51,13 @@ export function AppTour({ role, open, onClose }) {
     }
   }, [open, step, index, refreshSpot])
 
-  function finish(skipped) {
-    if (role && !skipped) markTourCompletedForRole(role)
+  function finish() {
+    if (role) markTourCompletedForRole(role)
     onClose()
   }
 
   function next() {
-    if (isLast) finish(false)
+    if (isLast) finish()
     else setIndex((i) => i + 1)
   }
 
@@ -69,7 +69,7 @@ export function AppTour({ role, open, onClose }) {
         type="button"
         className="absolute inset-0 bg-slate-900/55 backdrop-blur-[1px]"
         aria-label="Close tour"
-        onClick={() => finish(true)}
+        onClick={() => finish()}
       />
       {spot ? (
         <div
@@ -105,7 +105,7 @@ export function AppTour({ role, open, onClose }) {
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{step.body}</p>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={() => finish(true)}>
+          <Button type="button" variant="ghost" onClick={() => finish()}>
             Skip
           </Button>
           <Button type="button" variant="primary" onClick={next}>
