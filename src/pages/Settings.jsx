@@ -164,11 +164,36 @@ export function SettingsPage() {
         <p className="text-sm text-slate-600 dark:text-slate-400">{t('settings.subtitle')}</p>
       </div>
 
-      <Card title="API configuration" subtitle="Read-only (from .env)" accent="from-blue-600 to-slate-800">
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          <span className="font-semibold text-slate-800 dark:text-white">VITE_API_BASE_URL:</span>{' '}
-          <code className="rounded-none bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{getApiBaseUrl() || '(empty)'}</code>
-        </p>
+      <Card title="API configuration" subtitle="Read-only (baked in at web image build)" accent="from-blue-600 to-slate-800">
+        <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
+          <p>
+            <span className="font-semibold text-slate-800 dark:text-white">Build-time </span>
+            <code className="rounded-none bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">VITE_API_BASE_URL</code>
+            {': '}
+            <code className="rounded-none bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
+              {getApiBaseUrl() || '(empty — correct for Docker/nginx deploy)'}
+            </code>
+          </p>
+          {isApiMode() ? (
+            <p>
+              <span className="font-semibold text-slate-800 dark:text-white">Effective API (runtime):</span>{' '}
+              <code className="rounded-none bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
+                {typeof window !== 'undefined' && window.location?.origin
+                  ? `${window.location.origin}/api/*`
+                  : '/api/* (same origin)'}
+              </code>
+              <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+                Production and staging images leave the base URL empty so the browser calls{' '}
+                <code className="text-[11px]">/api/…</code> on your site; CRM nginx proxies those requests to the API
+                container. This is expected — not a misconfiguration.
+              </span>
+            </p>
+          ) : (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              Local demo mode — data is stored in the browser, not the server API.
+            </p>
+          )}
+        </div>
       </Card>
 
       {isApiMode() && (authUser?.role === 'admin' || authUser?.role === 'boss') ? (
