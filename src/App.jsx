@@ -48,6 +48,7 @@ import { PortalChangePasswordRedirect } from './components/PortalChangePasswordR
 import { ShipmentsAdminList } from './pages/shipments/ShipmentsAdminList'
 import { applyChromeThemeToDocument } from './theme/chromeThemes'
 import { BrandingHead } from './components/branding/BrandingHead'
+import { PublicBrandingBootstrap } from './components/branding/PublicBrandingBootstrap'
 import { AppRequestLoader } from './components/loading/AppRequestLoader'
 import { HelpPage } from './pages/help/HelpPage'
 import { AppTourHost } from './components/appTour/AppTourHost'
@@ -75,6 +76,7 @@ export default function App() {
     <>
       <ThemeBootstrap />
       <BrandingHead />
+      <PublicBrandingBootstrap />
       <AppRequestLoader />
       <UsersJsonHydrate />
       <AppTourHost />

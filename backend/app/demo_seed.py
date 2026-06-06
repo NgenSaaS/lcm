@@ -472,26 +472,9 @@ def seed_demo_data(
 
     for s in _settings_brevo_ui():
         if s.key == "brevo":
-            row = db.get(BrevoSettings, 1)
-            if not row:
-                row = BrevoSettings(id=1)
-                db.add(row)
-            b = strip_to_model(s.data, BrevoSettingsWrite)
-            row.sender_email = b.sender_email
-            row.sender_name = b.sender_name
-            row.reply_to_email = b.reply_to_email
-            row.organization_name = b.organization_name
-            row.api_key = b.api_key
+            _apply_demo_brevo_settings(db, s.data)
         else:
-            row = db.get(UiSettings, 1)
-            if not row:
-                row = UiSettings(id=1)
-                db.add(row)
-            u = strip_to_model(s.data, UiSettingsWrite)
-            if u.sidebar_collapsed is not None:
-                row.sidebar_collapsed = u.sidebar_collapsed
-            if u.dashboard_show_kpis is not None:
-                row.dashboard_show_kpis = u.dashboard_show_kpis
+            _apply_demo_ui_settings(db, s.data)
         db.flush()
 
     for row in _templates():
@@ -2144,4 +2127,40 @@ def _settings_brevo_ui():
         ),
     ]
 
+
+def _brevo_settings_configured(row: BrevoSettings | None) -> bool:
+    if not row:
+        return False
+    if (row.api_key or "").strip():
+        return True
+    sender = (row.sender_email or "").strip()
+    return bool(sender and sender != "noreply@demo-logistics.local")
+
+
+def _apply_demo_brevo_settings(db: Session, data: dict[str, Any]) -> None:
+    """Seed demo Brevo defaults only when an operator has not configured Brevo yet."""
+    row = db.get(BrevoSettings, 1)
+    if _brevo_settings_configured(row):
+        return
+    if not row:
+        row = BrevoSettings(id=1)
+        db.add(row)
+    b = strip_to_model(data, BrevoSettingsWrite)
+    row.sender_email = b.sender_email
+    row.sender_name = b.sender_name
+    row.reply_to_email = b.reply_to_email
+    row.organization_name = b.organization_name
+    row.api_key = b.api_key
+
+
+def _apply_demo_ui_settings(db: Session, data: dict[str, Any]) -> None:
+    row = db.get(UiSettings, 1)
+    if not row:
+        row = UiSettings(id=1)
+        db.add(row)
+    u = strip_to_model(data, UiSettingsWrite)
+    if u.sidebar_collapsed is not None:
+        row.sidebar_collapsed = u.sidebar_collapsed
+    if u.dashboard_show_kpis is not None:
+        row.dashboard_show_kpis = u.dashboard_show_kpis
 

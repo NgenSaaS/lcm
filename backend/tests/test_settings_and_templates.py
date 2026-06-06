@@ -1,3 +1,7 @@
+from app.database import SessionLocal
+from app.demo_seed import seed_demo_data
+
+
 def test_brevo_settings_roundtrip(client, auth_headers):
     r = client.get("/api/settings/brevo", headers=auth_headers)
     assert r.status_code == 200
@@ -62,3 +66,36 @@ def test_email_template_404(client, auth_headers):
         json={"name": "x"},
     )
     assert r.status_code == 404
+
+
+def test_public_branding_no_auth(client):
+    r = client.get("/api/public/branding")
+    assert r.status_code == 200
+    body = r.json()
+    assert "applicationName" in body
+    assert "applicationLogoUrl" in body
+
+
+def test_demo_seed_preserves_configured_brevo(client, auth_headers):
+    import app.demo_seed as demo_seed_module
+
+    r = client.put(
+        "/api/settings/brevo",
+        headers=auth_headers,
+        json={
+            "senderEmail": "ops@mycompany.example",
+            "senderName": "My Co",
+            "apiKey": "xkeysib-test",
+        },
+    )
+    assert r.status_code == 200
+
+    with SessionLocal() as db:
+        demo_seed_module.BULK_COUNT = 2
+        seed_demo_data(db, replace=True)
+
+    r = client.get("/api/settings/brevo", headers=auth_headers)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["senderEmail"] == "ops@mycompany.example"
+    assert body["apiKey"] == "xkeysib-test"

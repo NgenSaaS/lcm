@@ -130,6 +130,11 @@ export async function apiBootstrap() {
   }
 }
 
+export async function apiGetPublicBranding() {
+  const { data } = await apiClient.get('/api/public/branding')
+  return data
+}
+
 export async function apiGetCrmBranding() {
   const { data } = await apiClient.get('/api/settings/branding')
   return data || {}
@@ -305,6 +310,11 @@ export async function apiUpdateUser(id, body) {
 
 export async function apiDeleteUser(id) {
   await apiClient.delete(`/api/users/${id}`)
+}
+
+export async function apiGetBrevoSettings() {
+  const { data } = await apiClient.get('/api/settings/brevo')
+  return data
 }
 
 export async function apiPutBrevoSettings(body) {

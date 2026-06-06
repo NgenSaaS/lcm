@@ -5,11 +5,18 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.crud import settings as settings_crud
 from app.models import Quotation
 from app.redis_cache import cache_delete
 from app.schemas.json_doc import QuoteRespondRequest
 
 router = APIRouter()
+
+
+@router.get("/branding")
+def get_public_branding(db: Session = Depends(get_db)):
+    """Unauthenticated branding for login / public shell (name, logo, favicon)."""
+    return settings_crud.get_crm_branding_settings(db)
 
 
 def _apply_respond(db: Session, quotation_id: str, token: str, action: str) -> tuple[bool, str, str]:

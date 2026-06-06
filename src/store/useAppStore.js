@@ -55,11 +55,12 @@ function scheduleBrevoSettingsSync(get) {
 
 /** Persist Brevo settings immediately (call before send when API key was just typed). */
 export async function flushBrevoSettingsToApi() {
-  if (!isApiMode()) return
+  if (!isApiMode()) return { ok: true }
   clearTimeout(brevoApiSyncTimer)
   brevoApiSyncTimer = null
   const { brevoSettings } = useAppStore.getState()
   await crmApi.apiPutBrevoSettings(brevoSettings)
+  return { ok: true }
 }
 
 function nowIso() {
@@ -842,6 +843,10 @@ export const useAppStore = create(
           return { brevoSettings: next }
         })
         scheduleBrevoSettingsSync(get)
+      },
+
+      hydrateBrevoSettings: (settings) => {
+        set({ brevoSettings: { ...defaultBrevoSettings(), ...(settings || {}) } })
       },
 
       resetEmailTemplatesToDefaults: async () => {

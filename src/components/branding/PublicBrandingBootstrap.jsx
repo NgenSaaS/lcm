@@ -1,0 +1,29 @@
+import { useEffect } from 'react'
+import { isApiMode } from '../../services/apiMode'
+import { apiGetPublicBranding } from '../../services/crmApi'
+import { normalizeAppBranding } from '../../services/appBranding'
+import { useAppStore } from '../../store/useAppStore'
+
+/** Load server branding on the login / public shell before auth (new browser, private window). */
+export function PublicBrandingBootstrap() {
+  const token = useAppStore((s) => s.auth.token)
+  const setAppBranding = useAppStore((s) => s.setAppBranding)
+
+  useEffect(() => {
+    if (!isApiMode() || token) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const b = await apiGetPublicBranding()
+        if (!cancelled) setAppBranding(normalizeAppBranding(b))
+      } catch {
+        /* keep persisted defaults */
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [token, setAppBranding])
+
+  return null
+}

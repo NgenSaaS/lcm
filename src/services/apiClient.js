@@ -4,11 +4,10 @@ import {
   trackRequestEnd,
   trackRequestStart,
 } from './requestLoading'
-
-const baseURL = import.meta.env.VITE_API_BASE_URL || ''
+import { getEffectiveApiBaseUrl } from './apiEndpointConfig'
 
 export const apiClient = axios.create({
-  baseURL,
+  baseURL: getEffectiveApiBaseUrl(),
   headers: { 'Content-Type': 'application/json' },
 })
 
@@ -48,5 +47,9 @@ apiClient.interceptors.response.use(
 )
 
 export function getApiBaseUrl() {
-  return import.meta.env.VITE_API_BASE_URL || ''
+  return getEffectiveApiBaseUrl()
+}
+
+export function getBuildTimeApiBaseUrl() {
+  return String(import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
 }

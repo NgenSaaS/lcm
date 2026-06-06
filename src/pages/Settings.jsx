@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
-import { getApiBaseUrl } from '../services/apiClient'
+import { getApiBaseUrl, getBuildTimeApiBaseUrl } from '../services/apiClient'
+import {
+  getRuntimeApiBaseUrl,
+  setRuntimeApiBaseUrl,
+} from '../services/apiEndpointConfig'
 import { clearStorageKey } from '../services/storageService'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -10,7 +14,7 @@ import { toast } from 'sonner'
 import { sendTransactionalEmail, validateBrevoConfig } from '../services/brevoClient'
 import { formatBrevoSentToast, isNonMailboxEmail, validateBrevoSendReady } from '../services/brevoSendHelpers'
 import { isApiMode } from '../services/apiMode'
-import { apiBrevoSend, apiDemoDataStatus, apiRemoveDemoData, apiSeedDemoData } from '../services/crmApi'
+import { apiBrevoSend, apiDemoDataStatus, apiGetBrevoSettings, apiRemoveDemoData, apiSeedDemoData } from '../services/crmApi'
 import { flushBrevoSettingsToApi } from '../store/useAppStore'
 import { withRequestLoading } from '../services/requestLoading'
 import { buildFinalEmailHtml, interpolateTemplate } from '../services/emailPlaceholders'
@@ -31,6 +35,7 @@ export function SettingsPage() {
   const clearAllData = useAppStore((s) => s.clearAllData)
   const brevoSettings = useAppStore((s) => s.brevoSettings)
   const setBrevoSettings = useAppStore((s) => s.setBrevoSettings)
+  const hydrateBrevoSettings = useAppStore((s) => s.hydrateBrevoSettings)
   const emailTemplates = useAppStore((s) => s.emailTemplates)
   const authUser = useAppStore((s) => s.auth.user)
   const bootstrapFromApi = useAppStore((s) => s.bootstrapFromApi)
@@ -42,6 +47,30 @@ export function SettingsPage() {
   const [demoBusy, setDemoBusy] = useState(false)
   const [confirmRemoveDemo, setConfirmRemoveDemo] = useState(false)
   const [confirmReplaceDemo, setConfirmReplaceDemo] = useState(false)
+  const [apiUrlInput, setApiUrlInput] = useState(() => getRuntimeApiBaseUrl())
+  const [savingBrevo, setSavingBrevo] = useState(false)
+  const [brevoLoading, setBrevoLoading] = useState(isApiMode())
+
+  useEffect(() => {
+    if (!isApiMode()) {
+      setBrevoLoading(false)
+      return
+    }
+    let cancelled = false
+    void (async () => {
+      try {
+        const b = await apiGetBrevoSettings()
+        if (!cancelled) hydrateBrevoSettings(b)
+      } catch {
+        if (!cancelled) toast.error('Could not load Brevo settings from server')
+      } finally {
+        if (!cancelled) setBrevoLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [hydrateBrevoSettings])
 
   useEffect(() => {
     if (!isApiMode() || authUser?.role !== 'admin') {
@@ -145,6 +174,38 @@ export function SettingsPage() {
     }
   }
 
+  async function saveBrevoSettings() {
+    if (!isApiMode()) {
+      toast.success('Brevo settings saved locally')
+      return
+    }
+    setSavingBrevo(true)
+    try {
+      await flushBrevoSettingsToApi()
+      toast.success('Brevo settings saved to server')
+    } catch (e) {
+      const d = e?.response?.data?.detail
+      toast.error(typeof d === 'string' ? d : e?.message || 'Save failed')
+    } finally {
+      setSavingBrevo(false)
+    }
+  }
+
+  function applyApiUrlOverride() {
+    const next = apiUrlInput.trim()
+    setRuntimeApiBaseUrl(next)
+    toast.success(
+      next
+        ? 'API URL saved — reload the page to apply.'
+        : 'API URL override cleared — reload the page to use same-origin /api.',
+    )
+  }
+
+  function clearApiUrlOverride() {
+    setApiUrlInput('')
+    setRuntimeApiBaseUrl('')
+    toast.success('API URL override cleared — reload the page.')
+  }
   function onClear() {
     clearAllData()
     clearStorageKey()
@@ -164,30 +225,53 @@ export function SettingsPage() {
         <p className="text-sm text-slate-600 dark:text-slate-400">{t('settings.subtitle')}</p>
       </div>
 
-      <Card title="API configuration" subtitle="Read-only (baked in at web image build)" accent="from-blue-600 to-slate-800">
-        <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
+      <Card title="API configuration" subtitle="Runtime override or same-origin /api (Docker/nginx deploy)" accent="from-blue-600 to-slate-800">
+        <div className="space-y-4 text-sm text-slate-600 dark:text-slate-300">
           <p>
             <span className="font-semibold text-slate-800 dark:text-white">Build-time </span>
             <code className="rounded-none bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">VITE_API_BASE_URL</code>
             {': '}
             <code className="rounded-none bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
-              {getApiBaseUrl() || '(empty — correct for Docker/nginx deploy)'}
+              {getBuildTimeApiBaseUrl() || '(empty — normal for staging/production images)'}
+            </code>
+          </p>
+          <p>
+            <span className="font-semibold text-slate-800 dark:text-white">Effective API (now):</span>{' '}
+            <code className="rounded-none bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
+              {getApiBaseUrl() ||
+                (typeof window !== 'undefined' && window.location?.origin
+                  ? `${window.location.origin} (same origin → /api/*)`
+                  : '(same origin → /api/*)')}
             </code>
           </p>
           {isApiMode() ? (
-            <p>
-              <span className="font-semibold text-slate-800 dark:text-white">Effective API (runtime):</span>{' '}
-              <code className="rounded-none bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
-                {typeof window !== 'undefined' && window.location?.origin
-                  ? `${window.location.origin}/api/*`
-                  : '/api/* (same origin)'}
-              </code>
-              <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-                Production and staging images leave the base URL empty so the browser calls{' '}
-                <code className="text-[11px]">/api/…</code> on your site; CRM nginx proxies those requests to the API
-                container. This is expected — not a misconfiguration.
-              </span>
-            </p>
+            <div className="space-y-2 border-t border-slate-100 pt-4 dark:border-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400" htmlFor="api-base-url">
+                API base URL override (optional)
+              </label>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Leave empty to use same-origin <code className="text-[11px]">/api/*</code> (recommended for VPS/nginx).
+                Set a full origin only when the API is on another host, e.g.{' '}
+                <code className="text-[11px]">https://ngenfreight.tsvhrms.online</code>. Reload after saving.
+              </p>
+              <Input
+                id="api-base-url"
+                type="url"
+                value={apiUrlInput}
+                onChange={(e) => setApiUrlInput(e.target.value)}
+                placeholder="https://your-crm-domain.example (or leave empty)"
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="primary" onClick={applyApiUrlOverride}>
+                  Save API URL
+                </Button>
+                {getRuntimeApiBaseUrl() ? (
+                  <Button type="button" variant="outline" onClick={clearApiUrlOverride}>
+                    Clear override
+                  </Button>
+                ) : null}
+              </div>
+            </div>
           ) : (
             <p className="text-xs text-amber-700 dark:text-amber-300">
               Local demo mode — data is stored in the browser, not the server API.
@@ -214,7 +298,8 @@ export function SettingsPage() {
           </p>
           <p className="mb-4 text-xs text-slate-500 dark:text-slate-500">
             Replace removes existing <code className="text-[11px]">sample_*</code> rows first, then re-inserts fresh demo
-            records. Remove deletes only demo rows and clears the marker — your own data is untouched.
+            records. Remove deletes only demo rows and clears the marker — your own data is untouched. Brevo settings you
+            have configured are preserved when adding or replacing demo data.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -276,9 +361,13 @@ export function SettingsPage() {
 
       <Card
         title="Brevo (email)"
-        subtitle="Transactional email via Brevo API — stored locally with your CRM data"
+        subtitle={isApiMode() ? 'Stored on the server — click Save after editing' : 'Stored locally with your CRM data'}
         accent="from-sky-500 to-indigo-800"
       >
+        {brevoLoading ? (
+          <p className="text-sm text-slate-500">Loading Brevo settings…</p>
+        ) : (
+        <>
         <p className="mb-4 text-xs text-slate-600 dark:text-slate-400">
           Create a key in{' '}
           <a
@@ -362,6 +451,13 @@ export function SettingsPage() {
             </p>
           ) : null}
         </div>
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-700">
+          <Button type="button" variant="secondary" disabled={savingBrevo || brevoLoading} onClick={() => void saveBrevoSettings()}>
+            {savingBrevo ? 'Saving…' : 'Save Brevo settings'}
+          </Button>
+        </div>
+        </>
+        )}
       </Card>
 
       <SettingsAppearance />
