@@ -23,6 +23,7 @@ import { QuotationDetailView } from '../../components/detailViews/ReadableEntity
 import { EntityShareToolbar } from '../../components/share/EntityShareToolbar'
 import { toast } from 'sonner'
 import { listClientLabel } from '../../utils/listClientLabel'
+import { useLinkedClient } from '../../hooks/useLinkedClient'
 import { ListExportButton } from '../../components/export/ExportModal'
 import { fetchAllListRows } from '../../services/crmExport'
 

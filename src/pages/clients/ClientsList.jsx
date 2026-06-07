@@ -20,6 +20,7 @@ import { toast } from 'sonner'
 import { canUseSalesPipeline } from '../../utils/permissions'
 import { isApiMode } from '../../services/apiMode'
 import * as crmApi from '../../services/crmApi'
+import { useCrmPaginatedList } from '../../hooks/useCrmPaginatedList'
 import { ListExportButton } from '../../components/export/ExportModal'
 import { fetchAllListRows } from '../../services/crmExport'
 

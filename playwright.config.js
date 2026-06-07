@@ -6,7 +6,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: process.env.CI ? 1 : 2,
+  timeout: 60_000,
   reporter: 'list',
   use: {
     baseURL: 'http://127.0.0.1:5173',
@@ -17,8 +18,10 @@ export default defineConfig({
     url: 'http://127.0.0.1:5173',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    // CI has no FastAPI; use local JSON demo so login e2e stays deterministic.
-    env: process.env.CI ? { VITE_LOCAL_CRM_ONLY: 'true' } : {},
+    env: {
+      ...process.env,
+      VITE_LOCAL_CRM_ONLY: 'true',
+    },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 })

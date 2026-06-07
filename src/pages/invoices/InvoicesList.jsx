@@ -25,6 +25,7 @@ import { useDetailOnView } from '../../hooks/useDetailOnView'
 import { InvoiceDocumentDownloads } from './InvoiceDocumentDownloads'
 import { toast } from 'sonner'
 import { listClientLabel } from '../../utils/listClientLabel'
+import { useLinkedClient } from '../../hooks/useLinkedClient'
 import { ListExportButton } from '../../components/export/ExportModal'
 import { fetchAllListRows } from '../../services/crmExport'
 
