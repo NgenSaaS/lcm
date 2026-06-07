@@ -16,7 +16,8 @@ import { FormField } from '../../components/forms/FormField'
 import { IconButton } from '../../components/ui/IconButton'
 import { icons } from '../../components/icons/TableActionIcons'
 import { Skeleton } from '../../components/ui/Skeleton'
-import { toast } from 'sonner'
+import { ListExportButton } from '../../components/export/ExportModal'
+import { fetchAllListRows } from '../../services/crmExport'
 
 const columnHelper = createColumnHelper()
 
@@ -134,12 +135,15 @@ export function ShipmentsAdminList() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Shipments</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Tracking rows appear when an invoiced invoice is posted with a client and payment status. Update status and location for
-          client visibility on the portal.
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Shipments</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Tracking rows appear when an invoiced invoice is posted with a client and payment status. Update status and location for
+            client visibility on the portal.
+          </p>
+        </div>
+        <ListExportButton kind="shipments" loadAllRows={() => fetchAllListRows(fetchShipments)} storeRows={rows} />
       </div>
       <Card
         title="Shipment registry"

@@ -1,9 +1,14 @@
-# Optional — only if you cannot replace docker-compose.deploy.yml with the latest from the repo.
-# Current docker-compose.deploy.yml already defaults to WEB_PORT=8080 and direct Postgres (no PgBouncer).
+# Optional — usually NOT needed with current docker-compose.deploy.yml.
 #
-# If you still use an old deploy file that defaults to port 80, use ports: !reset below.
+# Set WEB_PORT=8080 in .env and run:
+#   docker compose -f docker-compose.deploy.yml up -d
+#
+# Do NOT use "ports: !reset" here — older Compose versions drop all port mappings
+# and curl http://127.0.0.1:8080 will fail (docker compose port web 80 shows :0).
+#
+# Only uncomment below if you use an OLD deploy compose that binds web to host port 80:
 
-services:
-  web:
-    ports: !reset
-      - "8080:80"
+# services:
+#   web:
+#     ports:
+#       - "8080:80"

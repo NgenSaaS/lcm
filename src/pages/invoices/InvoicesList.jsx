@@ -25,7 +25,8 @@ import { useDetailOnView } from '../../hooks/useDetailOnView'
 import { InvoiceDocumentDownloads } from './InvoiceDocumentDownloads'
 import { toast } from 'sonner'
 import { listClientLabel } from '../../utils/listClientLabel'
-import { useLinkedClient } from '../../hooks/useLinkedClient'
+import { ListExportButton } from '../../components/export/ExportModal'
+import { fetchAllListRows } from '../../services/crmExport'
 
 function payTone(row) {
   const st = row.paymentStatus
@@ -42,6 +43,9 @@ export function InvoicesList() {
   const role = useAppStore((s) => s.auth.user?.role)
   const clients = useAppStore((s) => s.clients)
   const storeInvoices = useAppStore((s) => s.invoices)
+  const enquiries = useAppStore((s) => s.enquiries)
+  const quotations = useAppStore((s) => s.quotations)
+  const users = useAppStore((s) => s.users)
   const crmCounts = useAppStore((s) => s.crmCounts)
   const deleteInvoice = useAppStore((s) => s.deleteInvoice)
   const fetchInvoices = useCallback((opts) => crmApi.apiListInvoices(opts), [])
@@ -149,10 +153,31 @@ export function InvoicesList() {
           <p className="text-sm text-slate-600 dark:text-slate-400">List view — create from the right.</p>
         </div>
         {role && canUseSalesPipeline(role) ? (
-          <Button to="/invoices/new" variant="primary">
-            Create invoice
-          </Button>
-        ) : null}
+          <div className="flex flex-wrap gap-2">
+            <ListExportButton
+              kind="invoices"
+              loadAllRows={() => fetchAllListRows(fetchInvoices)}
+              storeRows={storeInvoices}
+              clients={clients}
+              enquiries={enquiries}
+              quotations={quotations}
+              users={users}
+            />
+            <Button to="/invoices/new" variant="primary">
+              Create invoice
+            </Button>
+          </div>
+        ) : (
+          <ListExportButton
+            kind="invoices"
+            loadAllRows={() => fetchAllListRows(fetchInvoices)}
+            storeRows={storeInvoices}
+            clients={clients}
+            enquiries={enquiries}
+            quotations={quotations}
+            users={users}
+          />
+        )}
       </div>
 
       <Card

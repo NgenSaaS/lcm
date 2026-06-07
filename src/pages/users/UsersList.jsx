@@ -25,6 +25,8 @@ import { Skeleton } from '../../components/ui/Skeleton'
 import { UserDetailView } from '../../components/detailViews/ReadableEntityDetails'
 import { isClientPortalUser } from './userShared'
 import { toast } from 'sonner'
+import { ListExportButton } from '../../components/export/ExportModal'
+import { fetchAllListRows } from '../../services/crmExport'
 
 const columnHelper = createColumnHelper()
 
@@ -263,9 +265,16 @@ export function UsersList() {
           </p>
         </div>
         {tab === TAB_APP ? (
-          <Button to="/users/new" variant="primary">
-            Create app user
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <ListExportButton
+              kind="users"
+              loadAllRows={() => fetchAllListRows((opts) => apiListUsers('app', opts))}
+              storeRows={(storeUsers || []).filter((u) => !isClientPortalUser(u))}
+            />
+            <Button to="/users/new" variant="primary">
+              Create app user
+            </Button>
+          </div>
         ) : null}
       </div>
 

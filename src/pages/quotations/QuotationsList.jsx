@@ -23,7 +23,8 @@ import { QuotationDetailView } from '../../components/detailViews/ReadableEntity
 import { EntityShareToolbar } from '../../components/share/EntityShareToolbar'
 import { toast } from 'sonner'
 import { listClientLabel } from '../../utils/listClientLabel'
-import { useLinkedClient } from '../../hooks/useLinkedClient'
+import { ListExportButton } from '../../components/export/ExportModal'
+import { fetchAllListRows } from '../../services/crmExport'
 
 const columnHelper = createColumnHelper()
 
@@ -34,6 +35,7 @@ export function QuotationsList() {
   const clients = useAppStore((s) => s.clients)
   const storeQuotations = useAppStore((s) => s.quotations)
   const enquiries = useAppStore((s) => s.enquiries)
+  const users = useAppStore((s) => s.users)
   const crmCounts = useAppStore((s) => s.crmCounts)
   const fetchQuotations = useCallback((opts) => crmApi.apiListQuotations(opts), [])
   const {
@@ -132,10 +134,29 @@ export function QuotationsList() {
           <p className="text-sm text-slate-600 dark:text-slate-400">List view — create from the right.</p>
         </div>
         {role && canUseSalesPipeline(role) ? (
-          <Button to="/quotations/new" variant="primary">
-            Create quotation
-          </Button>
-        ) : null}
+          <div className="flex flex-wrap gap-2">
+            <ListExportButton
+              kind="quotations"
+              loadAllRows={() => fetchAllListRows(fetchQuotations)}
+              storeRows={storeQuotations}
+              clients={clients}
+              enquiries={enquiries}
+              users={users}
+            />
+            <Button to="/quotations/new" variant="primary">
+              Create quotation
+            </Button>
+          </div>
+        ) : (
+          <ListExportButton
+            kind="quotations"
+            loadAllRows={() => fetchAllListRows(fetchQuotations)}
+            storeRows={storeQuotations}
+            clients={clients}
+            enquiries={enquiries}
+            users={users}
+          />
+        )}
       </div>
 
       <Card

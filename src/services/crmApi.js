@@ -41,7 +41,13 @@ export async function apiGetDashboardSummary() {
 
 /** @param {{ preset?: string, from?: string, to?: string, salesUserId?: string }} params */
 export async function apiGetReportsBundle(params = {}) {
-  const { data } = await apiClient.get('/api/analytics/reports', { params })
+  const { salesUserId, ...rest } = params
+  const { data } = await apiClient.get('/api/analytics/reports', {
+    params: {
+      ...rest,
+      ...(salesUserId ? { sales_user_id: salesUserId } : {}),
+    },
+  })
   return data
 }
 

@@ -20,7 +20,8 @@ import { toast } from 'sonner'
 import { canUseSalesPipeline } from '../../utils/permissions'
 import { isApiMode } from '../../services/apiMode'
 import * as crmApi from '../../services/crmApi'
-import { useCrmPaginatedList } from '../../hooks/useCrmPaginatedList'
+import { ListExportButton } from '../../components/export/ExportModal'
+import { fetchAllListRows } from '../../services/crmExport'
 
 const columnHelper = createColumnHelper()
 
@@ -124,10 +125,15 @@ export function ClientsList() {
           <p className="text-sm text-slate-600 dark:text-slate-400">Directory — create new records from the button on the right.</p>
         </div>
         {role && canUseSalesPipeline(role) ? (
-          <Button to="/clients/new" variant="primary">
-            Create client
-          </Button>
-        ) : null}
+          <div className="flex flex-wrap gap-2">
+            <ListExportButton kind="clients" loadAllRows={() => fetchAllListRows(fetchClients)} storeRows={storeClients} />
+            <Button to="/clients/new" variant="primary">
+              Create client
+            </Button>
+          </div>
+        ) : (
+          <ListExportButton kind="clients" loadAllRows={() => fetchAllListRows(fetchClients)} storeRows={storeClients} />
+        )}
       </div>
 
       <Card

@@ -27,7 +27,7 @@ def get_reports_bundle(
     preset: str | None = Query("ytd"),
     from_date: str | None = Query(None, alias="from"),
     to_date: str | None = Query(None, alias="to"),
-    sales_user_id: str | None = Query(None),
+    sales_user_id: str | None = Query(None, alias="salesUserId"),
 ):
     """Full reports payload for Reports page (SQL + materialized views)."""
     return reports_crud.build_reports_bundle(

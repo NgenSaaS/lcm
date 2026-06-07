@@ -137,6 +137,12 @@ def build_reports_bundle(
     if sales_user_id:
         params["sales_uid"] = sales_user_id
         sales_clause_e = " AND e.assigned_sales_user_id = :sales_uid"
+        new_clients_sql = f"""
+            (SELECT COUNT(DISTINCT e.client_id)::int FROM mv_rpt_enquiries e
+                WHERE e.client_id IS NOT NULL {e_rng} {sales_clause_e})
+        """
+    else:
+        new_clients_sql = f"(SELECT COUNT(*)::int FROM mv_rpt_clients c WHERE 1=1 {_range_clause('c', params, start, end)})"
 
     # Scoped enquiry ids for sales filter (quotations/invoices chain)
     enq_sub = f"""
@@ -152,7 +158,7 @@ def build_reports_bundle(
 
     kpis_sql = f"""
         SELECT
-            (SELECT COUNT(*)::int FROM mv_rpt_clients c WHERE 1=1 {_range_clause('c', params, start, end)}) AS "newClients",
+            {new_clients_sql} AS "newClients",
             (SELECT COUNT(*)::int FROM mv_rpt_enquiries e WHERE 1=1 {e_rng} {sales_clause_e}) AS enquiries,
             (SELECT COUNT(*)::int FROM mv_rpt_quotations q WHERE 1=1 {q_rng} {q_sales}) AS quotations,
             (SELECT COUNT(*)::int FROM mv_rpt_invoices i WHERE 1=1 {i_rng} {i_sales}) AS invoices,
@@ -362,13 +368,40 @@ def build_reports_bundle(
         SELECT u.id AS "userId", u.name, u.email, u.role,
             (SELECT COUNT(*)::int FROM mv_rpt_enquiries e
                 WHERE e.assigned_sales_user_id = u.id {e_rng}) AS enquiries,
+            (SELECT COUNT(*)::int FROM mv_rpt_quotations q
+                WHERE q.enquiry_id IN (
+                    SELECT id FROM mv_rpt_enquiries e WHERE e.assigned_sales_user_id = u.id
+                ) {q_rng}) AS quotations,
+            (SELECT COUNT(*)::int FROM mv_rpt_invoices i
+                WHERE i.quote_id IN (
+                    SELECT q.id::text FROM mv_rpt_quotations q
+                    WHERE q.enquiry_id IN (
+                        SELECT id FROM mv_rpt_enquiries e WHERE e.assigned_sales_user_id = u.id
+                    )
+                ) {i_rng}) AS invoices,
+            (SELECT COUNT(DISTINCT e.client_id)::int FROM mv_rpt_enquiries e
+                WHERE e.assigned_sales_user_id = u.id AND e.client_id IS NOT NULL {e_rng})
+                AS "distinctClientsWithEnquiries",
             (SELECT COALESCE(SUM(e.target_budget), 0)::float FROM mv_rpt_enquiries e
-                WHERE e.assigned_sales_user_id = u.id AND e.status_code IS DISTINCT FROM 'Closed' {e_rng}) AS "pipelineValue",
+                WHERE e.assigned_sales_user_id = u.id AND e.status_code IS DISTINCT FROM 'Closed' {e_rng})
+                AS "pipelineValue",
+            (SELECT COALESCE(SUM(q.final_amount), 0)::float FROM mv_rpt_quotations q
+                WHERE q.status_code NOT IN ('Draft', 'Rejected') {q_rng}
+                AND q.enquiry_id IN (
+                    SELECT id FROM mv_rpt_enquiries e WHERE e.assigned_sales_user_id = u.id
+                )) AS "quotedValue",
+            (SELECT COALESCE(SUM(q.final_amount), 0)::float FROM mv_rpt_quotations q
+                WHERE q.status_code = 'Accepted' {q_rng}
+                AND q.enquiry_id IN (
+                    SELECT id FROM mv_rpt_enquiries e WHERE e.assigned_sales_user_id = u.id
+                )) AS "wonQuoteValue",
             (SELECT COALESCE(SUM(i.paid_amount), 0)::float FROM mv_rpt_invoices i
                 WHERE i.payment_status_code = 'Paid' {i_rng}
                 AND i.quote_id IN (
                     SELECT q.id::text FROM mv_rpt_quotations q
-                    WHERE q.enquiry_id IN (SELECT id FROM mv_rpt_enquiries e WHERE e.assigned_sales_user_id = u.id)
+                    WHERE q.enquiry_id IN (
+                        SELECT id FROM mv_rpt_enquiries e WHERE e.assigned_sales_user_id = u.id
+                    )
                 )) AS "collectedRevenue"
         FROM users u
         WHERE u.role IN ('sales', 'admin', 'boss')
@@ -376,6 +409,23 @@ def build_reports_bundle(
         """,
         params,
     )
+    for row in sales_leaderboard:
+        enq = int(row.get("enquiries") or 0)
+        quoted_enq = int(
+            _scalar(
+                db,
+                f"""
+                SELECT COUNT(DISTINCT q.enquiry_id)::int FROM mv_rpt_quotations q
+                WHERE q.enquiry_id IN (
+                    SELECT id FROM mv_rpt_enquiries e WHERE e.assigned_sales_user_id = :uid {e_rng}
+                ) {q_rng}
+                """,
+                {**params, "uid": row["userId"]},
+            )
+            or 0
+        )
+        row["conversionRate"] = round((quoted_enq / enq) * 1000, 1) / 10 if enq else 0
+        row["clientsInPeriod"] = row.get("distinctClientsWithEnquiries") or 0
 
     pricing_load = _rows(
         db,

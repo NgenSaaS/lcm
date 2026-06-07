@@ -24,6 +24,7 @@ import { useHydrated } from '../../hooks/useHydrated'
 import { useAppBranding } from '../../hooks/useAppBranding'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { SendBrevoEmailModal } from '../../components/email/SendBrevoEmailModal'
+import { ReportsExportModal } from '../../components/export/ReportsExportModal'
 import { buildReportEmailContext, buildInternalReportEmailContext } from '../../services/emailPlaceholders'
 import { REPORT_PRESETS, rowsToCsv, downloadCsv, getSalesTeamUsers } from '../../utils/reporting'
 import { useReportsBundle } from '../../hooks/useReportsBundle'
@@ -53,6 +54,7 @@ const TABS = [
   { id: 'financial', label: 'Financial & AR' },
   { id: 'clients', label: 'Clients & export' },
   { id: 'operations', label: 'Operations & logistics' },
+  { id: 'pricing', label: 'Pricing workload' },
   { id: 'conversion', label: 'Conversion & velocity' },
 ]
 
@@ -75,6 +77,7 @@ export function ReportsPage() {
   const [salesUserFilter, setSalesUserFilter] = useState('')
   const [mailOpen, setMailOpen] = useState(false)
   const [mailKey, setMailKey] = useState(0)
+  const [reportExportOpen, setReportExportOpen] = useState(false)
 
   const salesTeamUsers = useMemo(() => getSalesTeamUsers(users), [users])
 
@@ -214,6 +217,9 @@ export function ReportsPage() {
           <p className="mt-1 text-xs text-violet-700 dark:text-violet-300">{salesFocusLabel}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={() => setReportExportOpen(true)}>
+            Export
+          </Button>
           <Button type="button" variant="outline" onClick={exportSummaryCsv}>
             Export summary CSV
           </Button>
@@ -291,6 +297,12 @@ export function ReportsPage() {
                 Choose a rep to filter KPIs, pipeline, and financial charts to their enquiry → quote → invoice chain. Set
                 “Sales owner (user)” on enquiries for accurate attribution; otherwise name/email text is matched.
               </p>
+              {salesUserFilter && kpis.enquiries === 0 ? (
+                <p className="mt-2 text-xs text-amber-800 dark:text-amber-200">
+                  No enquiries found for this rep in the selected period. Edit enquiries and set <strong>Sales owner (user)</strong>{' '}
+                  on each record, then refresh.
+                </p>
+              ) : null}
             </div>
           </div>
           <div className="no-print flex gap-1 overflow-x-auto pb-1 -mx-1 sm:flex-wrap sm:overflow-visible sm:pb-0 sm:mx-0 border-t border-slate-100 pt-3 lg:border-0 lg:pt-0 dark:border-slate-700">
@@ -802,6 +814,61 @@ export function ReportsPage() {
 
       <div
         className={
+          tab === 'pricing' ? 'space-y-6' : 'hidden space-y-6 print:block print:break-before-page print:break-inside-avoid'
+        }
+      >
+        <h2 className="mb-4 hidden text-base font-bold text-slate-900 print:block">Pricing team workload</h2>
+        <Card title="Pricing team workload" subtitle="Count of enquiries where each pricing user is assigned (enquiry or line)" accent="from-violet-600 to-slate-900">
+          <div className="no-print mb-3 flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              className="!py-1 !text-xs"
+              onClick={() =>
+                exportTableCsv(
+                  'pricing-workload',
+                  [
+                    { header: 'User', access: (r) => r.name },
+                    { header: 'Email', access: (r) => r.email },
+                    { header: 'Role', access: (r) => r.role },
+                    { header: 'Enquiry touches', access: (r) => r.count },
+                  ],
+                  pricingLoad,
+                )
+              }
+            >
+              Export CSV
+            </Button>
+          </div>
+          {pricingLoad.length === 0 ? (
+            <p className="text-sm text-slate-600 dark:text-slate-400">No pricing assignments in filtered enquiries.</p>
+          ) : (
+            <div className="overflow-x-auto crm-table-scroll">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-left dark:border-slate-600">
+                    <th className="py-2 pr-3 font-bold">User</th>
+                    <th className="py-2 pr-3 font-bold">Role</th>
+                    <th className="py-2 font-bold">Enquiries</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pricingLoad.map((r) => (
+                    <tr key={r.userId} className="border-b border-slate-100 dark:border-slate-800">
+                      <td className="py-2 pr-3 font-medium">{r.name}</td>
+                      <td className="py-2 pr-3 capitalize text-slate-600 dark:text-slate-400">{r.role || '—'}</td>
+                      <td className="py-2 tabular-nums">{r.count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      <div
+        className={
           tab === 'operations' ? 'space-y-6' : 'hidden space-y-6 print:block print:break-before-page print:break-inside-avoid'
         }
       >
@@ -1043,54 +1110,6 @@ export function ReportsPage() {
           </Card>
         </div>
 
-        <Card title="Pricing team workload" subtitle="Count of enquiries where each pricing user is assigned (enquiry or line)" accent="from-violet-600 to-slate-900">
-          <div className="no-print mb-3 flex justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              className="!py-1 !text-xs"
-              onClick={() =>
-                exportTableCsv(
-                  'pricing-workload',
-                  [
-                    { header: 'User', access: (r) => r.name },
-                    { header: 'Email', access: (r) => r.email },
-                    { header: 'Role', access: (r) => r.role },
-                    { header: 'Enquiry touches', access: (r) => r.count },
-                  ],
-                  pricingLoad,
-                )
-              }
-            >
-              Export CSV
-            </Button>
-          </div>
-          {pricingLoad.length === 0 ? (
-            <p className="text-sm text-slate-600 dark:text-slate-400">No pricing assignments in filtered enquiries.</p>
-          ) : (
-            <div className="overflow-x-auto crm-table-scroll">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-left dark:border-slate-600">
-                    <th className="py-2 pr-3 font-bold">User</th>
-                    <th className="py-2 pr-3 font-bold">Role</th>
-                    <th className="py-2 font-bold">Enquiries</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pricingLoad.map((r) => (
-                    <tr key={r.userId} className="border-b border-slate-100 dark:border-slate-800">
-                      <td className="py-2 pr-3 font-medium">{r.name}</td>
-                      <td className="py-2 pr-3 capitalize text-slate-600 dark:text-slate-400">{r.role || '—'}</td>
-                      <td className="py-2 tabular-nums">{r.count}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-
         <Card
           title="Monthly billed vs collected"
           subtitle="By invoice issue month — total billed vs paid amounts"
@@ -1298,6 +1317,17 @@ export function ReportsPage() {
           </Card>
         </div>
       </div>
+
+      <ReportsExportModal
+        open={reportExportOpen}
+        onClose={() => setReportExportOpen(false)}
+        users={users}
+        kpis={kpis}
+        salesLeaderboard={salesLeaderboard}
+        topClients={topClients}
+        rangeSubtitle={rangeSubtitle}
+        salesFocusLabel={salesFocusLabel}
+      />
 
       <SendBrevoEmailModal
         key={mailKey}

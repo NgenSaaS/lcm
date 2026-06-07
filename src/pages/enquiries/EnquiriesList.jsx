@@ -2,6 +2,8 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { isApiMode } from '../../services/apiMode'
 import * as crmApi from '../../services/crmApi'
 import { useCrmPaginatedList } from '../../hooks/useCrmPaginatedList'
+import { ListExportButton } from '../../components/export/ExportModal'
+import { fetchAllListRows } from '../../services/crmExport'
 import { useDetailOnView } from '../../hooks/useDetailOnView'
 import { useNavigate } from 'react-router-dom'
 import { createColumnHelper } from '@tanstack/react-table'
@@ -217,11 +219,20 @@ export function EnquiriesList() {
             {role === 'pricing' ? 'Only enquiries assigned to you are listed.' : 'Pipeline — create from the button on the right.'}
           </p>
         </div>
-        {role && canUseSalesPipeline(role) ? (
-          <Button to="/enquiries/new" variant="primary">
-            Create enquiry
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <ListExportButton
+            kind="enquiries"
+            loadAllRows={() => fetchAllListRows(fetchEnquiries)}
+            storeRows={storeEnquiries}
+            clients={clients}
+            users={users}
+          />
+          {role && canUseSalesPipeline(role) ? (
+            <Button to="/enquiries/new" variant="primary">
+              Create enquiry
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       <Card
