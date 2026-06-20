@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, Text, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -32,6 +33,8 @@ class UiSettings(Base):
     sidebar_collapsed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     dashboard_show_kpis: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     app_tour_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    code_conventions: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    code_counters: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )

@@ -115,6 +115,7 @@ export async function apiBootstrapLight() {
     users: shell?.users || [],
     brevoSettings: shell?.brevoSettings || {},
     uiSettings: shell?.uiSettings || {},
+    documentNumbering: shell?.documentNumbering || {},
     appBranding: shell?.appBranding || {},
     emailTemplates: shell?.emailTemplates || [],
     crmCounts: shell?.counts || {},
@@ -331,6 +332,16 @@ export async function apiPutBrevoSettings(body) {
 export async function apiPutUiSettings(body) {
   const { data } = await apiClient.put('/api/settings/ui', body)
   return data
+}
+
+export async function apiGetDocumentNumbering() {
+  const { data } = await apiClient.get('/api/settings/document-numbering')
+  return data || {}
+}
+
+export async function apiPutDocumentNumbering(body) {
+  const { data } = await apiClient.put('/api/settings/document-numbering', body)
+  return data || {}
 }
 
 export async function apiCreateEmailTemplate(body) {

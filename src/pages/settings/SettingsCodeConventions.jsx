@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAppStore } from '../../store/useAppStore'
+import { isApiMode } from '../../services/apiMode'
 import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
 import { Button } from '../../components/ui/Button'
@@ -31,6 +32,11 @@ export function SettingsCodeConventions() {
         subtitle="Prefix, numeric sequence width, optional date segment (e.g. 04/2026), and suffix for enquiry, quotation, and invoice reference IDs. Applies when the ID field is left empty on create."
         accent="from-indigo-500 to-slate-900"
       >
+        {isApiMode() ? (
+          <p className="mb-4 text-xs text-emerald-800 dark:text-emerald-200">
+            In API mode, changes here are saved to the server and used by demo seed scripts and new documents.
+          </p>
+        ) : null}
         <p className="mb-6 text-xs text-slate-600 dark:text-slate-400">
           Internal row keys stay random; these settings control the human-visible reference (
           <code className="text-[11px]">enquiryId</code>, <code className="text-[11px]">quoteId</code>,{' '}

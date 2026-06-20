@@ -36,11 +36,13 @@ def main() -> None:
 
     from app.database import SessionLocal
     from app.demo_seed import BULK_COUNT, seed_demo_data
+    from app.seed_document_numbering import load_seed_document_numbering
 
     t0 = time.perf_counter()
     db = SessionLocal()
     try:
-        out = seed_demo_data(db, replace=args.force)
+        conv, counters = load_seed_document_numbering(db)
+        out = seed_demo_data(db, replace=args.force, code_conventions=conv, code_counters=counters)
         if not out.get("ok"):
             print(out.get("detail", "Seed skipped or failed."))
             sys.exit(1)

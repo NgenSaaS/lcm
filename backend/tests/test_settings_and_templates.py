@@ -20,6 +20,33 @@ def test_brevo_settings_roundtrip(client, auth_headers):
     assert r.json()["senderName"] == "Tests"
 
 
+def test_document_numbering_roundtrip(client, auth_headers):
+    r = client.get("/api/settings/document-numbering", headers=auth_headers)
+    assert r.status_code == 200
+    body = r.json()
+    assert body.get("configured") is False
+    assert body["codeConventions"]["enquiry"]["prefix"] == "ENQ"
+
+    r = client.put(
+        "/api/settings/document-numbering",
+        headers=auth_headers,
+        json={
+            "codeConventions": {
+                "enquiry": {"prefix": "REQ", "suffix": "", "digits": 5, "appendDate": False, "separator": "-"},
+            },
+            "codeCounters": {"enquiry": 12, "quotation": 3, "invoice": 0},
+        },
+    )
+    assert r.status_code == 200
+    assert r.json()["configured"] is True
+    assert r.json()["codeConventions"]["enquiry"]["prefix"] == "REQ"
+    assert r.json()["codeCounters"]["enquiry"] == 12
+
+    r = client.get("/api/app/shell", headers=auth_headers)
+    assert r.status_code == 200
+    assert r.json()["documentNumbering"]["codeConventions"]["enquiry"]["prefix"] == "REQ"
+
+
 def test_ui_settings_roundtrip(client, auth_headers):
     r = client.put("/api/settings/ui", headers=auth_headers, json={"sidebarCollapsed": True})
     assert r.status_code == 200

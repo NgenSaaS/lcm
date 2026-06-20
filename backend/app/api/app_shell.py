@@ -31,6 +31,7 @@ def _build_app_shell(db: Session) -> dict:
         "users": [_user_out_dict(r) for r in staff_users],
         "brevoSettings": settings_crud.get_brevo_settings(db),
         "uiSettings": settings_crud.get_ui_settings(db),
+        "documentNumbering": settings_crud.get_document_numbering_settings(db),
         "appBranding": settings_crud.get_crm_branding_settings(db),
         "emailTemplates": email_crud.list_templates_from_view(db),
         "counts": {

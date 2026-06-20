@@ -6,10 +6,16 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.business_code import merge_code_conventions, normalize_code_counters
 from app.models import BrevoSettings, CrmBrandingSettings, UiSettings
 from app.redis_cache import cache_delete, cache_get, cache_set
 from app.services.app_shell_cache import invalidate_app_shell_cache
-from app.schemas.settings import BrevoSettingsWrite, CrmBrandingSettingsWrite, UiSettingsWrite
+from app.schemas.settings import (
+    BrevoSettingsWrite,
+    CrmBrandingSettingsWrite,
+    DocumentNumberingSettingsWrite,
+    UiSettingsWrite,
+)
 
 _CACHE_BREVO = "crm:settings:brevo"
 _CACHE_BRANDING = "crm:settings:branding"
@@ -125,6 +131,34 @@ def put_crm_branding_settings(db: Session, p: CrmBrandingSettingsWrite) -> dict[
     cache_delete(_CACHE_BRANDING)
     invalidate_app_shell_cache()
     return _branding_to_dict(row)
+
+
+def get_document_numbering_settings(db: Session) -> dict[str, Any]:
+    row = db.get(UiSettings, 1)
+    configured = bool(row and (row.code_conventions is not None or row.code_counters is not None))
+    conv_raw = row.code_conventions if row else None
+    counters_raw = row.code_counters if row else None
+    return {
+        "configured": configured,
+        "codeConventions": merge_code_conventions(conv_raw),
+        "codeCounters": normalize_code_counters(counters_raw),
+    }
+
+
+def put_document_numbering_settings(db: Session, p: DocumentNumberingSettingsWrite) -> dict[str, Any]:
+    row = db.get(UiSettings, 1)
+    if not row:
+        row = UiSettings(id=1)
+        db.add(row)
+    if p.code_conventions is not None:
+        row.code_conventions = merge_code_conventions(p.code_conventions)
+    if p.code_counters is not None:
+        row.code_counters = normalize_code_counters(p.code_counters)
+    row.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(row)
+    invalidate_app_shell_cache()
+    return get_document_numbering_settings(db)
 
 
 def put_ui_settings(db: Session, p: UiSettingsWrite) -> dict[str, Any]:

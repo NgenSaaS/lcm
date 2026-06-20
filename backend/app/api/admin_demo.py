@@ -34,11 +34,18 @@ def post_demo_data_seed(
     body: DemoSeedRequest = DemoSeedRequest(),
 ):
     try:
+        from app.seed_document_numbering import resolve_seed_document_numbering
+
+        conv, counters = resolve_seed_document_numbering(
+            db,
+            code_conventions=body.code_conventions,
+            code_counters=body.code_counters,
+        )
         return seed_demo_data(
             db,
             replace=body.replace,
-            code_conventions=body.code_conventions,
-            code_counters=body.code_counters,
+            code_conventions=conv,
+            code_counters=counters,
         )
     except Exception as e:
         log.exception("POST /admin/demo-data/seed failed")

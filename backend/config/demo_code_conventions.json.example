@@ -1,0 +1,34 @@
+{
+  "_comment": "Optional CLI override only. By default, seeds read Settings → Document numbering from ui_settings (configure in the app).",
+  "codeConventions": {
+    "enquiry": {
+      "prefix": "ENQ",
+      "suffix": "",
+      "digits": 6,
+      "appendDate": true,
+      "datePattern": "MM/YYYY",
+      "separator": "-"
+    },
+    "quotation": {
+      "prefix": "Q",
+      "suffix": "",
+      "digits": 6,
+      "appendDate": true,
+      "datePattern": "MM/YYYY",
+      "separator": "-"
+    },
+    "invoice": {
+      "prefix": "INV",
+      "suffix": "",
+      "digits": 6,
+      "appendDate": true,
+      "datePattern": "MM/YYYY",
+      "separator": "-"
+    }
+  },
+  "codeCounters": {
+    "enquiry": 0,
+    "quotation": 0,
+    "invoice": 0
+  }
+}

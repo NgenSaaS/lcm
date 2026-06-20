@@ -436,7 +436,14 @@ def seed_demo_data(
 
     staff_created = _commit_demo_staff_users(db)
 
-    alloc = CodeAllocator.from_settings(code_conventions, code_counters)
+    from app.seed_document_numbering import resolve_seed_document_numbering
+
+    conv, counters = resolve_seed_document_numbering(
+        db,
+        code_conventions=code_conventions,
+        code_counters=code_counters,
+    )
+    alloc = CodeAllocator.from_settings(conv, counters)
     sample_q_rows = _quotations(alloc)
     bulk_q_rows = _bulk_quotations(alloc)
     quote_display_by_pk = {r.id: r.data["quoteId"] for r in sample_q_rows}
@@ -879,7 +886,10 @@ def _staff_showcase_enquiry_rows(alloc: CodeAllocator) -> list[EnquiryRow]:
 
 def _ensure_staff_showcase_enquiries(db: Session) -> int:
     """Insert role-specific sample enquiries when upgrading demo data without full replace."""
-    alloc = CodeAllocator.from_settings(None, None)
+    from app.seed_document_numbering import load_seed_document_numbering
+
+    conv, counters = load_seed_document_numbering(db)
+    alloc = CodeAllocator.from_settings(conv, counters)
     inserted = 0
     for row in _staff_showcase_enquiry_rows(alloc):
         if db.get(Enquiry, row.id):

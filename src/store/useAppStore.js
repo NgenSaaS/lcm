@@ -63,6 +63,34 @@ export async function flushBrevoSettingsToApi() {
   return { ok: true }
 }
 
+let docNumberingSyncTimer = null
+function scheduleDocumentNumberingSync(get) {
+  if (!isApiMode()) return
+  clearTimeout(docNumberingSyncTimer)
+  docNumberingSyncTimer = setTimeout(async () => {
+    docNumberingSyncTimer = null
+    try {
+      const s = get()
+      await crmApi.apiPutDocumentNumbering({
+        codeConventions: s.codeConventions,
+        codeCounters: s.codeCounters,
+      })
+    } catch (e) {
+      console.warn('Document numbering sync failed', e)
+    }
+  }, 750)
+}
+
+/** Persist document numbering immediately (Settings → Document numbering). */
+export async function flushDocumentNumberingToApi() {
+  if (!isApiMode()) return { ok: true }
+  clearTimeout(docNumberingSyncTimer)
+  docNumberingSyncTimer = null
+  const { codeConventions, codeCounters } = useAppStore.getState()
+  await crmApi.apiPutDocumentNumbering({ codeConventions, codeCounters })
+  return { ok: true }
+}
+
 function nowIso() {
   return new Date().toISOString()
 }
@@ -313,6 +341,7 @@ export const useAppStore = create(
             codeCounters: { ...s.codeCounters, [moduleKey]: nextSeq },
           }
         })
+        scheduleDocumentNumberingSync(get)
         return result
       },
 
@@ -327,9 +356,13 @@ export const useAppStore = create(
             ),
           },
         }))
+        scheduleDocumentNumberingSync(get)
       },
 
-      resetCodeCounters: () => set({ codeCounters: { enquiry: 0, quotation: 0, invoice: 0 } }),
+      resetCodeCounters: () => {
+        set({ codeCounters: { enquiry: 0, quotation: 0, invoice: 0 } })
+        scheduleDocumentNumberingSync(get)
+      },
 
       /**
        * @returns {Promise<{ ok: true } | { ok: false, error: string }>}
@@ -394,7 +427,10 @@ export const useAppStore = create(
 
       bootstrapFromApi: async () => {
         if (!isApiMode()) return
+        const prev = get()
         const b = await crmApi.apiBootstrap()
+        const serverDoc = b.documentNumbering || {}
+        const docConfigured = serverDoc.configured === true
         set({
           clients: b.clients,
           enquiries: b.enquiries.map((row) => normalizeEnquiry({ ...row, id: row.id })),
@@ -418,11 +454,20 @@ export const useAppStore = create(
           brevoSettings: { ...defaultBrevoSettings(), ...b.brevoSettings },
           appBranding: normalizeAppBranding(b.appBranding),
           appTourEnabled: b.uiSettings?.appTourEnabled !== false,
+          codeConventions: mergePersistedCodeConventions(
+            docConfigured ? serverDoc.codeConventions : prev.codeConventions,
+          ),
+          codeCounters: mergePersistedCodeCounters(
+            docConfigured ? serverDoc.codeCounters : prev.codeCounters,
+          ),
           emailTemplates:
             b.emailTemplates?.length > 0
               ? b.emailTemplates.map(normalizeEmailTemplate)
               : createDefaultEmailTemplates().map(normalizeEmailTemplate),
         })
+        if (!docConfigured) {
+          scheduleDocumentNumberingSync(get)
+        }
       },
 
       logout: () => set({ auth: initialAuth() }),
