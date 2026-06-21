@@ -8,7 +8,7 @@ import { flushBrevoSettingsToApi, useAppStore } from '../../store/useAppStore'
 import { sendTransactionalEmail } from '../../services/brevoClient'
 import { formatBrevoSentToast, validateBrevoSendReady } from '../../services/brevoSendHelpers'
 import { isApiMode } from '../../services/apiMode'
-import { apiBrevoSend } from '../../services/crmApi'
+import { apiBrevoSend, apiShareInvoiceBrevo } from '../../services/crmApi'
 import { buildFinalEmailHtml, interpolateTemplate } from '../../services/emailPlaceholders'
 import { pickTemplateForCategory } from '../../services/emailTemplatePick'
 import { toast } from 'sonner'
@@ -30,6 +30,8 @@ import { toast } from 'sonner'
  *   Base64-encoded attachments for Brevo (e.g. invoice + BL PDFs).
  * @param {boolean} [props.showInvoiceAttachmentOptions]
  *   When true, show checkboxes to include invoice / BL PDFs (both on by default).
+ * @param {string} [props.serverInvoiceShareId]
+ *   When set (API mode), PDFs are generated on the server instead of uploaded from the browser.
  */
 export function SendBrevoEmailModal({
   open,
@@ -43,6 +45,7 @@ export function SendBrevoEmailModal({
   extraBody = '',
   attachmentLoader,
   showInvoiceAttachmentOptions = false,
+  serverInvoiceShareId,
 }) {
   const brevoSettings = useAppStore((s) => s.brevoSettings)
   const emailTemplates = useAppStore((s) => s.emailTemplates)
@@ -118,10 +121,25 @@ export function SendBrevoEmailModal({
 
     setSending(true)
     try {
+      const wantsInvoicePdf = !showInvoiceAttachmentOptions || attachInvoicePdf
+      const wantsBlPdf = !showInvoiceAttachmentOptions || attachBlPdf
+
+      if (isApiMode() && serverInvoiceShareId) {
+        await flushBrevoSettingsToApi()
+        const res = await apiShareInvoiceBrevo(serverInvoiceShareId, {
+          to: toList.map((email) => ({ email })),
+          subject,
+          htmlContent: html,
+          attachInvoicePdf: wantsInvoicePdf,
+          attachBlPdf: wantsBlPdf,
+        })
+        toast.success(formatBrevoSentToast(res), { duration: 10000 })
+        onClose?.()
+        return
+      }
+
       let attachments = []
       if (attachmentLoader) {
-        const wantsInvoicePdf = !showInvoiceAttachmentOptions || attachInvoicePdf
-        const wantsBlPdf = !showInvoiceAttachmentOptions || attachBlPdf
         if (wantsInvoicePdf || wantsBlPdf) {
           try {
             attachments = await attachmentLoader({

@@ -91,8 +91,11 @@ export function EntityShareToolbar({ kind, record, client, enquiry, printRootRef
     return null
   }, [kind, record, client, enquiry, sender])
 
+  const serverInvoiceShareId =
+    kind === 'invoice' && record?.id && isApiMode() ? record.id : undefined
+
   const attachmentLoader = useMemo(() => {
-    if (kind !== 'invoice' || !record?.id || !isApiMode()) return undefined
+    if (kind !== 'invoice' || !record?.id || isApiMode()) return undefined
     const invoiceId = record.id
     return (options) => loadInvoiceBrevoAttachments(invoiceId, options)
   }, [kind, record?.id])
@@ -208,7 +211,8 @@ export function EntityShareToolbar({ kind, record, client, enquiry, printRootRef
           allowAudienceToggle={allowToggle}
           defaultTo={defaultMailTo}
           attachmentLoader={attachmentLoader}
-          showInvoiceAttachmentOptions={Boolean(attachmentLoader)}
+          serverInvoiceShareId={serverInvoiceShareId}
+          showInvoiceAttachmentOptions={Boolean(serverInvoiceShareId || attachmentLoader)}
           title={
             kind === 'invoice'
               ? 'Share invoice (Brevo)'

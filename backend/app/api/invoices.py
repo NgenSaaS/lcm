@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import logging
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -9,10 +11,15 @@ from sqlalchemy.orm import Session
 
 from app.api.list_params import list_pagination_params, run_list_page
 from app.crud import invoice as invoice_crud
+from app.crud import settings as settings_crud
 from app.database import get_db
 from app.deps import StaffUser
+from app.schemas.brevo_share import InvoiceBrevoShareWrite
 from app.schemas.invoice import InvoiceWrite
 from app.services import pdf_documents
+from app.services.brevo_send import brevo_sender_from_settings, send_brevo_payload
+
+log = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -116,6 +123,107 @@ def download_bl_document(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )
+
+
+def _invoice_brevo_attachments(
+    db: Session,
+    invoice_id: str,
+    inv: dict,
+    *,
+    attach_invoice_pdf: bool,
+    attach_bl_pdf: bool,
+) -> list[dict[str, str]]:
+    """Build Brevo attachment payloads (base64 PDF content) without sending through the browser."""
+    attachments: list[dict[str, str]] = []
+    label = str(inv.get("invoiceId") or invoice_id)
+    invoice_attached = False
+    bl_attached = False
+
+    if attach_invoice_pdf:
+        try:
+            pdf_bytes = pdf_documents.build_invoice_pdf_bytes(db, invoice_id)
+        except FileNotFoundError as e:
+            raise HTTPException(status_code=500, detail=str(e)) from e
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+        except Exception as e:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Could not build invoice PDF: {e!s}",
+            ) from e
+        attachments.append(
+            {
+                "name": f"invoice-{label}.pdf",
+                "content": base64.b64encode(pdf_bytes).decode("ascii"),
+            }
+        )
+        invoice_attached = True
+
+    if attach_bl_pdf:
+        try:
+            pdf_bytes = pdf_documents.build_bl_pdf_bytes(db, invoice_id)
+            attachments.append(
+                {
+                    "name": f"bl-{label}.pdf",
+                    "content": base64.b64encode(pdf_bytes).decode("ascii"),
+                }
+            )
+            bl_attached = True
+        except Exception as e:
+            if attach_invoice_pdf and invoice_attached:
+                log.warning("BL PDF unavailable for invoice %s: %s", invoice_id, e)
+            else:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Could not build bill of lading PDF: {e!s}",
+                ) from e
+
+    if attach_invoice_pdf and not invoice_attached:
+        raise HTTPException(status_code=500, detail="Could not generate invoice PDF for email attachment.")
+    if attach_bl_pdf and not bl_attached and not attach_invoice_pdf:
+        raise HTTPException(status_code=500, detail="Could not generate bill of lading PDF for email attachment.")
+
+    return attachments
+
+
+@router.post("/{invoice_id}/share/brevo")
+async def share_invoice_brevo(
+    invoice_id: str,
+    body: InvoiceBrevoShareWrite,
+    _user: StaffUser,
+    db: Session = Depends(get_db),
+):
+    """Send invoice email via Brevo with PDFs generated on the server (avoids large browser uploads)."""
+    inv = invoice_crud.get_invoice(db, invoice_id)
+    if not inv:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+
+    brevo = settings_crud.get_brevo_settings(db)
+    sender = brevo_sender_from_settings(brevo)
+
+    attachments: list[dict[str, str]] = []
+    if body.attach_invoice_pdf or body.attach_bl_pdf:
+        attachments = _invoice_brevo_attachments(
+            db,
+            invoice_id,
+            inv,
+            attach_invoice_pdf=body.attach_invoice_pdf,
+            attach_bl_pdf=body.attach_bl_pdf,
+        )
+
+    payload: dict = {
+        "sender": sender,
+        "to": [{"email": str(r.email)} for r in body.to],
+        "subject": body.subject,
+        "htmlContent": body.html_content,
+    }
+    if attachments:
+        payload["attachment"] = attachments
+    reply_to = str(brevo.get("replyToEmail") or "").strip()
+    if reply_to:
+        payload["replyTo"] = {"email": reply_to}
+
+    return await send_brevo_payload(db, payload)
 
 
 @router.get("/{invoice_id}")

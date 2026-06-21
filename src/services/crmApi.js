@@ -389,6 +389,12 @@ export async function apiBrevoSend(payload) {
   return data
 }
 
+/** Share invoice via Brevo with PDFs built server-side (avoids 413 on large attachments). */
+export async function apiShareInvoiceBrevo(invoiceId, body) {
+  const { data } = await apiClient.post(`/api/invoices/${encodeURIComponent(invoiceId)}/share/brevo`, body)
+  return data
+}
+
 export async function apiDemoDataStatus() {
   const { data } = await apiClient.get('/api/admin/demo-data/status')
   return data

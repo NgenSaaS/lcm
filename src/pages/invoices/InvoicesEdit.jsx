@@ -105,11 +105,13 @@ export function InvoicesEdit() {
 
   const attachmentLoader = useCallback(
     (options) => {
-      if (!id || !isApiMode()) return Promise.resolve([])
+      if (!id || isApiMode()) return Promise.resolve([])
       return loadInvoiceBrevoAttachments(id, options)
     },
     [id],
   )
+
+  const serverInvoiceShareId = id && isApiMode() ? id : undefined
 
   function handleSubmit(payload) {
     void (async () => {
@@ -179,8 +181,9 @@ export function InvoicesEdit() {
           placeholderContextInternal={mailContextInternal || mailContextExternal}
           allowAudienceToggle
           defaultTo={defaultMailTo}
-          attachmentLoader={isApiMode() ? attachmentLoader : undefined}
-          showInvoiceAttachmentOptions={isApiMode()}
+          attachmentLoader={attachmentLoader}
+          serverInvoiceShareId={serverInvoiceShareId}
+          showInvoiceAttachmentOptions={Boolean(serverInvoiceShareId || attachmentLoader)}
           title="Share invoice (Brevo)"
         />
       ) : null}

@@ -47,7 +47,7 @@ def test_brevo_proxy_no_api_key(client, auth_headers):
     fake = MagicMock()
     fake.brevo_api_key = ""
     fake.brevo_api_url = "https://api.brevo.com/v3/smtp/email"
-    with patch("app.api.brevo.get_settings", return_value=fake):
+    with patch("app.services.brevo_send.get_settings", return_value=fake):
         r = client.post(
             "/api/brevo/send",
             headers=auth_headers,
@@ -75,7 +75,7 @@ def test_brevo_proxy_uses_db_api_key_when_env_empty(client, auth_headers):
             "apiKey": "xkeysib-from-settings",
         },
     )
-    with patch("app.api.brevo.get_settings", return_value=fake):
+    with patch("app.services.brevo_send.get_settings", return_value=fake):
         r = client.post(
             "/api/brevo/send",
             headers=auth_headers,
