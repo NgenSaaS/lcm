@@ -31,6 +31,16 @@ from app.demo_users import (
     demo_pricing_user_ids,
     demo_staff_ids_for_role,
 )
+
+# Explicit ids — do not rely on list order for per-user report demos.
+U_SALES = "u_sales"
+U_SALES_APAC = "u_sales_apac"  # Mei Chen (Sales APAC)
+U_SALES_EMEA = "u_sales_emea"
+U_SALES_AMER = "u_sales_amer"
+U_ADMIN = "u_admin"
+U_ADMIN_OPS = "u_admin_ops"
+U_BOSS = "u_boss"
+U_BOSS_REGIONAL = "u_boss_regional"
 from app.models import Client, Enquiry, Invoice, Quotation
 from app.schemas.client import ClientWrite
 from app.schemas.enquiry import EnquiryWrite
@@ -38,7 +48,7 @@ from app.schemas.invoice import InvoiceWrite
 from app.schemas.quotation import QuotationWrite
 from app.seed_marshal import strip_to_model
 
-RPT_VERSION = "v1"
+RPT_VERSION = "v2"
 RPT_CLIENT_PREFIX = "rpt_cli_"
 RPT_ENQ_PREFIX = "rpt_enq_"
 RPT_Q_PREFIX = "rpt_q_"
@@ -229,23 +239,28 @@ def _enquiries() -> list[_EnquirySpec]:
     admins = list(demo_staff_ids_for_role("admin")) or ["u_admin"]
     bosses = list(demo_staff_ids_for_role("boss")) or ["u_boss"]
 
-    # Per demo sales / admin / boss user — at least one visible pipeline row each.
-    add("sales_main", 1, sales[0], days=3, status="New", service="air", mode="Express", ship="export",
+    # Per demo sales / admin / boss user — at least one visible pipeline row each (YTD-friendly dates).
+    add("sales_main", 1, U_SALES, days=3, status="New", service="air", mode="Express", ship="export",
         template="air_export", channel="direct", ctype="shipper", oc="US", ocity="Chicago", dc="DE", dcity="Frankfurt", budget=8500)
-    add("sales_apac", 5, sales[1] if len(sales) > 1 else sales[0], days=12, status="In Progress", service="sea", mode="FCL", ship="export",
+    add("sales_apac", 5, U_SALES_APAC, days=12, status="In Progress", service="sea", mode="FCL", ship="export",
         template="sea_import", channel="partner", ctype="consignee", oc="CN", ocity="Shanghai", dc="SG", dcity="Singapore", budget=22000, pricing_idx=1)
-    add("sales_emea", 6, sales[2] if len(sales) > 2 else sales[0], days=28, status="Quoted", service="road", mode="FTL", ship="domestic",
+    add("sales_emea", 6, U_SALES_EMEA, days=28, status="Quoted", service="road", mode="FTL", ship="domestic",
         template="others", channel="direct", ctype="agent", oc="FR", ocity="Paris", dc="DE", dcity="Berlin", budget=4100, currency="EUR")
-    add("sales_amer", 4, sales[3] if len(sales) > 3 else sales[0], days=8, status="Quoted", service="air", mode="Standard", ship="import",
+    add("sales_amer", 4, U_SALES_AMER, days=8, status="Quoted", service="air", mode="Standard", ship="import",
         template="air_export", channel="partner", ctype="consignee", oc="BR", ocity="São Paulo", dc="US", dcity="Miami", budget=12500)
-    add("admin_ops", 3, admins[0], days=18, status="In Progress", service="multimodal", mode="LCL", ship="import",
+    add("admin_ops", 3, U_ADMIN_OPS, days=18, status="In Progress", service="multimodal", mode="LCL", ship="import",
         template="sea_import", channel="direct", ctype="shipper", oc="IN", ocity="Mumbai", dc="NL", dcity="Rotterdam", budget=9800, extra_pricing=True)
-    add("admin_pipe", 2, admins[1] if len(admins) > 1 else admins[0], days=35, status="Quoted", service="sea", mode="FCL", ship="export",
+    add("admin_pipe", 2, U_ADMIN, days=35, status="Quoted", service="sea", mode="FCL", ship="export",
         template="sea_import", channel="partner", ctype="shipper", oc="NL", ocity="Rotterdam", dc="US", dcity="Houston", budget=31000, currency="EUR", pricing_idx=2)
-    add("boss_mgmt", 2, bosses[0], days=55, status="In Progress", service="air", mode="Charter", ship="export",
+    add("boss_mgmt", 2, U_BOSS, days=55, status="In Progress", service="air", mode="Charter", ship="export",
         template="air_export", channel="direct", ctype="shipper", oc="GB", ocity="London", dc="AE", dcity="Dubai", budget=45000)
-    add("boss_reg", 6, bosses[1] if len(bosses) > 1 else bosses[0], days=22, status="New", service="road", mode="LTL", ship="domestic",
+    add("boss_reg", 6, U_BOSS_REGIONAL, days=22, status="New", service="road", mode="LTL", ship="domestic",
         template="others", channel="", ctype="agent", oc="DE", ocity="Hamburg", dc="PL", dcity="Warsaw", budget=2900, currency="EUR")
+
+    # Extra Mei Chen (APAC) pipeline — obvious when filtering Sales rep focus to her name.
+    add("meichen_focus", 5, U_SALES_APAC, days=6, status="Quoted", service="air", mode="Express", ship="export",
+        template="air_export", channel="direct", ctype="shipper", oc="CN", ocity="Shenzhen", dc="US", dcity="Los Angeles",
+        budget=16800, commodity="Electronics — APAC export (Mei Chen demo)")
 
     # Status / funnel coverage
     add("closed_lost", 3, sales[0], days=200, status="Closed", service="sea", mode="LCL", ship="import",
@@ -298,6 +313,7 @@ def _quotations() -> list[_QuoteSpec]:
     return [
         _QuoteSpec(f"{RPT_Q_PREFIX}draft", "rpt_enq_sales_main", "rpt_cli_01", "Draft", 2, 7800, "USD"),
         _QuoteSpec(f"{RPT_Q_PREFIX}sent", "rpt_enq_sales_emea", "rpt_cli_06", "Sent", 25, 4200, "EUR"),
+        _QuoteSpec(f"{RPT_Q_PREFIX}meichen_sent", "rpt_enq_meichen_focus", "rpt_cli_05", "Sent", 5, 16200, "USD"),
         _QuoteSpec(f"{RPT_Q_PREFIX}accepted_sea", "rpt_enq_sales_apac", "rpt_cli_05", "Accepted", 10, 21500, "USD"),
         _QuoteSpec(f"{RPT_Q_PREFIX}rejected", "rpt_enq_closed_lost", "rpt_cli_03", "Rejected", 195, 8900, "USD"),
         _QuoteSpec(f"{RPT_Q_PREFIX}sent_amer", "rpt_enq_sales_amer", "rpt_cli_04", "Sent", 7, 11800, "USD"),
@@ -311,7 +327,7 @@ def _quotations() -> list[_QuoteSpec]:
 
 def _invoices() -> list[_InvoiceSpec]:
     return [
-        _InvoiceSpec(f"{RPT_INV_PREFIX}paid", f"{RPT_Q_PREFIX}accepted_sea", "rpt_cli_05", 8, "Paid", "SEPA", 21500, 21500, -5),
+        _InvoiceSpec(f"{RPT_INV_PREFIX}meichen_paid", f"{RPT_Q_PREFIX}accepted_sea", "rpt_cli_05", 7, "Paid", "Wire", 21500, 21500, -3),
         _InvoiceSpec(f"{RPT_INV_PREFIX}paid2", f"{RPT_Q_PREFIX}accepted_boss", "rpt_cli_02", 45, "Paid", "Wire", 44000, 44000, -10),
         _InvoiceSpec(f"{RPT_INV_PREFIX}paid3", f"{RPT_Q_PREFIX}accepted_trend", "rpt_cli_01", 320, "Paid", "Bank transfer", 17500, 17500, -20),
         _InvoiceSpec(f"{RPT_INV_PREFIX}current", f"{RPT_Q_PREFIX}sent_amer", "rpt_cli_04", 6, "Pending", "Bank transfer", 11800, 0, 14),

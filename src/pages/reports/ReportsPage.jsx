@@ -85,6 +85,8 @@ export function ReportsPage() {
     range,
     rangeSubtitle,
     loading: reportsLoading,
+    refetching: reportsRefetching,
+    reportsError,
     kpis,
     salesLeaderboard,
     byService,
@@ -215,6 +217,14 @@ export function ReportsPage() {
           </p>
           <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">{rangeSubtitle}</p>
           <p className="mt-1 text-xs text-violet-700 dark:text-violet-300">{salesFocusLabel}</p>
+          {reportsRefetching ? (
+            <p className="mt-1 text-xs font-medium text-[var(--color-va-blue)] dark:text-blue-300">Updating report data…</p>
+          ) : null}
+          {reportsError ? (
+            <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+              Could not load reports. Try refreshing the page or changing the period filter.
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" onClick={() => setReportExportOpen(true)}>
@@ -285,7 +295,11 @@ export function ReportsPage() {
               <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
                 Sales rep focus
               </label>
-              <Select value={salesUserFilter ?? ''} onChange={(e) => setSalesUserFilter(e.target.value)}>
+              <Select
+                value={salesUserFilter ?? ''}
+                onChange={(e) => setSalesUserFilter(e.target.value)}
+                disabled={reportsRefetching}
+              >
                 <option value="">All team — charts aggregate everyone (use Sales tab to compare reps)</option>
                 {salesTeamUsers.map((u) => (
                   <option key={u.id} value={u.id}>
@@ -484,9 +498,11 @@ export function ReportsPage() {
                   {salesLeaderboard.map((r) => (
                     <tr
                       key={r.userId}
-                      className={`border-b border-slate-100 dark:border-slate-800 ${
-                        salesUserFilter === r.userId ? 'bg-violet-50 dark:bg-violet-950/30' : ''
+                      className={`cursor-pointer border-b border-slate-100 dark:border-slate-800 ${
+                        salesUserFilter === r.userId ? 'bg-violet-50 dark:bg-violet-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                       }`}
+                      onClick={() => setSalesUserFilter((cur) => (cur === r.userId ? '' : r.userId))}
+                      title="Click to filter charts to this rep (click again to clear)"
                     >
                       <td className="py-2 pr-3 font-medium">{r.name}</td>
                       <td className="py-2 pr-3 capitalize text-slate-600 dark:text-slate-400">{r.role}</td>

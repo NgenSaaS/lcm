@@ -110,6 +110,20 @@ def _normalize_kpis(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _invoice_sales_filter(enq_sub: str, q_rng: str, q_sales: str) -> str:
+    """Restrict invoices to a sales rep's enquiry → quote chain (PK or human quote id)."""
+    if not q_sales:
+        return ""
+    return f""" AND (
+        i.quote_id IN (SELECT q.id::text FROM mv_rpt_quotations q WHERE 1=1 {q_rng} {q_sales})
+        OR i.quote_id IN (
+            SELECT qt.quote_id FROM quotations qt
+            WHERE qt.quote_id IS NOT NULL
+              AND qt.enquiry_id IN ({enq_sub})
+        )
+    )"""
+
+
 def _scalar(db: Session, sql: str, params: dict[str, Any]) -> Any:
     return db.execute(text(sql), params).scalar()
 
@@ -154,7 +168,7 @@ def build_reports_bundle(
     i_sales = ""
     if sales_user_id:
         q_sales = f" AND q.enquiry_id IN ({enq_sub})"
-        i_sales = f" AND i.quote_id IN (SELECT q.id::text FROM mv_rpt_quotations q WHERE q.enquiry_id IN ({enq_sub}))"
+        i_sales = _invoice_sales_filter(enq_sub, q_rng, q_sales)
 
     kpis_sql = f"""
         SELECT

@@ -45,8 +45,9 @@ export async function apiGetReportsBundle(params = {}) {
   const { data } = await apiClient.get('/api/analytics/reports', {
     params: {
       ...rest,
-      ...(salesUserId ? { sales_user_id: salesUserId } : {}),
+      ...(salesUserId ? { salesUserId } : {}),
     },
+    skipGlobalLoader: true,
   })
   return data
 }

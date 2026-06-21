@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { isApiMode } from '../services/apiMode'
 import * as crmApi from '../services/crmApi'
 import {
@@ -93,11 +93,12 @@ export function useReportsBundle({
     [rangeMode, preset, fromStr, toStr, salesUserFilter],
   )
 
-  const { data: api, isLoading, isFetching, refetch } = useQuery({
+  const { data: api, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['reports', apiParams],
     queryFn: () => crmApi.apiGetReportsBundle(apiParams),
     enabled: isApiMode(),
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
   })
 
   const local = useMemo(() => {
@@ -175,7 +176,9 @@ export function useReportsBundle({
   return {
     range,
     rangeSubtitle: formatRangeSubtitle(range),
-    loading: isApiMode() && (isLoading || isFetching),
+    loading: isApiMode() && isLoading && !api,
+    refetching: isApiMode() && isFetching && Boolean(api),
+    reportsError: isApiMode() && isError ? error : null,
     refetch,
     ce: fromApi ? [] : local.ce,
     cq: fromApi ? [] : local.cq,
