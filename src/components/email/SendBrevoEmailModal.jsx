@@ -265,7 +265,7 @@ export function SendBrevoEmailModal({
             </label>
             <Textarea rows={4} value={bodyExtra} onChange={(e) => setBodyExtra(e.target.value)} />
           </div>
-          {showInvoiceAttachmentOptions && attachmentLoader ? (
+          {showInvoiceAttachmentOptions && (attachmentLoader || serverInvoiceShareId) ? (
             <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-700 dark:bg-slate-800/40">
               <p className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-400">PDF attachments</p>
               <div className="flex flex-col gap-2 sm:flex-row sm:gap-6">
@@ -303,7 +303,8 @@ export function SendBrevoEmailModal({
             </Button>
             <Button type="button" variant="primary" disabled={sending} onClick={handleSend}>
               {sending
-                ? attachmentLoader && (showInvoiceAttachmentOptions ? attachInvoicePdf || attachBlPdf : true)
+                ? (attachmentLoader || serverInvoiceShareId) &&
+                  (showInvoiceAttachmentOptions ? attachInvoicePdf || attachBlPdf : true)
                   ? 'Preparing…'
                   : 'Sending…'
                 : 'Send with Brevo'}
