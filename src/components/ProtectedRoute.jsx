@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAppStore } from '../store/useAppStore'
+import { IdleSessionGuard } from './session/IdleSessionGuard'
 
 export function ProtectedRoute() {
   const token = useAppStore((s) => s.auth.token)
@@ -9,5 +10,10 @@ export function ProtectedRoute() {
     return <Navigate to="/login" replace state={{ from: location }} />
   }
 
-  return <Outlet />
+  return (
+    <>
+      <IdleSessionGuard />
+      <Outlet />
+    </>
+  )
 }

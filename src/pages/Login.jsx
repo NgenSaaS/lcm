@@ -1,5 +1,5 @@
-﻿import { useState } from 'react'
-import { useNavigate, useLocation, Navigate } from 'react-router-dom'
+﻿import { useState, useEffect } from 'react'
+import { useNavigate, useLocation, Navigate, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAppStore } from '../store/useAppStore'
 import { Button } from '../components/ui/Button'
@@ -21,6 +21,14 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  const [searchParams] = useSearchParams()
+  const idleLogout = searchParams.get('reason') === 'idle'
+
+  useEffect(() => {
+    if (idleLogout) {
+      toast.info('Your session ended due to inactivity. Please sign in again.', { duration: 9000 })
+    }
+  }, [idleLogout])
 
   const fromLoc = location.state?.from
   const from = fromLoc

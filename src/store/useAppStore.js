@@ -13,6 +13,7 @@ import {
   seedUsersDefault,
 } from '../services/usersJsonStorage'
 import { createDefaultEmailTemplates, mergeEmailTemplatesWithDefaults } from '../services/defaultEmailTemplates'
+import { clearLastActivityAt } from '../services/sessionIdle'
 import { isApiMode } from '../services/apiMode'
 import * as crmApi from '../services/crmApi'
 import { clientToApiWrite } from '../services/clientApiWrite'
@@ -422,7 +423,10 @@ export const useAppStore = create(
         })
       },
 
-      logout: () => set({ auth: initialAuth() }),
+      logout: () => {
+        clearLastActivityAt()
+        set({ auth: initialAuth() })
+      },
 
       clearAllData: () => {
         if (isApiMode()) {
