@@ -4,13 +4,14 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.default_email_templates import DEFAULT_EMAIL_TEMPLATES
 from app.models import EmailTemplate
 from app.redis_cache import cache_delete
 from app.services.app_shell_cache import invalidate_app_shell_cache, cache_get, cache_set
-from app.schemas.email_template import EmailTemplateWrite
+from app.schemas.email_template import BrandingWrite, EmailTemplateWrite
 
 from app.crud.ids import new_id
 
@@ -100,3 +101,31 @@ def delete_template(db: Session, template_id: str) -> bool:
     cache_delete(_LIST_KEY)
     invalidate_app_shell_cache()
     return True
+
+
+def ensure_default_email_templates(db: Session) -> int:
+    """Insert built-in templates for categories that have none. Returns count created."""
+    existing_cats = {
+        c
+        for c in db.scalars(select(EmailTemplate.category_code).distinct()).all()
+        if c
+    }
+    created = 0
+    for spec in DEFAULT_EMAIL_TEMPLATES:
+        cat = spec.get("category")
+        if not cat or cat in existing_cats:
+            continue
+        branding_spec = spec.get("branding") or {}
+        payload = EmailTemplateWrite(
+            id=spec.get("id"),
+            name=spec.get("name") or "Untitled",
+            category=cat,
+            subject_template=spec.get("subjectTemplate"),
+            body_html_template=spec.get("bodyHtmlTemplate"),
+            is_default=bool(spec.get("isDefault")),
+            branding=BrandingWrite.model_validate(branding_spec) if branding_spec else None,
+        )
+        create_template(db, payload)
+        existing_cats.add(cat)
+        created += 1
+    return created

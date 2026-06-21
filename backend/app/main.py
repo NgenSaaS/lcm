@@ -18,6 +18,7 @@ from app.database import (
 )
 from app.services.report_views import ensure_report_materialized_views
 from app.bootstrap_db import bootstrap
+from app.crud import email_template as email_template_crud
 from app.demo_users import commit_demo_staff_users
 
 settings = get_settings()
@@ -45,6 +46,11 @@ def _seed_demo_users() -> None:
         commit_demo_staff_users(db)
 
 
+def _ensure_default_email_templates() -> None:
+    with SessionLocal() as db:
+        email_template_crud.ensure_default_email_templates(db)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if not get_settings().testing:
@@ -52,6 +58,7 @@ async def lifespan(app: FastAPI):
         ensure_shipment_schema_patches()
         bootstrap(migration_engine)
         _seed_demo_users()
+        _ensure_default_email_templates()
         if get_settings().report_mv_refresh_on_startup:
             try:
                 ensure_report_materialized_views(migration_engine)

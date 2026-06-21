@@ -335,13 +335,9 @@ export function buildInternalEnquiryEmailContext({ enquiry, client, sender }) {
   }
 }
 
-/** Internal share: invoice summary HTML for {{body}} in internal_email templates. */
-export function buildInvoiceShareEmailContext({ invoice, client, sender }) {
+function buildInvoiceSummaryHtml(invoice, client, currency = 'USD') {
   const inv = invoice || {}
   const c = client || {}
-  const s = sender || {}
-  const currency = inv.currency || 'USD'
-  const items = Array.isArray(inv.items) ? inv.items : []
   const summaryRows = [
     { Field: 'Invoice ID', Value: inv.invoiceId || inv.id || '—' },
     { Field: 'Payment status', Value: inv.paymentStatus || '—' },
@@ -353,6 +349,12 @@ export function buildInvoiceShareEmailContext({ invoice, client, sender }) {
     { Field: 'Due date', Value: inv.dueDate ? String(inv.dueDate).slice(0, 10) : '—' },
     { Field: 'Payment method', Value: inv.paymentMethod || '—' },
   ]
+  return `${sectionTitle('Invoice summary')}${table(summaryRows)}`
+}
+
+function buildInvoiceLineItemsHtml(invoice, currency = 'USD') {
+  const items = Array.isArray(invoice?.items) ? invoice.items : []
+  if (!items.length) return ''
   const itemRows = items.map((it, i) => {
     const qty = Number(it.quantity) || 0
     const price = Number(it.price) || 0
@@ -365,15 +367,68 @@ export function buildInvoiceShareEmailContext({ invoice, client, sender }) {
       Line: fmtMoney(lineTot, currency),
     }
   })
-  const addr = inv.billingAddress ? `<p style="margin:12px 0 0;font-size:13px;color:#334155"><strong>Billing address:</strong> ${esc(inv.billingAddress)}</p>` : ''
-  const body = `${sectionTitle('Invoice summary')}${table(summaryRows)}${addr}${
-    itemRows.length ? sectionTitle('Line items') + table(itemRows) : ''
-  }`
+  return `${sectionTitle('Line items')}${table(itemRows)}`
+}
+
+function buildInvoiceNotesHtml(invoice) {
+  const inv = invoice || {}
+  if (!inv.billingAddress) return ''
+  return `<p style="margin:12px 0 0;font-size:13px;color:#334155"><strong>Billing address:</strong> ${esc(inv.billingAddress)}</p>`
+}
+
+/** Client-facing invoice share — structured blocks for invoice email templates. */
+export function buildInvoiceEmailContext({ invoice, client, sender }) {
+  const inv = invoice || {}
+  const c = client || {}
+  const s = sender || {}
+  const currency = inv.currency || 'USD'
+  const clientDetailsBlock = buildClientDetailsHtml(client, null)
+  const invoiceSummaryBlock = buildInvoiceSummaryHtml(inv, c, currency)
+  const invoiceLineItemsBlock = buildInvoiceLineItemsHtml(inv, currency)
+  const invoiceNotesBlock = buildInvoiceNotesHtml(inv)
+  return {
+    invoiceId: inv.invoiceId || inv.id || '',
+    paymentStatus: inv.paymentStatus || '',
+    currency,
+    totalAmount: fmtMoney(inv.totalAmount, currency),
+    paidAmount: fmtMoney(inv.paidAmount, currency),
+    dueAmount: fmtMoney(inv.dueAmount, currency),
+    dueDate: inv.dueDate ? String(inv.dueDate).slice(0, 10) : '',
+    clientCompanyName: c.companyName || c.clientName || '',
+    clientContactName: c.contactPersonName || c.clientName || 'there',
+    clientDetailsBlock,
+    invoiceSummaryBlock,
+    invoiceLineItemsBlock,
+    invoiceNotesBlock,
+    senderName: s.name || '',
+    senderEmail: s.email || '',
+    senderCompany: s.company || '',
+    subjectLine: `Invoice ${inv.invoiceId || inv.id || ''}`,
+  }
+}
+
+/** Internal share: invoice summary HTML for {{body}} in internal_email templates. */
+export function buildInvoiceShareEmailContext({ invoice, client, sender }) {
+  const inv = invoice || {}
+  const c = client || {}
+  const s = sender || {}
+  const currency = inv.currency || 'USD'
+  const body = `${buildInvoiceSummaryHtml(inv, c, currency)}${buildInvoiceNotesHtml(inv)}${buildInvoiceLineItemsHtml(inv, currency)}`
   return {
     subjectLine: `Invoice ${inv.invoiceId || inv.id || ''}`,
     body,
     senderName: s.name || '',
     senderEmail: s.email || '',
+  }
+}
+
+export function buildInternalInvoiceEmailContext({ invoice, client, sender }) {
+  const base = buildInvoiceEmailContext({ invoice, client, sender })
+  const share = buildInvoiceShareEmailContext({ invoice, client, sender })
+  return {
+    ...base,
+    subjectLine: share.subjectLine,
+    body: `<p><strong>Internal:</strong> invoice <strong>${esc(base.invoiceId)}</strong> for ${esc(base.clientCompanyName)}</p>${base.clientDetailsBlock}${share.body}`,
   }
 }
 

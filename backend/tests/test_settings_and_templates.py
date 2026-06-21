@@ -68,6 +68,27 @@ def test_email_template_404(client, auth_headers):
     assert r.status_code == 404
 
 
+def test_ensure_default_invoice_template(client, auth_headers):
+    r = client.post(
+        "/api/email-templates",
+        headers=auth_headers,
+        json={
+            "id": "tpl_quotation_only",
+            "name": "Quote",
+            "category": "quotation",
+            "subjectTemplate": "Q",
+            "bodyHtmlTemplate": "<p>Q</p>",
+        },
+    )
+    assert r.status_code == 201
+
+    r = client.get("/api/app/shell", headers=auth_headers)
+    assert r.status_code == 200
+    categories = {t["category"] for t in r.json().get("emailTemplates") or []}
+    assert "invoice" in categories
+    assert any(t["category"] == "invoice" and t["name"] == "Share invoice (client)" for t in r.json()["emailTemplates"])
+
+
 def test_public_branding_no_auth(client):
     r = client.get("/api/public/branding")
     assert r.status_code == 200

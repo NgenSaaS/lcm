@@ -237,6 +237,7 @@ EMAIL_TEMPLATE_CATEGORIES: Final[list[LookupRow]] = [
     ("internal_email", "Internal email", 20),
     ("enquiry", "Enquiries", 30),
     ("quotation", "Quotations", 40),
+    ("invoice", "Invoices", 45),
     ("report", "Reports", 50),
 ]
 

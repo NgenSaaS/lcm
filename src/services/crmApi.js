@@ -184,32 +184,38 @@ async function messageFromAxiosError(err) {
 }
 
 /** @param {'invoice' | 'bl'} kind */
-export async function downloadInvoiceDocument(invoiceId, kind, format = 'pdf', variant) {
+export async function fetchInvoiceDocumentBlob(invoiceId, kind, format = 'pdf', variant) {
   const params = { format }
   if (variant) params.variant = variant
   const path = `/api/invoices/${encodeURIComponent(invoiceId)}/documents/${kind}`
-  try {
-    const res = await apiClient.get(path, { params, responseType: 'blob' })
-    const ct = res.headers['content-type'] || ''
-    if (ct.includes('application/json')) {
-      const t = await res.data.text()
-      let j
-      try {
-        j = JSON.parse(t)
-      } catch {
-        throw new Error(t.slice(0, 200) || 'Download failed')
-      }
-      const msg = typeof j.detail === 'string' ? j.detail : 'Download failed'
-      throw new Error(msg)
+  const res = await apiClient.get(path, { params, responseType: 'blob' })
+  const ct = res.headers['content-type'] || ''
+  if (ct.includes('application/json')) {
+    const t = await res.data.text()
+    let j
+    try {
+      j = JSON.parse(t)
+    } catch {
+      throw new Error(t.slice(0, 200) || 'Download failed')
     }
-    const name =
-      filenameFromDisposition(res.headers['content-disposition']) ||
-      `${kind}-${invoiceId}.${format === 'doc' ? 'docx' : 'pdf'}`
-    const url = URL.createObjectURL(res.data)
+    const msg = typeof j.detail === 'string' ? j.detail : 'Download failed'
+    throw new Error(msg)
+  }
+  const name =
+    filenameFromDisposition(res.headers['content-disposition']) ||
+    `${kind}-${invoiceId}.${format === 'doc' ? 'docx' : 'pdf'}`
+  return { blob: res.data, filename: name }
+}
+
+/** @param {'invoice' | 'bl'} kind */
+export async function downloadInvoiceDocument(invoiceId, kind, format = 'pdf', variant) {
+  try {
+    const { blob, filename } = await fetchInvoiceDocumentBlob(invoiceId, kind, format, variant)
+    const url = URL.createObjectURL(blob)
     try {
       const a = document.createElement('a')
       a.href = url
-      a.download = name
+      a.download = filename
       document.body.appendChild(a)
       a.click()
       a.remove()

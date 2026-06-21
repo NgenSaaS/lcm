@@ -75,6 +75,20 @@ export function createDefaultEmailTemplates() {
       { footerNote: 'This quotation is subject to our standard terms. Use the buttons above to accept or decline where supported.' },
     ),
     tpl(
+      'invoice',
+      'Share invoice (client)',
+      'Invoice {{invoiceId}} — {{currency}} {{totalAmount}}',
+      `<p>Hello {{clientContactName}},</p>
+<p>Please find invoice <strong>{{invoiceId}}</strong> for <strong>{{clientCompanyName}}</strong> below. PDF copies of the freight invoice and bill of lading are attached when sent from the CRM.</p>
+{{clientDetailsBlock}}
+{{invoiceSummaryBlock}}
+{{invoiceLineItemsBlock}}
+{{invoiceNotesBlock}}
+<p>Kind regards,<br/>{{senderName}}<br/>{{senderEmail}}</p>`,
+      true,
+      { footerNote: 'Payment terms apply as stated on the invoice. Reply to this email if you have questions.' },
+    ),
+    tpl(
       'report',
       'Management summary',
       'Management report — {{periodLabel}}',
@@ -87,4 +101,13 @@ export function createDefaultEmailTemplates() {
       { companyName: 'Management reporting', footerNote: 'Confidential — for internal distribution.' },
     ),
   ]
+}
+
+/** Merge server templates with built-in defaults for any category that has none. */
+export function mergeEmailTemplatesWithDefaults(serverTemplates) {
+  const fromServer = Array.isArray(serverTemplates) ? serverTemplates : []
+  if (fromServer.length === 0) return createDefaultEmailTemplates()
+  const categories = new Set(fromServer.map((t) => t.category).filter(Boolean))
+  const missing = createDefaultEmailTemplates().filter((d) => !categories.has(d.category))
+  return missing.length ? [...fromServer, ...missing] : fromServer
 }

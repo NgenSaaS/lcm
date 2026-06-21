@@ -8,10 +8,13 @@ import {
   buildInternalEnquiryEmailContext,
   buildQuotationEmailContext,
   buildInternalQuotationEmailContext,
-  buildInvoiceShareEmailContext,
+  buildInvoiceEmailContext,
+  buildInternalInvoiceEmailContext,
 } from '../../services/emailPlaceholders'
 import { toast } from 'sonner'
 import { getPublicSiteOrigin } from '../../services/publicSiteUrl'
+import { isApiMode } from '../../services/apiMode'
+import { loadInvoiceBrevoAttachments } from '../../services/invoiceEmailAttachments'
 
 function entityShareDeepLink(kind, id) {
   if (!id) return ''
@@ -68,7 +71,7 @@ export function EntityShareToolbar({ kind, record, client, enquiry, printRootRef
         includeClientActions: true,
       })
     if (kind === 'client') return buildClientEmailContext({ client: record, sender })
-    if (kind === 'invoice') return null
+    if (kind === 'invoice') return buildInvoiceEmailContext({ invoice: record, client, sender })
     return null
   }, [kind, record, client, enquiry, sender])
 
@@ -84,9 +87,15 @@ export function EntityShareToolbar({ kind, record, client, enquiry, printRootRef
         respondBaseUrl: getPublicSiteOrigin(),
       })
     if (kind === 'client') return buildClientEmailContext({ client: record, sender })
-    if (kind === 'invoice') return buildInvoiceShareEmailContext({ invoice: record, client, sender })
+    if (kind === 'invoice') return buildInternalInvoiceEmailContext({ invoice: record, client, sender })
     return null
   }, [kind, record, client, enquiry, sender])
+
+  const attachmentLoader = useMemo(() => {
+    if (kind !== 'invoice' || !record?.id || !isApiMode()) return undefined
+    const invoiceId = record.id
+    return (options) => loadInvoiceBrevoAttachments(invoiceId, options)
+  }, [kind, record?.id])
 
   function handlePrint() {
     const source = printRootRef?.current ?? document.querySelector('[data-crm-print-root]')
@@ -160,9 +169,15 @@ export function EntityShareToolbar({ kind, record, client, enquiry, printRootRef
   }
 
   const mailCategory =
-    kind === 'invoice' ? 'internal_email' : kind === 'quotation' ? 'quotation' : kind === 'client' ? 'client_email' : 'enquiry'
-  const allowToggle = kind !== 'invoice' && kind !== 'client'
-  const canEmail = Boolean(record && mailInternal && (kind === 'invoice' || mailExternal))
+    kind === 'invoice'
+      ? 'invoice'
+      : kind === 'quotation'
+        ? 'quotation'
+        : kind === 'client'
+          ? 'client_email'
+          : 'enquiry'
+  const allowToggle = kind !== 'client'
+  const canEmail = Boolean(record && mailExternal && mailInternal)
 
   return (
     <div className="no-print mb-4 flex flex-wrap gap-2 border-b border-slate-200 pb-4 dark:border-slate-700">
@@ -177,7 +192,7 @@ export function EntityShareToolbar({ kind, record, client, enquiry, printRootRef
           setMailOpen(true)
         }}
       >
-        Share as email
+        Share via Brevo
       </Button>
       <Button type="button" variant="outline" onClick={() => void copyUrl()}>
         Share as URL
@@ -188,13 +203,15 @@ export function EntityShareToolbar({ kind, record, client, enquiry, printRootRef
           open={mailOpen}
           onClose={() => setMailOpen(false)}
           category={mailCategory}
-          placeholderContext={kind === 'invoice' ? mailInternal : mailExternal}
+          placeholderContext={mailExternal}
           placeholderContextInternal={mailInternal}
           allowAudienceToggle={allowToggle}
           defaultTo={defaultMailTo}
+          attachmentLoader={attachmentLoader}
+          showInvoiceAttachmentOptions={Boolean(attachmentLoader)}
           title={
             kind === 'invoice'
-              ? 'Share invoice (email)'
+              ? 'Share invoice (Brevo)'
               : kind === 'quotation'
                 ? 'Share quotation (Brevo)'
                 : kind === 'client'

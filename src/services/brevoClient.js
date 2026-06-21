@@ -16,9 +16,18 @@ function proxyUrl() {
  * @param {string} params.subject
  * @param {string} params.htmlContent
  * @param {string} [params.replyTo]
+ * @param {Array<{ name: string, content: string }>} [params.attachments] - base64 for Brevo
  * @returns {Promise<{ ok: true, messageId?: string } | { ok: false, error: string, status?: number }>}
  */
-export async function sendTransactionalEmail({ apiKey, sender, to, subject, htmlContent, replyTo }) {
+export async function sendTransactionalEmail({
+  apiKey,
+  sender,
+  to,
+  subject,
+  htmlContent,
+  replyTo,
+  attachments,
+}) {
   if (!apiKey?.trim()) {
     return { ok: false, error: 'Brevo API key is not configured. Add it in Settings.' }
   }
@@ -42,6 +51,7 @@ export async function sendTransactionalEmail({ apiKey, sender, to, subject, html
     subject: subject || '(no subject)',
     htmlContent: htmlContent || '<p></p>',
     ...(replyTo?.trim() ? { replyTo: { email: replyTo.trim() } } : {}),
+    ...(Array.isArray(attachments) && attachments.length ? { attachment: attachments } : {}),
   }
 
   const proxied = proxyUrl()

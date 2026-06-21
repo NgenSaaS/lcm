@@ -26,6 +26,10 @@ import { toast } from 'sonner'
  * @param {string} [props.defaultTo]
  * @param {string} [props.title]
  * @param {string} [props.extraBody]
+ * @param {(options?: { attachInvoicePdf?: boolean, attachBlPdf?: boolean }) => Promise<Array<{ name: string, content: string }>>} [props.attachmentLoader]
+ *   Base64-encoded attachments for Brevo (e.g. invoice + BL PDFs).
+ * @param {boolean} [props.showInvoiceAttachmentOptions]
+ *   When true, show checkboxes to include invoice / BL PDFs (both on by default).
  */
 export function SendBrevoEmailModal({
   open,
@@ -37,6 +41,8 @@ export function SendBrevoEmailModal({
   defaultTo = '',
   title = 'Send email (Brevo)',
   extraBody = '',
+  attachmentLoader,
+  showInvoiceAttachmentOptions = false,
 }) {
   const brevoSettings = useAppStore((s) => s.brevoSettings)
   const emailTemplates = useAppStore((s) => s.emailTemplates)
@@ -48,6 +54,8 @@ export function SendBrevoEmailModal({
   const [subjectOverride, setSubjectOverride] = useState('')
   const [bodyExtra, setBodyExtra] = useState(() => extraBody || '')
   const [sending, setSending] = useState(false)
+  const [attachInvoicePdf, setAttachInvoicePdf] = useState(true)
+  const [attachBlPdf, setAttachBlPdf] = useState(true)
 
   const effectiveCategory = allowAudienceToggle && audience === 'internal' ? 'internal_email' : category
 
@@ -110,6 +118,23 @@ export function SendBrevoEmailModal({
 
     setSending(true)
     try {
+      let attachments = []
+      if (attachmentLoader) {
+        const wantsInvoicePdf = !showInvoiceAttachmentOptions || attachInvoicePdf
+        const wantsBlPdf = !showInvoiceAttachmentOptions || attachBlPdf
+        if (wantsInvoicePdf || wantsBlPdf) {
+          try {
+            attachments = await attachmentLoader({
+              attachInvoicePdf: wantsInvoicePdf,
+              attachBlPdf: wantsBlPdf,
+            })
+          } catch (e) {
+            toast.error(e?.message || 'Could not prepare PDF attachments')
+            return
+          }
+        }
+      }
+
       if (isApiMode()) {
         await flushBrevoSettingsToApi()
         const payload = {
@@ -122,6 +147,7 @@ export function SendBrevoEmailModal({
           to: toList.map((email) => ({ email })),
           subject,
           htmlContent: html,
+          ...(attachments.length ? { attachment: attachments } : {}),
           ...(brevoSettings.replyToEmail?.trim()
             ? { replyTo: { email: brevoSettings.replyToEmail.trim() } }
             : {}),
@@ -139,6 +165,7 @@ export function SendBrevoEmailModal({
           subject,
           htmlContent: html,
           replyTo: brevoSettings.replyToEmail || undefined,
+          attachments,
         })
         if (!result.ok) {
           toast.error(result.error || 'Send failed')
@@ -220,6 +247,34 @@ export function SendBrevoEmailModal({
             </label>
             <Textarea rows={4} value={bodyExtra} onChange={(e) => setBodyExtra(e.target.value)} />
           </div>
+          {showInvoiceAttachmentOptions && attachmentLoader ? (
+            <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-700 dark:bg-slate-800/40">
+              <p className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-400">PDF attachments</p>
+              <div className="flex flex-col gap-2 sm:flex-row sm:gap-6">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300"
+                    checked={attachInvoicePdf}
+                    onChange={(e) => setAttachInvoicePdf(e.target.checked)}
+                  />
+                  Attach PDF invoice
+                </label>
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300"
+                    checked={attachBlPdf}
+                    onChange={(e) => setAttachBlPdf(e.target.checked)}
+                  />
+                  Attach PDF BL
+                </label>
+              </div>
+              <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                Both are selected by default. Uncheck either or both to send email body only.
+              </p>
+            </div>
+          ) : null}
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Client-facing categories wrap content with logo, accent colour, and footer from the template&apos;s branding
             settings.
@@ -229,7 +284,11 @@ export function SendBrevoEmailModal({
               Cancel
             </Button>
             <Button type="button" variant="primary" disabled={sending} onClick={handleSend}>
-              {sending ? 'Sending…' : 'Send with Brevo'}
+              {sending
+                ? attachmentLoader && (showInvoiceAttachmentOptions ? attachInvoicePdf || attachBlPdf : true)
+                  ? 'Preparing…'
+                  : 'Sending…'
+                : 'Send with Brevo'}
             </Button>
           </div>
         </div>

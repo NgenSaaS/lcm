@@ -362,3 +362,45 @@ QUICK COMMAND REFERENCE
 ================================================================================
 END OF DOCUMENT
 ================================================================================
+=TEXT(A1,"yyyy-mm-dd")
+
+2 2 
+30000
+18000
+10000
+12600
+15600
+10000
+ 4000
+ 1600
+ 1300
+ 1000
+=====
+104100
+  2000
+  3000
+  2000
+  6500
+======  
+117600 
+======
+
+
+
+cattr_name
+cattr_type
+cattr_code
+cattr_datatype
+cattr_length
+cattr_mandatory
+cattr_unique
+cattr_help_txt
+cattr_seq
+cattr_multiple_opt
+cattr_display_opt
+status
+created_by
+created_on
+updated_by
+updated_on
+published_on

@@ -18,7 +18,7 @@ from app.crud.pagination import DEFAULT_LIST_LIMIT
 from app.database import get_db
 from app.deps import StaffUser
 from app.models import User
-from app.services.app_shell_cache import get_cached_shell, set_cached_shell
+from app.services.app_shell_cache import get_cached_shell, invalidate_app_shell_cache, set_cached_shell
 
 router = APIRouter()
 
@@ -46,8 +46,11 @@ def _build_app_shell(db: Session) -> dict:
 
 @router.get("/shell")
 def get_app_shell(_user: StaffUser, db: Session = Depends(get_db)):
+    created = email_crud.ensure_default_email_templates(db)
+    if created:
+        invalidate_app_shell_cache()
     cached = get_cached_shell()
-    if cached is not None:
+    if cached is not None and not created:
         return cached
     payload = _build_app_shell(db)
     set_cached_shell(payload)

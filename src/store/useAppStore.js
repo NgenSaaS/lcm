@@ -12,7 +12,7 @@ import {
   resetUsersToSeed,
   seedUsersDefault,
 } from '../services/usersJsonStorage'
-import { createDefaultEmailTemplates } from '../services/defaultEmailTemplates'
+import { createDefaultEmailTemplates, mergeEmailTemplatesWithDefaults } from '../services/defaultEmailTemplates'
 import { isApiMode } from '../services/apiMode'
 import * as crmApi from '../services/crmApi'
 import { clientToApiWrite } from '../services/clientApiWrite'
@@ -418,10 +418,7 @@ export const useAppStore = create(
           brevoSettings: { ...defaultBrevoSettings(), ...b.brevoSettings },
           appBranding: normalizeAppBranding(b.appBranding),
           appTourEnabled: b.uiSettings?.appTourEnabled !== false,
-          emailTemplates:
-            b.emailTemplates?.length > 0
-              ? b.emailTemplates.map(normalizeEmailTemplate)
-              : createDefaultEmailTemplates().map(normalizeEmailTemplate),
+          emailTemplates: mergeEmailTemplatesWithDefaults(b.emailTemplates).map(normalizeEmailTemplate),
         })
       },
 
