@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User
 from app.security import decode_token
-from app.services.user_access import user_can_access_settings
+from app.services.user_access import user_can_access_settings, user_can_edit_settings
 from app.services.user_auth_cache import load_authenticated_user
 
 security = HTTPBearer(auto_error=False)
@@ -86,4 +86,14 @@ def require_settings_access(user: CurrentUser) -> User:
     return user
 
 
+def require_settings_edit(user: CurrentUser) -> User:
+    if not user_can_edit_settings(user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Settings changes require super admin",
+        )
+    return user
+
+
 SettingsUser = Annotated[User, Depends(require_settings_access)]
+SettingsEditUser = Annotated[User, Depends(require_settings_edit)]

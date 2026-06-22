@@ -9,9 +9,14 @@ export function canAccessSettings(role, isSuperUser = false) {
   return role === ROLES.BOSS || (role === ROLES.ADMIN && Boolean(isSuperUser))
 }
 
+/** Super admin only — boss can view Settings but not change global configuration. */
+export function canEditSettings(role, isSuperUser = false) {
+  return role === ROLES.ADMIN && Boolean(isSuperUser)
+}
+
 /** Boss or super admin can grant the super user flag on admin accounts. */
 export function canAssignSuperUser(role, isSuperUser = false) {
-  return canAccessSettings(role, isSuperUser)
+  return canEditSettings(role, isSuperUser)
 }
 
 export const ROLES = {
@@ -75,7 +80,7 @@ export function canSeeEnquiry(role, enquiry, userId) {
 }
 
 export function canEditEnquiryCore(role) {
-  return role === ROLES.ADMIN || role === ROLES.SALES
+  return role === ROLES.ADMIN || role === ROLES.SALES || role === ROLES.BOSS
 }
 
 export function canDeleteEnquiry(role) {

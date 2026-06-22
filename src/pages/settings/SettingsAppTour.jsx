@@ -5,7 +5,7 @@ import { clearTourCompletedForRole, dispatchStartAppTour } from '../../services/
 import { useEffectiveRole } from '../../hooks/useEffectiveRole'
 import { toast } from 'sonner'
 
-export function SettingsAppTour() {
+export function SettingsAppTour({ readOnly = false }) {
   const appTourEnabled = useAppStore((s) => s.appTourEnabled)
   const setAppTourEnabled = useAppStore((s) => s.setAppTourEnabled)
   const role = useEffectiveRole()
@@ -25,6 +25,7 @@ export function SettingsAppTour() {
           type="checkbox"
           className="mt-0.5 h-4 w-4 accent-[var(--color-va-blue)]"
           checked={Boolean(appTourEnabled)}
+          disabled={readOnly}
           onChange={(e) => {
             void (async () => {
               try {
@@ -46,7 +47,7 @@ export function SettingsAppTour() {
       <Button
         type="button"
         variant="outline"
-        disabled={!appTourEnabled}
+        disabled={readOnly || !appTourEnabled}
         onClick={() => {
           if (role) clearTourCompletedForRole(role)
           dispatchStartAppTour()

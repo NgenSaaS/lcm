@@ -6,7 +6,7 @@ import { CHROME_THEME_OPTIONS } from '../../theme/chromeThemes'
 /**
  * Appearance: chrome family (FreightDesk vs Vuestic) and light/dark mode.
  */
-export function SettingsAppearance() {
+export function SettingsAppearance({ readOnly = false }) {
   const uiTheme = useAppStore((s) => s.uiTheme)
   const setUiTheme = useAppStore((s) => s.setUiTheme)
   const chromeTheme = useAppStore((s) => s.chromeTheme)
@@ -28,6 +28,7 @@ export function SettingsAppearance() {
                 type="button"
                 variant={chromeTheme === opt.value ? 'primary' : 'outline'}
                 className="!h-auto min-h-0 !flex-col !items-stretch !gap-1 !py-3 !text-left sm:min-w-[200px]"
+                disabled={readOnly}
                 onClick={() => setChromeTheme(opt.value)}
               >
                 <span className="font-semibold">{opt.label}</span>
@@ -41,10 +42,10 @@ export function SettingsAppearance() {
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Colour mode</p>
           <p className="mb-4 text-xs text-slate-600 dark:text-slate-400">Light or dark background for pages and navigation.</p>
           <div className="flex flex-wrap gap-3">
-            <Button type="button" variant={uiTheme === 'light' ? 'primary' : 'ghost'} onClick={() => setUiTheme('light')}>
+            <Button type="button" variant={uiTheme === 'light' ? 'primary' : 'ghost'} disabled={readOnly} onClick={() => setUiTheme('light')}>
               Light
             </Button>
-            <Button type="button" variant={uiTheme === 'dark' ? 'primary' : 'ghost'} onClick={() => setUiTheme('dark')}>
+            <Button type="button" variant={uiTheme === 'dark' ? 'primary' : 'ghost'} disabled={readOnly} onClick={() => setUiTheme('dark')}>
               Dark
             </Button>
           </div>

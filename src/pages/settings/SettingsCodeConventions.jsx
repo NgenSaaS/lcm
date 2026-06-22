@@ -17,7 +17,7 @@ const MODULE_LABELS = {
   invoice: 'Invoice',
 }
 
-export function SettingsCodeConventions() {
+export function SettingsCodeConventions({ readOnly = false }) {
   const codeConventions = useAppStore((s) => s.codeConventions)
   const codeCounters = useAppStore((s) => s.codeCounters)
   const setCodeConvention = useAppStore((s) => s.setCodeConvention)
@@ -53,6 +53,7 @@ export function SettingsCodeConventions() {
                     <Input
                       id={`cc-${key}-prefix`}
                       value={c.prefix}
+                      disabled={readOnly}
                       onChange={(e) => setCodeConvention(key, { prefix: e.target.value })}
                       placeholder="e.g. ENQ"
                     />
@@ -64,6 +65,7 @@ export function SettingsCodeConventions() {
                     <Input
                       id={`cc-${key}-suffix`}
                       value={c.suffix}
+                      disabled={readOnly}
                       onChange={(e) => setCodeConvention(key, { suffix: e.target.value })}
                       placeholder="Optional"
                     />
@@ -78,6 +80,7 @@ export function SettingsCodeConventions() {
                       min={1}
                       max={12}
                       value={c.digits}
+                      disabled={readOnly}
                       onChange={(e) => setCodeConvention(key, { digits: Number(e.target.value) })}
                     />
                   </div>
@@ -88,6 +91,7 @@ export function SettingsCodeConventions() {
                     <Input
                       id={`cc-${key}-sep`}
                       value={c.separator}
+                      disabled={readOnly}
                       onChange={(e) => setCodeConvention(key, { separator: e.target.value })}
                       placeholder="-"
                       maxLength={3}
@@ -103,13 +107,14 @@ export function SettingsCodeConventions() {
                           type="checkbox"
                           className="h-4 w-4 rounded border-slate-300 text-[var(--color-va-blue)]"
                           checked={c.appendDate}
+                          disabled={readOnly}
                           onChange={(e) => setCodeConvention(key, { appendDate: e.target.checked })}
                         />
                         Append date
                       </label>
                       <select
                         id={`cc-${key}-datepat`}
-                        disabled={!c.appendDate}
+                        disabled={readOnly || !c.appendDate}
                         value={c.datePattern}
                         onChange={(e) => setCodeConvention(key, { datePattern: e.target.value })}
                         className="w-full rounded-none border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
@@ -135,6 +140,7 @@ export function SettingsCodeConventions() {
           })}
         </div>
 
+        {!readOnly ? (
         <div className="mt-8 border-t border-slate-100 pt-6 dark:border-slate-800">
           <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
             Reset sequence counters to 0 so the next created document starts again from 000001 (prefix and date rules unchanged).
@@ -143,6 +149,7 @@ export function SettingsCodeConventions() {
             Reset sequence numbers
           </Button>
         </div>
+        ) : null}
       </Card>
 
       <ConfirmDialog

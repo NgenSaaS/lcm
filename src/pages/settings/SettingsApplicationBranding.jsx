@@ -8,14 +8,17 @@ import { isApiMode } from '../../services/apiMode'
 import { apiGetCrmBranding, apiPutCrmBranding } from '../../services/crmApi'
 import { useAppStore } from '../../store/useAppStore'
 import { useEffectiveRole } from '../../hooks/useEffectiveRole'
+import { useIsSuperUser } from '../../hooks/useIsSuperUser'
+import { canEditSettings } from '../../utils/permissions'
 import { normalizeAppBranding } from '../../services/appBranding'
 import { AppBrandMark } from '../../components/branding/AppBrandMark'
 
 export function SettingsApplicationBranding() {
   const role = useEffectiveRole()
+  const isSuperUser = useIsSuperUser()
   const appBranding = useAppStore((s) => s.appBranding)
   const setAppBranding = useAppStore((s) => s.setAppBranding)
-  const canEdit = role === 'admin' || role === 'boss'
+  const canEdit = canEditSettings(role, isSuperUser)
 
   const [loading, setLoading] = useState(isApiMode())
   const [saving, setSaving] = useState(false)
@@ -150,7 +153,7 @@ export function SettingsApplicationBranding() {
                 {saving ? 'Saving…' : 'Save application branding'}
               </Button>
             ) : (
-              <p className="text-sm text-slate-500">Contact an administrator to change branding.</p>
+              <p className="text-sm text-slate-500">View only — super admin can change branding.</p>
             )}
           </div>
         )}

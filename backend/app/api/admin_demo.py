@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import SettingsUser
+from app.deps import SettingsEditUser, SettingsUser
 from app.demo_seed import demo_data_status, remove_demo_data, seed_demo_data
 
 log = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ def get_demo_data_status(_user: SettingsUser, db: Session = Depends(get_db)):
 
 @router.post("/demo-data/seed")
 def post_demo_data_seed(
-    _user: SettingsUser,
+    _user: SettingsEditUser,
     db: Session = Depends(get_db),
     body: DemoSeedRequest = DemoSeedRequest(),
 ):
@@ -50,7 +50,7 @@ def post_demo_data_seed(
 
 
 @router.delete("/demo-data")
-def delete_demo_data(_user: SettingsUser, db: Session = Depends(get_db)):
+def delete_demo_data(_user: SettingsEditUser, db: Session = Depends(get_db)):
     try:
         return remove_demo_data(db)
     except Exception as e:

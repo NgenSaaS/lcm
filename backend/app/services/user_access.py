@@ -8,5 +8,10 @@ def user_can_access_settings(user: User) -> bool:
     return user.role == "boss" or (user.role == "admin" and bool(user.is_super_user))
 
 
+def user_can_edit_settings(user: User) -> bool:
+    """Super admin only — boss may view settings but not change global configuration."""
+    return user.role == "admin" and bool(user.is_super_user)
+
+
 def user_can_assign_super_user(actor: User) -> bool:
-    return actor.role == "boss" or (actor.role == "admin" and bool(actor.is_super_user))
+    return user_can_edit_settings(actor)

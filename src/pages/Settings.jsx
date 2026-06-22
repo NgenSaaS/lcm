@@ -25,9 +25,16 @@ import { SettingsCodeConventions } from './settings/SettingsCodeConventions.jsx'
 import { SettingsAppearance } from './settings/SettingsAppearance.jsx'
 import { SettingsAppTour } from './settings/SettingsAppTour.jsx'
 import { SettingsApplicationBranding } from './settings/SettingsApplicationBranding.jsx'
+import { useEffectiveRole } from '../hooks/useEffectiveRole'
+import { useIsSuperUser } from '../hooks/useIsSuperUser'
+import { canAccessSettings, canEditSettings } from '../utils/permissions'
 
 export function SettingsPage() {
   const { t } = useI18n()
+  const role = useEffectiveRole()
+  const isSuperUser = useIsSuperUser()
+  const settingsReadOnly = !canEditSettings(role, isSuperUser)
+  const canViewDemoStatus = canAccessSettings(role, isSuperUser)
   const locale = useAppStore((s) => s.locale)
   const enabledLocales = useAppStore((s) => s.enabledLocales)
   const setI18nLocale = useAppStore((s) => s.setI18nLocale)
@@ -73,7 +80,7 @@ export function SettingsPage() {
   }, [hydrateBrevoSettings])
 
   useEffect(() => {
-    if (!isApiMode() || authUser?.role !== 'admin') {
+    if (!isApiMode() || !canViewDemoStatus) {
       setDemoStatus(null)
       return
     }
@@ -89,7 +96,7 @@ export function SettingsPage() {
     return () => {
       cancelled = true
     }
-  }, [authUser?.role, authUser?.id])
+  }, [authUser?.role, authUser?.id, canViewDemoStatus])
 
   async function sendTestNotification() {
     const to = testTo.trim()
@@ -223,6 +230,11 @@ export function SettingsPage() {
       <div>
         <h1 className="text-2xl font-black text-slate-900 dark:text-white">{t('settings.title')}</h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">{t('settings.subtitle')}</p>
+        {settingsReadOnly ? (
+          <p className="mt-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100">
+            View only — you can review configuration here. Changes require a super admin account.
+          </p>
+        ) : null}
       </div>
 
       <Card title="API configuration" subtitle="Runtime override or same-origin /api (Docker/nginx deploy)" accent="from-blue-600 to-slate-800">
@@ -258,15 +270,16 @@ export function SettingsPage() {
                 id="api-base-url"
                 type="url"
                 value={apiUrlInput}
+                disabled={settingsReadOnly}
                 onChange={(e) => setApiUrlInput(e.target.value)}
                 placeholder="https://your-crm-domain.example (or leave empty)"
               />
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="primary" onClick={applyApiUrlOverride}>
+                <Button type="button" variant="primary" disabled={settingsReadOnly} onClick={applyApiUrlOverride}>
                   Save API URL
                 </Button>
                 {getRuntimeApiBaseUrl() ? (
-                  <Button type="button" variant="outline" onClick={clearApiUrlOverride}>
+                  <Button type="button" variant="outline" disabled={settingsReadOnly} onClick={clearApiUrlOverride}>
                     Clear override
                   </Button>
                 ) : null}
@@ -280,10 +293,10 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      {isApiMode() && (authUser?.role === 'admin' || authUser?.role === 'boss') ? (
+      {isApiMode() && canViewDemoStatus ? (
         <Card
           title="Demo data (database)"
-          subtitle="Adds or removes sample clients, enquiries, quotations, invoices, and templates (row ids prefixed with sample_). Human enquiry / quote / invoice references follow your Document numbering settings below. Admin only."
+          subtitle="Adds or removes sample clients, enquiries, quotations, invoices, and templates (row ids prefixed with sample_). Super admin only can change."
           accent="from-violet-600 to-indigo-900"
         >
           <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
@@ -305,7 +318,7 @@ export function SettingsPage() {
             <Button
               type="button"
               variant="primary"
-              disabled={demoBusy}
+              disabled={demoBusy || settingsReadOnly}
               onClick={() => {
                 void (async () => {
                   setDemoBusy(true)
@@ -342,7 +355,7 @@ export function SettingsPage() {
             <Button
               type="button"
               variant="outline"
-              disabled={demoBusy}
+              disabled={demoBusy || settingsReadOnly}
               onClick={() => setConfirmReplaceDemo(true)}
             >
               Replace demo data
@@ -350,7 +363,7 @@ export function SettingsPage() {
             <Button
               type="button"
               variant="danger"
-              disabled={demoBusy || !demoStatus?.installed}
+              disabled={demoBusy || settingsReadOnly || !demoStatus?.installed}
               onClick={() => setConfirmRemoveDemo(true)}
             >
               Remove demo data
@@ -391,6 +404,7 @@ export function SettingsPage() {
               type="password"
               autoComplete="off"
               value={brevoSettings.apiKey}
+              disabled={settingsReadOnly}
               onChange={(e) => setBrevoSettings({ apiKey: e.target.value })}
               placeholder="xkeysib-…"
             />
@@ -400,6 +414,7 @@ export function SettingsPage() {
             <Input
               type="email"
               value={brevoSettings.senderEmail}
+              disabled={settingsReadOnly}
               onChange={(e) => setBrevoSettings({ senderEmail: e.target.value })}
               placeholder="noreply@yourdomain.com"
             />
@@ -408,6 +423,7 @@ export function SettingsPage() {
             <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">Sender name</label>
             <Input
               value={brevoSettings.senderName}
+              disabled={settingsReadOnly}
               onChange={(e) => setBrevoSettings({ senderName: e.target.value })}
               placeholder="Logistics CRM"
             />
@@ -416,6 +432,7 @@ export function SettingsPage() {
             <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">Organisation display name</label>
             <Input
               value={brevoSettings.organizationName}
+              disabled={settingsReadOnly}
               onChange={(e) => setBrevoSettings({ organizationName: e.target.value })}
               placeholder="Used in templates as {{senderCompany}}"
             />
@@ -425,6 +442,7 @@ export function SettingsPage() {
             <Input
               type="email"
               value={brevoSettings.replyToEmail}
+              disabled={settingsReadOnly}
               onChange={(e) => setBrevoSettings({ replyToEmail: e.target.value })}
               placeholder="sales@yourdomain.com"
             />
@@ -437,11 +455,12 @@ export function SettingsPage() {
               <Input
                 type="email"
                 value={testTo}
+                disabled={settingsReadOnly}
                 onChange={(e) => setTestTo(e.target.value)}
                 placeholder="your.real@gmail.com"
               />
             </div>
-            <Button type="button" variant="primary" disabled={sendingTest} onClick={sendTestNotification}>
+            <Button type="button" variant="primary" disabled={settingsReadOnly || sendingTest} onClick={sendTestNotification}>
               {sendingTest ? 'Sending…' : 'Send test notification'}
             </Button>
           </div>
@@ -452,16 +471,18 @@ export function SettingsPage() {
           ) : null}
         </div>
         <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-700">
+          {!settingsReadOnly ? (
           <Button type="button" variant="secondary" disabled={savingBrevo || brevoLoading} onClick={() => void saveBrevoSettings()}>
             {savingBrevo ? 'Saving…' : 'Save Brevo settings'}
           </Button>
+          ) : null}
         </div>
         </>
         )}
       </Card>
 
-      <SettingsAppearance />
-      <SettingsAppTour />
+      <SettingsAppearance readOnly={settingsReadOnly} />
+      <SettingsAppTour readOnly={settingsReadOnly} />
 
       <SettingsApplicationBranding />
 
@@ -481,6 +502,7 @@ export function SettingsPage() {
           <select
             id="settings-display-locale"
             value={locale}
+            disabled={settingsReadOnly}
             onChange={(e) => setI18nLocale(e.target.value)}
             className="w-full max-w-md rounded-none border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
           >
@@ -505,7 +527,7 @@ export function SettingsPage() {
                   id={`i18n-lang-${l.code}`}
                   className="h-4 w-4 rounded border-slate-300 text-[var(--color-va-blue)] focus:ring-[var(--color-va-blue)]"
                   checked={checked}
-                  disabled={checked && onlyOne}
+                  disabled={settingsReadOnly || (checked && onlyOne)}
                   onChange={(e) => {
                     const on = e.target.checked
                     if (!on && onlyOne) {
@@ -528,16 +550,18 @@ export function SettingsPage() {
         </ul>
       </Card>
 
-      <SettingsCodeConventions />
+      <SettingsCodeConventions readOnly={settingsReadOnly} />
 
+      {!isApiMode() ? (
       <Card title="Local data" subtitle="Clears clients, enquiries, quotations, invoices, users, and session" accent="from-emerald-600 to-blue-700">
         <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">
           Resets the mock database and restores default demo users. This cannot be undone.
         </p>
-        <Button type="button" variant="danger" onClick={() => setConfirmClear(true)}>
+        <Button type="button" variant="danger" disabled={settingsReadOnly} onClick={() => setConfirmClear(true)}>
           Clear all local data
         </Button>
       </Card>
+      ) : null}
 
       <ConfirmDialog
         open={confirmClear}

@@ -8,10 +8,12 @@ Management users see reports, shipments, users, and the full sales pipeline, wit
 - Users and Email templates
 - Settings (including branding and demo data in API mode)
 
-## Enquiry restrictions {#boss-enquiries}
+Settings is **view only** for management users — you can review Brevo, branding, document numbering, and demo data status, but only a **super admin** can save changes.
 
-- You **cannot** create, edit core enquiry fields, or **delete** enquiries (sales and admin can).
-- You **can** open enquiries, assign pricing users, and edit **pricing** line items.
+## Enquiry access {#boss-enquiries}
+
+- You **can** create, edit, and open enquiries, assign pricing users, and edit **pricing** line items.
+- You **cannot** delete enquiries (sales and admin can).
 
 ## Reports {#boss-reports}
 
