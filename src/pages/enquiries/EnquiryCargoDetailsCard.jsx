@@ -5,12 +5,14 @@ import { Textarea } from '../../components/ui/Textarea'
 import { FormField } from '../../components/forms/FormField'
 import { CARGO_CATEGORIES } from './enquiryShared'
 import {
-  FreightRouteFlowSection,
+  FreightModeSection,
+  FreightRouteBannerSection,
   FreightCargoLinesSection,
   FreightServicesAndValiditySection,
 } from './FreightDeskEnquiryChrome'
+import { FreightOriginDestinationSection } from './FreightOriginDestinationSection'
 
-/** Cargo details — route, cargo lines, services, and classification (§2). */
+/** Cargo details — route, locations, cargo lines, services, and classification (§2). */
 export function EnquiryCargoDetailsCard({
   sectionNum,
   form,
@@ -18,22 +20,37 @@ export function EnquiryCargoDetailsCard({
   templateUi,
   sectionAccent,
   setField,
+  locationCtx,
+  errors,
 }) {
   return (
     <Card
       tone="freight"
       title={`${sectionNum}. Cargo details`}
-      subtitle="Route, mode, line cargo, services, then HS code and classification — line totals roll up on save."
+      subtitle="Route, origin & destination, mode, line cargo, services, then HS code and classification — line totals roll up on save."
       accent={sectionAccent}
     >
       <div className="mb-8 space-y-8 border-b border-slate-200 pb-8 dark:border-slate-700">
         <section className="space-y-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Route & flow</p>
-          <FreightRouteFlowSection form={form} setForm={setForm} modeTypeHint={templateUi.modeTypeHint} />
+          <FreightModeSection form={form} setForm={setForm} modeTypeHint={templateUi.modeTypeHint} />
         </section>
+        <FreightRouteBannerSection form={form} />
+        {locationCtx ? (
+          <FreightOriginDestinationSection
+            form={form}
+            setForm={setForm}
+            setField={setField}
+            templateUi={templateUi}
+            {...locationCtx}
+          />
+        ) : null}
         <section className="space-y-4">
           <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Cargo lines</p>
-          <FreightCargoLinesSection form={form} setForm={setForm} />
+          <FreightCargoLinesSection
+            form={form}
+            setForm={setForm}
+            commodityError={errors?.commodityDescription}
+          />
         </section>
         <FreightServicesAndValiditySection form={form} setForm={setForm} />
       </div>
@@ -93,11 +110,6 @@ export function EnquiryCargoDetailsCard({
         <FormField label="Net weight (kg)" htmlFor="netWeightKg">
           <Input id="netWeightKg" type="number" min="0" step="0.01" value={form.netWeightKg} onChange={(e) => setField('netWeightKg', e.target.value)} />
         </FormField>
-        {templateUi.showCargoReadinessText ? (
-          <FormField label="Cargo readiness" htmlFor="cargoReadiness" hint="Date in timeline below, or text such as N/A.">
-            <Input id="cargoReadiness" value={form.cargoReadiness} onChange={(e) => setField('cargoReadiness', e.target.value)} placeholder="e.g. N/A or notes" />
-          </FormField>
-        ) : null}
         <div className="md:col-span-2">
           <FormField label="Remarks" htmlFor="enquiryRemarks" hint="General enquiry remarks (Excel REMARKS).">
             <Textarea id="enquiryRemarks" rows={2} value={form.enquiryRemarks} onChange={(e) => setField('enquiryRemarks', e.target.value)} />

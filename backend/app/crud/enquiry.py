@@ -20,6 +20,7 @@ from app.models import (
 )
 from app.redis_cache import cache_delete
 from app.schemas.enquiry import EnquiryWrite, PricingQuoteRow
+from app.services.enquiry_normalize import normalize_enquiry_write
 
 from app.crud.ids import new_id
 
@@ -333,6 +334,7 @@ def stage_enquiry(db: Session, p: EnquiryWrite) -> str:
 
 
 def create_enquiry(db: Session, p: EnquiryWrite) -> dict[str, Any]:
+    p = normalize_enquiry_write(p)
     eid = (p.id or "").strip() or new_id()
     e = Enquiry(id=eid)
     _apply_parent(e, p)
@@ -347,6 +349,7 @@ def create_enquiry(db: Session, p: EnquiryWrite) -> dict[str, Any]:
 
 
 def replace_enquiry(db: Session, enquiry_id: str, p: EnquiryWrite) -> dict[str, Any] | None:
+    p = normalize_enquiry_write(p)
     e = db.get(Enquiry, enquiry_id)
     if not e:
         return None

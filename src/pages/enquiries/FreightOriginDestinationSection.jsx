@@ -1,0 +1,232 @@
+import { LocationSelectWithAdd } from '../../components/locations/LocationSelectWithAdd'
+import { CityInputWithAdd } from '../../components/locations/CityInputWithAdd'
+import { PortCodeInputWithAdd } from '../../components/locations/PortCodeInputWithAdd'
+import { FormField } from '../../components/forms/FormField'
+import { Select } from '../../components/ui/Select'
+import { Textarea } from '../../components/ui/Textarea'
+import { PICKUP_DELIVERY_TYPES } from './enquiryShared'
+import {
+  addCustomCity,
+  addCustomCountry,
+  addCustomState,
+} from '../../services/locationRegistry'
+
+/** Origin + destination fields (formerly §4), embedded in Cargo details. */
+export function FreightOriginDestinationSection({
+  form,
+  setForm,
+  setField,
+  templateUi,
+  countryOptions,
+  originStateOptions,
+  destStateOptions,
+  originCitySuggestions,
+  destCitySuggestions,
+  originPortOpts,
+  destPortOpts,
+  setOriginCountry,
+  setDestCountry,
+  refresh,
+}) {
+  return (
+    <>
+      <section className="space-y-4">
+        <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Origin</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Country → state → city; port codes from JSON + your additions
+        </p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <LocationSelectWithAdd
+            id="originCountry"
+            label="Country"
+            value={form.originCountry}
+            onChange={setOriginCountry}
+            options={countryOptions}
+            placeholder="Select country…"
+            addTitle="Add country"
+            addInputLabel="Country name"
+            onAddCustom={async (name) => {
+              const r = addCustomCountry(name)
+              if (!r) return false
+              refresh()
+              setForm((f) => ({
+                ...f,
+                originCountry: r.code,
+                originState: '',
+                originCity: '',
+                originPortCode: '',
+              }))
+              return true
+            }}
+          />
+          <LocationSelectWithAdd
+            id="originState"
+            label="State / province"
+            value={form.originState}
+            onChange={(v) => setField('originState', v)}
+            options={originStateOptions}
+            placeholder={form.originCountry ? 'Select state…' : 'Select country first'}
+            addTitle="Add state / province"
+            addInputLabel="State or province name"
+            disabled={!form.originCountry}
+            onAddCustom={
+              form.originCountry
+                ? async (name) => {
+                    const r = addCustomState(form.originCountry, name)
+                    if (!r) return false
+                    refresh()
+                    setField('originState', r.name)
+                    return true
+                  }
+                : undefined
+            }
+          />
+          <CityInputWithAdd
+            id="originCity"
+            label="City"
+            value={form.originCity}
+            onChange={(v) => setField('originCity', v)}
+            suggestions={originCitySuggestions}
+            disabled={!form.originCountry}
+            onAddCustom={
+              form.originCountry
+                ? async (cityName) => {
+                    const r = addCustomCity(form.originCountry, cityName)
+                    if (!r) return false
+                    refresh()
+                    setField('originCity', cityName)
+                    return true
+                  }
+                : undefined
+            }
+          />
+          <PortCodeInputWithAdd
+            id="originPortCode"
+            label={templateUi.originPortLabel}
+            hint="Sea = UNLOCODE (e.g. INNSA). Air = IATA 3-letter (e.g. MAA). Options follow service type (air/sea/road)."
+            value={form.originPortCode}
+            onChange={(v) => setField('originPortCode', v)}
+            portOptions={originPortOpts}
+            countryCode={form.originCountry}
+            onRefresh={refresh}
+            disabled={!form.originCountry}
+          />
+          <FormField label="Pickup type" htmlFor="pickupType">
+            <Select id="pickupType" value={form.pickupType} onChange={(e) => setField('pickupType', e.target.value)}>
+              {PICKUP_DELIVERY_TYPES.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <div className="md:col-span-2">
+            <FormField label="Pickup address" htmlFor="pickupAddress">
+              <Textarea id="pickupAddress" rows={2} value={form.pickupAddress} onChange={(e) => setField('pickupAddress', e.target.value)} />
+            </FormField>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Destination</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <LocationSelectWithAdd
+            id="destCountry"
+            label="Country"
+            value={form.destCountry}
+            onChange={setDestCountry}
+            options={countryOptions}
+            placeholder="Select country…"
+            addTitle="Add country"
+            addInputLabel="Country name"
+            onAddCustom={async (name) => {
+              const r = addCustomCountry(name)
+              if (!r) return false
+              refresh()
+              setForm((f) => ({
+                ...f,
+                destCountry: r.code,
+                destState: '',
+                destCity: '',
+                destPortCode: '',
+              }))
+              return true
+            }}
+          />
+          <LocationSelectWithAdd
+            id="destState"
+            label="State / province"
+            value={form.destState}
+            onChange={(v) => setField('destState', v)}
+            options={destStateOptions}
+            placeholder={form.destCountry ? 'Select state…' : 'Select country first'}
+            addTitle="Add state / province"
+            addInputLabel="State or province name"
+            disabled={!form.destCountry}
+            onAddCustom={
+              form.destCountry
+                ? async (name) => {
+                    const r = addCustomState(form.destCountry, name)
+                    if (!r) return false
+                    refresh()
+                    setField('destState', r.name)
+                    return true
+                  }
+                : undefined
+            }
+          />
+          <CityInputWithAdd
+            id="destCity"
+            label="City"
+            value={form.destCity}
+            onChange={(v) => setField('destCity', v)}
+            suggestions={destCitySuggestions}
+            disabled={!form.destCountry}
+            onAddCustom={
+              form.destCountry
+                ? async (name) => {
+                    const r = addCustomCity(form.destCountry, name)
+                    if (!r) return false
+                    refresh()
+                    setField('destCity', name)
+                    return true
+                  }
+                : undefined
+            }
+          />
+          <PortCodeInputWithAdd
+            id="destPortCode"
+            label={templateUi.destPortLabel}
+            hint="Sea = UNLOCODE. Air = IATA. Options follow service type."
+            value={form.destPortCode}
+            onChange={(v) => setField('destPortCode', v)}
+            portOptions={destPortOpts}
+            countryCode={form.destCountry}
+            onRefresh={refresh}
+            disabled={!form.destCountry}
+          />
+          <FormField label="Delivery type" htmlFor="deliveryType">
+            <Select id="deliveryType" value={form.deliveryType} onChange={(e) => setField('deliveryType', e.target.value)}>
+              {PICKUP_DELIVERY_TYPES.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <div className="md:col-span-2">
+            <FormField label="Delivery address" htmlFor="deliveryAddress">
+              <Textarea
+                id="deliveryAddress"
+                rows={2}
+                value={form.deliveryAddress}
+                onChange={(e) => setField('deliveryAddress', e.target.value)}
+              />
+            </FormField>
+          </div>
+        </div>
+      </section>
+    </>
+  )
+}

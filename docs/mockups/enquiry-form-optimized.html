@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>New enquiry — full optimized mockup (Sea import)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="../../src/pages/enquiries/freightDeskEnquiry.css" />
+  <style>
+    :root { --color-va-blue: #2563eb; }
+    body { background: #f1f5f9; margin: 0; }
+    .mock-legend {
+      font-size: 12px; background: #fffbeb; border: 1px solid #fcd34d;
+      padding: 10px 14px; color: #92400e; margin-bottom: 0;
+    }
+    .mock-legend strong { color: #78350f; }
+    .card {
+      min-width: 0; border-radius: 0;
+      border: 1px solid rgb(226 232 240 / 0.9);
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.06);
+    }
+    .card-accent { height: 4px; background: linear-gradient(to right, var(--color-va-blue), #334155); }
+    .card-h { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.025em; color: #0f172a; }
+    .card-sub { margin-top: 0.25rem; font-size: 0.875rem; color: #475569; }
+    .sec-title { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #64748b; }
+    .lbl {
+      display: block; font-size: 0.75rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-va-blue);
+    }
+    .hint { font-size: 0.75rem; color: #64748b; margin-top: 0.25rem; }
+    .inp, select.inp, textarea.inp {
+      width: 100%; border-radius: 0; border: 1px solid #e2e8f0; background: #fff;
+      padding: 0.625rem 0.875rem; font-size: 0.875rem; color: #0f172a;
+      box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    }
+    textarea.inp { resize: vertical; }
+    .chip {
+      min-height: 2.75rem; padding: 0.625rem 0.75rem; text-align: left;
+      font-size: 0.875rem; border-radius: 0; cursor: default;
+      border: 1px solid #e2e8f0; background: #fff; color: #334155;
+    }
+    .chip.on { background: var(--color-va-blue); color: #fff; border-color: var(--color-va-blue); }
+    .btn-outline {
+      border: 1px solid #e2e8f0; background: #fff; padding: 0.5rem 1rem;
+      font-size: 0.875rem; color: #334155; border-radius: 0; cursor: default;
+    }
+    .btn-primary {
+      background: var(--color-va-blue); color: #fff; padding: 0.5rem 1rem;
+      font-size: 0.875rem; font-weight: 600; border: none; border-radius: 0; cursor: default;
+    }
+    .btn-ghost { background: transparent; border: none; padding: 0.5rem 1rem; font-size: 0.875rem; color: #475569; cursor: default; }
+    .cargo-block { border: 1px solid #e2e8f0; background: rgb(248 250 252 / 0.8); padding: 1rem; }
+    .pricing-block { border: 1px solid #e2e8f0; background: rgb(248 250 252 / 0.8); padding: 0.75rem; }
+    .omit-note {
+      font-size: 0.75rem; color: #64748b; font-style: italic;
+      padding: 0.75rem 1rem; background: #f8fafc; border: 1px dashed #cbd5e1;
+    }
+    .compare-table { width: 100%; font-size: 12px; border-collapse: collapse; }
+    .compare-table th, .compare-table td { border: 1px solid #e2e8f0; padding: 6px 10px; text-align: left; }
+    .compare-table th { background: #f8fafc; font-weight: 600; }
+    .compare-table del { color: #b91c1c; }
+    .field-row { display: flex; gap: 0.375rem; align-items: stretch; }
+    .field-row .inp { flex: 1; min-width: 0; }
+    .btn-add {
+      flex-shrink: 0; padding: 0 0.625rem; border: 1px solid #e2e8f0; background: #fff;
+      font-size: 1.125rem; line-height: 1; color: #334155; border-radius: 0;
+      cursor: default; min-width: 2.5rem; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    }
+    .pricing-row-hdr {
+      display: none;
+      font-size: 0.6875rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.05em; color: #64748b;
+    }
+    @media (min-width: 768px) {
+      .pricing-row-hdr { display: grid; grid-template-columns: 1fr 5rem  minmax(11rem, 1fr) 2.25rem; gap: 0.5rem; padding: 0 0.75rem 0.25rem; }
+      .pricing-row {
+        display: grid; grid-template-columns: 1fr 5rem minmax(11rem, 1fr) 2.25rem;
+        gap: 0.5rem; align-items: end;
+      }
+      .pricing-row .lbl-inline { display: none; }
+    }
+    .pricing-row .lbl-inline {
+      display: block; font-size: 0.6875rem; font-weight: 600; color: #64748b;
+      text-transform: uppercase; margin-bottom: 0.25rem;
+    }
+    .pricing-tag {
+      font-size: 0.625rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.06em; color: #0369a1; margin-top: 0.25rem;
+    }
+  </style>
+</head>
+<body>
+<div class="app-page fd-skin-portal pb-8 px-4 sm:px-6">
+<div class="fd-shell space-y-6">
+
+  <div class="mock-legend">
+    <strong>Updated:</strong> Origin &amp; destination merged into <strong>§2 Cargo details</strong>.
+    POL/POD free-text removed — route banner auto-updates from port code + city. Separate §4 card removed.
+  </div>
+
+  <div class="fd-topbar">
+    <h1>New enquiry</h1>
+    <p>
+      Route, locations, cargo lines, and services are in <strong class="text-[var(--fd-t1)]">section 2 — Cargo details</strong>.
+      Theme follows your light/dark setting.
+    </p>
+  </div>
+
+  <form class="space-y-6">
+
+    <!-- §1 Inquiry Master -->
+    <div class="card">
+      <div class="card-accent"></div>
+      <div class="p-4 sm:p-6">
+        <div class="mb-4">
+          <h3 class="card-h">1. Inquiry Master (Basic Details)</h3>
+          <p class="card-sub">Top-level record</p>
+        </div>
+        <div class="grid gap-4 md:grid-cols-2">
+          <div class="space-y-1 md:col-span-2 md:grid md:grid-cols-2 md:gap-4 md:space-y-0">
+            <div class="space-y-1">
+              <label class="lbl">Enquiry template</label>
+              <select class="inp"><option selected>Sea import</option></select>
+              <p class="hint">Matches Excel layouts; sets service and shipment defaults.</p>
+            </div>
+            <div class="hidden md:block" aria-hidden></div>
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Enquiry reference</label>
+            <input class="inp" type="text" value="" placeholder="" />
+            <p class="hint">Stored as enquiryId — use everywhere as FK</p>
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Enquiry date</label>
+            <input class="inp" type="date" value="2026-06-22" />
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Incoterms</label>
+            <select class="inp"><option value="">Select…</option><option selected>FOB</option></select>
+          </div>
+          <div class="hidden md:block" aria-hidden></div>
+          <div class="space-y-1">
+            <label class="lbl">Sales channel</label>
+            <select class="inp"><option value="">—</option><option selected>Sales</option></select>
+            <p class="hint">Excel sample: Sales / Corporate</p>
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Priority / urgency</label>
+            <select class="inp"><option selected>Normal</option><option>High</option><option>Urgent</option></select>
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Lead source</label>
+            <select class="inp"><option selected>website</option><option>referral</option><option>cold call</option></select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- §2 Cargo details -->
+    <div class="card">
+      <div class="card-accent"></div>
+      <div class="p-4 sm:p-6">
+        <div class="mb-4">
+          <h3 class="card-h">2. Cargo details</h3>
+          <p class="card-sub">Route, origin &amp; destination, mode, line cargo, services, then HS code and classification — line totals roll up on save.</p>
+        </div>
+
+        <div class="mb-8 space-y-8 border-b border-slate-200 pb-8">
+          <section class="space-y-4">
+            <div class="grid gap-4 md:grid-cols-2">
+              <div class="space-y-1">
+                <label class="lbl">Shipment type</label>
+                <select class="inp"><option selected>Import</option><option>Export</option><option>Domestic</option></select>
+              </div>
+              <div class="space-y-1">
+                <label class="lbl">Service type</label>
+                <select class="inp"><option>Air</option><option selected>Sea</option><option>Road</option><option>Multimodal</option></select>
+              </div>
+              <div class="space-y-1">
+                <label class="lbl">Mode / load type</label>
+                <select class="inp"><option selected>FCL</option><option>LCL</option><option>Break-bulk</option></select>
+                <p class="hint">FCL / LCL / Break-bulk (sea), FTL/LTL (road), etc.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="space-y-4">
+            <p class="sec-title">Route &amp; flow</p>
+            <div class="fd-route-banner -mx-6 w-[calc(100%+3rem)] max-w-none">
+              <div class="fd-route-banner__pol">
+                <span class="fd-route-banner__label">Origin (POL)</span>
+                <span class="fd-route-banner__code">INNSA / Mumbai</span>
+              </div>
+              <div class="fd-route-banner__mid">
+                <div class="fd-route-banner__line"></div>
+                <div class="fd-route-banner__mode">(SEA · FCL)</div>
+              </div>
+              <div class="fd-route-banner__pod">
+                <span class="fd-route-banner__label">Destination (POD)</span>
+                <span class="fd-route-banner__code">USLAX / Los Angeles</span>
+              </div>
+            </div>
+            <p class="hint">Banner updates automatically from port code + city in Origin / Destination below.</p>
+          </section>
+
+          <section class="space-y-4">
+            <p class="sec-title">Origin</p>
+            <p class="hint">Country → state → city; port codes from JSON + your additions (clears dependent fields when country changes).</p>
+            <div class="grid gap-4 md:grid-cols-2">
+              <div class="space-y-1">
+                <label class="lbl">Country</label>
+                <div class="field-row">
+                  <select class="inp"><option selected>India (IN)</option><option>United States (US)</option></select>
+                  <button type="button" class="btn-add" title="Add country">+</button>
+                </div>
+              </div>
+              <div class="space-y-1">
+                <label class="lbl">State / province</label>
+                <div class="field-row">
+                  <select class="inp"><option selected>Maharashtra</option></select>
+                  <button type="button" class="btn-add" title="Add state / province">+</button>
+                </div>
+              </div>
+              <div class="space-y-1">
+                <label class="lbl">City</label>
+                <div class="field-row">
+                  <input class="inp" value="Mumbai" list="cities-origin" />
+                  <datalist id="cities-origin"><option>Mumbai</option><option>Pune</option></datalist>
+                  <button type="button" class="btn-add" title="Add city">+</button>
+                </div>
+              </div>
+              <div class="space-y-1">
+                <label class="lbl">Port of loading (UNLOCODE)</label>
+                <div class="field-row">
+                  <input class="inp" value="INNSA" list="ports-origin" />
+                  <datalist id="ports-origin"><option>INNSA</option><option>INMUN</option></datalist>
+                  <button type="button" class="btn-add" title="Add port/airport">+</button>
+                </div>
+                <p class="hint">Sea = UNLOCODE (e.g. INNSA). Air = IATA 3-letter. Options follow service type.</p>
+              </div>
+              <div class="space-y-1">
+                <label class="lbl">Pickup type</label>
+                <select class="inp"><option selected>Door</option><option>Port</option></select>
+              </div>
+              <div class="md:col-span-2 space-y-1">
+                <label class="lbl">Pickup address</label>
+                <textarea class="inp" rows="2">Warehouse 12, Nhava Sheva Industrial Area</textarea>
+              </div>
+            </div>
+          </section>
+
+          <section class="space-y-4">
+            <p class="sec-title">Destination</p>
+            <div class="grid gap-4 md:grid-cols-2">
+              <div class="space-y-1">
+                <label class="lbl">Country</label>
+                <div class="field-row">
+                  <select class="inp"><option selected>United States (US)</option><option>India (IN)</option></select>
+                  <button type="button" class="btn-add" title="Add country">+</button>
+                </div>
+              </div>
+              <div class="space-y-1">
+                <label class="lbl">State / province</label>
+                <div class="field-row">
+                  <select class="inp"><option selected>California</option></select>
+                  <button type="button" class="btn-add" title="Add state / province">+</button>
+                </div>
+              </div>
+              <div class="space-y-1">
+                <label class="lbl">City</label>
+                <div class="field-row">
+                  <input class="inp" value="Los Angeles" list="cities-dest" />
+                  <datalist id="cities-dest"><option>Los Angeles</option><option>Long Beach</option></datalist>
+                  <button type="button" class="btn-add" title="Add city">+</button>
+                </div>
+              </div>
+              <div class="space-y-1">
+                <label class="lbl">Port of discharge (UNLOCODE)</label>
+                <div class="field-row">
+                  <input class="inp" value="USLAX" list="ports-dest" />
+                  <datalist id="ports-dest"><option>USLAX</option><option>USLGB</option></datalist>
+                  <button type="button" class="btn-add" title="Add port/airport">+</button>
+                </div>
+                <p class="hint">Sea = UNLOCODE. Air = IATA. Options follow service type.</p>
+              </div>
+              <div class="space-y-1">
+                <label class="lbl">Delivery type</label>
+                <select class="inp"><option>Door</option><option selected>Port</option></select>
+              </div>
+              <div class="md:col-span-2 space-y-1">
+                <label class="lbl">Delivery address</label>
+                <textarea class="inp" rows="2">C/O consignee — to be confirmed after booking</textarea>
+              </div>
+            </div>
+          </section>
+
+          <section class="space-y-4">
+            <p class="sec-title">Cargo lines</p>
+            <p class="hint">One block per physical cargo line (separate from pricing line items later). Add at least one description.</p>
+            <div class="cargo-block">
+              <div class="mb-4 text-xs font-bold uppercase tracking-wide text-slate-500">Line 1</div>
+              <div class="grid gap-4 md:grid-cols-2">
+                <div class="md:col-span-2 space-y-1">
+                  <label class="lbl">Description <span class="text-red-500">*</span></label>
+                  <input class="inp" value="Electronics — consumer goods" placeholder="Commodity / marks" />
+                </div>
+                <div class="space-y-1">
+                  <label class="lbl">Packaging type</label>
+                  <select class="inp"><option selected>Cartons</option><option>Pallets</option><option>Drums</option></select>
+                </div>
+                <div class="space-y-1">
+                  <label class="lbl">Quantity</label>
+                  <input class="inp" value="120" placeholder="—" />
+                </div>
+                <div class="space-y-1">
+                  <label class="lbl">Gross weight (kg)</label>
+                  <input class="inp" value="8400" placeholder="—" />
+                </div>
+                <div class="space-y-1">
+                  <label class="lbl">Volume (CBM)</label>
+                  <input class="inp" value="28.5" placeholder="—" />
+                </div>
+                <div class="space-y-1">
+                  <label class="lbl">Dimensions (cm)</label>
+                  <input class="inp" value="120×80×100" placeholder="L×W×H" />
+                  <p class="hint">e.g. 120×80×100 or L×W×H</p>
+                </div>
+              </div>
+            </div>
+            <button type="button" class="btn-outline">+ Add line</button>
+          </section>
+
+          <section class="space-y-8">
+            <div class="space-y-3">
+              <p class="sec-title">Additional services</p>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <button type="button" class="chip on">Cargo Insurance</button>
+                <button type="button" class="chip">Customs Clearance (Origin)</button>
+                <button type="button" class="chip on">Customs Clearance (Dest.)</button>
+                <button type="button" class="chip">Inland Transport Origin</button>
+                <button type="button" class="chip">Inland Transport Dest.</button>
+                <button type="button" class="chip">Fumigation</button>
+                <button type="button" class="chip">Palletization</button>
+                <button type="button" class="chip">Warehousing</button>
+                <button type="button" class="chip">Crane Loading</button>
+                <button type="button" class="chip">Stuffing</button>
+              </div>
+            </div>
+            <div class="space-y-4">
+              <p class="sec-title">Validity</p>
+              <div class="grid gap-4 md:grid-cols-2">
+                <div class="space-y-1">
+                  <label class="lbl">Enquiry valid until</label>
+                  <input class="inp" type="date" value="2026-07-15" />
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="grid gap-4 md:grid-cols-2">
+          <div class="space-y-1">
+            <label class="lbl">HS code</label>
+            <input class="inp" value="8471.30" />
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Cargo type</label>
+            <select class="inp"><option selected>General</option><option>Dangerous</option><option>Perishable</option></select>
+          </div>
+          <div class="md:col-span-2 space-y-1">
+            <label class="lbl">Dimensions (as stated)</label>
+            <textarea class="inp" rows="2">As per packing list — mixed cartons on pallets</textarea>
+            <p class="hint">Optional shipment-level note alongside per-line dimensions in the grid.</p>
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Gross weight (metric tons)</label>
+            <input class="inp" type="number" value="8.4" step="0.001" />
+            <p class="hint">Optional; Excel-style weight in tons.</p>
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Net weight (kg)</label>
+            <input class="inp" type="number" value="8100" step="0.01" />
+          </div>
+          <div class="md:col-span-2 space-y-1">
+            <label class="lbl">Remarks</label>
+            <textarea class="inp" rows="2">Handle with care — fragile inner packaging.</textarea>
+            <p class="hint">General enquiry remarks (Excel REMARKS).</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- §3 Customer & contact (optimized) -->
+    <div class="card">
+      <div class="card-accent"></div>
+      <div class="p-4 sm:p-6">
+        <div class="mb-4">
+          <h3 class="card-h">3. Customer &amp; contact</h3>
+          <p class="card-sub">Company and tax details</p>
+        </div>
+        <div class="grid gap-4 md:grid-cols-2">
+          <div class="space-y-1">
+            <label class="lbl">CRM client <span class="text-red-500">*</span></label>
+            <select class="inp"><option>Select client…</option><option selected>Acme Logistics Partner</option></select>
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Customer type</label>
+            <select class="inp"><option selected>Shipper</option><option>Consignee</option><option>Agent</option></select>
+          </div>
+        </div>
+        <p class="hint mt-3">Company name, contact person, email, phone, and GST/Tax ID are copied from the selected client on save — not shown as separate inputs on create.</p>
+      </div>
+    </div>
+
+    <!-- §4 Special handling -->
+    <div class="card">
+      <div class="card-accent"></div>
+      <div class="p-4 sm:p-6">
+        <div class="mb-4">
+          <h3 class="card-h">4. Special handling &amp; compliance</h3>
+          <p class="card-sub">Insurance and customs clearance (origin/destination) are controlled from Additional services in Cargo details — values stay in sync with these records.</p>
+        </div>
+        <div class="grid gap-4 md:grid-cols-2">
+          <div class="space-y-1">
+            <label class="lbl">Dangerous goods (DG)</label>
+            <select class="inp"><option selected>No</option><option>Yes</option></select>
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">UN number</label>
+            <input class="inp" value="" />
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">IMO class</label>
+            <input class="inp" value="" />
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Temperature control</label>
+            <select class="inp"><option selected>No</option><option>Yes</option></select>
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Temp. range (e.g. 2–8°C)</label>
+            <input class="inp" value="" />
+          </div>
+          <div class="md:col-span-2 space-y-1">
+            <label class="lbl">Special instructions</label>
+            <textarea class="inp" rows="2"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- §5 Mode-specific (sea only for sea import) -->
+    <div class="card">
+      <div class="card-accent"></div>
+      <div class="p-4 sm:p-6">
+        <div class="mb-4">
+          <h3 class="card-h">5. Mode-specific details</h3>
+          <p class="card-sub">Shown based on service type</p>
+        </div>
+        <div class="mb-8 border-b border-slate-200 pb-6">
+          <p class="mb-3 text-sm font-semibold text-slate-800">Sea freight</p>
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="space-y-1">
+              <label class="lbl">Container type</label>
+              <select class="inp"><option selected>40' HC</option><option>20' GP</option><option>40' GP</option></select>
+              <p class="hint">ISO-style codes; pick Other if not listed</p>
+            </div>
+            <div class="space-y-1">
+              <label class="lbl">Number of containers</label>
+              <input class="inp" type="number" value="2" min="0" />
+              <p class="hint">Excel “volume in nos” often maps here for sea.</p>
+            </div>
+            <div class="space-y-1">
+              <label class="lbl">Shipping line preference</label>
+              <input class="inp" value="MSC / Maersk acceptable" />
+            </div>
+            <div class="space-y-1">
+              <label class="lbl">Free days requirement</label>
+              <input class="inp" value="14 days" />
+            </div>
+            <div class="space-y-1">
+              <label class="lbl">Cut-off / ETA (date)</label>
+              <input class="inp" type="date" value="2026-07-01" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- §6 Timeline -->
+    <div class="card">
+      <div class="card-accent"></div>
+      <div class="p-4 sm:p-6">
+        <div class="mb-4">
+          <h3 class="card-h">6. Timeline</h3>
+        </div>
+        <div class="grid gap-4 md:grid-cols-2">
+          <div class="md:col-span-2 space-y-1">
+            <label class="lbl">Required schedule</label>
+            <textarea class="inp" rows="2">Sailing week 28 — vessel TBC</textarea>
+            <p class="hint">Sea import template (Excel).</p>
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Ready date (cargo availability)</label>
+            <input class="inp" type="date" value="2026-06-25" />
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Pickup date</label>
+            <input class="inp" type="date" value="2026-06-26" />
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Expected delivery date</label>
+            <input class="inp" type="date" value="2026-08-10" />
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Deadline / SLA</label>
+            <input class="inp" type="date" value="2026-07-20" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- §7 Commercial (merged budget) -->
+    <div class="card">
+      <div class="card-accent"></div>
+      <div class="p-4 sm:p-6">
+        <div class="mb-4">
+          <h3 class="card-h">7. Commercial / pricing (optional at inquiry)</h3>
+        </div>
+        <div class="grid gap-4 md:grid-cols-2">
+          <div class="space-y-1">
+            <label class="lbl">Indication / target budget</label>
+            <input class="inp" type="number" value="45000" min="0" step="0.01" />
+            <p class="hint">Replaces separate “Declared value (USD)” from §2 — one budget field for create.</p>
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Currency</label>
+            <input class="inp" value="USD" placeholder="USD" />
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Payment terms</label>
+            <input class="inp" value="Net 30" />
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Prepaid / collect / credit</label>
+            <select class="inp"><option selected>Prepaid</option><option>Collect</option><option>Credit</option></select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- §8 Attachments -->
+    <div class="card">
+      <div class="card-accent"></div>
+      <div class="p-4 sm:p-6">
+        <div class="mb-4">
+          <h3 class="card-h">8. Attachments &amp; documents</h3>
+          <p class="card-sub">Check what you expect to receive; file upload can be wired to storage later</p>
+        </div>
+        <div class="flex flex-col gap-3 text-sm">
+          <label class="flex items-center gap-2 cursor-default">
+            <input type="checkbox" class="h-4 w-4 rounded border-slate-300" checked /> Invoice copy expected
+          </label>
+          <label class="flex items-center gap-2 cursor-default">
+            <input type="checkbox" class="h-4 w-4 rounded border-slate-300" checked /> Packing list
+          </label>
+          <label class="flex items-center gap-2 cursor-default">
+            <input type="checkbox" class="h-4 w-4 rounded border-slate-300" /> MSDS (dangerous goods)
+          </label>
+          <div class="space-y-1 mt-2">
+            <label class="lbl">Other documents / notes</label>
+            <textarea class="inp" rows="2">Commercial invoice + packing list to follow by email</textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- §9 Internal notes (optimized) -->
+    <div class="card">
+      <div class="card-accent"></div>
+      <div class="p-4 sm:p-6">
+        <div class="mb-4">
+          <h3 class="card-h">9. Internal notes &amp; assignment</h3>
+        </div>
+        <div class="grid gap-4 md:grid-cols-2">
+          <div class="space-y-1">
+            <label class="lbl">Sales owner (user)</label>
+            <select class="inp">
+              <option>Not set</option>
+              <option selected>Priya Sharma (priya@ngenfreight.com) — sales</option>
+            </select>
+            <p class="hint">Used for management reports by sales rep.</p>
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Branch / location</label>
+            <input class="inp" value="Mumbai HQ" />
+          </div>
+          <div class="space-y-1">
+            <label class="lbl">Follow-up date</label>
+            <input class="inp" type="date" value="2026-06-24" />
+          </div>
+          <div class="md:col-span-2 space-y-1">
+            <label class="lbl">Internal notes</label>
+            <textarea class="inp" rows="3">Repeat customer — prioritize quote turnaround.</textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- §10 omitted on create -->
+    <div class="omit-note">
+      <strong>§10 Future linkages</strong> — not shown on create (quotation / booking / shipment / invoice IDs are set when those records exist). Visible on edit only.
+    </div>
+
+    <!-- Pricing line items (auto-sync cargo + services) -->
+    <div class="card">
+      <div class="card-accent"></div>
+      <div class="p-4 sm:p-6">
+        <div class="mb-4">
+          <h3 class="card-h">Pricing line items</h3>
+          <p class="card-sub">One row per cargo line and per selected additional service — assign a pricing user on each row</p>
+        </div>
+        <p class="text-sm text-slate-600 mb-2">
+          Rows auto-fill from <strong>§2 cargo lines</strong> and <strong>selected additional services</strong> (Cargo Insurance, Customs Clearance, etc.).
+          <span class="text-red-500">*</span> Description required.
+        </p>
+        <p class="hint mb-4">Edit descriptions or quantities before submit; pick one pricing user per line (or leave as “Not assigned” to use enquiry default below).</p>
+
+        <div class="pricing-row-hdr">
+          <span>Description <span class="text-red-500">*</span></span>
+          <span>Qty</span>
+          <span>Pricing user</span>
+          <span></span>
+        </div>
+
+        <div class="space-y-3">
+          <!-- Cargo line (from §2) -->
+          <div class="pricing-block">
+            <div class="pricing-row">
+              <div>
+                <span class="lbl-inline">Description <span class="text-red-500">*</span></span>
+                <input class="inp" value="Electronics — consumer goods" />
+                <p class="pricing-tag">From cargo line 1</p>
+              </div>
+              <div>
+                <span class="lbl-inline">Qty</span>
+                <input class="inp" type="number" value="120" min="1" step="1" />
+              </div>
+              <div>
+                <span class="lbl-inline">Pricing user</span>
+                <select class="inp">
+                  <option>Not assigned</option>
+                  <option selected>Raj Patel (raj@ngenfreight.com)</option>
+                  <option>Anita Desai (anita@ngenfreight.com)</option>
+                </select>
+              </div>
+              <button type="button" class="btn-ghost text-slate-400 self-end" title="Remove">✕</button>
+            </div>
+          </div>
+
+          <!-- Additional service: Cargo Insurance (selected in §2) -->
+          <div class="pricing-block">
+            <div class="pricing-row">
+              <div>
+                <span class="lbl-inline">Description <span class="text-red-500">*</span></span>
+                <input class="inp" value="Cargo Insurance" />
+                <p class="pricing-tag">From additional service</p>
+              </div>
+              <div>
+                <span class="lbl-inline">Qty</span>
+                <input class="inp" type="number" value="1" min="1" step="1" />
+              </div>
+              <div>
+                <span class="lbl-inline">Pricing user</span>
+                <select class="inp">
+                  <option>Not assigned</option>
+                  <option>Raj Patel (raj@ngenfreight.com)</option>
+                  <option selected>Anita Desai (anita@ngenfreight.com)</option>
+                </select>
+              </div>
+              <button type="button" class="btn-ghost text-slate-400 self-end" title="Remove">✕</button>
+            </div>
+          </div>
+
+          <!-- Additional service: Customs Clearance (Dest.) -->
+          <div class="pricing-block">
+            <div class="pricing-row">
+              <div>
+                <span class="lbl-inline">Description <span class="text-red-500">*</span></span>
+                <input class="inp" value="Customs Clearance (Dest.)" />
+                <p class="pricing-tag">From additional service</p>
+              </div>
+              <div>
+                <span class="lbl-inline">Qty</span>
+                <input class="inp" type="number" value="1" min="1" step="1" />
+              </div>
+              <div>
+                <span class="lbl-inline">Pricing user</span>
+                <select class="inp">
+                  <option selected>Not assigned</option>
+                  <option>Raj Patel (raj@ngenfreight.com)</option>
+                  <option>Anita Desai (anita@ngenfreight.com)</option>
+                </select>
+              </div>
+              <button type="button" class="btn-ghost text-slate-400 self-end" title="Remove">✕</button>
+            </div>
+          </div>
+
+          <button type="button" class="btn-outline">Add line item</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pricing team (default fallback) -->
+    <div class="card">
+      <div class="card-accent"></div>
+      <div class="p-4 sm:p-6">
+        <div class="mb-4">
+          <h3 class="card-h">Pricing team (default)</h3>
+          <p class="card-sub">Used only for rows where “Pricing user” is left as Not assigned</p>
+        </div>
+        <div class="space-y-3">
+          <div class="flex flex-wrap gap-3 text-sm">
+            <label class="flex items-center gap-2 cursor-default">
+              <input type="checkbox" class="h-4 w-4 rounded border-slate-300" checked />
+              <span>Raj Patel <span class="text-slate-500">(raj@ngenfreight.com)</span></span>
+            </label>
+            <label class="flex items-center gap-2 cursor-default">
+              <input type="checkbox" class="h-4 w-4 rounded border-slate-300" />
+              <span>Anita Desai <span class="text-slate-500">(anita@ngenfreight.com)</span></span>
+            </label>
+          </div>
+          <button type="button" class="btn-outline">Apply default team to all unassigned rows</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Form actions -->
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class="btn-primary">Create enquiry</button>
+      <button type="button" class="btn-ghost">Reset</button>
+      <button type="button" class="btn-ghost">Back to list</button>
+    </div>
+
+    <!-- Decision reference table -->
+    <div class="card">
+      <div class="card-accent"></div>
+      <div class="p-4 sm:p-6">
+        <h3 class="card-h mb-1">Change summary — for your decision</h3>
+        <p class="card-sub mb-4">Everything above is the proposed <strong>create</strong> experience. Edit form keeps all fields.</p>
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>Section</th>
+              <th>Removed / hidden on create</th>
+              <th>Kept or merged</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>§1 Inquiry Master</td>
+              <td><del>Status</del> (always defaults to New)</td>
+              <td>Template, reference, date, incoterms, channel, priority, source</td>
+            </tr>
+            <tr>
+              <td>§2 Cargo</td>
+              <td><del>POL/POD free text</del>, <del>Declared value (USD)</del>, <del>Cargo readiness</del>, <del>Separate §4 card</del></td>
+              <td>Route banner (auto), mode, <strong>origin + destination</strong> (full registry), cargo lines, services, validity, HS, weights</td>
+            </tr>
+            <tr>
+              <td>§3 Customer</td>
+              <td><del>Company name, contact, email, phone, GST</del></td>
+              <td>CRM client <span class="text-red-500">*</span>, customer type (data from client)</td>
+            </tr>
+            <tr>
+              <td>§4 Compliance</td>
+              <td>—</td>
+              <td>Full (synced with §2 service tags)</td>
+            </tr>
+            <tr>
+              <td>§5 Mode-specific</td>
+              <td><del>LCL/FCL/Break-bulk</del> (duplicate of §2 mode)</td>
+              <td>Sea: container type, count, line, free days, cut-off</td>
+            </tr>
+            <tr>
+              <td>§6 Timeline</td>
+              <td>—</td>
+              <td>Ready date replaces cargo readiness text</td>
+            </tr>
+            <tr>
+              <td>§7 Commercial</td>
+              <td><del>Separate declared value</del></td>
+              <td>One “Indication / target budget” + currency, terms, prepaid/collect</td>
+            </tr>
+            <tr>
+              <td>§8 Attachments</td>
+              <td>—</td>
+              <td>Full checkboxes + notes</td>
+            </tr>
+            <tr>
+              <td>§9 Internal</td>
+              <td><del>Sales person (text)</del>, <del>Assigned to (legacy)</del>, <del>Enquiry received</del>, <del>Quote sent</del></td>
+              <td>Sales owner (user), branch, follow-up, internal notes</td>
+            </tr>
+            <tr>
+              <td>§10 Linkages</td>
+              <td>Entire section hidden on create</td>
+              <td>Shown on edit when records are linked</td>
+            </tr>
+            <tr>
+              <td>Pricing</td>
+              <td>Per-line checkbox assignees</td>
+              <td>Auto rows: cargo lines + selected services; each row = <strong>description, qty, pricing user dropdown</strong>; default team for unassigned only</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </form>
+</div>
+</div>
+</body>
+</html>

@@ -42,6 +42,7 @@ from app.models import (
     User,
 )
 from app.services.client_portal_user import ensure_portal_user_for_client
+from app.services.enquiry_normalize import normalize_enquiry_dict, route_banner_label
 from app.services.shipment_lifecycle import ensure_shipment_for_invoice
 from app.redis_cache import cache_delete
 from app.schemas.client import ClientWrite
@@ -131,8 +132,10 @@ def _enrich_enquiry_demo_payload(data: dict[str, Any]) -> dict[str, Any]:
     out.setdefault("pickupAddress", f"Demo pickup — {origin_city}, {origin_country}")
     out.setdefault("deliveryType", "port")
     out.setdefault("deliveryAddress", f"Demo delivery — {dest_city}, {dest_country}")
-    out.setdefault("routePolText", f"{origin_port} / {origin_city}")
-    out.setdefault("routePodText", f"{dest_port} / {dest_city}")
+    if not str(out.get("routePolText") or "").strip():
+        out["routePolText"] = route_banner_label(origin_port, origin_city)
+    if not str(out.get("routePodText") or "").strip():
+        out["routePodText"] = route_banner_label(dest_port, dest_city)
 
     out.setdefault("hsCode", "9999.00")
     out.setdefault("cargoCategory", "general")
@@ -160,7 +163,7 @@ def _enrich_enquiry_demo_payload(data: dict[str, Any]) -> dict[str, Any]:
 
     out.setdefault("additionalServiceTags", ["Cargo Insurance"])
     out.setdefault("enquiryValidUntil", NEXT_WEEK)
-    out.setdefault("declaredValueUsd", 25000)
+    out.setdefault("targetBudget", 25000)
     out.setdefault("insuranceRequired", "no")
     out.setdefault("readyDate", NEXT_WEEK)
     out.setdefault("pickupDate", NEXT_WEEK)
@@ -187,7 +190,7 @@ def _enrich_enquiry_demo_payload(data: dict[str, Any]) -> dict[str, Any]:
         out.setdefault("roadLoadType", "full")
         out.setdefault("roadVehicleType", "box_truck")
 
-    return out
+    return normalize_enquiry_dict(out)
 LAST_WEEK = (date.today() - timedelta(days=10)).isoformat()
 OVERDUE = (date.today() - timedelta(days=5)).isoformat()
 

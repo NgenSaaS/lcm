@@ -35,7 +35,7 @@ export function EnquiriesCreate() {
         <div className="fd-topbar">
           <h1>New enquiry</h1>
           <p>
-            Route, cargo lines, and services are in <strong className="text-[var(--fd-t1)]">section 2 — Cargo details</strong>.
+            Route, locations, cargo lines, and services are in <strong className="text-[var(--fd-t1)]">section 2 — Cargo details</strong>.
             Theme follows your light/dark setting.
           </p>
         </div>
@@ -47,6 +47,7 @@ export function EnquiriesCreate() {
           setForm={setForm}
           onControlledReset={onControlledReset}
           showPageHeader={false}
+          isCreate
           onSubmitRecord={handleSubmit}
           submitLabel="Create enquiry"
           title="Enquiry details"

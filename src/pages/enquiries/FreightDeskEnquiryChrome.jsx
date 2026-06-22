@@ -12,13 +12,37 @@ import {
   SHIPMENT_TYPES,
   modeOptionsForService,
   PACKAGING_TYPES,
-  pricingLinesFromCargoLines,
+  pricingLinesFromForm,
+  routeBannerLabel,
 } from './enquiryShared'
+
+function syncPricingFromForm(nextForm) {
+  return {
+    ...nextForm,
+    lineItems: pricingLinesFromForm(
+      nextForm.cargoLines,
+      nextForm.additionalServiceTags,
+      nextForm.lineItems,
+    ),
+  }
+}
 
 function useFreightHandlers(form, setForm) {
   const modeOpts = useMemo(() => modeOptionsForService(form.serviceType), [form.serviceType])
 
   function setField(key, value) {
+    if (key === 'modeType') {
+      setForm((f) => {
+        let seaLoadType = f.seaLoadType
+        if (f.serviceType === 'sea' || f.serviceType === 'multimodal') {
+          if (value === 'Break-bulk') seaLoadType = 'Break-bulk'
+          else if (value === 'LCL') seaLoadType = 'LCL'
+          else if (value === 'FCL') seaLoadType = 'FCL'
+        }
+        return { ...f, modeType: value, seaLoadType }
+      })
+      return
+    }
     setForm((f) => ({ ...f, [key]: value }))
   }
 
@@ -28,16 +52,9 @@ function useFreightHandlers(form, setForm) {
     setForm((f) => ({ ...f, serviceType: value, modeType: nextMode || f.modeType }))
   }
 
-  function syncPricingFromCargo(nextForm) {
-    return {
-      ...nextForm,
-      lineItems: pricingLinesFromCargoLines(nextForm.cargoLines, nextForm.lineItems),
-    }
-  }
-
   function setCargoLine(i, key, value) {
     setForm((f) =>
-      syncPricingFromCargo({
+      syncPricingFromForm({
         ...f,
         cargoLines: (f.cargoLines || []).map((row, idx) => (idx === i ? { ...row, [key]: value } : row)),
       }),
@@ -46,7 +63,7 @@ function useFreightHandlers(form, setForm) {
 
   function addCargoLine() {
     setForm((f) =>
-      syncPricingFromCargo({ ...f, cargoLines: [...(f.cargoLines || []), emptyCargoLine()] }),
+      syncPricingFromForm({ ...f, cargoLines: [...(f.cargoLines || []), emptyCargoLine()] }),
     )
   }
 
@@ -54,7 +71,7 @@ function useFreightHandlers(form, setForm) {
     setForm((f) => {
       const lines = f.cargoLines || []
       if (lines.length <= 1) return f
-      return syncPricingFromCargo({ ...f, cargoLines: lines.filter((_, idx) => idx !== i) })
+      return syncPricingFromForm({ ...f, cargoLines: lines.filter((_, idx) => idx !== i) })
     })
   }
 
@@ -67,7 +84,7 @@ function useFreightHandlers(form, setForm) {
       const out = { ...f, additionalServiceTags: [...cur] }
       const complianceField = FREIGHT_COMPLIANCE_TAG_MAP[tag]
       if (complianceField) out[complianceField] = nextOn ? 'yes' : 'no'
-      return out
+      return syncPricingFromForm(out)
     })
   }
 
@@ -82,17 +99,54 @@ function useFreightHandlers(form, setForm) {
   }
 }
 
-/** Route summary + same control pattern as Inquiry Master (Selects). */
-export function FreightRouteFlowSection({ form, setForm, modeTypeHint }) {
+/** Shipment / service / mode selects (top of cargo card). */
+export function FreightModeSection({ form, setForm, modeTypeHint }) {
   const { modeOpts, setField, setServiceType } = useFreightHandlers(form, setForm)
-  const pol = (form.routePolText || '').trim() || '—'
-  const pod = (form.routePodText || '').trim() || '—'
-  const modeSummary = [form.serviceType, form.modeType].filter(Boolean).join(' · ').toUpperCase()
 
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <FormField label="Shipment type" htmlFor="fd-shipmentType">
+        <Select id="fd-shipmentType" value={form.shipmentType} onChange={(e) => setField('shipmentType', e.target.value)}>
+          {SHIPMENT_TYPES.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+      <FormField label="Service type" htmlFor="fd-serviceType">
+        <Select id="fd-serviceType" value={form.serviceType} onChange={(e) => setServiceType(e.target.value)}>
+          {SERVICE_TYPES.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+      <FormField label="Mode / load type" htmlFor="fd-modeType" hint={modeTypeHint}>
+        <Select id="fd-modeType" value={form.modeType || ''} onChange={(e) => setField('modeType', e.target.value)}>
+          <option value="">Select…</option>
+          {modeOpts.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+    </div>
+  )
+}
+
+/** Route banner derived from origin/destination port + city. */
+export function FreightRouteBannerSection({ form }) {
+  const pol = routeBannerLabel(form.originPortCode, form.originCity) || '—'
+  const pod = routeBannerLabel(form.destPortCode, form.destCity) || '—'
+  const modeSummary = [form.serviceType, form.modeType].filter(Boolean).join(' · ').toUpperCase()
   const routeSummarySr = [pol, pod, modeSummary ? `(${modeSummary})` : ''].filter(Boolean).join(' ')
 
   return (
     <div className="space-y-4">
+      <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Route &amp; flow</p>
       <div
         className="fd-route-banner -mx-6 mb-1 w-[calc(100%+3rem)] max-w-none"
         role="region"
@@ -113,52 +167,31 @@ export function FreightRouteFlowSection({ form, setForm, modeTypeHint }) {
         </div>
       </div>
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        Edit POL/POD labels in <strong className="font-medium text-slate-700 dark:text-slate-300">Route text & validity</strong> below.
+        Updates from <strong className="font-medium text-slate-700 dark:text-slate-300">port code + city</strong> in Origin / Destination below.
       </p>
+    </div>
+  )
+}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <FormField label="Shipment type" htmlFor="fd-shipmentType">
-          <Select id="fd-shipmentType" value={form.shipmentType} onChange={(e) => setField('shipmentType', e.target.value)}>
-            {SHIPMENT_TYPES.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </FormField>
-        <FormField label="Service type" htmlFor="fd-serviceType">
-          <Select id="fd-serviceType" value={form.serviceType} onChange={(e) => setServiceType(e.target.value)}>
-            {SERVICE_TYPES.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </FormField>
-        <FormField label="Mode / load type" htmlFor="fd-modeType" hint={modeTypeHint}>
-          <Select id="fd-modeType" value={form.modeType || ''} onChange={(e) => setField('modeType', e.target.value)}>
-            <option value="">Select…</option>
-            {modeOpts.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </Select>
-        </FormField>
-      </div>
+/** @deprecated Use FreightModeSection + FreightRouteBannerSection */
+export function FreightRouteFlowSection({ form, setForm, modeTypeHint }) {
+  return (
+    <div className="space-y-4">
+      <FreightModeSection form={form} setForm={setForm} modeTypeHint={modeTypeHint} />
+      <FreightRouteBannerSection form={form} />
     </div>
   )
 }
 
 /** Line items using the same FormField + Input/Select grid as the rest of the enquiry form. */
-export function FreightCargoLinesSection({ form, setForm }) {
+export function FreightCargoLinesSection({ form, setForm, commodityError }) {
   const { setCargoLine, addCargoLine, removeCargoLine } = useFreightHandlers(form, setForm)
   const cargoLines = form.cargoLines?.length ? form.cargoLines : [emptyCargoLine()]
 
   return (
     <div className="space-y-4">
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        One block per physical cargo line (separate from pricing line items later). Add at least one description.
+        One block per physical cargo line (separate from pricing line items later). At least one description is required.
       </p>
       {cargoLines.map((row, i) => (
         <div
@@ -177,7 +210,13 @@ export function FreightCargoLinesSection({ form, setForm }) {
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="md:col-span-2">
-              <FormField label="Description" htmlFor={`cargo-desc-${i}`} required={i === 0}>
+              <FormField
+                label="Description"
+                htmlFor={`cargo-desc-${i}`}
+                required={i === 0}
+                error={i === 0 ? commodityError : undefined}
+                hint={i === 0 ? 'Required if no other cargo line has a description.' : undefined}
+              >
                 <Input
                   id={`cargo-desc-${i}`}
                   value={row.description ?? ''}
@@ -244,7 +283,7 @@ export function FreightCargoLinesSection({ form, setForm }) {
   )
 }
 
-/** Same field components as elsewhere; service picks use outline / primary buttons. */
+/** Additional services + enquiry validity (no duplicate POL/POD text). */
 export function FreightServicesAndValiditySection({ form, setForm }) {
   const { setField, toggleTag } = useFreightHandlers(form, setForm)
   const tags = new Set(form.additionalServiceTags || [])
@@ -269,39 +308,14 @@ export function FreightServicesAndValiditySection({ form, setForm }) {
       </div>
 
       <div className="space-y-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Route text & validity</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Validity</p>
         <div className="grid gap-4 md:grid-cols-2">
-          <FormField label="POL (free text)" htmlFor="fd-route-pol">
-            <Input
-              id="fd-route-pol"
-              value={form.routePolText ?? ''}
-              onChange={(e) => setField('routePolText', e.target.value)}
-              placeholder="e.g. USNYC / Shanghai"
-            />
-          </FormField>
-          <FormField label="POD (free text)" htmlFor="fd-route-pod">
-            <Input
-              id="fd-route-pod"
-              value={form.routePodText ?? ''}
-              onChange={(e) => setField('routePodText', e.target.value)}
-              placeholder="e.g. DEHAM / Los Angeles"
-            />
-          </FormField>
           <FormField label="Enquiry valid until" htmlFor="fd-valid-until">
             <Input
               id="fd-valid-until"
               type="date"
               value={form.enquiryValidUntil ?? ''}
               onChange={(e) => setField('enquiryValidUntil', e.target.value)}
-            />
-          </FormField>
-          <FormField label="Declared value (USD)" htmlFor="fd-declared-usd" hint="Maps to budget when budget is empty.">
-            <Input
-              id="fd-declared-usd"
-              inputMode="decimal"
-              value={form.declaredValueUsd ?? ''}
-              onChange={(e) => setField('declaredValueUsd', e.target.value)}
-              placeholder="Optional"
             />
           </FormField>
         </div>

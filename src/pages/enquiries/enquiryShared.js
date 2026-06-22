@@ -6,27 +6,106 @@ import { inferEnquiryTemplate } from './enquiryTemplateConfig'
 export { inferEnquiryTemplate }
 
 export function emptyLineItem() {
-  return { id: nanoid(), description: '', quantity: 1, assignedPricingUserIds: [] }
+  return { id: nanoid(), description: '', quantity: 1, assignedPricingUserIds: [], sourceKey: '', sourceType: '' }
 }
 
-/** Build pricing line items from cargo lines (descriptions + quantities). */
-export function pricingLinesFromCargoLines(cargoLines, existingLineItems = []) {
-  const described = (cargoLines || []).filter((c) => String(c.description || '').trim())
-  if (!described.length) {
-    return existingLineItems?.length ? existingLineItems : [emptyLineItem()]
-  }
-  return described.map((c, i) => {
-    const prev = existingLineItems[i]
+/** POL/POD banner label from structured port + city (single source of truth). */
+export function routeBannerLabel(portCode, city) {
+  const port = String(portCode || '').trim()
+  const c = String(city || '').trim()
+  if (port && c) return `${port} / ${c}`
+  return port || c || ''
+}
+
+/** Build pricing line items from cargo lines + selected additional services. */
+export function pricingLinesFromForm(cargoLines, additionalServiceTags, existingLineItems = []) {
+  const specs = []
+  for (const c of cargoLines || []) {
+    const desc = String(c?.description || '').trim()
+    if (!desc) continue
+    const cargoId = c.id || nanoid()
     const qtyRaw = c.quantity
     const qty =
       qtyRaw === '' || qtyRaw == null ? 1 : Math.max(1, Math.floor(Number(qtyRaw) || 1))
+    specs.push({
+      sourceKey: `cargo:${cargoId}`,
+      sourceType: 'cargo',
+      description: desc,
+      quantity: qty,
+    })
+  }
+  for (const tag of additionalServiceTags || []) {
+    const label = String(tag || '').trim()
+    if (!label) continue
+    specs.push({
+      sourceKey: `service:${label}`,
+      sourceType: 'service',
+      description: label,
+      quantity: 1,
+    })
+  }
+
+  const keyed = new Map()
+  const manual = []
+  for (const li of existingLineItems || []) {
+    const key = li.sourceKey ? String(li.sourceKey) : ''
+    if (key) keyed.set(key, li)
+    else if (String(li.description || '').trim()) manual.push(li)
+  }
+
+  const synced = specs.map((spec) => {
+    const prev = keyed.get(spec.sourceKey)
+    const qty =
+      spec.sourceType === 'cargo'
+        ? spec.quantity
+        : prev?.quantity != null && prev?.quantity !== ''
+          ? prev.quantity
+          : spec.quantity
     return {
       id: prev?.id || nanoid(),
-      description: String(c.description).trim(),
+      sourceKey: spec.sourceKey,
+      sourceType: spec.sourceType,
+      description: String(prev?.description || spec.description).trim() || spec.description,
       quantity: qty,
       assignedPricingUserIds: [...(prev?.assignedPricingUserIds || [])],
     }
   })
+
+  if (!synced.length && !manual.length) return [emptyLineItem()]
+  return [...synced, ...manual]
+}
+
+/** @deprecated Use pricingLinesFromForm */
+export function pricingLinesFromCargoLines(cargoLines, existingLineItems = []) {
+  return pricingLinesFromForm(cargoLines, [], existingLineItems)
+}
+
+/** First assigned pricing user for a line (dropdown UI). */
+export function linePrimaryPricingUserId(lineItem) {
+  const ids = lineItem?.assignedPricingUserIds
+  return Array.isArray(ids) && ids.length ? ids[0] : ''
+}
+
+/** Tag under description: "From cargo line 2" or "From additional service". */
+export function pricingLineSourceLabel(lineItem, cargoLines = []) {
+  if (lineItem?.sourceType === 'service') return 'From additional service'
+  if (lineItem?.sourceType === 'cargo') {
+    const key = String(lineItem.sourceKey || '')
+    const cargoId = key.startsWith('cargo:') ? key.slice(6) : ''
+    const idx = (cargoLines || []).findIndex((c) => String(c.id) === cargoId)
+    if (idx >= 0) return `From cargo line ${idx + 1}`
+    return 'From cargo line'
+  }
+  return ''
+}
+
+/** Reconcile pricing rows with cargo lines + additional services (preserves manual rows). */
+export function syncFormPricingLines(form) {
+  const tags = form.additionalServiceTags || []
+  return {
+    ...form,
+    lineItems: pricingLinesFromForm(form.cargoLines, tags, form.lineItems),
+  }
 }
 
 /** Physical cargo lines (FreightDesk-style); separate from pricing `lineItems`. */
@@ -349,14 +428,6 @@ export function emptyEnquiry() {
 }
 
 export function mapEnquiryToForm(e) {
-  const lineItems =
-    e.lineItems?.length > 0
-      ? e.lineItems.map((li) => ({
-          ...li,
-          quantity: Number(li.quantity) || 1,
-          assignedPricingUserIds: Array.isArray(li.assignedPricingUserIds) ? [...li.assignedPricingUserIds] : [],
-        }))
-      : [emptyLineItem()]
   const cargoLines =
     e.cargoLines?.length > 0
       ? e.cargoLines.map((row) => ({
@@ -370,6 +441,18 @@ export function mapEnquiryToForm(e) {
           dimensionsCm: row.dimensionsCm ?? '',
         }))
       : [emptyCargoLine()]
+  const additionalServiceTags = mergeComplianceTagsFromRecord(e)
+  const lineItemsRaw =
+    e.lineItems?.length > 0
+      ? e.lineItems.map((li) => ({
+          ...li,
+          quantity: Number(li.quantity) || 1,
+          assignedPricingUserIds: Array.isArray(li.assignedPricingUserIds) ? [...li.assignedPricingUserIds] : [],
+          sourceKey: li.sourceKey ?? '',
+          sourceType: li.sourceType ?? '',
+        }))
+      : []
+  const lineItems = pricingLinesFromForm(cargoLines, additionalServiceTags, lineItemsRaw)
   const commodity = e.commodityDescription ?? e.description ?? ''
   const internalNotes = e.internalNotes ?? e.notes ?? ''
   const targetBudget =
@@ -508,7 +591,7 @@ export function mapEnquiryToForm(e) {
     enquiryValidUntil: e.enquiryValidUntil ?? '',
     declaredValueUsd:
       e.declaredValueUsd !== undefined && e.declaredValueUsd !== null ? String(e.declaredValueUsd) : '',
-    additionalServiceTags: mergeComplianceTagsFromRecord(e),
+    additionalServiceTags,
   }
 }
 
@@ -611,7 +694,8 @@ function complianceBooleansFromForm(form) {
 }
 
 export function buildEnquiryPayload(form) {
-  const lineItems = (form.lineItems || []).map((li) => ({
+  const synced = syncFormPricingLines(form)
+  const lineItems = (synced.lineItems || []).map((li) => ({
     id: li.id || nanoid(),
     description: String(li.description || '').trim(),
     quantity: Math.max(1, Number(li.quantity) || 1),
@@ -644,13 +728,9 @@ export function buildEnquiryPayload(form) {
     if (joined) commodity = joined.slice(0, 2000)
   }
   const internalNotes = String(form.internalNotes || '').trim()
-  const declared = numOrEmpty(form.declaredValueUsd)
-  const targetFromDeclared =
-    form.targetBudget === '' || form.targetBudget == null
-      ? declared != null
-        ? String(declared)
-        : ''
-      : form.targetBudget
+  const targetBudgetNum = numOrEmpty(form.targetBudget)
+  const routePolDerived = routeBannerLabel(form.originPortCode, form.originCity)
+  const routePodDerived = routeBannerLabel(form.destPortCode, form.destCity)
 
   return {
     ...form,
@@ -675,8 +755,8 @@ export function buildEnquiryPayload(form) {
     quoteSentAt: normalizeDatetimeLocalForStore(form.quoteSentAt) || undefined,
     airChargeableWeightKg: numOrEmpty(form.airChargeableWeightKg),
     seaContainerCount: numOrEmpty(form.seaContainerCount),
-    targetBudget: numOrEmpty(targetFromDeclared),
-    expectedValue: targetFromDeclared === '' || targetFromDeclared == null ? 0 : Number(targetFromDeclared) || 0,
+    targetBudget: targetBudgetNum,
+    expectedValue: targetBudgetNum ?? 0,
     commodityDescription: commodity,
     description: commodity,
     packagingType: mergedPackaging || 'cartons',
@@ -690,10 +770,10 @@ export function buildEnquiryPayload(form) {
     assignedSalesUserId: String(form.assignedSalesUserId || '').trim() || undefined,
 
     cargoLines: cargoLinesNorm,
-    routePolText: String(form.routePolText || '').trim() || undefined,
-    routePodText: String(form.routePodText || '').trim() || undefined,
+    routePolText: String(form.routePolText || '').trim() || routePolDerived || undefined,
+    routePodText: String(form.routePodText || '').trim() || routePodDerived || undefined,
     enquiryValidUntil: form.enquiryValidUntil?.trim() || undefined,
-    declaredValueUsd: declared != null ? declared : undefined,
+    declaredValueUsd: undefined,
     additionalServiceTags: tagsOut,
     insuranceRequired: compliance.insuranceRequired,
     customsClearanceOrigin: compliance.customsClearanceOrigin,
