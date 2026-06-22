@@ -91,15 +91,9 @@ function crumbsForPath(pathname) {
   if (
     cfg.viewKey &&
     parts.length === 2 &&
-    parts[1] !== 'new' &&
-    parts[1] !== 'new-legacy'
+    parts[1] !== 'new'
   ) {
     out.push({ labelKey: cfg.viewKey })
-    return out
-  }
-
-  if (parts[1] === 'new-legacy') {
-    out.push({ labelKey: 'breadcrumb.newEnquiryLegacy' })
     return out
   }
 

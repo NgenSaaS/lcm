@@ -235,7 +235,7 @@ export function InvoiceForm({
                 className="rounded-none border border-dashed border-slate-300 p-3 dark:border-slate-600"
               >
                 <DocumentLineItemField>
-                  <FormField label="Item" htmlFor={`in-${idx}`} error={errors[`item_${idx}_name`]}>
+                  <FormField label="Item" htmlFor={`in-${idx}`} error={errors[`item_${idx}_name`]} required>
                     <Input id={`in-${idx}`} value={it.name} onChange={(e) => setItem(idx, 'name', e.target.value)} />
                   </FormField>
                 </DocumentLineItemField>

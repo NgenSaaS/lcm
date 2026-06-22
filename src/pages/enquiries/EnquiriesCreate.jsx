@@ -1,5 +1,5 @@
 import { useMemo, useState, useCallback } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAppStore } from '../../store/useAppStore'
 import { EnquiryForm } from './EnquiryForm'
 import { cloneForm, emptyEnquiry } from './enquiryShared'
@@ -38,15 +38,6 @@ export function EnquiriesCreate() {
             Route, cargo lines, and services are in <strong className="text-[var(--fd-t1)]">section 2 — Cargo details</strong>.
             Theme follows your light/dark setting.
           </p>
-          <p className="mt-2 text-xs text-[var(--fd-t3)]">
-            Prefer the classic layout?{' '}
-            <Link
-              className="font-medium text-[var(--fd-accent)] underline-offset-2 hover:underline"
-              to="/enquiries/new-legacy"
-            >
-              Legacy new enquiry
-            </Link>
-          </p>
         </div>
 
         <EnquiryForm
@@ -55,7 +46,6 @@ export function EnquiriesCreate() {
           form={form}
           setForm={setForm}
           onControlledReset={onControlledReset}
-          skin="freight"
           showPageHeader={false}
           onSubmitRecord={handleSubmit}
           submitLabel="Create enquiry"

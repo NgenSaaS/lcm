@@ -95,7 +95,6 @@ function EnquiriesEditBody({ id, enquiry, defaults, client, authUser, brevoSetti
           form={form}
           setForm={setForm}
           onControlledReset={onControlledReset}
-          skin="freight"
           showPageHeader={false}
           onSubmitRecord={handleSubmit}
           submitLabel="Save enquiry"
@@ -143,6 +142,7 @@ export function EnquiriesEdit() {
     }
 
     let cancelled = false
+    setHydrateStatus('loading')
 
     async function ensureClient(clientId) {
       if (!clientId || cancelled) return
@@ -155,15 +155,6 @@ export function EnquiriesEdit() {
       }
     }
 
-    if (enquiry) {
-      setHydrateStatus('ready')
-      void ensureClient(enquiry.clientId)
-      return () => {
-        cancelled = true
-      }
-    }
-
-    setHydrateStatus('loading')
     void (async () => {
       try {
         const row = await crmApi.apiFetchEnquiry(id)
@@ -182,7 +173,7 @@ export function EnquiriesEdit() {
     return () => {
       cancelled = true
     }
-  }, [id, enquiry, upsertEnquiry, upsertClient])
+  }, [id, upsertEnquiry, upsertClient])
 
   useEffect(() => {
     if (hydrateStatus === 'missing') navigate('/enquiries', { replace: true })

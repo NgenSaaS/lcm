@@ -51,6 +51,12 @@ def test_public_respond_get_accept(client, auth_headers):
     r = client.get(f"/api/quotations/{qid}", headers=auth_headers)
     assert r.json()["status"] == "Accepted"
 
+    r = client.get("/api/quotations", headers=auth_headers)
+    assert r.status_code == 200
+    listed = list_items(r)
+    assert len(listed) == 1
+    assert listed[0]["status"] == "Accepted"
+
 
 def test_public_respond_get_reject(client, auth_headers):
     qid, tok = _create_quotation_with_token(client, auth_headers)

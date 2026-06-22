@@ -4,11 +4,14 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
+from app.crud.list_query import invalidate_list_cache
 from app.database import get_db
 from app.crud import settings as settings_crud
 from app.models import Quotation
-from app.redis_cache import cache_delete
 from app.schemas.json_doc import QuoteRespondRequest
+
+_COUNT_KEY = "crm:quotations:count"
+_PAGE_PREFIX = "crm:quotations:page:"
 
 router = APIRouter()
 
@@ -42,7 +45,7 @@ def _apply_respond(db: Session, quotation_id: str, token: str, action: str) -> t
     row.client_responded_at = datetime.now(timezone.utc)
     row.client_response_action = new_status
     db.commit()
-    cache_delete("crm:quotations:list")
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     return True, new_status, "Recorded successfully."
 
 

@@ -30,17 +30,14 @@ import {
   buildEnquiryPayload,
   cloneForm,
   emptyLineItem,
-  SERVICE_TYPES,
-  SHIPMENT_TYPES,
   CUSTOMER_TYPES,
   PICKUP_DELIVERY_TYPES,
   INCOTERMS,
   STATUS_OPTIONS,
   PRIORITY_OPTIONS,
   SOURCE_OPTIONS,
-  modeOptionsForService,
   SEA_CONTAINER_TYPES,
-  inferEnquiryTemplate,
+  modeOptionsForService,
 } from './enquiryShared'
 import {
   ENQUIRY_TEMPLATE_OPTIONS,
@@ -57,8 +54,6 @@ export function EnquiryForm({
   setForm: controlledSetForm,
   /** When controlled, called from Reset to restore initial blank enquiry. */
   onControlledReset,
-  /** `freight` applies FreightDesk card styling and form chrome hooks. */
-  skin = 'default',
   showPageHeader = true,
   onSubmitRecord,
   submitLabel,
@@ -91,7 +86,6 @@ export function EnquiryForm({
     if (!isControlled) snapshotRef.current = cloneForm(defaultValues)
   }, [defaultValues, isControlled])
 
-  const modeOpts = useMemo(() => modeOptionsForService(form.serviceType), [form.serviceType])
   const templateUi = useMemo(() => getTemplateUi(form.enquiryTemplate || 'others'), [form.enquiryTemplate])
   const showAir = form.serviceType === 'air' || form.serviceType === 'multimodal'
   const showSea = form.serviceType === 'sea' || form.serviceType === 'multimodal'
@@ -184,39 +178,6 @@ export function EnquiryForm({
         seaLoadType,
         currency: templateId === 'others' ? f.currency : 'USD',
       }
-    })
-  }
-
-  function setServiceType(v) {
-    setForm((f) => {
-      const opts = modeOptionsForService(v)
-      const nextMode = opts.includes(f.modeType) ? f.modeType : opts[0] || ''
-      let seaLoadType = f.seaLoadType
-      if ((v === 'sea' || v === 'multimodal') && nextMode === 'Break-bulk') seaLoadType = 'Break-bulk'
-      else if (seaLoadType === 'Break-bulk' && nextMode !== 'Break-bulk') seaLoadType = 'FCL'
-      const next = { ...f, serviceType: v, modeType: nextMode, seaLoadType }
-      return { ...next, enquiryTemplate: inferEnquiryTemplate(v, next.shipmentType) }
-    })
-  }
-
-  function setShipmentType(v) {
-    setForm((f) => {
-      const next = { ...f, shipmentType: v }
-      return { ...next, enquiryTemplate: inferEnquiryTemplate(next.serviceType, v) }
-    })
-  }
-
-  function setModeType(v) {
-    setForm((f) => {
-      let seaLoadType = f.seaLoadType
-      const seaish = f.serviceType === 'sea' || f.serviceType === 'multimodal'
-      if (seaish) {
-        if (v === 'Break-bulk') seaLoadType = 'Break-bulk'
-        else if (v === 'LCL') seaLoadType = 'LCL'
-        else if (v === 'FCL') seaLoadType = 'FCL'
-        else if (seaLoadType === 'Break-bulk') seaLoadType = 'FCL'
-      }
-      return { ...f, modeType: v, seaLoadType }
     })
   }
 
@@ -321,10 +282,8 @@ export function EnquiryForm({
   }
 
   const sectionAccent = 'from-[var(--color-va-blue)] to-slate-700'
-  const fdCardTone = skin === 'freight' ? 'freight' : undefined
+  const fdCardTone = 'freight'
   const rootClass = 'space-y-6'
-  /** FreightDesk create page: route/flow + cargo lines live in §4; hide duplicated §1 / §4 / §5 controls here. */
-  const freightUi = skin === 'freight'
 
   return (
     <div className={rootClass}>
@@ -340,7 +299,7 @@ export function EnquiryForm({
       ) : null}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {freightUi && errors.commodityDescription ? (
+        {errors.commodityDescription ? (
           <div
             className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200"
             role="alert"
@@ -383,42 +342,6 @@ export function EnquiryForm({
               </FormField>
             ) : null}
             {templateUi.incotermsFirst ? <div className="hidden md:block" aria-hidden /> : null}
-            {!freightUi ? (
-              <>
-                <FormField label="Service type" htmlFor="serviceType">
-                  <Select id="serviceType" value={form.serviceType} onChange={(e) => setServiceType(e.target.value)}>
-                    {SERVICE_TYPES.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </Select>
-                </FormField>
-                <FormField label="Shipment type" htmlFor="shipmentType">
-                  <Select id="shipmentType" value={form.shipmentType} onChange={(e) => setShipmentType(e.target.value)}>
-                    {SHIPMENT_TYPES.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </Select>
-                </FormField>
-                <FormField label="Mode / load type" htmlFor="modeType" hint={templateUi.modeTypeHint}>
-                  <Select id="modeType" value={form.modeType} onChange={(e) => setModeType(e.target.value)}>
-                    <option value="">Select…</option>
-                    {modeOpts.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </Select>
-                </FormField>
-              </>
-            ) : (
-              <p className="md:col-span-2 text-xs text-slate-500 dark:text-slate-400">
-                Service, shipment, and load type are set in <span className="font-medium text-slate-700 dark:text-slate-300">section 2 — Cargo details</span> below.
-              </p>
-            )}
             {!templateUi.incotermsFirst ? (
               <FormField label="Incoterms" htmlFor="incoterms">
                 <Select id="incoterms" value={form.incoterms} onChange={(e) => setField('incoterms', e.target.value)}>
@@ -470,28 +393,23 @@ export function EnquiryForm({
           </div>
         </Card>
 
-        {freightUi ? (
-          <EnquiryCargoDetailsCard
-            sectionNum={2}
-            freightUi
-            form={form}
-            setForm={setForm}
-            errors={errors}
-            templateUi={templateUi}
-            fdCardTone={fdCardTone}
-            sectionAccent={sectionAccent}
-            setField={setField}
-          />
-        ) : null}
+        <EnquiryCargoDetailsCard
+          sectionNum={2}
+          form={form}
+          setForm={setForm}
+          templateUi={templateUi}
+          sectionAccent={sectionAccent}
+          setField={setField}
+        />
 
         <Card
           tone={fdCardTone}
-          title={`${freightUi ? '3' : '2'}. Customer & contact`}
+          title="3. Customer & contact"
           subtitle="Company and tax details"
           accent={sectionAccent}
         >
           <div className="grid gap-4 md:grid-cols-2">
-            <FormField label="CRM client (required)" htmlFor="clientId" error={errors.clientId} required>
+            <FormField label="CRM client" htmlFor="clientId" error={errors.clientId} required>
               <Select
                 id="clientId"
                 value={form.clientId}
@@ -547,18 +465,12 @@ export function EnquiryForm({
 
         <Card
           tone={fdCardTone}
-          title={`${freightUi ? '4' : '3'}. Origin & destination`}
+          title="4. Origin & destination"
           subtitle="Country → state → city; port codes from JSON + your additions"
           accent={sectionAccent}
         >
           <div className="mb-6 grid gap-4 md:grid-cols-2">
-            <p
-              className={
-                freightUi
-                  ? 'fd-section-title md:col-span-2 !mb-3 border-0 pb-0'
-                  : 'md:col-span-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400'
-              }
-            >
+            <p className="fd-section-title md:col-span-2 !mb-3 border-0 pb-0">
               Origin
             </p>
             <LocationSelectWithAdd
@@ -752,28 +664,10 @@ export function EnquiryForm({
           </div>
         </Card>
 
-        {!freightUi ? (
-          <EnquiryCargoDetailsCard
-            sectionNum={4}
-            freightUi={false}
-            form={form}
-            setForm={setForm}
-            errors={errors}
-            templateUi={templateUi}
-            fdCardTone={fdCardTone}
-            sectionAccent={sectionAccent}
-            setField={setField}
-          />
-        ) : null}
-
         <Card
           tone={fdCardTone}
           title="5. Special handling & compliance"
-          subtitle={
-            freightUi
-              ? 'Insurance and customs clearance (origin/destination) are controlled from Additional services in Cargo details — values stay in sync with these records.'
-              : undefined
-          }
+          subtitle="Insurance and customs clearance (origin/destination) are controlled from Additional services in Cargo details — values stay in sync with these records."
           accent={sectionAccent}
         >
           <div className="grid gap-4 md:grid-cols-2">
@@ -802,36 +696,6 @@ export function EnquiryForm({
             <FormField label="Temp. range (e.g. 2–8°C)" htmlFor="tempRange">
               <Input id="tempRange" value={form.tempRange} onChange={(e) => setField('tempRange', e.target.value)} />
             </FormField>
-            {!freightUi ? (
-              <>
-                <FormField label="Insurance required" htmlFor="insuranceRequired">
-                  <Select id="insuranceRequired" value={form.insuranceRequired} onChange={(e) => setField('insuranceRequired', e.target.value)}>
-                    <option value="no">No</option>
-                    <option value="yes">Yes</option>
-                  </Select>
-                </FormField>
-                <FormField label="Customs clearance — origin" htmlFor="customsClearanceOrigin">
-                  <Select
-                    id="customsClearanceOrigin"
-                    value={form.customsClearanceOrigin}
-                    onChange={(e) => setField('customsClearanceOrigin', e.target.value)}
-                  >
-                    <option value="no">No</option>
-                    <option value="yes">Yes</option>
-                  </Select>
-                </FormField>
-                <FormField label="Customs clearance — destination" htmlFor="customsClearanceDestination">
-                  <Select
-                    id="customsClearanceDestination"
-                    value={form.customsClearanceDestination}
-                    onChange={(e) => setField('customsClearanceDestination', e.target.value)}
-                  >
-                    <option value="no">No</option>
-                    <option value="yes">Yes</option>
-                  </Select>
-                </FormField>
-              </>
-            ) : null}
             <div className="md:col-span-2">
               <FormField label="Special instructions" htmlFor="specialHandling">
                 <Textarea id="specialHandling" rows={2} value={form.specialHandling} onChange={(e) => setField('specialHandling', e.target.value)} />
@@ -1117,17 +981,23 @@ export function EnquiryForm({
           tone={fdCardTone}
           title="Pricing line items"
           subtitle="Line-level rows for pricing team (per-line quotes)"
-          accent={freightUi ? sectionAccent : 'from-teal-600 to-blue-800'}
+          accent={sectionAccent}
         >
           <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
             These lines drive the pricing workspace; keep them aligned with cargo where possible.
+            <span className="text-red-500"> *</span> Line description is required.
           </p>
           {errors.lineItems ? <p className="mb-2 text-sm text-rose-600">{errors.lineItems}</p> : null}
           <div className="space-y-3">
             {(form.lineItems || []).map((li, i) => (
               <div key={li.id || i} className="space-y-2 border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-600 dark:bg-slate-800/50">
                 <div className="grid items-center gap-2 md:grid-cols-[1fr_100px_auto]">
-                  <Input placeholder="Line description" value={li.description} onChange={(e) => setLine(i, 'description', e.target.value)} />
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                      Description<span className="text-red-500"> *</span>
+                    </label>
+                    <Input placeholder="Line description" value={li.description} onChange={(e) => setLine(i, 'description', e.target.value)} />
+                  </div>
                   <Input type="number" min="1" step="1" placeholder="Qty" value={li.quantity} onChange={(e) => setLine(i, 'quantity', e.target.value)} />
                   <LineItemRemoveButton
                     disabled={(form.lineItems || []).length <= 1}
@@ -1168,7 +1038,7 @@ export function EnquiryForm({
           tone={fdCardTone}
           title="Pricing team"
           subtitle="Enquiry-level assignees; lines with no assignees inherit this list"
-          accent={freightUi ? sectionAccent : 'from-teal-500 to-emerald-800'}
+          accent={sectionAccent}
         >
           {pricingUsers.length === 0 ? (
             <p className="text-sm text-amber-700 dark:text-amber-300">No pricing-role users yet — create them under Users (admin).</p>

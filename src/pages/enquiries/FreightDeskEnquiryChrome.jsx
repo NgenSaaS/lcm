@@ -158,8 +158,7 @@ export function FreightCargoLinesSection({ form, setForm }) {
   return (
     <div className="space-y-4">
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        One block per physical cargo line (separate from pricing line items later). Add at least one description, or use the
-        legacy enquiry form for a single commodity field.
+        One block per physical cargo line (separate from pricing line items later). Add at least one description.
       </p>
       {cargoLines.map((row, i) => (
         <div
@@ -178,7 +177,7 @@ export function FreightCargoLinesSection({ form, setForm }) {
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="md:col-span-2">
-              <FormField label="Description" htmlFor={`cargo-desc-${i}`}>
+              <FormField label="Description" htmlFor={`cargo-desc-${i}`} required={i === 0}>
                 <Input
                   id={`cargo-desc-${i}`}
                   value={row.description ?? ''}

@@ -21,6 +21,7 @@ from sqlalchemy import delete, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.business_code import CodeAllocator
+from app.demo_seed import _enrich_enquiry_demo_payload
 from app.crud import client as client_crud
 from app.crud import enquiry as enquiry_crud
 from app.crud import invoice as invoice_crud
@@ -241,44 +242,44 @@ def _enquiries() -> list[_EnquirySpec]:
 
     # Per demo sales / admin / boss user — at least one visible pipeline row each (YTD-friendly dates).
     add("sales_main", 1, U_SALES, days=3, status="New", service="air", mode="Express", ship="export",
-        template="air_export", channel="direct", ctype="shipper", oc="US", ocity="Chicago", dc="DE", dcity="Frankfurt", budget=8500)
+        template="air_export", channel="sales", ctype="shipper", oc="US", ocity="Chicago", dc="DE", dcity="Frankfurt", budget=8500)
     add("sales_apac", 5, U_SALES_APAC, days=12, status="In Progress", service="sea", mode="FCL", ship="export",
-        template="sea_import", channel="partner", ctype="consignee", oc="CN", ocity="Shanghai", dc="SG", dcity="Singapore", budget=22000, pricing_idx=1)
+        template="sea_import", channel="corporate", ctype="consignee", oc="CN", ocity="Shanghai", dc="SG", dcity="Singapore", budget=22000, pricing_idx=1)
     add("sales_emea", 6, U_SALES_EMEA, days=28, status="Quoted", service="road", mode="FTL", ship="domestic",
-        template="others", channel="direct", ctype="agent", oc="FR", ocity="Paris", dc="DE", dcity="Berlin", budget=4100, currency="EUR")
+        template="others", channel="sales", ctype="agent", oc="FR", ocity="Paris", dc="DE", dcity="Berlin", budget=4100, currency="EUR")
     add("sales_amer", 4, U_SALES_AMER, days=8, status="Quoted", service="air", mode="Standard", ship="import",
-        template="air_export", channel="partner", ctype="consignee", oc="BR", ocity="São Paulo", dc="US", dcity="Miami", budget=12500)
+        template="air_export", channel="corporate", ctype="consignee", oc="BR", ocity="São Paulo", dc="US", dcity="Miami", budget=12500)
     add("admin_ops", 3, U_ADMIN_OPS, days=18, status="In Progress", service="multimodal", mode="LCL", ship="import",
-        template="sea_import", channel="direct", ctype="shipper", oc="IN", ocity="Mumbai", dc="NL", dcity="Rotterdam", budget=9800, extra_pricing=True)
+        template="sea_import", channel="sales", ctype="shipper", oc="IN", ocity="Mumbai", dc="NL", dcity="Rotterdam", budget=9800, extra_pricing=True)
     add("admin_pipe", 2, U_ADMIN, days=35, status="Quoted", service="sea", mode="FCL", ship="export",
-        template="sea_import", channel="partner", ctype="shipper", oc="NL", ocity="Rotterdam", dc="US", dcity="Houston", budget=31000, currency="EUR", pricing_idx=2)
+        template="sea_import", channel="corporate", ctype="shipper", oc="NL", ocity="Rotterdam", dc="US", dcity="Houston", budget=31000, currency="EUR", pricing_idx=2)
     add("boss_mgmt", 2, U_BOSS, days=55, status="In Progress", service="air", mode="Charter", ship="export",
-        template="air_export", channel="direct", ctype="shipper", oc="GB", ocity="London", dc="AE", dcity="Dubai", budget=45000)
+        template="air_export", channel="sales", ctype="shipper", oc="GB", ocity="London", dc="AE", dcity="Dubai", budget=45000)
     add("boss_reg", 6, U_BOSS_REGIONAL, days=22, status="New", service="road", mode="LTL", ship="domestic",
         template="others", channel="", ctype="agent", oc="DE", ocity="Hamburg", dc="PL", dcity="Warsaw", budget=2900, currency="EUR")
 
     # Extra Mei Chen (APAC) pipeline — obvious when filtering Sales rep focus to her name.
     add("meichen_focus", 5, U_SALES_APAC, days=6, status="Quoted", service="air", mode="Express", ship="export",
-        template="air_export", channel="direct", ctype="shipper", oc="CN", ocity="Shenzhen", dc="US", dcity="Los Angeles",
+        template="air_export", channel="sales", ctype="shipper", oc="CN", ocity="Shenzhen", dc="US", dcity="Los Angeles",
         budget=16800, commodity="Electronics — APAC export (Mei Chen demo)")
 
     # Status / funnel coverage
     add("closed_lost", 3, sales[0], days=200, status="Closed", service="sea", mode="LCL", ship="import",
-        template="sea_import", channel="direct", ctype="shipper", oc="JP", ocity="Tokyo", dc="US", dcity="Los Angeles", budget=0)
+        template="sea_import", channel="sales", ctype="shipper", oc="JP", ocity="Tokyo", dc="US", dcity="Los Angeles", budget=0)
     add("new_rush", 1, sales[0], days=1, status="New", service="air", mode="Express", ship="export",
-        template="air_export", channel="direct", ctype="shipper", oc="US", ocity="Dallas", dc="MX", dcity="Monterrey", budget=6200)
+        template="air_export", channel="sales", ctype="shipper", oc="US", ocity="Dallas", dc="MX", dcity="Monterrey", budget=6200)
 
     # Month spread for trend charts (last 12 months)
     add("trend_m11", 1, sales[0], days=330, status="Quoted", service="sea", mode="FCL", ship="export",
-        template="sea_import", channel="partner", ctype="shipper", oc="US", ocity="Savannah", dc="GB", dcity="Felixstowe", budget=18000)
+        template="sea_import", channel="corporate", ctype="shipper", oc="US", ocity="Savannah", dc="GB", dcity="Felixstowe", budget=18000)
     add("trend_m8", 2, sales[1] if len(sales) > 1 else sales[0], days=240, status="In Progress", service="air", mode="Standard", ship="import",
-        template="air_export", channel="direct", ctype="consignee", oc="KR", ocity="Busan", dc="AU", dcity="Sydney", budget=11000)
+        template="air_export", channel="sales", ctype="consignee", oc="KR", ocity="Busan", dc="AU", dcity="Sydney", budget=11000)
     add("trend_m5", 4, sales[2] if len(sales) > 2 else sales[0], days=150, status="Quoted", service="road", mode="FTL", ship="domestic",
-        template="others", channel="direct", ctype="shipper", oc="US", ocity="Atlanta", dc="US", dcity="Charlotte", budget=1800)
+        template="others", channel="sales", ctype="shipper", oc="US", ocity="Atlanta", dc="US", dcity="Charlotte", budget=1800)
     add("trend_m2", 5, sales[3] if len(sales) > 3 else sales[0], days=65, status="Closed", service="sea", mode="LCL", ship="export",
-        template="sea_import", channel="partner", ctype="agent", oc="VN", ocity="Ho Chi Minh City", dc="US", dcity="Long Beach", budget=5400)
+        template="sea_import", channel="corporate", ctype="agent", oc="VN", ocity="Ho Chi Minh City", dc="US", dcity="Long Beach", budget=5400)
     add("trend_last_m", 6, bosses[0], days=38, status="Quoted", service="multimodal", mode="LCL", ship="import",
-        template="others", channel="direct", ctype="consignee", oc="IT", ocity="Milan", dc="CH", dcity="Zurich", budget=7200, currency="EUR")
+        template="others", channel="sales", ctype="consignee", oc="IT", ocity="Milan", dc="CH", dcity="Zurich", budget=7200, currency="EUR")
 
     # Pricing workload — one row per pricing demo user (assigned to that pricing user)
     for i, pid in enumerate(pricing[:5]):
@@ -294,7 +295,7 @@ def _enquiries() -> list[_EnquirySpec]:
                 mode_type=("Express", "LCL", "FTL", "FCL", "LCL")[i % 5],
                 shipment_type=("export", "import", "domestic", "export", "import")[i % 5],
                 enquiry_template=("air_export", "sea_import", "others", "sea_import", "others")[i % 5],
-                sales_channel="direct",
+                sales_channel="sales",
                 customer_type="shipper",
                 origin_country=("US", "CN", "DE", "SG", "IN")[i % 5],
                 origin_city=("Seattle", "Ningbo", "Frankfurt", "Singapore", "Chennai")[i % 5],
@@ -362,7 +363,7 @@ def _build_enquiry_payload(spec: _EnquirySpec, alloc: CodeAllocator) -> dict[str
                 }
             ]
         }
-    return {
+    payload = {
         "id": spec.id,
         "enquiryId": alloc.allocate("enquiry"),
         "inquiryDate": (date.today() - timedelta(days=spec.created_days_ago)).isoformat(),
@@ -391,6 +392,7 @@ def _build_enquiry_payload(spec: _EnquirySpec, alloc: CodeAllocator) -> dict[str
         "pricingByUser": pricing_by_user,
         "internalNotes": "Report demo seed — safe to delete with seed_report_demo_data.py --remove",
     }
+    return _enrich_enquiry_demo_payload(payload)
 
 
 def _build_quote_payload(spec: _QuoteSpec, alloc: CodeAllocator) -> dict[str, Any]:

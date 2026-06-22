@@ -76,6 +76,118 @@ _DEMO_TRACKING_STATUSES = (
 NOW = date.today().isoformat()
 YESTERDAY = (date.today() - timedelta(days=1)).isoformat()
 NEXT_WEEK = (date.today() + timedelta(days=7)).isoformat()
+
+_SALES_CHANNEL_LEGACY = {"direct": "sales", "partner": "corporate"}
+_PORT_HINTS = {
+    "Chicago": "ORD",
+    "Frankfurt": "FRA",
+    "Boston": "BOS",
+    "London": "LHR",
+    "Ho Chi Minh City": "SGN",
+    "Los Angeles": "LAX",
+    "Hamburg": "HAM",
+    "Warsaw": "WAW",
+    "Singapore": "SIN",
+    "Shanghai": "PVG",
+    "Rotterdam": "RTM",
+    "New York": "JFK",
+}
+
+
+def _enrich_enquiry_demo_payload(data: dict[str, Any]) -> dict[str, Any]:
+    """Fill sparse demo enquiry rows so edit forms show realistic values."""
+    out = dict(data)
+    service = str(out.get("serviceType") or "air").lower()
+    origin_city = str(out.get("originCity") or "Origin")
+    dest_city = str(out.get("destCity") or "Destination")
+    origin_country = str(out.get("originCountry") or "US")
+    dest_country = str(out.get("destCountry") or "GB")
+    commodity = str(out.get("commodityDescription") or "General cargo")
+    row_id = str(out.get("id") or "demo")
+
+    sc = str(out.get("salesChannel") or "").strip()
+    if sc in _SALES_CHANNEL_LEGACY:
+        out["salesChannel"] = _SALES_CHANNEL_LEGACY[sc]
+    elif not sc:
+        out.setdefault("salesChannel", "sales")
+
+    out.setdefault("source", "email")
+    out.setdefault("shipmentType", "export")
+    out.setdefault(
+        "enquiryTemplate",
+        {"air": "air_export", "sea": "sea_export", "road": "road_ftl"}.get(service, "air_export"),
+    )
+    out.setdefault("incoterms", "FOB")
+    out.setdefault("priority", "Normal")
+    out.setdefault("contactPhone", "+1-555-0100")
+    out.setdefault("customerType", "shipper")
+    out.setdefault("gstTaxId", "DEMO-TAX-ID")
+
+    origin_port = str(out.get("originPortCode") or _PORT_HINTS.get(origin_city, origin_city[:3].upper()))
+    dest_port = str(out.get("destPortCode") or _PORT_HINTS.get(dest_city, dest_city[:3].upper()))
+    out.setdefault("originPortCode", origin_port)
+    out.setdefault("destPortCode", dest_port)
+    out.setdefault("pickupType", "door")
+    out.setdefault("pickupAddress", f"Demo pickup — {origin_city}, {origin_country}")
+    out.setdefault("deliveryType", "port")
+    out.setdefault("deliveryAddress", f"Demo delivery — {dest_city}, {dest_country}")
+    out.setdefault("routePolText", f"{origin_port} / {origin_city}")
+    out.setdefault("routePodText", f"{dest_port} / {dest_city}")
+
+    out.setdefault("hsCode", "9999.00")
+    out.setdefault("cargoCategory", "general")
+    out.setdefault("packagingType", "cartons")
+    out.setdefault("numPackages", 5)
+    out.setdefault("grossWeightKg", 500)
+    out.setdefault("netWeightKg", 475)
+    out.setdefault("volumeCbm", 2.5)
+    out.setdefault("enquiryRemarks", "Demo seed — populated for edit form preview.")
+    out.setdefault("dangerousGoods", "no")
+    out.setdefault("tempControlRequired", "no")
+
+    if not out.get("cargoLines"):
+        out["cargoLines"] = [
+            {
+                "id": f"cargo_{row_id}",
+                "description": commodity,
+                "packagingType": out.get("packagingType", "cartons"),
+                "quantity": out.get("numPackages", 5),
+                "grossWeightKg": out.get("grossWeightKg"),
+                "volumeCbm": out.get("volumeCbm"),
+                "dimensionsCm": "100×80×60",
+            }
+        ]
+
+    out.setdefault("additionalServiceTags", ["Cargo Insurance"])
+    out.setdefault("enquiryValidUntil", NEXT_WEEK)
+    out.setdefault("declaredValueUsd", 25000)
+    out.setdefault("insuranceRequired", "no")
+    out.setdefault("readyDate", NEXT_WEEK)
+    out.setdefault("pickupDate", NEXT_WEEK)
+    out.setdefault("expectedDeliveryDate", (date.today() + timedelta(days=14)).isoformat())
+    out.setdefault("deadlineSla", (date.today() + timedelta(days=5)).isoformat())
+    out.setdefault("followUpDate", (date.today() + timedelta(days=2)).isoformat())
+    out.setdefault("targetBudget", 5000)
+    out.setdefault("paymentTerms", "Net 30")
+    out.setdefault("paymentCollectMode", "prepaid")
+    out.setdefault("branchLocation", origin_city)
+    out.setdefault("attachHasPackingList", True)
+
+    if service == "air":
+        out.setdefault("airChargeableWeightKg", 550)
+        out.setdefault("airPreferredAirline", "Demo Airline")
+        out.setdefault("airTransitTimeReq", "48h")
+        out.setdefault("airAwbType", "house")
+    elif service == "sea":
+        out.setdefault("seaContainerType", "20GP")
+        out.setdefault("seaIncotermsLocation", dest_city)
+    elif service == "road":
+        if str(out.get("roadLoadType") or "").strip() == "half":
+            out["roadLoadType"] = "partial"
+        out.setdefault("roadLoadType", "full")
+        out.setdefault("roadVehicleType", "box_truck")
+
+    return out
 LAST_WEEK = (date.today() - timedelta(days=10)).isoformat()
 OVERDUE = (date.today() - timedelta(days=5)).isoformat()
 
@@ -350,7 +462,10 @@ def _seed_rows_batched(
     for row in rows:
         if db.get(model_cls, row.id):
             continue
-        payload = strip_to_model({**row.data, "id": row.id}, write_cls)
+        raw = {**row.data, "id": row.id}
+        if write_cls is EnquiryWrite:
+            raw = _enrich_enquiry_demo_payload(raw)
+        payload = strip_to_model(raw, write_cls)
         stage_fn(db, payload)
         inserted += 1
         if inserted % BATCH_FLUSH == 0:
@@ -899,7 +1014,7 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
             data={
                 "inquiryDate": YESTERDAY,
                 "enquiryTemplate": "air_export",
-                "salesChannel": "direct",
+                "salesChannel": "sales",
                 "source": "email",
                 "status": "New",
                 "serviceType": "air",
@@ -1035,7 +1150,7 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
             data={
                 "inquiryDate": LAST_WEEK,
                 "enquiryTemplate": "sea_import",
-                "salesChannel": "partner",
+                "salesChannel": "corporate",
                 "source": "referral",
                 "status": "In Progress",
                 "serviceType": "sea",
@@ -1193,7 +1308,7 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
             data={
                 "inquiryDate": LAST_WEEK,
                 "enquiryTemplate": "others",
-                "salesChannel": "direct",
+                "salesChannel": "sales",
                 "source": "call",
                 "status": "Quoted",
                 "serviceType": "road",
@@ -1310,7 +1425,7 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
             data={
                 "inquiryDate": LAST_WEEK,
                 "enquiryTemplate": "sea_import",
-                "salesChannel": "direct",
+                "salesChannel": "sales",
                 "source": "website",
                 "status": "Closed",
                 "serviceType": "multimodal",
@@ -1387,7 +1502,7 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
             data={
                 "inquiryDate": NOW,
                 "enquiryTemplate": "air_export",
-                "salesChannel": "direct",
+                "salesChannel": "sales",
                 "source": "call",
                 "status": "In Progress",
                 "serviceType": "air",
@@ -1832,7 +1947,7 @@ def _bulk_enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                     "enquiryId": alloc.allocate("enquiry"),
                     "inquiryDate": created,
                     "enquiryTemplate": ("sea_import", "air_export", "others", "sea_import")[i % 4],
-                    "salesChannel": ("direct", "partner", "")[i % 3],
+                    "salesChannel": ("sales", "corporate", "")[i % 3],
                     "status": st,
                     "serviceType": svc,
                     "modeType": modes[i % len(modes)],
@@ -1891,7 +2006,7 @@ def _bulk_enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                     if svc in ("sea", "multimodal")
                     else "",
                     "roadVehicleType": "Standard truck" if svc == "road" else "",
-                    "roadLoadType": ("full", "half")[i % 2] if svc == "road" else "full",
+                    "roadLoadType": ("full", "partial")[i % 2] if svc == "road" else "full",
                     "roadRoutePreference": f"Highway corridor {i % 5}" if svc == "road" else "",
                     "roadTransitDays": 1 + (i % 5) if svc == "road" else "",
                     "roadTollPermitNotes": "EU vignette OK" if svc == "road" and d_ct == "DE" else "",

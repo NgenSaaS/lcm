@@ -13,7 +13,6 @@ import { ClientsEdit } from './pages/clients/ClientsEdit'
 import { ClientsView } from './pages/clients/ClientsView'
 import { EnquiriesList } from './pages/enquiries/EnquiriesList'
 import { EnquiriesCreate } from './pages/enquiries/EnquiriesCreate'
-import { EnquiriesCreateLegacy } from './pages/enquiries/EnquiriesCreateLegacy'
 import { EnquiriesEdit } from './pages/enquiries/EnquiriesEdit'
 import { EnquiriesView } from './pages/enquiries/EnquiriesView'
 import { EnquiryPricing } from './pages/enquiries/EnquiryPricing'
@@ -99,7 +98,6 @@ export default function App() {
               <Route path="clients/:id/edit" element={<ClientsEdit />} />
               <Route path="clients/:id" element={<ClientsView />} />
               <Route path="enquiries/new" element={<EnquiriesCreate />} />
-              <Route path="enquiries/new-legacy" element={<EnquiriesCreateLegacy />} />
               <Route path="enquiries/:id/edit" element={<EnquiriesEdit />} />
               <Route path="quotations" element={<QuotationsList />} />
               <Route path="quotations/new" element={<QuotationsCreate />} />
