@@ -53,6 +53,7 @@ import { PublicBrandingBootstrap } from './components/branding/PublicBrandingBoo
 import { AppRequestLoader } from './components/loading/AppRequestLoader'
 import { HelpPage } from './pages/help/HelpPage'
 import { AppTourHost } from './components/appTour/AppTourHost'
+import { QuickEnquiryFab } from './components/quickEnquiry/QuickEnquiryFab'
 
 function ThemeBootstrap() {
   const uiTheme = useAppStore((s) => s.uiTheme)
@@ -81,6 +82,7 @@ export default function App() {
       <AppRequestLoader />
       <UsersJsonHydrate />
       <AppTourHost />
+      <QuickEnquiryFab />
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<LoginPage />} />

@@ -50,6 +50,7 @@ CARGO_CATEGORIES: Final[list[LookupRow]] = [
 PACKAGING_TYPES: Final[list[LookupRow]] = [
     ("pallets", "Pallets", 10),
     ("cartons", "Cartons", 20),
+    ("sacks", "Sacks", 25),
     ("drums", "Drums", 30),
     ("loose", "Loose", 40),
 ]
@@ -87,6 +88,7 @@ ENQUIRY_SOURCES: Final[list[LookupRow]] = [
     ("call", "Call", 20),
     ("email", "Email", 30),
     ("referral", "Referral", 40),
+    ("quick_bot", "Quick enquiry bot", 5),
     ("other", "Other", 50),
 ]
 

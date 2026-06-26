@@ -205,6 +205,7 @@ export const useAppStore = create(
       chromeTheme: CHROME_THEME_FREIGHT_DESK,
       /** Global guided tour (synced to API ui_settings when in API mode). */
       appTourEnabled: true,
+      quickEnquiryBotEnabled: true,
       bulkImportSyncLimit: 50,
       /** BCP 47 locale; must be one of `enabledLocales`. */
       locale: I18N_DEFAULT_LOCALE,
@@ -273,6 +274,14 @@ export const useAppStore = create(
         set({ appTourEnabled: on })
         if (isApiMode()) {
           await crmApi.apiPutUiSettings({ appTourEnabled: on })
+        }
+      },
+
+      setQuickEnquiryBotEnabled: async (enabled) => {
+        const on = Boolean(enabled)
+        set({ quickEnquiryBotEnabled: on })
+        if (isApiMode()) {
+          await crmApi.apiPutUiSettings({ quickEnquiryBotEnabled: on })
         }
       },
 
@@ -439,6 +448,7 @@ export const useAppStore = create(
           brevoSettings: { ...defaultBrevoSettings(), ...b.brevoSettings },
           appBranding: normalizeAppBranding(b.appBranding),
           appTourEnabled: b.uiSettings?.appTourEnabled !== false,
+          quickEnquiryBotEnabled: b.uiSettings?.quickEnquiryBotEnabled !== false,
           bulkImportSyncLimit: b.uiSettings?.bulkImportSyncLimit ?? 50,
           emailTemplates: mergeEmailTemplatesWithDefaults(b.emailTemplates).map(normalizeEmailTemplate),
         })
@@ -1019,7 +1029,7 @@ export const useAppStore = create(
     }),
     {
       name: STORAGE_KEY,
-      version: 11,
+      version: 12,
       partialize: (state) => {
         const api = isApiMode()
         const base = {
@@ -1027,6 +1037,7 @@ export const useAppStore = create(
           uiTheme: state.uiTheme,
           chromeTheme: state.chromeTheme,
           appTourEnabled: state.appTourEnabled,
+          quickEnquiryBotEnabled: state.quickEnquiryBotEnabled,
           bulkImportSyncLimit: state.bulkImportSyncLimit,
           locale: state.locale,
           enabledLocales: state.enabledLocales,
@@ -1100,6 +1111,9 @@ export const useAppStore = create(
         }
         if (version < 11) {
           next.appTourEnabled = next.appTourEnabled !== false
+        }
+        if (version < 12) {
+          next.quickEnquiryBotEnabled = next.quickEnquiryBotEnabled !== false
         }
         return next
       },

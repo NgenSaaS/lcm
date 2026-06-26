@@ -195,6 +195,7 @@ export const CARGO_CATEGORIES = [
 export const PACKAGING_TYPES = [
   { value: 'pallets', label: 'Pallets' },
   { value: 'cartons', label: 'Cartons' },
+  { value: 'sacks', label: 'Sacks' },
   { value: 'drums', label: 'Drums' },
   { value: 'loose', label: 'Loose' },
 ]
@@ -217,7 +218,7 @@ export const STATUS_OPTIONS = ['New', 'In Progress', 'Quoted', 'Closed']
 
 export const PRIORITY_OPTIONS = ['Low', 'Normal', 'High', 'Critical', 'Urgent']
 
-export const SOURCE_OPTIONS = ['website', 'call', 'email', 'referral', 'other']
+export const SOURCE_OPTIONS = ['website', 'call', 'email', 'referral', 'quick_bot', 'other']
 
 /** Mode / load types depend on service; options shown in UI by serviceType. */
 export const SEA_MODE_TYPES = ['FCL', 'LCL', 'Break-bulk']

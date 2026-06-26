@@ -1,0 +1,150 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { QuickEnquiryIcon } from './QuickEnquiryIcon'
+import { LightningField } from './LightningField'
+import { QuickEnquiryWizard } from './QuickEnquiryWizard'
+import { useEffectiveRole } from '../../hooks/useEffectiveRole'
+import { useAppStore } from '../../store/useAppStore'
+import { canUseSalesPipeline } from '../../utils/permissions'
+import './quickEnquiryBot.css'
+
+const STORAGE_KEY = 'logistics-crm-qeb-fab-pos'
+const FAB_SIZE = 64
+const EDGE = 20
+const DRAG_THRESHOLD = 8
+
+function clamp(n, min, max) {
+  return Math.min(max, Math.max(min, n))
+}
+
+function readStoredPos() {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    const p = JSON.parse(raw)
+    if (typeof p?.right === 'number' && typeof p?.bottom === 'number') return p
+  } catch {
+    /* noop */
+  }
+  return null
+}
+
+function defaultPos() {
+  return { right: EDGE, bottom: EDGE }
+}
+
+export function QuickEnquiryFab() {
+  const role = useEffectiveRole()
+  const enabled = useAppStore((s) => s.quickEnquiryBotEnabled !== false)
+  const authUser = useAppStore((s) => s.auth.user)
+  const [open, setOpen] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
+  const [pos, setPos] = useState(() => readStoredPos() ?? defaultPos())
+  const drag = useRef({
+    active: false,
+    moved: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    startRight: 0,
+    startBottom: 0,
+  })
+  const posRef = useRef(pos)
+  posRef.current = pos
+
+  const mayShow = Boolean(authUser) && enabled && canUseSalesPipeline(role)
+
+  const persistPos = useCallback((p) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(p))
+    } catch {
+      /* noop */
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!mayShow) return
+    const onResize = () => {
+      setPos((p) => ({
+        right: clamp(p.right, EDGE, window.innerWidth - FAB_SIZE - EDGE),
+        bottom: clamp(p.bottom, EDGE, window.innerHeight - FAB_SIZE - EDGE),
+      }))
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [mayShow])
+
+  function onPointerDown(e) {
+    if (e.button !== 0) return
+    drag.current = {
+      active: true,
+      moved: false,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startRight: posRef.current.right,
+      startBottom: posRef.current.bottom,
+    }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+
+  function onPointerMove(e) {
+    if (!drag.current.active || drag.current.pointerId !== e.pointerId) return
+    const dx = e.clientX - drag.current.startX
+    const dy = e.clientY - drag.current.startY
+    if (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD) {
+      if (!drag.current.moved) setIsDragging(true)
+      drag.current.moved = true
+    }
+    if (!drag.current.moved) return
+    const next = {
+      right: clamp(drag.current.startRight - dx, EDGE, window.innerWidth - FAB_SIZE - EDGE),
+      bottom: clamp(drag.current.startBottom - dy, EDGE, window.innerHeight - FAB_SIZE - EDGE),
+    }
+    setPos(next)
+  }
+
+  function onPointerUp(e) {
+    if (!drag.current.active || drag.current.pointerId !== e.pointerId) return
+    drag.current.active = false
+    setIsDragging(false)
+    e.currentTarget.releasePointerCapture(e.pointerId)
+    if (drag.current.moved) {
+      persistPos(posRef.current)
+    } else {
+      setOpen(true)
+    }
+  }
+
+  if (!mayShow) return null
+
+  const fabUi = (
+    <>
+      {!open ? (
+        <div className="qeb-fab-anchor no-print" style={{ right: pos.right, bottom: pos.bottom }}>
+          <div className="qeb-fab-wrap">
+            <span className="qeb-fab-ring" aria-hidden />
+            <button
+              type="button"
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              title="Quick enquiry — drag to move"
+              aria-label="Quick enquiry — drag to move, click to open"
+              className={`qeb-fab touch-none select-none ${isDragging ? 'qeb-fab--dragging' : ''}`}
+            >
+              <QuickEnquiryIcon className="h-8 w-8" variant="on-blue" showCrate={false} />
+            </button>
+          </div>
+          <LightningField active={!isDragging} />
+        </div>
+      ) : null}
+      <QuickEnquiryWizard open={open} onClose={() => setOpen(false)} />
+    </>
+  )
+
+  if (typeof document === 'undefined') return fabUi
+  return createPortal(fabUi, document.body)
+}

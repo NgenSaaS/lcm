@@ -24,6 +24,7 @@ import { useI18n } from '../i18n/I18nProvider.jsx'
 import { SettingsCodeConventions } from './settings/SettingsCodeConventions.jsx'
 import { SettingsAppearance } from './settings/SettingsAppearance.jsx'
 import { SettingsAppTour } from './settings/SettingsAppTour.jsx'
+import { SettingsQuickEnquiryBot } from './settings/SettingsQuickEnquiryBot.jsx'
 import { SettingsBulkImport } from './settings/SettingsBulkImport.jsx'
 import { SettingsApplicationBranding } from './settings/SettingsApplicationBranding.jsx'
 import { useEffectiveRole } from '../hooks/useEffectiveRole'
@@ -484,6 +485,7 @@ export function SettingsPage() {
       </Card>
 
       <SettingsAppearance readOnly={settingsReadOnly} />
+      <SettingsQuickEnquiryBot readOnly={settingsReadOnly} />
       <SettingsAppTour readOnly={settingsReadOnly} />
       {showBulkImportSettings ? <SettingsBulkImport readOnly={settingsReadOnly} /> : null}
 
