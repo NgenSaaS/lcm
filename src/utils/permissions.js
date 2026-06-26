@@ -14,6 +14,11 @@ export function canEditSettings(role, isSuperUser = false) {
   return role === ROLES.ADMIN && Boolean(isSuperUser)
 }
 
+/** Bulk Excel import — super admin only. */
+export function canAccessBulkImport(role, isSuperUser = false) {
+  return canEditSettings(role, isSuperUser)
+}
+
 /** Boss or super admin can grant the super user flag on admin accounts. */
 export function canAssignSuperUser(role, isSuperUser = false) {
   return canEditSettings(role, isSuperUser)

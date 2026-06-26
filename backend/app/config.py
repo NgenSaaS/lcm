@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     # When true (e.g. TESTING=true), skip demo user seed on startup — tests seed their own data.
     testing: bool = False
 
-    # Only this user id may reset/override passwords for any account (including client portal and self).
+    # Legacy identifier for the seeded primary super admin account (default ``u_admin``).
     first_super_admin_user_id: str = "u_admin"
 
     # HTML → PDF: WeasyPrint matches CSS layout; PyMuPDF Story shrink-wraps some tables on Windows without GTK.

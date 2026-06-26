@@ -1,9 +1,8 @@
-"""Primary super admin is the only account that may reset passwords."""
+"""Super admin accounts may reset passwords; regular admins may not."""
 from __future__ import annotations
 
-from app.config import get_settings
-from app.models import User
 from app.security import hash_password
+from app.models import User
 
 
 def _staff(db, uid: str, email: str, role: str, *, is_super: bool = False) -> User:
@@ -21,13 +20,9 @@ def _staff(db, uid: str, email: str, role: str, *, is_super: bool = False) -> Us
     return row
 
 
-def test_only_first_super_admin_can_reset_password(client, auth_headers, db_session, monkeypatch):
-    monkeypatch.setenv("FIRST_SUPER_ADMIN_USER_ID", "u_test_admin")
-    get_settings.cache_clear()
-
+def test_super_admin_can_reset_password(client, auth_headers, db_session):
     target = _staff(db_session, "u_target_sales", "target@test.com", "sales")
-
-    other_admin = _staff(db_session, "u_other_admin", "other@test.com", "admin", is_super=True)
+    boss = _staff(db_session, "u_target_boss", "boss@test.com", "boss")
 
     r = client.put(
         f"/api/users/{target.id}",
@@ -36,12 +31,24 @@ def test_only_first_super_admin_can_reset_password(client, auth_headers, db_sess
     )
     assert r.status_code == 200
 
-    r2 = client.put(
+    r_boss = client.put(
+        f"/api/users/{boss.id}",
+        headers=auth_headers,
+        json={"password": "BossSecure99"},
+    )
+    assert r_boss.status_code == 200
+
+
+def test_non_super_admin_cannot_reset_password(client, auth_headers, db_session):
+    target = _staff(db_session, "u_target_sales2", "target2@test.com", "sales")
+    plain_admin = _staff(db_session, "u_plain_admin", "plainadmin@test.com", "admin", is_super=False)
+
+    r = client.put(
         f"/api/users/{target.id}",
-        headers={"Authorization": f"Bearer {_login(client, other_admin.email)}"},
+        headers={"Authorization": f"Bearer {_login(client, plain_admin.email)}"},
         json={"password": "AnotherSecure99"},
     )
-    assert r2.status_code == 403
+    assert r.status_code == 403
 
 
 def _login(client, email: str, password: str = "demo") -> str:

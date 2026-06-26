@@ -125,8 +125,8 @@ export function UserForm({
         {canResetPassword ? (
           <>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              As the primary super admin you can set a new password for this account (including your own and client
-              portal logins). Leave blank to keep the current password.
+              As a super admin you can set a new password for this account (including boss, staff, and client portal
+              logins). Leave blank to keep the current password.
             </p>
             <FormField label="New password" htmlFor="password" error={errors.password}>
               <Input

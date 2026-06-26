@@ -1,15 +1,12 @@
 import { useMemo } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { resolveIsSuperUser } from './useIsSuperUser'
-
-/** Must match backend ``FIRST_SUPER_ADMIN_USER_ID`` (default seeded ``u_admin``). */
-export const FIRST_SUPER_ADMIN_USER_ID =
-  import.meta.env.VITE_FIRST_SUPER_ADMIN_USER_ID || 'u_admin'
+import { canEditSettings } from '../utils/permissions'
 
 export function canResetAnyPassword(authUser, users) {
   if (!authUser?.id) return false
   const isSuper = resolveIsSuperUser(authUser, users)
-  return authUser.role === 'admin' && isSuper && authUser.id === FIRST_SUPER_ADMIN_USER_ID
+  return canEditSettings(authUser.role, isSuper)
 }
 
 export function useCanResetPasswords() {

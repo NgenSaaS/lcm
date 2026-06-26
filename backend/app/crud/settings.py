@@ -55,14 +55,22 @@ def put_brevo_settings(db: Session, p: BrevoSettingsWrite) -> dict[str, Any]:
     return _brevo_to_dict(row)
 
 
+def get_bulk_import_sync_limit(db: Session) -> int:
+    row = db.get(UiSettings, 1)
+    if not row or row.bulk_import_sync_limit is None:
+        return 50
+    return max(1, int(row.bulk_import_sync_limit))
+
+
 def get_ui_settings(db: Session) -> dict[str, Any]:
     row = db.get(UiSettings, 1)
     if not row:
-        return {"appTourEnabled": True}
+        return {"appTourEnabled": True, "bulkImportSyncLimit": 50}
     return {
         "sidebarCollapsed": row.sidebar_collapsed,
         "dashboardShowKpis": row.dashboard_show_kpis,
         "appTourEnabled": bool(row.app_tour_enabled),
+        "bulkImportSyncLimit": get_bulk_import_sync_limit(db),
     }
 
 
@@ -138,6 +146,8 @@ def put_ui_settings(db: Session, p: UiSettingsWrite) -> dict[str, Any]:
         row.dashboard_show_kpis = p.dashboard_show_kpis
     if p.app_tour_enabled is not None:
         row.app_tour_enabled = bool(p.app_tour_enabled)
+    if p.bulk_import_sync_limit is not None:
+        row.bulk_import_sync_limit = max(1, int(p.bulk_import_sync_limit))
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
@@ -146,4 +156,5 @@ def put_ui_settings(db: Session, p: UiSettingsWrite) -> dict[str, Any]:
         "sidebarCollapsed": row.sidebar_collapsed,
         "dashboardShowKpis": row.dashboard_show_kpis,
         "appTourEnabled": bool(row.app_tour_enabled),
+        "bulkImportSyncLimit": get_bulk_import_sync_limit(db),
     }

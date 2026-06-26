@@ -167,7 +167,7 @@ def update_user(user_id: str, _admin: AdminUser, body: UserUpdate, db: Session =
         if not actor_may_reset_pw:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only the primary super admin can reset passwords",
+                detail="Only a super admin can reset passwords",
             )
         pw = patch["password"]
         if not pw or not str(pw).strip():

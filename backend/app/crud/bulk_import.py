@@ -1,0 +1,119 @@
+"""Bulk import job CRUD."""
+from __future__ import annotations
+
+import shutil
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.bulk_import.definitions import EntityType, normalize_entity_type
+from app.bulk_import.reader import read_data_rows
+from app.bulk_import.runner import UPLOADS_ROOT, _job_to_api, job_dir, run_import_job
+from app.crud.ids import new_id
+from app.crud.pagination import PaginatedList, clamp_limit
+from app.crud.settings import get_bulk_import_sync_limit
+from app.models import BulkImportJob
+
+
+def create_import_job(
+    db: Session,
+    *,
+    entity_type: str,
+    file_name: str,
+    file_bytes: bytes,
+    created_by_user_id: str | None,
+) -> tuple[dict[str, Any], bool]:
+    """
+    Persist upload and create job row.
+    Returns (job_api_dict, ran_sync) — when ran_sync is True the job was processed inline.
+    """
+    et: EntityType = normalize_entity_type(entity_type)
+    job_id = new_id()
+    dest = job_dir(job_id)
+    dest.mkdir(parents=True, exist_ok=True)
+    source_path = dest / "upload.xlsx"
+    source_path.write_bytes(file_bytes)
+
+    try:
+        rows = read_data_rows(source_path, et)
+    except Exception as e:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise ValueError(str(e)) from e
+
+    sync_limit = get_bulk_import_sync_limit(db)
+    run_sync = len(rows) <= sync_limit
+    now = datetime.now(timezone.utc)
+
+    job = BulkImportJob(
+        id=job_id,
+        entity_type=et,
+        status="running" if run_sync else "queued",
+        file_name=file_name,
+        source_file_path=str(source_path),
+        total_rows=len(rows),
+        created_by_user_id=created_by_user_id,
+        started_at=now if run_sync else None,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+
+    if run_sync:
+        result = run_import_job(db, job_id)
+        return result, True
+
+    return _job_to_api(job), False
+
+
+def get_import_job(db: Session, job_id: str) -> dict[str, Any] | None:
+    job = db.get(BulkImportJob, job_id)
+    if not job:
+        return None
+    return _job_to_api(job)
+
+
+def list_import_jobs_page(
+    db: Session,
+    *,
+    limit: int,
+    offset: int = 0,
+) -> PaginatedList:
+    limit = clamp_limit(limit)
+    total = int(db.scalar(select(func.count()).select_from(BulkImportJob)) or 0)
+    rows = list(
+        db.scalars(
+            select(BulkImportJob)
+            .order_by(BulkImportJob.created_at.desc(), BulkImportJob.id.desc())
+            .offset(offset)
+            .limit(limit)
+        ).all()
+    )
+    items = [_job_to_api(r) for r in rows]
+    has_more = offset + len(items) < total
+    return {
+        "items": items,
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "hasMore": has_more,
+        "nextCursor": None,
+    }
+
+
+def get_rejection_file_path(db: Session, job_id: str) -> Path | None:
+    job = db.get(BulkImportJob, job_id)
+    if not job or not job.rejection_file_path:
+        return None
+    p = Path(job.rejection_file_path)
+    if not p.is_file():
+        return None
+    return p
+
+
+def ensure_uploads_root() -> None:
+    UPLOADS_ROOT.mkdir(parents=True, exist_ok=True)

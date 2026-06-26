@@ -18,6 +18,7 @@ class UiSettingsWrite(StrictCamelModel):
     sidebar_collapsed: bool | None = None
     dashboard_show_kpis: bool | None = None
     app_tour_enabled: bool | None = None
+    bulk_import_sync_limit: int | None = None
 
 
 class CrmBrandingSettingsWrite(StrictCamelModel):

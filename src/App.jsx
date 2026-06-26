@@ -2,7 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useAppStore } from './store/useAppStore'
 import { ProtectedRoute } from './components/ProtectedRoute'
-import { RoleRoute, SalesPipelineRoute, SettingsRoute, StaffOnlyRoute, ClientPortalRoute } from './components/RoleRoute'
+import { RoleRoute, SalesPipelineRoute, SettingsRoute, BulkImportRoute, StaffOnlyRoute, ClientPortalRoute } from './components/RoleRoute'
 import { MainLayout } from './layouts/MainLayout'
 import { RootRedirect } from './pages/RootRedirect'
 import { LoginPage } from './pages/Login'
@@ -45,6 +45,8 @@ import { PortalChangePassword } from './pages/portal/PortalChangePassword'
 import { PortalPasswordGate } from './components/PortalPasswordGate'
 import { PortalChangePasswordRedirect } from './components/PortalChangePasswordRedirect'
 import { ShipmentsAdminList } from './pages/shipments/ShipmentsAdminList'
+import { BulkImportPage } from './pages/import/BulkImportPage'
+import { ImportJobsPage } from './pages/import/ImportJobsPage'
 import { applyChromeThemeToDocument } from './theme/chromeThemes'
 import { BrandingHead } from './components/branding/BrandingHead'
 import { PublicBrandingBootstrap } from './components/branding/PublicBrandingBootstrap'
@@ -107,6 +109,11 @@ export default function App() {
               <Route path="invoices/new" element={<InvoicesCreate />} />
               <Route path="invoices/:id/edit" element={<InvoicesEdit />} />
               <Route path="invoices/:id" element={<InvoicesView />} />
+            </Route>
+
+            <Route element={<BulkImportRoute />}>
+              <Route path="import/upload" element={<BulkImportPage />} />
+              <Route path="import/jobs" element={<ImportJobsPage />} />
             </Route>
 
             <Route element={<RoleRoute roles={['admin', 'sales', 'pricing', 'boss']} />}>

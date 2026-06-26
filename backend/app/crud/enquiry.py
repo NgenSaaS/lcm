@@ -19,7 +19,7 @@ from app.models import (
     EnquiryServiceTag,
 )
 from app.redis_cache import cache_delete
-from app.schemas.enquiry import EnquiryWrite, PricingQuoteRow
+from app.schemas.enquiry import EnquiryWrite, LineItemWrite, PricingQuoteRow
 from app.services.enquiry_normalize import normalize_enquiry_write
 
 from app.crud.ids import new_id
@@ -344,6 +344,60 @@ def create_enquiry(db: Session, p: EnquiryWrite) -> dict[str, Any]:
     db.refresh(e)
     invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     g = get_enquiry(db, eid)
+    assert g is not None
+    return g
+
+
+def append_enquiry_line_items(
+    db: Session, enquiry_id: str, items: list[LineItemWrite]
+) -> dict[str, Any]:
+    """Append pricing line items to an existing enquiry (bulk import)."""
+    if not items:
+        raise ValueError("at least one line item is required")
+    e = db.get(Enquiry, enquiry_id)
+    if not e:
+        raise ValueError(f"enquiry not found: {enquiry_id}")
+
+    max_pos = db.scalar(
+        select(func.coalesce(func.max(EnquiryLineItem.position), -1)).where(
+            EnquiryLineItem.enquiry_id == enquiry_id
+        )
+    )
+    next_pos = int(max_pos if max_pos is not None else -1) + 1
+
+    pricing_user_ids: set[str] = set()
+    for i, li in enumerate(items):
+        desc = (li.description or "").strip()
+        if not desc:
+            raise ValueError("line item description is required")
+        lid = _n(li.id) or new_id()
+        db.add(
+            EnquiryLineItem(
+                id=lid,
+                enquiry_id=enquiry_id,
+                position=next_pos + i,
+                description=desc,
+                quantity=max(1, int(li.quantity or 1)),
+            )
+        )
+        for uid in li.assigned_pricing_user_ids or []:
+            if uid:
+                pricing_user_ids.add(uid)
+                db.add(EnquiryLineItemPricingUser(line_item_id=lid, user_id=uid))
+
+    existing_pricing_users = set(
+        db.scalars(
+            select(EnquiryPricingUser.user_id).where(EnquiryPricingUser.enquiry_id == enquiry_id)
+        ).all()
+    )
+    for uid in pricing_user_ids:
+        if uid not in existing_pricing_users:
+            db.add(EnquiryPricingUser(enquiry_id=enquiry_id, user_id=uid))
+
+    e.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    g = get_enquiry(db, enquiry_id)
     assert g is not None
     return g
 

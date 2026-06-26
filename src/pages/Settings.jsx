@@ -24,10 +24,11 @@ import { useI18n } from '../i18n/I18nProvider.jsx'
 import { SettingsCodeConventions } from './settings/SettingsCodeConventions.jsx'
 import { SettingsAppearance } from './settings/SettingsAppearance.jsx'
 import { SettingsAppTour } from './settings/SettingsAppTour.jsx'
+import { SettingsBulkImport } from './settings/SettingsBulkImport.jsx'
 import { SettingsApplicationBranding } from './settings/SettingsApplicationBranding.jsx'
 import { useEffectiveRole } from '../hooks/useEffectiveRole'
 import { useIsSuperUser } from '../hooks/useIsSuperUser'
-import { canAccessSettings, canEditSettings } from '../utils/permissions'
+import { canAccessSettings, canEditSettings, canAccessBulkImport } from '../utils/permissions'
 
 export function SettingsPage() {
   const { t } = useI18n()
@@ -35,6 +36,7 @@ export function SettingsPage() {
   const isSuperUser = useIsSuperUser()
   const settingsReadOnly = !canEditSettings(role, isSuperUser)
   const canViewDemoStatus = canAccessSettings(role, isSuperUser)
+  const showBulkImportSettings = canAccessBulkImport(role, isSuperUser)
   const locale = useAppStore((s) => s.locale)
   const enabledLocales = useAppStore((s) => s.enabledLocales)
   const setI18nLocale = useAppStore((s) => s.setI18nLocale)
@@ -483,6 +485,7 @@ export function SettingsPage() {
 
       <SettingsAppearance readOnly={settingsReadOnly} />
       <SettingsAppTour readOnly={settingsReadOnly} />
+      {showBulkImportSettings ? <SettingsBulkImport readOnly={settingsReadOnly} /> : null}
 
       <SettingsApplicationBranding />
 

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 from contextlib import asynccontextmanager
@@ -53,6 +54,7 @@ def _ensure_default_email_templates() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    worker_task: asyncio.Task | None = None
     if not get_settings().testing:
         ensure_schema_patches()
         ensure_shipment_schema_patches()
@@ -64,7 +66,18 @@ async def lifespan(app: FastAPI):
                 ensure_report_materialized_views(migration_engine)
             except Exception:
                 _log.warning("report MV ensure on startup failed", exc_info=True)
-    yield
+        from app.bulk_import.worker import bulk_import_worker_loop
+
+        worker_task = asyncio.create_task(bulk_import_worker_loop())
+    try:
+        yield
+    finally:
+        if worker_task:
+            worker_task.cancel()
+            try:
+                await worker_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)

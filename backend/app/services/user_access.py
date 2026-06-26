@@ -13,5 +13,10 @@ def user_can_edit_settings(user: User) -> bool:
     return user.role == "admin" and bool(user.is_super_user)
 
 
+def user_can_bulk_import(user: User) -> bool:
+    """Bulk Excel import — super admin only."""
+    return user_can_edit_settings(user)
+
+
 def user_can_assign_super_user(actor: User) -> bool:
     return user_can_edit_settings(actor)

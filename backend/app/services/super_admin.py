@@ -1,8 +1,9 @@
-"""Canonical first super admin — sole account allowed to reset any user's password."""
+"""Super admin helpers — password reset and primary account identity."""
 from __future__ import annotations
 
 from app.config import get_settings
 from app.models import User
+from app.services.user_access import user_can_edit_settings
 
 
 def user_is_first_super_admin(user: User) -> bool:
@@ -13,4 +14,5 @@ def user_is_first_super_admin(user: User) -> bool:
 
 
 def user_can_reset_any_password(actor: User) -> bool:
-    return user_is_first_super_admin(actor)
+    """Any super admin may reset staff and client portal passwords."""
+    return user_can_edit_settings(actor)

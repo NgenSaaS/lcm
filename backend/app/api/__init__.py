@@ -6,6 +6,7 @@ from app.api import (
     app_shell,
     auth,
     brevo,
+    bulk_import,
     clients,
     crm_settings,
     email_templates,
@@ -27,6 +28,7 @@ api_router.include_router(analytics.router)
 api_router.include_router(admin_demo.router, prefix="/admin", tags=["admin"])
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(users.router, prefix="/users", tags=["users"])
+api_router.include_router(bulk_import.router, prefix="/import-jobs", tags=["import-jobs"])
 api_router.include_router(clients.router, prefix="/clients", tags=["clients"])
 api_router.include_router(enquiries.router, prefix="/enquiries", tags=["enquiries"])
 api_router.include_router(quotations.router, prefix="/quotations", tags=["quotations"])

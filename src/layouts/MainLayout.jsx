@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useAppStore } from '../store/useAppStore'
 import { useEffectiveRole } from '../hooks/useEffectiveRole'
 import { useIsSuperUser } from '../hooks/useIsSuperUser'
-import { canAccessSettings } from '../utils/permissions'
+import { canAccessSettings, canAccessBulkImport } from '../utils/permissions'
 import { Button } from '../components/ui/Button'
 import { navIcons } from '../components/ui/NavIcons'
 import { toast } from 'sonner'
@@ -22,6 +22,8 @@ const navDef = [
   { to: '/enquiries', labelKey: 'nav.enquiries', icon: 'enquiries', roles: ['admin', 'sales', 'pricing', 'boss'] },
   { to: '/quotations', labelKey: 'nav.quotations', icon: 'quotations', roles: ['admin', 'sales', 'boss'] },
   { to: '/invoices', labelKey: 'nav.invoices', icon: 'invoices', roles: ['admin', 'sales', 'boss'] },
+  { to: '/import/upload', labelKey: 'nav.importUpload', icon: 'clients', roles: ['admin'] },
+  { to: '/import/jobs', labelKey: 'nav.importJobs', icon: 'reports', roles: ['admin'] },
   { to: '/users', labelKey: 'nav.users', icon: 'users', roles: ['admin', 'boss'] },
   { to: '/email-templates', labelKey: 'nav.emailTemplates', icon: 'mail', roles: ['admin', 'boss'] },
   { to: '/help', labelKey: 'nav.help', icon: 'help', roles: ['admin', 'sales', 'pricing', 'boss'] },
@@ -35,6 +37,8 @@ const navOrderNonBoss = [
   '/enquiries',
   '/quotations',
   '/invoices',
+  '/import/upload',
+  '/import/jobs',
   '/shipments',
   '/reports',
   '/users',
@@ -51,6 +55,8 @@ const navOrderBoss = [
   '/enquiries',
   '/quotations',
   '/invoices',
+  '/import/upload',
+  '/import/jobs',
   '/shipments',
   '/users',
   '/email-templates',
@@ -74,6 +80,9 @@ function isNavActive(pathname, itemTo) {
 
 function canSeeNavItem(item, role, isSuperUser) {
   if (item.to === '/settings') return canAccessSettings(role, isSuperUser)
+  if (item.to === '/import/upload' || item.to === '/import/jobs') {
+    return canAccessBulkImport(role, isSuperUser)
+  }
   return role ? item.roles.includes(role) : true
 }
 

@@ -10,6 +10,8 @@ const en = {
   'nav.enquiries': 'Enquiries',
   'nav.quotations': 'Quotations',
   'nav.invoices': 'Invoices',
+  'nav.importUpload': 'Bulk import',
+  'nav.importJobs': 'Import jobs',
   'nav.users': 'Users',
   'nav.emailTemplates': 'Email templates',
   'nav.help': 'Help',

@@ -34,6 +34,8 @@ import {
   normalizeChromeTheme,
 } from '../theme/chromeThemes'
 import { defaultAppBranding, normalizeAppBranding } from '../services/appBranding'
+import { canEditSettings } from '../utils/permissions'
+import { resolveIsSuperUser } from '../hooks/useIsSuperUser'
 
 function sortLocalesByCatalog(codes) {
   const set = new Set(codes)
@@ -41,8 +43,16 @@ function sortLocalesByCatalog(codes) {
 }
 
 let brevoApiSyncTimer = null
+
+function canPersistBrevoSettings(get) {
+  const { auth, users } = get()
+  const user = auth?.user
+  if (!user) return false
+  return canEditSettings(user.role, resolveIsSuperUser(user, users))
+}
+
 function scheduleBrevoSettingsSync(get) {
-  if (!isApiMode()) return
+  if (!isApiMode() || !canPersistBrevoSettings(get)) return
   clearTimeout(brevoApiSyncTimer)
   brevoApiSyncTimer = setTimeout(async () => {
     brevoApiSyncTimer = null
@@ -54,13 +64,14 @@ function scheduleBrevoSettingsSync(get) {
   }, 750)
 }
 
-/** Persist Brevo settings immediately (call before send when API key was just typed). */
+/** Persist Brevo settings immediately (super admin only; sends use server-stored config). */
 export async function flushBrevoSettingsToApi() {
   if (!isApiMode()) return { ok: true }
   clearTimeout(brevoApiSyncTimer)
   brevoApiSyncTimer = null
-  const { brevoSettings } = useAppStore.getState()
-  await crmApi.apiPutBrevoSettings(brevoSettings)
+  const state = useAppStore.getState()
+  if (!canPersistBrevoSettings(() => state)) return { ok: true, skipped: true }
+  await crmApi.apiPutBrevoSettings(state.brevoSettings)
   return { ok: true }
 }
 
@@ -194,6 +205,7 @@ export const useAppStore = create(
       chromeTheme: CHROME_THEME_FREIGHT_DESK,
       /** Global guided tour (synced to API ui_settings when in API mode). */
       appTourEnabled: true,
+      bulkImportSyncLimit: 50,
       /** BCP 47 locale; must be one of `enabledLocales`. */
       locale: I18N_DEFAULT_LOCALE,
       /** Subset of `I18N_ALL_CODES`; at least one code. */
@@ -261,6 +273,14 @@ export const useAppStore = create(
         set({ appTourEnabled: on })
         if (isApiMode()) {
           await crmApi.apiPutUiSettings({ appTourEnabled: on })
+        }
+      },
+
+      setBulkImportSyncLimit: async (limit) => {
+        const n = Math.max(1, parseInt(String(limit), 10) || 50)
+        set({ bulkImportSyncLimit: n })
+        if (isApiMode()) {
+          await crmApi.apiPutUiSettings({ bulkImportSyncLimit: n })
         }
       },
 
@@ -419,6 +439,7 @@ export const useAppStore = create(
           brevoSettings: { ...defaultBrevoSettings(), ...b.brevoSettings },
           appBranding: normalizeAppBranding(b.appBranding),
           appTourEnabled: b.uiSettings?.appTourEnabled !== false,
+          bulkImportSyncLimit: b.uiSettings?.bulkImportSyncLimit ?? 50,
           emailTemplates: mergeEmailTemplatesWithDefaults(b.emailTemplates).map(normalizeEmailTemplate),
         })
       },
@@ -1006,6 +1027,7 @@ export const useAppStore = create(
           uiTheme: state.uiTheme,
           chromeTheme: state.chromeTheme,
           appTourEnabled: state.appTourEnabled,
+          bulkImportSyncLimit: state.bulkImportSyncLimit,
           locale: state.locale,
           enabledLocales: state.enabledLocales,
           codeConventions: state.codeConventions,

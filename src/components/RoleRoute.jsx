@@ -2,7 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAppStore } from '../store/useAppStore'
 import { useEffectiveRole } from '../hooks/useEffectiveRole'
 import { useIsSuperUser } from '../hooks/useIsSuperUser'
-import { canAccessSettings } from '../utils/permissions'
+import { canAccessSettings, canAccessBulkImport } from '../utils/permissions'
 
 /** Renders child routes only if the current user's role is in `roles`. */
 export function RoleRoute({ roles }) {
@@ -60,6 +60,17 @@ export function SettingsRoute() {
   const isSuperUser = useIsSuperUser()
   const location = useLocation()
   if (!canAccessSettings(role, isSuperUser)) {
+    return <Navigate to="/dashboard" replace state={{ from: location }} />
+  }
+  return <Outlet />
+}
+
+/** Bulk import — super admin only. */
+export function BulkImportRoute() {
+  const role = useEffectiveRole()
+  const isSuperUser = useIsSuperUser()
+  const location = useLocation()
+  if (!canAccessBulkImport(role, isSuperUser)) {
     return <Navigate to="/dashboard" replace state={{ from: location }} />
   }
   return <Outlet />

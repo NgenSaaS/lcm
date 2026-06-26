@@ -14,6 +14,7 @@ from app.models.quotation import Quotation, QuotationItem
 from app.models.invoice import Invoice, InvoiceItem
 from app.models.shipment import Shipment
 from app.models.email_template import EmailTemplate
+from app.models.bulk_import_job import BulkImportJob
 from app.models.settings import BrevoSettings, CrmBrandingSettings, DemoSeedMarker, UiSettings
 from app.models.lookups import (
     LkAirAwbType,
@@ -59,6 +60,7 @@ __all__ = [
     "CrmBrandingSettings",
     "DemoSeedMarker",
     "UiSettings",
+    "BulkImportJob",
     "LkAirAwbType",
     "LkCargoCategory",
     "LkCountry",
