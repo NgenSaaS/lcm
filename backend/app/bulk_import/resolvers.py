@@ -1,4 +1,4 @@
-"""Resolve cross-entity references during bulk import (id, email, or display code)."""
+"""Resolve cross-entity references during bulk import (name, id, email, or display code)."""
 from __future__ import annotations
 
 from typing import Any
@@ -20,10 +20,33 @@ def _pick_ref(row: dict[str, Any], *keys: str) -> str | None:
     return None
 
 
+def resolve_client_by_name(db: Session, name: str) -> str:
+    n = name.strip()
+    if not n:
+        raise ValueError("clientName is required")
+    rows = db.scalars(
+        select(Client.id).where(
+            or_(
+                func.lower(Client.client_name) == n.lower(),
+                func.lower(Client.company_name) == n.lower(),
+            )
+        )
+    ).all()
+    if not rows:
+        raise ValueError(f"client not found: {n}")
+    if len(rows) > 1:
+        raise ValueError(f"multiple clients match name: {n}")
+    return rows[0]
+
+
 def resolve_client_id(db: Session, row: dict[str, Any]) -> str:
+    name = _pick_ref(row, "clientName")
+    if name:
+        return resolve_client_by_name(db, name)
+
     ref = _pick_ref(row, "clientRef", "clientId", "clientEmail")
     if not ref:
-        raise ValueError("clientId or clientEmail is required")
+        raise ValueError("clientName is required")
     if "@" in ref:
         cid = db.scalar(select(Client.id).where(func.lower(Client.email) == ref.lower()).limit(1))
         if not cid:
@@ -70,35 +93,14 @@ def resolve_invoice(db: Session, ref: str) -> Invoice:
     return row
 
 
-def resolve_invoice_for_bl(
-    db: Session,
-    row: dict[str, Any],
-    *,
-    client_id: str | None = None,
-) -> Invoice:
+def resolve_invoice_for_bl(db: Session, row: dict[str, Any]) -> Invoice:
     inv_ref = _pick_ref(row, "invoiceRef", "invoiceId")
-    if inv_ref:
-        return resolve_invoice(db, inv_ref)
-
-    quote_ref = _pick_ref(row, "quoteRef", "quoteId")
-    if not quote_ref:
-        raise ValueError("invoiceRef or quoteRef is required")
-
-    quote = resolve_quotation(db, quote_ref)
-    cid = client_id or resolve_client_id(db, row)
-    if quote.client_id and quote.client_id != cid:
-        raise ValueError("clientId does not match the quotation client")
-
-    inv = db.scalar(
-        select(Invoice)
-        .where(Invoice.client_id == cid, Invoice.quote_id_text == quote.id)
-        .order_by(Invoice.created_at.desc())
-        .limit(1)
-    )
-    if not inv:
-        raise ValueError(
-            f"no invoice found for quoteRef {quote_ref!r} and client {cid!r} — import the invoice first"
-        )
+    if not inv_ref:
+        raise ValueError("invoiceRef is required")
+    inv = resolve_invoice(db, inv_ref)
+    client_id = resolve_client_id(db, row)
+    if inv.client_id and inv.client_id != client_id:
+        raise ValueError("clientName does not match the linked invoice client")
     return inv
 
 

@@ -62,6 +62,24 @@ def get_bulk_import_sync_limit(db: Session) -> int:
     return max(1, int(row.bulk_import_sync_limit))
 
 
+def get_bulk_import_max_rows(db: Session) -> int:
+    from app.config import get_settings
+
+    row = db.get(UiSettings, 1)
+    if row and getattr(row, "bulk_import_max_rows", None) is not None:
+        return max(1, int(row.bulk_import_max_rows))
+    return max(1, get_settings().bulk_import_max_rows_default)
+
+
+def get_bulk_import_worker_batch_size(db: Session) -> int:
+    from app.config import get_settings
+
+    row = db.get(UiSettings, 1)
+    if row and getattr(row, "bulk_import_worker_batch_size", None) is not None:
+        return max(1, int(row.bulk_import_worker_batch_size))
+    return max(1, get_settings().bulk_import_worker_batch_size_default)
+
+
 def get_ui_settings(db: Session) -> dict[str, Any]:
     row = db.get(UiSettings, 1)
     if not row:
@@ -69,6 +87,8 @@ def get_ui_settings(db: Session) -> dict[str, Any]:
             "appTourEnabled": True,
             "quickEnquiryBotEnabled": True,
             "bulkImportSyncLimit": 50,
+            "bulkImportMaxRows": 10000,
+            "bulkImportWorkerBatchSize": 20,
         }
     return {
         "sidebarCollapsed": row.sidebar_collapsed,
@@ -76,6 +96,8 @@ def get_ui_settings(db: Session) -> dict[str, Any]:
         "appTourEnabled": bool(row.app_tour_enabled),
         "quickEnquiryBotEnabled": bool(getattr(row, "quick_enquiry_bot_enabled", True)),
         "bulkImportSyncLimit": get_bulk_import_sync_limit(db),
+        "bulkImportMaxRows": get_bulk_import_max_rows(db),
+        "bulkImportWorkerBatchSize": get_bulk_import_worker_batch_size(db),
     }
 
 
@@ -155,6 +177,10 @@ def put_ui_settings(db: Session, p: UiSettingsWrite) -> dict[str, Any]:
         row.quick_enquiry_bot_enabled = bool(p.quick_enquiry_bot_enabled)
     if p.bulk_import_sync_limit is not None:
         row.bulk_import_sync_limit = max(1, int(p.bulk_import_sync_limit))
+    if p.bulk_import_max_rows is not None:
+        row.bulk_import_max_rows = max(1, int(p.bulk_import_max_rows))
+    if p.bulk_import_worker_batch_size is not None:
+        row.bulk_import_worker_batch_size = max(1, int(p.bulk_import_worker_batch_size))
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
@@ -165,4 +191,6 @@ def put_ui_settings(db: Session, p: UiSettingsWrite) -> dict[str, Any]:
         "appTourEnabled": bool(row.app_tour_enabled),
         "quickEnquiryBotEnabled": bool(getattr(row, "quick_enquiry_bot_enabled", True)),
         "bulkImportSyncLimit": get_bulk_import_sync_limit(db),
+        "bulkImportMaxRows": get_bulk_import_max_rows(db),
+        "bulkImportWorkerBatchSize": get_bulk_import_worker_batch_size(db),
     }

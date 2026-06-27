@@ -34,6 +34,16 @@ export async function apiDownloadImportRejections(id) {
   return data
 }
 
+export async function apiCancelImportJob(id) {
+  const { data } = await apiClient.post(`/api/import-jobs/${id}/cancel`)
+  return data
+}
+
+export async function apiImportJobMetrics() {
+  const { data } = await apiClient.get('/api/import-jobs/metrics')
+  return data
+}
+
 export function triggerTemplateDownload(blob, filename) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')

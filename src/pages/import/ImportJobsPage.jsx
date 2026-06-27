@@ -8,6 +8,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { isApiMode } from '../../services/apiMode'
 import {
+  apiCancelImportJob,
   apiDownloadImportRejections,
   apiListImportJobs,
   triggerTemplateDownload,
@@ -18,6 +19,7 @@ const columnHelper = createColumnHelper()
 function statusTone(status) {
   if (status === 'completed') return 'green'
   if (status === 'failed') return 'red'
+  if (status === 'cancelled') return 'yellow'
   if (status === 'running') return 'blue'
   return 'yellow'
 }
@@ -65,14 +67,28 @@ export function ImportJobsPage() {
     return () => clearInterval(id)
   }, [hasActive, load])
 
-  async function downloadRejections(jobId) {
+  const downloadRejections = useCallback(async (jobId) => {
     try {
       const blob = await apiDownloadImportRejections(jobId)
       triggerTemplateDownload(blob, `import_rejections_${jobId}.xlsx`)
+      toast.success('Rejection report downloaded')
     } catch (e) {
       toast.error(e?.response?.data?.detail || e?.message || 'Download failed')
     }
-  }
+  }, [])
+
+  const cancelJob = useCallback(
+    async (jobId) => {
+      try {
+        await apiCancelImportJob(jobId)
+        toast.success('Import cancelled')
+        await load()
+      } catch (e) {
+        toast.error(e?.response?.data?.detail || e?.message || 'Cancel failed')
+      }
+    },
+    [load],
+  )
 
   const columns = useMemo(
     () => [
@@ -131,16 +147,37 @@ export function ImportJobsPage() {
         header: '',
         cell: ({ row }) => {
           const j = row.original
-          if (!j.hasRejections) return null
+          const canCancel = j.status === 'queued' || j.status === 'running'
+          const canDownload = j.hasRejections || j.rejectedCount > 0
+          if (!canCancel && !canDownload) return null
           return (
-            <Button type="button" variant="outline" className="!px-3 !py-1.5 text-xs" onClick={() => void downloadRejections(j.id)}>
-              Rejections
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {canCancel ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="!px-3 !py-1.5 text-xs"
+                  onClick={() => void cancelJob(j.id)}
+                >
+                  Cancel
+                </Button>
+              ) : null}
+              {canDownload ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="!px-3 !py-1.5 text-xs"
+                  onClick={() => void downloadRejections(j.id)}
+                >
+                  Download rejections
+                </Button>
+              ) : null}
+            </div>
           )
         },
       }),
     ],
-    [],
+    [cancelJob, downloadRejections],
   )
 
   if (loading) {

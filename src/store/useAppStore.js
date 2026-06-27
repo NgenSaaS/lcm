@@ -207,6 +207,8 @@ export const useAppStore = create(
       appTourEnabled: true,
       quickEnquiryBotEnabled: true,
       bulkImportSyncLimit: 50,
+      bulkImportMaxRows: 10000,
+      bulkImportWorkerBatchSize: 20,
       /** BCP 47 locale; must be one of `enabledLocales`. */
       locale: I18N_DEFAULT_LOCALE,
       /** Subset of `I18N_ALL_CODES`; at least one code. */
@@ -290,6 +292,22 @@ export const useAppStore = create(
         set({ bulkImportSyncLimit: n })
         if (isApiMode()) {
           await crmApi.apiPutUiSettings({ bulkImportSyncLimit: n })
+        }
+      },
+
+      setBulkImportMaxRows: async (limit) => {
+        const n = Math.max(1, parseInt(String(limit), 10) || 10000)
+        set({ bulkImportMaxRows: n })
+        if (isApiMode()) {
+          await crmApi.apiPutUiSettings({ bulkImportMaxRows: n })
+        }
+      },
+
+      setBulkImportWorkerBatchSize: async (size) => {
+        const n = Math.max(1, parseInt(String(size), 10) || 20)
+        set({ bulkImportWorkerBatchSize: n })
+        if (isApiMode()) {
+          await crmApi.apiPutUiSettings({ bulkImportWorkerBatchSize: n })
         }
       },
 
@@ -450,6 +468,8 @@ export const useAppStore = create(
           appTourEnabled: b.uiSettings?.appTourEnabled !== false,
           quickEnquiryBotEnabled: b.uiSettings?.quickEnquiryBotEnabled !== false,
           bulkImportSyncLimit: b.uiSettings?.bulkImportSyncLimit ?? 50,
+          bulkImportMaxRows: b.uiSettings?.bulkImportMaxRows ?? 10000,
+          bulkImportWorkerBatchSize: b.uiSettings?.bulkImportWorkerBatchSize ?? 20,
           emailTemplates: mergeEmailTemplatesWithDefaults(b.emailTemplates).map(normalizeEmailTemplate),
         })
       },

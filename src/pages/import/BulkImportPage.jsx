@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
@@ -11,6 +12,7 @@ import {
 } from '../../services/bulkImportApi'
 
 export function BulkImportPage() {
+  const navigate = useNavigate()
   const [entityType, setEntityType] = useState('clients')
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -41,11 +43,12 @@ export function BulkImportPage() {
     setBusy(true)
     try {
       const job = await apiUploadImportFile(entityType, file)
-      toast.success(
-        job.status === 'completed'
-          ? `Import finished: ${job.successCount} succeeded, ${job.rejectedCount} rejected`
-          : `Import queued (${job.totalRows} rows)`,
-      )
+      if (job.status === 'completed') {
+        toast.success(`Import finished: ${job.successCount} succeeded, ${job.rejectedCount} rejected`)
+      } else {
+        toast.success(`Import queued (${job.totalRows} rows) — track progress on Import jobs`)
+        navigate('/import/jobs')
+      }
       setFile(null)
     } catch (err) {
       toast.error(err?.response?.data?.detail || err?.message || 'Upload failed')
@@ -90,7 +93,8 @@ export function BulkImportPage() {
       <Card title="Template" subtitle="Download the Excel template with field definitions">
         <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">
           Fill the <strong>Data</strong> sheet. See the <strong>Field definitions</strong> sheet for required
-          columns and types.
+          columns and types. Files within the sync row limit process immediately; larger files run in the
+          background worker.
         </p>
         <Button type="button" variant="outline" onClick={() => void downloadTemplate()}>
           Download template

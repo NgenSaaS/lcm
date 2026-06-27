@@ -2,16 +2,33 @@
 from __future__ import annotations
 
 import copy
+import re
 from datetime import date
 from typing import Any, Literal
 
-ModuleKey = Literal["enquiry", "quotation", "invoice"]
+ModuleKey = Literal["client", "enquiry", "quotation", "invoice", "bl"]
+
+_MODULE_PREFIX = {
+    "client": "CLI",
+    "enquiry": "ENQ",
+    "quotation": "Q",
+    "invoice": "INV",
+    "bl": "BL",
+}
 
 _ALLOWED_DATE_PATTERNS = frozenset(
     {"MM/YYYY", "DD/YYYY", "DD/MM/YYYY", "YYYY-MM", "YYYY"}
 )
 
 _DEFAULT_BY_MODULE: dict[str, dict[str, Any]] = {
+    "client": {
+        "prefix": "CLI",
+        "suffix": "",
+        "digits": 6,
+        "appendDate": True,
+        "datePattern": "MM/YYYY",
+        "separator": "-",
+    },
     "enquiry": {
         "prefix": "ENQ",
         "suffix": "",
@@ -30,6 +47,14 @@ _DEFAULT_BY_MODULE: dict[str, dict[str, Any]] = {
     },
     "invoice": {
         "prefix": "INV",
+        "suffix": "",
+        "digits": 6,
+        "appendDate": True,
+        "datePattern": "MM/YYYY",
+        "separator": "-",
+    },
+    "bl": {
+        "prefix": "BL",
         "suffix": "",
         "digits": 6,
         "appendDate": True,
@@ -69,7 +94,7 @@ def merge_code_conventions(overrides: dict[str, Any] | None) -> dict[str, dict[s
     base = default_code_conventions()
     if not overrides:
         return base
-    for key in ("enquiry", "quotation", "invoice"):
+    for key in ("client", "enquiry", "quotation", "invoice", "bl"):
         raw = overrides.get(key)
         if isinstance(raw, dict):
             base[key] = normalize_module_convention(raw, key)
@@ -121,8 +146,22 @@ def format_business_code(
     return sep.join(parts)
 
 
+def parse_code_sequence(code: str | None, module_key: str) -> int:
+    """Extract numeric sequence from a business code such as ``ENQ-000042-06/2026``."""
+    if not code or not str(code).strip():
+        return 0
+    prefix = _MODULE_PREFIX.get(module_key, "")
+    c = str(code).strip()
+    if prefix and not c.upper().startswith(prefix.upper()):
+        return 0
+    rest = c[len(prefix) :] if prefix else c
+    rest = rest.lstrip("-_")
+    m = re.match(r"^(\d+)", rest)
+    return int(m.group(1)) if m else 0
+
+
 def normalize_code_counters(raw: dict[str, Any] | None) -> dict[str, int]:
-    out = {"enquiry": 0, "quotation": 0, "invoice": 0}
+    out = {"client": 0, "enquiry": 0, "quotation": 0, "invoice": 0, "bl": 0}
     if not raw:
         return out
     for k in out:
@@ -159,3 +198,9 @@ class CodeAllocator:
         nxt = cur + 1
         self._last[module_key] = nxt
         return format_business_code(module_key, nxt, self._conv, on_date=on_date)
+
+    def note_existing_code(self, module_key: str, code: str | None) -> None:
+        """Raise the in-memory counter when a row supplies an existing-style business code."""
+        seq = parse_code_sequence(code, module_key)
+        if seq > int(self._last.get(module_key, 0)):
+            self._last[module_key] = seq

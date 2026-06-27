@@ -14,7 +14,7 @@ services:
       MAX_CLIENT_CONN: 400
       DEFAULT_POOL_SIZE: 60
     volumes:
-      - ./pgbouncer-userlist.txt:/etc/pgbouncer/userlist.txt:ro
+      - ./docker/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -87,6 +87,9 @@ services:
       LIST_COUNT_CACHE_TTL_SECONDS: ${LIST_COUNT_CACHE_TTL_SECONDS:-300}
       SHELL_CACHE_TTL_SECONDS: ${SHELL_CACHE_TTL_SECONDS:-180}
       USER_AUTH_CACHE_TTL_SECONDS: ${USER_AUTH_CACHE_TTL_SECONDS:-300}
+      BULK_IMPORT_WORKER_ENABLED: "false"
+    volumes:
+      - import_uploads:/app/uploads
     expose:
       - "8000"
     depends_on:
@@ -111,6 +114,32 @@ services:
     depends_on:
       - api
 
+  bulk-import-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
+      DATABASE_DIRECT_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-in-production}
+      BULK_IMPORT_WORKER_ENABLED: "true"
+      BULK_IMPORT_WORKER_DB_POOL_SIZE: ${BULK_IMPORT_WORKER_DB_POOL_SIZE:-2}
+      BULK_IMPORT_WORKER_DB_MAX_OVERFLOW: ${BULK_IMPORT_WORKER_DB_MAX_OVERFLOW:-3}
+      BULK_IMPORT_ROW_DELAY_SECONDS: ${BULK_IMPORT_ROW_DELAY_SECONDS:-0.02}
+    volumes:
+      - import_uploads:/app/uploads
+    command: python -m app.bulk_import.worker_main
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pg_data_prod:
   redis_data_prod:
+  import_uploads:

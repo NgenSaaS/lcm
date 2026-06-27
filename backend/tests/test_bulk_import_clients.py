@@ -63,6 +63,18 @@ def test_upload_clients_sync(client, auth_headers):
     assert "Bulk B" in names
 
 
+def test_upload_clients_auto_id_from_sequence(client, auth_headers, db_session):
+    data = _workbook(
+        ["clientName", "email", "phone"],
+        [["Seq Co", "seq-co@test.com", "+1"]],
+    )
+    r = _upload(client, auth_headers, "clients", "clients.xlsx", data)
+    assert r.status_code == 201, r.text
+    row = db_session.scalar(select(Client).where(Client.email == "seq-co@test.com"))
+    assert row is not None
+    assert row.id.startswith("CLI-")
+
+
 def test_upload_rejects_invalid_client_row(client, auth_headers):
     data = _workbook(
         ["clientName", "email", "phone"],
@@ -77,6 +89,30 @@ def test_upload_rejects_invalid_client_row(client, auth_headers):
     assert body["successCount"] == 1
     assert body["rejectedCount"] == 1
     assert body["hasRejections"] is True
+
+    job_id = body["id"]
+    dl = client.get(f"/api/import-jobs/{job_id}/rejections", headers=auth_headers)
+    assert dl.status_code == 200
+    assert dl.content[:2] == b"PK"
+
+
+def test_enquiry_uses_legacy_enquiry_id(client, auth_headers, db_session):
+    clients_data = _workbook(
+        ["clientName", "email", "phone"],
+        [["Legacy Co", "legacy-co@test.com", "+1"]],
+    )
+    assert _upload(client, auth_headers, "clients", "c.xlsx", clients_data).json()["successCount"] == 1
+
+    enq_data = _workbook(
+        ["clientName", "enquiryId", "commodityDescription", "lineItemDescription"],
+        [["Legacy Co", "LEGACY-ENQ-99", "Goods", "Initial line"]],
+    )
+    r = _upload(client, auth_headers, "enquiries", "e.xlsx", enq_data)
+    assert r.status_code == 201, r.text
+    assert r.json()["successCount"] == 1
+
+    enquiry = db_session.scalar(select(Enquiry).where(Enquiry.enquiry_id == "LEGACY-ENQ-99"))
+    assert enquiry is not None
 
 
 def test_full_import_chain_by_refs(client, auth_headers, db_session):
@@ -94,10 +130,10 @@ def test_full_import_chain_by_refs(client, auth_headers, db_session):
     )
     assert client_row is not None
 
-    # 2. Enquiry — client by email, auto enquiryId
+    # 2. Enquiry — client by name, auto enquiryId
     enq_data = _workbook(
-        ["clientId", "commodityDescription", "lineItemDescription", "serviceType", "originCity", "destCity"],
-        [["chain-co@test.com", "Widgets", "Carton of widgets", "sea", "Shanghai", "Los Angeles"]],
+        ["clientName", "commodityDescription", "lineItemDescription", "serviceType", "originCity", "destCity"],
+        [["Chain Co", "Widgets", "Carton of widgets", "sea", "Shanghai", "Los Angeles"]],
     )
     r2 = _upload(client, auth_headers, "enquiries", "e.xlsx", enq_data)
     assert r2.status_code == 201, r2.text
@@ -108,10 +144,10 @@ def test_full_import_chain_by_refs(client, auth_headers, db_session):
     assert enquiry.enquiry_id and enquiry.enquiry_id.startswith("ENQ-")
     assert enquiry.status_code == "New"
 
-    # 3. Quotation — enquiry by display ref, auto quoteId
+    # 3. Quotation — enquiry ref + client name, auto quoteId
     q_data = _workbook(
-        ["enquiryRef", "itemName", "itemQuantity", "itemPrice"],
-        [[enquiry.enquiry_id, "Ocean freight", 1, 1200]],
+        ["clientName", "enquiryRef", "itemName", "itemQuantity", "itemPrice"],
+        [["Chain Co", enquiry.enquiry_id, "Ocean freight", 1, 1200]],
     )
     r3 = _upload(client, auth_headers, "quotations", "q.xlsx", q_data)
     assert r3.status_code == 201, r3.text
@@ -121,10 +157,10 @@ def test_full_import_chain_by_refs(client, auth_headers, db_session):
     assert quote is not None
     assert quote.quote_id and quote.quote_id.startswith("Q-")
 
-    # 4. Invoice — quote by display ref
+    # 4. Invoice — quote ref + client name
     inv_data = _workbook(
-        ["quoteRef", "clientId", "billingAddress", "itemName", "itemQuantity", "itemPrice", "paymentStatus"],
-        [[quote.quote_id, "chain-co@test.com", "1 Main St", "Freight line", 1, 1200, "Pending"]],
+        ["clientName", "quoteRef", "billingAddress", "itemName", "itemQuantity", "itemPrice", "paymentStatus"],
+        [["Chain Co", quote.quote_id, "1 Main St", "Freight line", 1, 1200, "Pending"]],
     )
     r4 = _upload(client, auth_headers, "invoices", "i.xlsx", inv_data)
     assert r4.status_code == 201, r4.text
@@ -135,10 +171,10 @@ def test_full_import_chain_by_refs(client, auth_headers, db_session):
     assert invoice.invoice_id and invoice.invoice_id.startswith("INV-")
     assert invoice.quote_id_text == quote.id
 
-    # 5. BL — invoice by display ref, tracking ref auto on shipment
+    # 5. BL — invoice ref + client name, BL ref auto on shipment
     bl_data = _workbook(
-        ["invoiceRef", "statusCode", "locationLabel"],
-        [[invoice.invoice_id, "in_transit", "Pacific Ocean"]],
+        ["clientName", "invoiceRef", "statusCode", "locationLabel"],
+        [["Chain Co", invoice.invoice_id, "in_transit", "Pacific Ocean"]],
     )
     r5 = _upload(client, auth_headers, "bl", "bl.xlsx", bl_data)
     assert r5.status_code == 201, r5.text
@@ -146,7 +182,7 @@ def test_full_import_chain_by_refs(client, auth_headers, db_session):
 
     shipment = db_session.scalar(select(Shipment).where(Shipment.invoice_id == invoice.id))
     assert shipment is not None
-    assert shipment.tracking_public_id
+    assert shipment.tracking_public_id.startswith("BL-")
     assert shipment.status_code == "in_transit"
     assert shipment.location_label == "Pacific Ocean"
 
@@ -159,8 +195,8 @@ def test_enquiry_line_items_import(client, auth_headers, db_session):
     assert _upload(client, auth_headers, "clients", "c.xlsx", clients_data).json()["successCount"] == 1
 
     enq_data = _workbook(
-        ["clientId", "commodityDescription", "lineItemDescription"],
-        [["line-item-co@test.com", "Goods", "Initial line"]],
+        ["clientName", "commodityDescription", "lineItemDescription"],
+        [["Line Item Co", "Goods", "Initial line"]],
     )
     assert _upload(client, auth_headers, "enquiries", "e.xlsx", enq_data).json()["successCount"] == 1
 

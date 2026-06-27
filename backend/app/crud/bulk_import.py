@@ -10,11 +10,18 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.bulk_import.definitions import EntityType, normalize_entity_type
+from app.bulk_import.metrics import metrics
+from app.bulk_import.queue import enqueue_import_job, mark_job_cancelled
 from app.bulk_import.reader import read_data_rows
 from app.bulk_import.runner import UPLOADS_ROOT, _job_to_api, job_dir, run_import_job
+from app.config import get_settings
 from app.crud.ids import new_id
 from app.crud.pagination import PaginatedList, clamp_limit
-from app.crud.settings import get_bulk_import_sync_limit
+from app.crud.settings import (
+    get_bulk_import_max_rows,
+    get_bulk_import_sync_limit,
+    get_bulk_import_worker_batch_size,
+)
 from app.models import BulkImportJob
 
 
@@ -30,6 +37,11 @@ def create_import_job(
     Persist upload and create job row.
     Returns (job_api_dict, ran_sync) — when ran_sync is True the job was processed inline.
     """
+    settings = get_settings()
+    if len(file_bytes) > settings.bulk_import_max_upload_bytes:
+        max_mb = settings.bulk_import_max_upload_bytes // (1024 * 1024)
+        raise ValueError(f"File exceeds maximum upload size ({max_mb} MB)")
+
     et: EntityType = normalize_entity_type(entity_type)
     job_id = new_id()
     dest = job_dir(job_id)
@@ -42,6 +54,11 @@ def create_import_job(
     except Exception as e:
         shutil.rmtree(dest, ignore_errors=True)
         raise ValueError(str(e)) from e
+
+    max_rows = get_bulk_import_max_rows(db)
+    if len(rows) > max_rows:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise ValueError(f"File has {len(rows)} rows; maximum allowed is {max_rows}")
 
     sync_limit = get_bulk_import_sync_limit(db)
     run_sync = len(rows) <= sync_limit
@@ -64,10 +81,31 @@ def create_import_job(
     db.refresh(job)
 
     if run_sync:
-        result = run_import_job(db, job_id)
+        batch_size = get_bulk_import_worker_batch_size(db)
+        result = run_import_job(db, job_id, sync_mode=True, batch_size=batch_size)
         return result, True
 
+    enqueue_import_job(job_id)
     return _job_to_api(job), False
+
+
+def cancel_import_job(db: Session, job_id: str) -> dict[str, Any] | None:
+    job = db.get(BulkImportJob, job_id)
+    if not job:
+        return None
+    if job.status in ("completed", "failed", "cancelled"):
+        return _job_to_api(job)
+
+    job.cancel_requested = True
+    job.updated_at = datetime.now(timezone.utc)
+    if job.status == "queued":
+        job.status = "cancelled"
+        job.completed_at = datetime.now(timezone.utc)
+        job.error_message = "Cancelled before processing"
+    mark_job_cancelled(job_id)
+    db.commit()
+    db.refresh(job)
+    return _job_to_api(job)
 
 
 def get_import_job(db: Session, job_id: str) -> dict[str, Any] | None:
@@ -75,6 +113,10 @@ def get_import_job(db: Session, job_id: str) -> dict[str, Any] | None:
     if not job:
         return None
     return _job_to_api(job)
+
+
+def get_import_metrics() -> dict[str, Any]:
+    return metrics.snapshot()
 
 
 def list_import_jobs_page(

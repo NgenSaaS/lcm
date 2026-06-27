@@ -65,9 +65,4 @@ def read_data_rows(path: str | Path, entity_type: EntityType) -> list[dict[str, 
     if missing:
         raise ValueError(f"Data sheet missing required columns: {', '.join(missing)}")
 
-    if entity_type == "bl":
-        ref_cols = {"invoiceRef", "quoteRef", "invoiceId"}
-        if not ref_cols.intersection(headers):
-            raise ValueError('BL import requires an "invoiceRef" and/or "quoteRef" column')
-
     return out

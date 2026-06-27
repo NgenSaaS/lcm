@@ -33,7 +33,6 @@ class FieldSpec:
 
 
 CLIENT_FIELDS: list[FieldSpec] = [
-    FieldSpec("clientId", False, "string", "", "Optional record id (auto-generated UUID if blank)"),
     FieldSpec("clientName", True, "string", "", "Display name for the client"),
     FieldSpec("email", True, "email", "", "Primary contact email (portal login)"),
     FieldSpec("phone", True, "string", "", "Primary phone number"),
@@ -50,8 +49,8 @@ CLIENT_FIELDS: list[FieldSpec] = [
 ]
 
 ENQUIRY_FIELDS: list[FieldSpec] = [
-    FieldSpec("clientId", True, "string", "", "Client record id or email"),
-    FieldSpec("enquiryId", False, "string", "", "Business enquiry ref (ENQ-…); auto-generated if blank"),
+    FieldSpec("clientName", True, "string", "", "Client display or company name"),
+    FieldSpec("enquiryId", False, "string", "", "Legacy enquiry ref (ENQ-…); auto-generated if blank"),
     FieldSpec("inquiryDate", False, "date", "", "Inquiry date (YYYY-MM-DD)"),
     FieldSpec("enquiryTemplate", False, "string", "sea_import", "Template key e.g. sea_import, air_export"),
     FieldSpec("serviceType", False, "string", "sea", "air, sea, road, or multimodal"),
@@ -100,9 +99,9 @@ ENQUIRY_LINE_ITEM_FIELDS: list[FieldSpec] = [
 ]
 
 QUOTATION_FIELDS: list[FieldSpec] = [
+    FieldSpec("clientName", True, "string", "", "Client display or company name"),
     FieldSpec("enquiryRef", True, "string", "", "Enquiry ref (ENQ-… or internal id)"),
-    FieldSpec("quoteId", False, "string", "", "Business quote ref (Q-…); auto-generated if blank"),
-    FieldSpec("clientId", False, "string", "", "Client id or email (defaults from enquiry)"),
+    FieldSpec("quoteId", False, "string", "", "Legacy quote ref (Q-…); auto-generated if blank"),
     FieldSpec("itemName", True, "string", "", "First line item name"),
     FieldSpec("itemQuantity", False, "number", "1", "Line item quantity"),
     FieldSpec("itemPrice", False, "number", "0", "Unit price"),
@@ -112,9 +111,9 @@ QUOTATION_FIELDS: list[FieldSpec] = [
 ]
 
 INVOICE_FIELDS: list[FieldSpec] = [
+    FieldSpec("clientName", True, "string", "", "Client display or company name"),
     FieldSpec("quoteRef", True, "string", "", "Quotation ref (Q-… or internal id)"),
-    FieldSpec("clientId", True, "string", "", "Client record id or email"),
-    FieldSpec("invoiceId", False, "string", "", "Business invoice ref (INV-…); auto-generated if blank"),
+    FieldSpec("invoiceId", False, "string", "", "Legacy invoice ref (INV-…); auto-generated if blank"),
     FieldSpec("billingAddress", True, "string", "", "Billing address"),
     FieldSpec("itemName", True, "string", "", "First line item name"),
     FieldSpec("itemQuantity", False, "number", "1", "Line item quantity"),
@@ -127,9 +126,9 @@ INVOICE_FIELDS: list[FieldSpec] = [
 ]
 
 BL_FIELDS: list[FieldSpec] = [
-    FieldSpec("invoiceRef", False, "string", "", "Invoice ref (INV-… or internal id)"),
-    FieldSpec("quoteRef", False, "string", "", "Quote ref when invoiceRef omitted (needs clientId)"),
-    FieldSpec("clientId", False, "string", "", "Client id or email (with quoteRef)"),
+    FieldSpec("clientName", True, "string", "", "Client display or company name"),
+    FieldSpec("invoiceRef", True, "string", "", "Invoice ref (INV-… or internal id)"),
+    FieldSpec("blRef", False, "string", "", "Legacy BL / tracking ref (BL-…); auto-generated if blank"),
     FieldSpec("statusCode", False, "string", "to_be_picked_up", "Shipment tracking status code"),
     FieldSpec("locationLabel", False, "string", "", "Current location label"),
     FieldSpec("latitude", False, "number", "", "Latitude"),

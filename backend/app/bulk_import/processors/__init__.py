@@ -8,9 +8,10 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.bulk_import.codes import next_display_code
+from app.bulk_import.codes import next_display_code, resolve_display_code
 from app.bulk_import.context import ImportContext
 from app.bulk_import.resolvers import (
+    resolve_client_by_name,
     resolve_client_id,
     resolve_enquiry,
     resolve_invoice_for_bl,
@@ -22,8 +23,7 @@ from app.crud import enquiry as enquiry_crud
 from app.crud import invoice as invoice_crud
 from app.crud import quotation as quotation_crud
 from app.crud import shipment as shipment_crud
-from app.crud.ids import new_id
-from app.models import LkShipmentTrackingStatus, Shipment
+from app.lookup_data import MODE_TYPES
 from app.schemas.client import ClientWrite
 from app.schemas.enquiry import EnquiryWrite, LineItemWrite
 from app.schemas.invoice import InvoiceItemWrite, InvoiceWrite
@@ -110,13 +110,18 @@ _QUOTE_STATUS = {
     "Rejected": "Rejected",
 }
 
+_VALID_MODE_TYPES = frozenset(code for code, *_ in MODE_TYPES)
+
 
 def process_client_row(ctx: ImportContext, row: dict[str, Any]) -> None:
     db = ctx.db
+    client_name = _str(row.get("clientName"))
+    if not client_name:
+        raise ValueError("clientName is required")
     try:
         body = ClientWrite(
-            id=_str(row.get("clientId")),
-            client_name=_str(row.get("clientName")) or "",
+            id=next_display_code(ctx.allocator, "client"),
+            client_name=client_name,
             email=_str(row.get("email")) or "",
             phone=_str(row.get("phone")) or "",
             company_name=_str(row.get("companyName")),
@@ -132,8 +137,6 @@ def process_client_row(ctx: ImportContext, row: dict[str, Any]) -> None:
         )
     except ValidationError as e:
         raise ValueError("; ".join(f"{err['loc']}: {err['msg']}" for err in e.errors())) from e
-    if not body.id:
-        body = body.model_copy(update={"id": new_id()})
     client_crud.create_client(db, body)
 
 
@@ -147,8 +150,11 @@ def process_enquiry_row(ctx: ImportContext, row: dict[str, Any]) -> None:
     if not commodity:
         raise ValueError("commodityDescription is required")
 
-    display_id = _str(row.get("enquiryId")) or next_display_code(ctx.allocator, "enquiry")
+    display_id = resolve_display_code(ctx.allocator, "enquiry", _str(row.get("enquiryId")))
     status = _normalize_status(_str(row.get("status")), _ENQUIRY_STATUS, "New")
+    mode_type = _str(row.get("modeType"))
+    if mode_type and mode_type not in _VALID_MODE_TYPES:
+        raise ValueError(f"unknown modeType: {mode_type}")
 
     try:
         body = EnquiryWrite(
@@ -158,7 +164,7 @@ def process_enquiry_row(ctx: ImportContext, row: dict[str, Any]) -> None:
             enquiry_template=_str(row.get("enquiryTemplate")) or "sea_import",
             service_type=_str(row.get("serviceType")) or "sea",
             shipment_type=_str(row.get("shipmentType")) or "import",
-            mode_type=_str(row.get("modeType")),
+            mode_type=mode_type,
             incoterms=_str(row.get("incoterms")),
             status=status,
             priority=_str(row.get("priority")) or "Normal",
@@ -224,26 +230,23 @@ def process_enquiry_line_item_row(ctx: ImportContext, row: dict[str, Any]) -> No
 
 def process_quotation_row(ctx: ImportContext, row: dict[str, Any]) -> None:
     db = ctx.db
+    client_name = _pick(row, "clientName")
+    if not client_name:
+        raise ValueError("clientName is required")
+    client_id = resolve_client_by_name(db, client_name)
+
     enquiry_ref = _pick(row, "enquiryRef", "enquiryId")
     if not enquiry_ref:
         raise ValueError("enquiryRef is required")
     enquiry = resolve_enquiry(db, enquiry_ref)
-
-    client_id = _pick(row, "clientId", "clientRef", "clientEmail")
-    if client_id:
-        client_id = resolve_client_id(db, {"clientId": client_id})
-    else:
-        client_id = enquiry.client_id
-    if not client_id:
-        raise ValueError("clientId is required (or link enquiry to a client first)")
     if enquiry.client_id and enquiry.client_id != client_id:
-        raise ValueError("clientId does not match the linked enquiry client")
+        raise ValueError("clientName does not match the linked enquiry client")
 
     item_name = _str(row.get("itemName"))
     if not item_name:
         raise ValueError("itemName is required")
 
-    quote_display = _str(row.get("quoteId")) or next_display_code(ctx.allocator, "quotation")
+    quote_display = resolve_display_code(ctx.allocator, "quotation", _str(row.get("quoteId")))
     status = _normalize_status(_str(row.get("status")), _QUOTE_STATUS, "Draft")
 
     try:
@@ -276,7 +279,7 @@ def process_invoice_row(ctx: ImportContext, row: dict[str, Any]) -> None:
     client_id = resolve_client_id(db, row)
 
     if quote.client_id and quote.client_id != client_id:
-        raise ValueError("clientId does not match the linked quotation client")
+        raise ValueError("clientName does not match the linked quotation client")
 
     billing = _str(row.get("billingAddress"))
     if not billing:
@@ -290,7 +293,7 @@ def process_invoice_row(ctx: ImportContext, row: dict[str, Any]) -> None:
     total = round(qty * price, 2)
     paid = _float(row.get("paidAmount"), 0.0)
     due = max(0.0, round(total - paid, 2))
-    invoice_display = _str(row.get("invoiceId")) or next_display_code(ctx.allocator, "invoice")
+    invoice_display = resolve_display_code(ctx.allocator, "invoice", _str(row.get("invoiceId")))
 
     try:
         body = InvoiceWrite(
@@ -314,21 +317,22 @@ def process_invoice_row(ctx: ImportContext, row: dict[str, Any]) -> None:
 
 def process_bl_row(ctx: ImportContext, row: dict[str, Any]) -> None:
     db = ctx.db
-    client_id = None
-    if _pick(row, "clientId", "clientRef", "clientEmail"):
-        client_id = resolve_client_id(db, row)
-
-    inv = resolve_invoice_for_bl(db, row, client_id=client_id)
+    inv = resolve_invoice_for_bl(db, row)
+    bl_ref = resolve_display_code(
+        ctx.allocator,
+        "bl",
+        _pick(row, "blRef", "blId", "trackingPublicId"),
+    )
 
     shipment = db.scalars(select(Shipment).where(Shipment.invoice_id == inv.id)).first()
     if not shipment:
-        shipment = ensure_shipment_for_invoice(db, inv)
+        shipment = ensure_shipment_for_invoice(db, inv, tracking_public_id=bl_ref)
         if not shipment:
             raise ValueError(
                 "invoice is not eligible for tracking (needs client and payment status)"
             )
-        db.commit()
-        db.refresh(shipment)
+    else:
+        shipment.tracking_public_id = bl_ref
 
     status_code = _str(row.get("statusCode")) or "to_be_picked_up"
     if not db.get(LkShipmentTrackingStatus, status_code):
@@ -348,7 +352,6 @@ def process_bl_row(ctx: ImportContext, row: dict[str, Any]) -> None:
     out = shipment_crud.patch_shipment(db, shipment.id, patch)
     if not out:
         raise ValueError("failed to update shipment")
-    # trackingPublicId is auto-generated on shipment create (BL / tracking ref)
 
 
 ROW_PROCESSORS = {

@@ -57,6 +57,30 @@ class Settings(BaseSettings):
     # When true (e.g. TESTING=true), skip demo user seed on startup — tests seed their own data.
     testing: bool = False
 
+    # Bulk import — Phase 1+: dedicated worker vs in-API poll loop.
+    bulk_import_worker_enabled: bool = Field(default=True)
+    bulk_import_worker_poll_seconds: float = 2.0
+    bulk_import_maintenance_interval_seconds: int = 900
+    bulk_import_stuck_job_minutes: int = 60
+    bulk_import_file_retention_days: int = 30
+
+    # Phase 2: Redis queue (falls back to DB poll when Redis unavailable).
+    bulk_import_redis_queue_key: str = "bulk_import:queue"
+    bulk_import_redis_cancelled_key: str = "bulk_import:cancelled"
+    bulk_import_max_retries: int = 3
+
+    # Phase 3: caps & performance (defaults; ui_settings can override max_rows / batch_size).
+    bulk_import_max_upload_bytes: int = 10 * 1024 * 1024
+    bulk_import_max_rows_default: int = 10000
+    bulk_import_worker_batch_size_default: int = 20
+    bulk_import_sync_timeout_seconds: int = 30
+    bulk_import_row_delay_seconds: float = 0.0
+
+    # Worker DB pool (separate from API when worker process sets bulk_import_worker_mode).
+    bulk_import_worker_mode: bool = False
+    bulk_import_worker_db_pool_size: int = 2
+    bulk_import_worker_db_max_overflow: int = 3
+
     # Legacy identifier for the seeded primary super admin account (default ``u_admin``).
     first_super_admin_user_id: str = "u_admin"
 

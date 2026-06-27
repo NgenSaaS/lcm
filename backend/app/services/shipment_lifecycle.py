@@ -32,7 +32,12 @@ def new_tracking_public_id() -> str:
     return secrets.token_urlsafe(16).rstrip("=").replace("/", "_").replace("+", "-")[:48]
 
 
-def ensure_shipment_for_invoice(db: Session, inv: Invoice) -> Shipment | None:
+def ensure_shipment_for_invoice(
+    db: Session,
+    inv: Invoice,
+    *,
+    tracking_public_id: str | None = None,
+) -> Shipment | None:
     """
     Idempotently create a ``Shipment`` for this invoice when eligible.
     Called within the same transaction as invoice create/update (after flush).
@@ -44,7 +49,7 @@ def ensure_shipment_for_invoice(db: Session, inv: Invoice) -> Shipment | None:
         return existing
     row = Shipment(
         id=new_id(),
-        tracking_public_id=new_tracking_public_id(),
+        tracking_public_id=(tracking_public_id or new_tracking_public_id()).strip(),
         client_id=inv.client_id,  # type: ignore[arg-type]
         invoice_id=inv.id,
         status_code=DEFAULT_TRACKING_STATUS,

@@ -7,20 +7,31 @@ import { toast } from 'sonner'
 
 export function SettingsBulkImport({ readOnly = false }) {
   const bulkImportSyncLimit = useAppStore((s) => s.bulkImportSyncLimit)
+  const bulkImportMaxRows = useAppStore((s) => s.bulkImportMaxRows)
+  const bulkImportWorkerBatchSize = useAppStore((s) => s.bulkImportWorkerBatchSize)
   const setBulkImportSyncLimit = useAppStore((s) => s.setBulkImportSyncLimit)
-  const [value, setValue] = useState(String(bulkImportSyncLimit ?? 50))
+  const setBulkImportMaxRows = useAppStore((s) => s.setBulkImportMaxRows)
+  const setBulkImportWorkerBatchSize = useAppStore((s) => s.setBulkImportWorkerBatchSize)
+
+  const [syncLimit, setSyncLimit] = useState(String(bulkImportSyncLimit ?? 50))
+  const [maxRows, setMaxRows] = useState(String(bulkImportMaxRows ?? 10000))
+  const [batchSize, setBatchSize] = useState(String(bulkImportWorkerBatchSize ?? 20))
   const [saving, setSaving] = useState(false)
 
   async function save() {
-    const n = parseInt(value, 10)
-    if (!Number.isFinite(n) || n < 1) {
-      toast.error('Enter a positive number')
+    const sync = parseInt(syncLimit, 10)
+    const max = parseInt(maxRows, 10)
+    const batch = parseInt(batchSize, 10)
+    if (!Number.isFinite(sync) || sync < 1 || !Number.isFinite(max) || max < 1 || !Number.isFinite(batch) || batch < 1) {
+      toast.error('Enter positive numbers for all fields')
       return
     }
     setSaving(true)
     try {
-      await setBulkImportSyncLimit(n)
-      toast.success('Bulk import sync limit saved')
+      await setBulkImportSyncLimit(sync)
+      await setBulkImportMaxRows(max)
+      await setBulkImportWorkerBatchSize(batch)
+      toast.success('Bulk import settings saved')
     } catch (e) {
       toast.error(e?.response?.data?.detail || e?.message || 'Could not save')
     } finally {
@@ -31,24 +42,46 @@ export function SettingsBulkImport({ readOnly = false }) {
   return (
     <Card
       title="Bulk import"
-      subtitle="Row limit for immediate (synchronous) processing"
+      subtitle="Sync threshold, limits, and background worker batch size"
       accent="from-violet-600 to-purple-800"
     >
       <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">
-        Uploads with at most this many data rows are processed immediately in the request. Larger files are
-        queued for the background worker.
+        Uploads with at most the sync row limit are processed immediately. Larger files are queued for the
+        dedicated background worker and do not block other users.
       </p>
-      <div className="flex max-w-xs flex-wrap items-end gap-3">
-        <label className="block flex-1 text-sm">
+      <div className="grid max-w-lg gap-4 sm:grid-cols-3">
+        <label className="block text-sm">
           <span className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">Sync row limit</span>
           <Input
             type="number"
             min={1}
-            value={value}
+            value={syncLimit}
             disabled={readOnly}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => setSyncLimit(e.target.value)}
           />
         </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">Max rows per file</span>
+          <Input
+            type="number"
+            min={1}
+            value={maxRows}
+            disabled={readOnly}
+            onChange={(e) => setMaxRows(e.target.value)}
+          />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">Worker batch size</span>
+          <Input
+            type="number"
+            min={1}
+            value={batchSize}
+            disabled={readOnly}
+            onChange={(e) => setBatchSize(e.target.value)}
+          />
+        </label>
+      </div>
+      <div className="mt-4">
         <Button type="button" variant="primary" disabled={readOnly || saving} onClick={() => void save()}>
           {saving ? 'Saving…' : 'Save'}
         </Button>

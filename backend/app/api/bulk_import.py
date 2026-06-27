@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.list_params import list_pagination_params, run_list_page
 from app.bulk_import.definitions import ENTITY_TYPES, normalize_entity_type
 from app.bulk_import.templates import build_template_workbook, template_filename
+from app.config import get_settings
 from app.crud import bulk_import as bulk_import_crud
 from app.database import get_db
 from app.deps import BulkImportUser
@@ -29,6 +30,11 @@ def download_template(entity_type: str, _user: BulkImportUser):
     )
 
 
+@router.get("/metrics")
+def import_job_metrics(_user: BulkImportUser):
+    return bulk_import_crud.get_import_metrics()
+
+
 @router.post("/upload", status_code=status.HTTP_201_CREATED)
 async def upload_import_file(
     _user: BulkImportUser,
@@ -44,6 +50,12 @@ async def upload_import_file(
     data = await file.read()
     if not data:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File is empty")
+    max_bytes = get_settings().bulk_import_max_upload_bytes
+    if len(data) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"File exceeds maximum size ({max_bytes // (1024 * 1024)} MB)",
+        )
     bulk_import_crud.ensure_uploads_root()
     try:
         job, _ran_sync = bulk_import_crud.create_import_job(
@@ -73,6 +85,14 @@ def list_import_jobs(
 @router.get("/{job_id}")
 def get_import_job(job_id: str, _user: BulkImportUser, db: Session = Depends(get_db)):
     row = bulk_import_crud.get_import_job(db, job_id)
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    return row
+
+
+@router.post("/{job_id}/cancel")
+def cancel_import_job(job_id: str, _user: BulkImportUser, db: Session = Depends(get_db)):
+    row = bulk_import_crud.cancel_import_job(db, job_id)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return row

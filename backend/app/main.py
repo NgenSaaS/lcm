@@ -68,7 +68,8 @@ async def lifespan(app: FastAPI):
                 _log.warning("report MV ensure on startup failed", exc_info=True)
         from app.bulk_import.worker import bulk_import_worker_loop
 
-        worker_task = asyncio.create_task(bulk_import_worker_loop())
+        if get_settings().bulk_import_worker_enabled:
+            worker_task = asyncio.create_task(bulk_import_worker_loop(use_worker_pool=False))
     try:
         yield
     finally:

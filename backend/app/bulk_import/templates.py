@@ -27,8 +27,8 @@ def build_template_workbook(entity_type: EntityType) -> BytesIO:
         example[headers.index("email")] = "contact@acme.example"
         example[headers.index("phone")] = "+1-555-0100"
     elif entity_type == "enquiries":
-        if "clientId" in headers:
-            example[headers.index("clientId")] = "contact@acme.example"
+        if "clientName" in headers:
+            example[headers.index("clientName")] = "Acme Logistics"
         if "commodityDescription" in headers:
             example[headers.index("commodityDescription")] = "General cargo"
         if "lineItemDescription" in headers:
@@ -41,20 +41,24 @@ def build_template_workbook(entity_type: EntityType) -> BytesIO:
         if "quantity" in headers:
             example[headers.index("quantity")] = 1
     elif entity_type == "quotations":
+        if "clientName" in headers:
+            example[headers.index("clientName")] = "Acme Logistics"
         if "enquiryRef" in headers:
             example[headers.index("enquiryRef")] = "ENQ-000001-06/2026"
         if "itemName" in headers:
             example[headers.index("itemName")] = "Freight charge"
     elif entity_type == "invoices":
+        if "clientName" in headers:
+            example[headers.index("clientName")] = "Acme Logistics"
         if "quoteRef" in headers:
             example[headers.index("quoteRef")] = "Q-000001-06/2026"
-        if "clientId" in headers:
-            example[headers.index("clientId")] = "contact@acme.example"
         if "billingAddress" in headers:
             example[headers.index("billingAddress")] = "123 Main St"
         if "itemName" in headers:
             example[headers.index("itemName")] = "Invoice line"
     elif entity_type == "bl":
+        if "clientName" in headers:
+            example[headers.index("clientName")] = "Acme Logistics"
         if "invoiceRef" in headers:
             example[headers.index("invoiceRef")] = "INV-000001-06/2026"
     data_ws.append(example)

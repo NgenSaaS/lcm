@@ -20,6 +20,8 @@ class UiSettingsWrite(StrictCamelModel):
     app_tour_enabled: bool | None = None
     quick_enquiry_bot_enabled: bool | None = None
     bulk_import_sync_limit: int | None = None
+    bulk_import_max_rows: int | None = None
+    bulk_import_worker_batch_size: int | None = None
 
 
 class CrmBrandingSettingsWrite(StrictCamelModel):
