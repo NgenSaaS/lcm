@@ -6,6 +6,7 @@ import { RoleRoute, SalesPipelineRoute, SettingsRoute, BulkImportRoute, StaffOnl
 import { MainLayout } from './layouts/MainLayout'
 import { RootRedirect } from './pages/RootRedirect'
 import { LoginPage } from './pages/Login'
+import { OAuthCallbackPage } from './pages/OAuthCallback'
 import { DashboardPage } from './pages/Dashboard'
 import { ClientsList } from './pages/clients/ClientsList'
 import { ClientsCreate } from './pages/clients/ClientsCreate'
@@ -86,6 +87,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/login/oauth-callback" element={<OAuthCallbackPage />} />
         <Route path="/respond/quotation/:id" element={<QuoteRespondPage />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<StaffOnlyRoute />}>

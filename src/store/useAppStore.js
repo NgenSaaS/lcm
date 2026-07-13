@@ -79,7 +79,7 @@ function nowIso() {
   return new Date().toISOString()
 }
 
-const initialAuth = () => ({ token: null, user: null })
+const initialAuth = () => ({ token: null, refreshToken: null, user: null })
 
 /** @deprecated use seedUsersDefault from usersJsonStorage — kept for external imports */
 export function seedUsers() {
@@ -408,8 +408,9 @@ export const useAppStore = create(
         try {
           const loginRes = await crmApi.apiLogin(em, password || undefined)
           const accessToken = loginRes.accessToken ?? loginRes.access_token
+          const refreshToken = loginRes.refreshToken ?? loginRes.refresh_token ?? null
           const mustChangeFromLogin = Boolean(loginRes.mustChangePassword ?? loginRes.must_change_password)
-          set({ auth: { token: accessToken, user: null } })
+          set({ auth: { token: accessToken, refreshToken, user: null } })
           const me = await crmApi.apiFetchMe()
           const userObj = {
             id: me.id,
@@ -423,6 +424,7 @@ export const useAppStore = create(
           set({
             auth: {
               token: accessToken,
+              refreshToken,
               user: userObj,
             },
           })
@@ -474,8 +476,39 @@ export const useAppStore = create(
         })
       },
 
-      logout: () => {
+      completeOAuthLogin: async (accessToken, refreshToken) => {
+        if (!isApiMode()) return { ok: false, error: 'API mode required' }
+        set({ auth: { token: accessToken, refreshToken: refreshToken ?? null, user: null } })
+        try {
+          const me = await crmApi.apiFetchMe()
+          const userObj = {
+            id: me.id,
+            email: me.email,
+            name: me.name,
+            role: me.role,
+            isSuperUser: me.role === 'admin' ? Boolean(me.isSuperUser ?? me.is_super_user) : false,
+            clientId: me.clientId ?? null,
+            mustChangePassword: Boolean(me.mustChangePassword),
+          }
+          set({ auth: { token: accessToken, refreshToken: refreshToken ?? null, user: userObj } })
+          await get().bootstrapFromApi()
+          return { ok: true }
+        } catch (e) {
+          set({ auth: initialAuth() })
+          return { ok: false, error: e?.message || 'OAuth login failed' }
+        }
+      },
+
+      logout: async () => {
         clearLastActivityAt()
+        const refresh = get().auth?.refreshToken
+        if (isApiMode() && refresh) {
+          try {
+            await crmApi.apiLogout(refresh)
+          } catch {
+            /* server session may already be expired */
+          }
+        }
         set({ auth: initialAuth() })
       },
 

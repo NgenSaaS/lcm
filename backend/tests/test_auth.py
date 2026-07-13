@@ -3,6 +3,7 @@ def test_login_success_admin(client):
     assert r.status_code == 200
     data = r.json()
     assert "access_token" in data
+    assert "refresh_token" in data
     assert len(data["access_token"]) > 20
 
 

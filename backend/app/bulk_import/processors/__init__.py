@@ -137,7 +137,7 @@ def process_client_row(ctx: ImportContext, row: dict[str, Any]) -> None:
         )
     except ValidationError as e:
         raise ValueError("; ".join(f"{err['loc']}: {err['msg']}" for err in e.errors())) from e
-    client_crud.create_client(db, body)
+    client_crud.create_client(db, body)[0]
 
 
 def process_enquiry_row(ctx: ImportContext, row: dict[str, Any]) -> None:

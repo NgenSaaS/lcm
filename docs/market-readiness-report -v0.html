@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Logistics CRM — Market Readiness Report</title>
+  <style>
+    :root {
+      --blue: #2563eb;
+      --blue-light: #eff6ff;
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-300: #cbd5e1;
+      --slate-500: #64748b;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-800: #1e293b;
+      --slate-900: #0f172a;
+      --green: #16a34a;
+      --green-bg: #f0fdf4;
+      --green-border: #bbf7d0;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+      --info-bg: #eff6ff;
+      --info-border: #bfdbfe;
+      --max-w: 960px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--slate-800);
+      background: var(--slate-100);
+    }
+
+    .page {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    /* Header */
+    .report-header {
+      background: var(--slate-900);
+      color: #fff;
+      padding: 2.5rem 2rem;
+      margin: -2rem -1.5rem 2rem;
+    }
+    .report-header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+    }
+    .report-header .meta {
+      font-size: 0.875rem;
+      color: var(--slate-300);
+    }
+
+    /* Typography */
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--slate-200);
+    }
+    h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--slate-800);
+      margin: 1.5rem 0 0.75rem;
+    }
+    p { margin-bottom: 0.75rem; }
+    ul, ol { margin: 0 0 1rem 1.25rem; }
+    li { margin-bottom: 0.35rem; }
+
+    /* Score cards */
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1rem;
+      margin: 1.5rem 0;
+    }
+    .score-card {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 1rem 1.25rem;
+      text-align: center;
+    }
+    .score-card .value {
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+    .score-card .label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--slate-500);
+      margin-top: 0.25rem;
+    }
+    .score-overall .value { color: var(--amber); }
+    .score-good .value { color: var(--green); }
+    .score-warn .value { color: var(--amber); }
+    .score-bad .value { color: var(--red); }
+
+    /* Callouts */
+    .callout {
+      padding: 1rem 1.25rem;
+      margin: 1.25rem 0;
+      border-left: 4px solid;
+      font-size: 0.9375rem;
+    }
+    .callout-info { background: var(--info-bg); border-color: var(--blue); }
+    .callout-success { background: var(--green-bg); border-color: var(--green); }
+    .callout-warning { background: var(--amber-bg); border-color: var(--amber); }
+    .callout-danger { background: var(--red-bg); border-color: var(--red); }
+
+    /* Bar chart */
+    .bar-chart { margin: 1.5rem 0; }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 140px 1fr 48px;
+      gap: 0.75rem;
+      align-items: center;
+      margin-bottom: 0.6rem;
+    }
+    .bar-label {
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--slate-600);
+      text-align: right;
+    }
+    .bar-track {
+      height: 22px;
+      background: var(--slate-200);
+      position: relative;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--blue);
+    }
+    .bar-fill.good { background: var(--green); }
+    .bar-fill.warn { background: var(--amber); }
+    .bar-fill.bad { background: var(--red); }
+    .bar-value {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--slate-700);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1rem 0 1.5rem;
+      border: 1px solid var(--slate-200);
+      background: #fff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    th, td {
+      padding: 0.625rem 0.875rem;
+      text-align: left;
+      border-bottom: 1px solid var(--slate-200);
+      vertical-align: top;
+    }
+    th {
+      background: var(--slate-50);
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--slate-600);
+    }
+    tr:last-child td { border-bottom: none; }
+    td:first-child { font-weight: 500; color: var(--slate-800); }
+
+    /* Pills */
+    .pill {
+      display: inline-block;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      padding: 0.15rem 0.5rem;
+      border-radius: 2px;
+      white-space: nowrap;
+    }
+    .pill-success { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+    .pill-warning { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .pill-danger { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+    .pill-neutral { background: var(--slate-100); color: var(--slate-600); border: 1px solid var(--slate-200); }
+    .pill-info { background: var(--info-bg); color: var(--blue); border: 1px solid var(--info-border); }
+
+    /* Two-column layout */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      margin: 1rem 0;
+    }
+    @media (max-width: 700px) {
+      .two-col { grid-template-columns: 1fr; }
+      .bar-row { grid-template-columns: 100px 1fr 40px; }
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 1.25rem;
+    }
+    .card h3 {
+      margin-top: 0;
+      font-size: 0.875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--slate-500);
+    }
+    .card ul { margin-left: 1rem; }
+    .card li { font-size: 0.875rem; }
+
+    /* Roadmap */
+    .roadmap-item {
+      display: grid;
+      grid-template-columns: 80px 1fr;
+      gap: 1rem;
+      padding: 1rem 0;
+      border-bottom: 1px solid var(--slate-200);
+    }
+    .roadmap-item:last-child { border-bottom: none; }
+    .roadmap-phase {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--blue);
+      padding-top: 0.15rem;
+    }
+
+    /* Checklist */
+    .checklist { list-style: none; margin-left: 0; }
+    .checklist li {
+      padding: 0.35rem 0 0.35rem 1.5rem;
+      position: relative;
+      font-size: 0.875rem;
+    }
+    .checklist li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      color: var(--green);
+      font-weight: 700;
+    }
+    .checklist.gaps li::before {
+      content: "!";
+      color: var(--red);
+    }
+
+    /* AI layers */
+    .ai-layer {
+      padding: 1rem;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      margin-bottom: 0.75rem;
+    }
+    .ai-layer h4 {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--slate-900);
+      margin-bottom: 0.35rem;
+    }
+    .ai-layer p {
+      font-size: 0.875rem;
+      color: var(--slate-600);
+      margin: 0;
+    }
+
+    /* Footer */
+    .report-footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--slate-200);
+      font-size: 0.8125rem;
+      color: var(--slate-500);
+    }
+
+    /* Print */
+    @media print {
+      body { background: #fff; }
+      .report-header { margin: 0 0 1.5rem; }
+      .page { padding: 0; max-width: none; }
+      .card, .table-wrap { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <header class="report-header">
+      <h1>Logistics CRM — Market Readiness Report</h1>
+      <p class="meta">Codebase analysis · peer benchmarks (GoFreight, Magaya, CargoWise, Navix AI) · July 2026</p>
+    </header>
+
+    <div class="callout callout-info">
+      <strong>Overall readiness score: 58/100</strong> — Strong MVP for SMB freight forwarders.
+      Enterprise SaaS and AI gaps must be closed before competing with GoFreight or Magaya at scale.
+    </div>
+
+    <div class="score-grid">
+      <div class="score-card score-overall">
+        <div class="value">58%</div>
+        <div class="label">Overall</div>
+      </div>
+      <div class="score-card score-good">
+        <div class="value">82%</div>
+        <div class="label">Core CRM</div>
+      </div>
+      <div class="score-card score-warn">
+        <div class="value">52%</div>
+        <div class="label">Security</div>
+      </div>
+      <div class="score-card score-bad">
+        <div class="value">28%</div>
+        <div class="label">Integrations</div>
+      </div>
+      <div class="score-card score-bad">
+        <div class="value">12%</div>
+        <div class="label">AI / Automation</div>
+      </div>
+      <div class="score-card score-bad">
+        <div class="value">18%</div>
+        <div class="label">Compliance</div>
+      </div>
+    </div>
+
+    <h2>1. Executive Summary</h2>
+    <p>
+      Logistics CRM is a production-oriented <strong>freight forwarding CRM</strong> built on React 19, FastAPI,
+      PostgreSQL, and Redis. It covers the full sales pipeline — enquiry → collaborative pricing → quotation →
+      invoice → shipment tracking — with a client portal and management reporting.
+    </p>
+    <p>
+      <strong>Positioning:</strong> Specialized freight CRM for SMB/mid-market forwarders (5–50 staff).
+      Not a TMS, WMS, or ERP replacement — a modern, deployable sales and client-visibility layer that can
+      integrate with existing systems.
+    </p>
+
+    <h3>Readiness by category</h3>
+    <div class="bar-chart">
+      <div class="bar-row">
+        <span class="bar-label">Core CRM</span>
+        <div class="bar-track"><div class="bar-fill good" style="width:82%"></div></div>
+        <span class="bar-value">82</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Security</span>
+        <div class="bar-track"><div class="bar-fill warn" style="width:52%"></div></div>
+        <span class="bar-value">52</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Enterprise SaaS</span>
+        <div class="bar-track"><div class="bar-fill warn" style="width:35%"></div></div>
+        <span class="bar-value">35</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Integrations</span>
+        <div class="bar-track"><div class="bar-fill bad" style="width:28%"></div></div>
+        <span class="bar-value">28</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Compliance</span>
+        <div class="bar-track"><div class="bar-fill bad" style="width:18%"></div></div>
+        <span class="bar-value">18</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">AI / Automation</span>
+        <div class="bar-track"><div class="bar-fill bad" style="width:12%"></div></div>
+        <span class="bar-value">12</span>
+      </div>
+    </div>
+
+    <h2>2. Competitive Feature Matrix</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Logistics CRM</th>
+            <th>GoFreight</th>
+            <th>Magaya</th>
+            <th>CargoWise</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Enquiry → Quote → Invoice</td>
+            <td><span class="pill pill-success">Full</span></td>
+            <td><span class="pill pill-success">Full</span></td>
+            <td><span class="pill pill-success">Full</span></td>
+            <td><span class="pill pill-success">Full</span></td>
+          </tr>
+          <tr>
+            <td>Client portal</td>
+            <td><span class="pill pill-warning">Read-only</span></td>
+            <td><span class="pill pill-success">Branded self-service</span></td>
+            <td><span class="pill pill-success">Self-service</span></td>
+            <td><span class="pill pill-success">Enterprise portal</span></td>
+          </tr>
+          <tr>
+            <td>Shipment tracking</td>
+            <td><span class="pill pill-danger">Manual status</span></td>
+            <td><span class="pill pill-success">Carrier APIs</span></td>
+            <td><span class="pill pill-success">Carrier + WMS</span></td>
+            <td><span class="pill pill-success">Global network</span></td>
+          </tr>
+          <tr>
+            <td>Customs / compliance</td>
+            <td><span class="pill pill-danger">—</span></td>
+            <td><span class="pill pill-success">AES, ISF, AMS</span></td>
+            <td><span class="pill pill-success">ACE-certified</span></td>
+            <td><span class="pill pill-success">180+ countries</span></td>
+          </tr>
+          <tr>
+            <td>Accounting sync</td>
+            <td><span class="pill pill-danger">—</span></td>
+            <td><span class="pill pill-success">QuickBooks native</span></td>
+            <td><span class="pill pill-success">Integrated</span></td>
+            <td><span class="pill pill-success">Full GL</span></td>
+          </tr>
+          <tr>
+            <td>Payment collection</td>
+            <td><span class="pill pill-danger">—</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+          </tr>
+          <tr>
+            <td>Bulk import</td>
+            <td><span class="pill pill-warning">Excel (super-admin)</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+          </tr>
+          <tr>
+            <td>AI document extraction</td>
+            <td><span class="pill pill-danger">—</span></td>
+            <td><span class="pill pill-success">GoNexus Hub</span></td>
+            <td><span class="pill pill-warning">Limited</span></td>
+            <td><span class="pill pill-warning">Expanding</span></td>
+          </tr>
+          <tr>
+            <td>AI RFQ / quoting</td>
+            <td><span class="pill pill-warning">Rule wizard only</span></td>
+            <td><span class="pill pill-success">Action Center</span></td>
+            <td><span class="pill pill-danger">—</span></td>
+            <td><span class="pill pill-warning">Limited</span></td>
+          </tr>
+          <tr>
+            <td>SSO / OAuth</td>
+            <td><span class="pill pill-danger">—</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+          </tr>
+          <tr>
+            <td>SOC 2 / ISO 27001</td>
+            <td><span class="pill pill-danger">—</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">SOC 3</span></td>
+          </tr>
+          <tr>
+            <td>Multi-tenant SaaS</td>
+            <td><span class="pill pill-danger">—</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+          </tr>
+          <tr>
+            <td>Implementation time</td>
+            <td>2–4 weeks</td>
+            <td>4–8 weeks</td>
+            <td>8–12 weeks</td>
+            <td>6–12 months</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>Current strengths</h3>
+        <ul class="checklist">
+          <li>Complete freight sales pipeline: enquiry → pricing → quotation → invoice → shipment</li>
+          <li>Role-based access with client portal and super-admin tier</li>
+          <li>Production stack: FastAPI, PostgreSQL, Redis, Docker, CI/CD</li>
+          <li>PDF generation (invoice, BL), Brevo email, public quote respond links</li>
+          <li>Bulk Excel import with async worker</li>
+          <li>Management reporting with materialized views</li>
+          <li>33 backend + 11 frontend + 5 e2e tests</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Critical gaps vs. peers</h3>
+        <ul class="checklist gaps">
+          <li>No carrier tracking API integrations</li>
+          <li>No payment gateway or accounting sync</li>
+          <li>No AI document extraction or RFQ automation</li>
+          <li>No SSO, audit logs, or compliance certifications</li>
+          <li>Single-tenant only — no multi-org SaaS</li>
+          <li>Shallow i18n (nav only, content English)</li>
+          <li>README still describes localStorage demo mode</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>3. Feature Analysis</h2>
+
+    <h3>3.1 Implemented modules</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Module</th>
+            <th>Status</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Dashboard</td>
+            <td><span class="pill pill-success">Implemented</span></td>
+            <td>KPIs, charts; API or local metrics</td>
+          </tr>
+          <tr>
+            <td>Clients</td>
+            <td><span class="pill pill-success">Implemented</span></td>
+            <td>Rich forms, delete guard if referenced</td>
+          </tr>
+          <tr>
+            <td>Enquiries</td>
+            <td><span class="pill pill-success">Implemented</span></td>
+            <td>Sea/air import/export, cargo lines, pricing, HS codes</td>
+          </tr>
+          <tr>
+            <td>Quotations</td>
+            <td><span class="pill pill-success">Implemented</span></td>
+            <td>Linked to enquiries/clients</td>
+          </tr>
+          <tr>
+            <td>Invoices</td>
+            <td><span class="pill pill-success">Implemented</span></td>
+            <td>Line items, payment status, PDF/BL docs</td>
+          </tr>
+          <tr>
+            <td>Shipments</td>
+            <td><span class="pill pill-warning">API-only</span></td>
+            <td>Manual status; stub in local demo mode</td>
+          </tr>
+          <tr>
+            <td>Reports</td>
+            <td><span class="pill pill-success">Implemented</span></td>
+            <td>Materialized views, filters, export, email</td>
+          </tr>
+          <tr>
+            <td>Client portal</td>
+            <td><span class="pill pill-warning">API-only</span></td>
+            <td>Read-only enquiries, quotes, invoices, shipments, reports</td>
+          </tr>
+          <tr>
+            <td>Bulk import</td>
+            <td><span class="pill pill-success">Implemented</span></td>
+            <td>Excel templates + async worker (super-admin)</td>
+          </tr>
+          <tr>
+            <td>Email templates</td>
+            <td><span class="pill pill-success">Implemented</span></td>
+            <td>Placeholders, branding per template</td>
+          </tr>
+          <tr>
+            <td>Quick enquiry bot</td>
+            <td><span class="pill pill-warning">Rule-based</span></td>
+            <td>Stepped form wizard — not AI</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>3.2 User roles</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Role</th>
+            <th>Access summary</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Admin</td>
+            <td>Full CRM; Settings edit + bulk import only if <code>is_super_user=true</code></td>
+          </tr>
+          <tr>
+            <td>Boss (Management)</td>
+            <td>Reports, shipments, users, email templates; read-only Settings</td>
+          </tr>
+          <tr>
+            <td>Sales</td>
+            <td>Clients, enquiries (create/edit/delete), quotations, invoices</td>
+          </tr>
+          <tr>
+            <td>Pricing</td>
+            <td>Enquiries list/view + pricing on assigned enquiries/lines only</td>
+          </tr>
+          <tr>
+            <td>Client portal</td>
+            <td>Read-only portal: enquiries, quotations, invoices, shipments, reports</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>3.3 Tech stack</h3>
+    <div class="two-col">
+      <div class="card">
+        <h3>Frontend</h3>
+        <ul>
+          <li>React 19, Vite 8, React Router 7</li>
+          <li>Zustand 5 + TanStack React Query 5</li>
+          <li>Tailwind CSS 4, Recharts 3</li>
+          <li>Leaflet maps, Axios, Framer Motion</li>
+          <li>Vitest (11 tests), Playwright (5 e2e)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Backend &amp; infra</h3>
+        <ul>
+          <li>FastAPI 0.115, SQLAlchemy 2.0, Alembic (17 migrations)</li>
+          <li>PostgreSQL 16, Redis 7, PgBouncer</li>
+          <li>JWT auth, bcrypt, Brevo email, WeasyPrint PDFs</li>
+          <li>Docker Compose (dev/prod/deploy), Nginx, CI/CD</li>
+          <li>pytest (33 test modules)</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>4. Security Standards</h2>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>Implemented (score: 52/100)</h3>
+        <ul class="checklist">
+          <li>JWT + bcrypt authentication</li>
+          <li>5-role RBAC (backend + frontend)</li>
+          <li>Pydantic input validation</li>
+          <li>SQLAlchemy ORM (SQL injection safe)</li>
+          <li>CORS configuration</li>
+          <li>Client idle session timeout (30 min)</li>
+          <li>Portal data isolation by client_id</li>
+          <li>HTTPS via nginx (deploy)</li>
+          <li>CI: pytest, vitest, eslint, playwright</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Industry expectation (peers)</h3>
+        <ul class="checklist gaps">
+          <li>SOC 2 Type II (CargoWise, GoFreight, CartonCloud)</li>
+          <li>ISO 27001:2022 (SPS Commerce, Maersk, CartonCloud)</li>
+          <li>Penetration testing (annual, third-party)</li>
+          <li>Trust Center with downloadable reports</li>
+          <li>Multi-tenant data segregation</li>
+          <li>Immutable audit trail</li>
+          <li>SSO / SAML / OIDC</li>
+          <li>Rate limiting &amp; brute-force protection</li>
+          <li>Security headers (HSTS, CSP, X-Frame-Options)</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>4.1 Security remediation backlog</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Priority</th>
+            <th>Effort</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Disable <code>AUTH_ALLOW_EMAIL_ONLY</code> in production</td>
+            <td><span class="pill pill-danger">P0</span></td>
+            <td>Low</td>
+          </tr>
+          <tr>
+            <td>Replace predictable portal passwords (MD5 of email)</td>
+            <td><span class="pill pill-danger">P0</span></td>
+            <td>Medium</td>
+          </tr>
+          <tr>
+            <td>Mask Brevo API key in settings GET endpoint</td>
+            <td><span class="pill pill-danger">P0</span></td>
+            <td>Low</td>
+          </tr>
+          <tr>
+            <td>Rate limiting on login &amp; email send endpoints</td>
+            <td><span class="pill pill-danger">P0</span></td>
+            <td>Low</td>
+          </tr>
+          <tr>
+            <td>Stop leaking exception details in 500 responses</td>
+            <td><span class="pill pill-danger">P0</span></td>
+            <td>Low</td>
+          </tr>
+          <tr>
+            <td>Rotate default JWT_SECRET placeholder</td>
+            <td><span class="pill pill-danger">P0</span></td>
+            <td>Low</td>
+          </tr>
+          <tr>
+            <td>Security headers (HSTS, CSP, X-Frame-Options)</td>
+            <td><span class="pill pill-warning">P1</span></td>
+            <td>Low</td>
+          </tr>
+          <tr>
+            <td>Audit log for entity changes</td>
+            <td><span class="pill pill-warning">P1</span></td>
+            <td>Medium</td>
+          </tr>
+          <tr>
+            <td>OAuth / SSO (Azure AD, Google Workspace)</td>
+            <td><span class="pill pill-warning">P1</span></td>
+            <td>High</td>
+          </tr>
+          <tr>
+            <td>JWT refresh tokens + revocation</td>
+            <td><span class="pill pill-warning">P1</span></td>
+            <td>Medium</td>
+          </tr>
+          <tr>
+            <td>Disable OpenAPI /docs in production</td>
+            <td><span class="pill pill-neutral">P2</span></td>
+            <td>Low</td>
+          </tr>
+          <tr>
+            <td>SOC 2 Type II readiness program</td>
+            <td><span class="pill pill-warning">P1</span></td>
+            <td>High (6–10 months)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>5. External Integrations</h2>
+
+    <h3>5.1 Live today</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Integration</th>
+            <th>Purpose</th>
+            <th>Maturity</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Brevo (Sendinblue)</td>
+            <td>Transactional email, invoice share with PDF attachments</td>
+            <td><span class="pill pill-success">Production</span></td>
+          </tr>
+          <tr>
+            <td>WeasyPrint sidecar</td>
+            <td>Invoice &amp; BL PDF/DOCX generation (air/sea import/export)</td>
+            <td><span class="pill pill-success">Production</span></td>
+          </tr>
+          <tr>
+            <td>OpenStreetMap + Leaflet</td>
+            <td>Shipment map display from manually entered coordinates</td>
+            <td><span class="pill pill-warning">Basic</span></td>
+          </tr>
+          <tr>
+            <td>Public quote respond</td>
+            <td>Tokenized accept/reject links for clients without login</td>
+            <td><span class="pill pill-success">Production</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>5.2 Missing (peer standard)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Priority</th>
+            <th>Recommended partners</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Payments</td>
+            <td><span class="pill pill-danger">P0</span></td>
+            <td>Stripe, Razorpay</td>
+          </tr>
+          <tr>
+            <td>Accounting</td>
+            <td><span class="pill pill-danger">P0</span></td>
+            <td>QuickBooks Online, Xero</td>
+          </tr>
+          <tr>
+            <td>SMS / WhatsApp</td>
+            <td><span class="pill pill-warning">P1</span></td>
+            <td>Twilio, Meta Business API</td>
+          </tr>
+          <tr>
+            <td>Carrier tracking</td>
+            <td><span class="pill pill-warning">P1</span></td>
+            <td>FedEx, DHL, Maersk APIs</td>
+          </tr>
+          <tr>
+            <td>Outbound webhooks</td>
+            <td><span class="pill pill-warning">P1</span></td>
+            <td>Zapier, custom ERP hooks</td>
+          </tr>
+          <tr>
+            <td>Inbound webhooks</td>
+            <td><span class="pill pill-neutral">P2</span></td>
+            <td>Carrier status updates</td>
+          </tr>
+          <tr>
+            <td>Customs filing</td>
+            <td><span class="pill pill-neutral">P2</span></td>
+            <td>Descartes, local ACE partners</td>
+          </tr>
+          <tr>
+            <td>ERP</td>
+            <td><span class="pill pill-neutral">P3</span></td>
+            <td>SAP TM, Oracle TM connectors</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>5.3 Integration roadmap</h3>
+    <div class="card">
+      <div class="roadmap-item">
+        <div class="roadmap-phase">Phase 1<br>0–3 mo</div>
+        <div>Stripe/Razorpay payments, Twilio SMS, outbound webhooks</div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">Phase 2<br>3–6 mo</div>
+        <div>QuickBooks/Xero sync, FedEx/DHL tracking APIs, Zapier connector</div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">Phase 3<br>6–12 mo</div>
+        <div>ERP connectors (SAP/Oracle), customs filing, carrier rate APIs</div>
+      </div>
+    </div>
+
+    <h2>6. Application-Level AI for End Users</h2>
+
+    <div class="callout callout-warning">
+      <strong>No LLM or ML capabilities exist today.</strong> The "Quick Enquiry Bot" is a rule-based stepped form wizard — useful UX, not AI.
+      Peers (GoFreight, Navix AI, FreightMynd) ship document extraction, RFQ parsing, and margin intelligence.
+    </div>
+
+    <h3>6.1 Peer AI capabilities</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>AI capability</th>
+            <th>GoFreight</th>
+            <th>Navix AI</th>
+            <th>FreightMynd</th>
+            <th>Logistics CRM</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Email RFQ parsing</td>
+            <td><span class="pill pill-success">GoNexus Email Intake</span></td>
+            <td><span class="pill pill-success">Yes (&lt;30s quotes)</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-danger">No</span></td>
+          </tr>
+          <tr>
+            <td>Document extraction (BL, AWB)</td>
+            <td><span class="pill pill-success">GoNexus Hub</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">99%+ accuracy</span></td>
+            <td><span class="pill pill-danger">No</span></td>
+          </tr>
+          <tr>
+            <td>Margin / pricing intelligence</td>
+            <td><span class="pill pill-success">AI rate management</span></td>
+            <td><span class="pill pill-success">Historical matching</span></td>
+            <td><span class="pill pill-success">12% margin lift</span></td>
+            <td><span class="pill pill-danger">No</span></td>
+          </tr>
+          <tr>
+            <td>Natural-language task management</td>
+            <td><span class="pill pill-success">Action Center</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-danger">No</span></td>
+          </tr>
+          <tr>
+            <td>Client portal copilot</td>
+            <td><span class="pill pill-warning">Limited</span></td>
+            <td><span class="pill pill-danger">—</span></td>
+            <td><span class="pill pill-danger">—</span></td>
+            <td><span class="pill pill-danger">No</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>6.2 Recommended AI roadmap</h3>
+
+    <div class="ai-layer">
+      <h4>Layer 1 — Document Intelligence (highest ROI)</h4>
+      <p>Upload BL, AWB, commercial invoice → auto-extract fields into enquiry/invoice line items. Human review queue for low-confidence extractions. Target: 95%+ field accuracy. Stack: LLM + OCR via backend proxy.</p>
+    </div>
+    <div class="ai-layer">
+      <h4>Layer 2 — Sales Copilot (staff users)</h4>
+      <p>Parse inbound RFQ emails/WhatsApp into draft enquiries. Suggest margins from historical win/loss data per client/lane. Draft branded quote emails from templates. RAG-grounded on company rate cards (pgvector).</p>
+    </div>
+    <div class="ai-layer">
+      <h4>Layer 3 — Client Portal Assistant</h4>
+      <p>Natural-language Q&amp;A: "Where is my shipment SH-1042?" Scoped strictly to the logged-in client's data. Reduces support calls to sales team.</p>
+    </div>
+    <div class="ai-layer">
+      <h4>Layer 4 — Operations Intelligence</h4>
+      <p>Anomaly alerts: margin outliers, missing documents, delayed shipments. Predictive ETA (Phase 2): port congestion signals.</p>
+    </div>
+
+    <p><strong>AI governance:</strong> Audit all AI actions, opt-in per tenant, no PII sent to LLM without consent, human-in-the-loop for financial decisions.</p>
+
+    <h2>7. Go-to-Market Roadmap</h2>
+
+    <div class="card">
+      <div class="roadmap-item">
+        <div class="roadmap-phase" style="color:var(--green)">Now</div>
+        <div>
+          <strong>Launch-ready for SMB forwarders (VPS / on-prem Docker)</strong><br>
+          Fix P0 security items. Update README. Disable demo auth. Ship v1.0 with current pipeline + portal + reports.
+          Target: 5–50 person freight forwarders.
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">Q1–Q2</div>
+        <div>
+          <strong>Commercial SaaS foundation</strong><br>
+          Multi-tenant architecture. Stripe billing. SSO. Audit logs. Payment collection on invoices. QuickBooks export.
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase" style="color:var(--amber)">Q2–Q3</div>
+        <div>
+          <strong>AI differentiation</strong><br>
+          Document extraction + RFQ intake + pricing assistant. Market as "AI-augmented freight CRM" vs. legacy Magaya UX.
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">Q3–Q4</div>
+        <div>
+          <strong>Enterprise credibility</strong><br>
+          SOC 2 Type II program. Carrier API integrations. Customs filing partner. Trust Center. Annual penetration test.
+        </div>
+      </div>
+    </div>
+
+    <h2>8. Bottom Line</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Question</th>
+            <th>Answer</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Ready for SMB pilot customers?</td>
+            <td><span class="pill pill-success">Yes</span> — with P0 security fixes</td>
+          </tr>
+          <tr>
+            <td>Ready for enterprise RFPs?</td>
+            <td><span class="pill pill-danger">No</span> — need SOC 2, SSO, audit logs, integrations</td>
+          </tr>
+          <tr>
+            <td>Ready to compete with GoFreight?</td>
+            <td><span class="pill pill-danger">Not yet</span> — need AI, accounting, carrier APIs</td>
+          </tr>
+          <tr>
+            <td>Unique advantage today?</td>
+            <td>Modern React UX, complete pipeline, Docker deploy, strong test coverage, client portal</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout-success">
+      <strong>Recommended next 90 days:</strong>
+      (1) security hardening,
+      (2) Stripe + QuickBooks integration,
+      (3) AI document extraction MVP,
+      (4) update marketing/README to reflect production API mode.
+    </div>
+
+    <footer class="report-footer">
+      <p>Logistics CRM Market Readiness Report — generated from codebase analysis, July 2026.</p>
+      <p>Peers referenced: GoFreight, Magaya, CargoWise, Navix AI, FreightMynd, CartonCloud, SPS Commerce.</p>
+    </footer>
+
+  </div>
+</body>
+</html>

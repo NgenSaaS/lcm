@@ -478,7 +478,7 @@ def seed_report_demo_data(db: Session, *, replace: bool = False) -> dict[str, An
                 },
                 ClientWrite,
             ),
-        )
+        )[0]
         _patch_created_at(db, "clients", cs.id, _utc_days_ago(cs.created_days_ago))
 
     for es in enquiry_specs:

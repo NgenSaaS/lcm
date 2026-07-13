@@ -116,7 +116,7 @@ def clean_entity_tables(ensure_staff_seed_users):
                 "TRUNCATE TABLE enquiry_pricing_quotes, enquiry_line_item_pricing_users, "
                 "enquiry_line_items, enquiry_cargo_lines, enquiry_pricing_users, enquiry_service_tags, "
                 "quotation_items, shipments, invoice_items, invoices, quotations, enquiries, clients, "
-                "bulk_import_jobs, email_templates, brevo_settings, ui_settings, demo_seed_marker "
+                "bulk_import_jobs, email_templates, brevo_settings, ui_settings, demo_seed_marker, audit_logs "
                 "RESTART IDENTITY CASCADE"
             )
         )

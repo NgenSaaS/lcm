@@ -9,6 +9,8 @@ import { AppBrandMark } from '../components/branding/AppBrandMark'
 import { useAppBranding } from '../hooks/useAppBranding'
 import { toast } from 'sonner'
 import { LoginFreightHeroDesktop, LoginFreightHeroMobile } from '../components/login/LoginFreightHero'
+import { isApiMode } from '../services/apiMode'
+import { apiOAuthProviders, oauthStartUrl } from '../services/crmApi'
 
 export function LoginPage() {
   const { name } = useAppBranding()
@@ -21,6 +23,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  const [oauthProviders, setOauthProviders] = useState([])
   const [searchParams] = useSearchParams()
   const idleLogout = searchParams.get('reason') === 'idle'
 
@@ -29,6 +32,13 @@ export function LoginPage() {
       toast.info('Your session ended due to inactivity. Please sign in again.', { duration: 9000 })
     }
   }, [idleLogout])
+
+  useEffect(() => {
+    if (!isApiMode()) return
+    apiOAuthProviders()
+      .then(setOauthProviders)
+      .catch(() => setOauthProviders([]))
+  }, [])
 
   const fromLoc = location.state?.from
   const from = fromLoc
@@ -159,6 +169,28 @@ export function LoginPage() {
                 {submitting ? 'Signing in…' : 'Sign in'}
               </Button>
             </form>
+
+            {oauthProviders.length > 0 ? (
+              <div className="mt-6 space-y-3">
+                <p className="text-center text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Or continue with
+                </p>
+                {oauthProviders.map((p) => (
+                  <Button
+                    key={p.id}
+                    type="button"
+                    variant="outline"
+                    className="w-full py-3"
+                    onClick={() => {
+                      const returnTo = `${window.location.origin}/login/oauth-callback`
+                      window.location.href = oauthStartUrl(p.id, returnTo)
+                    }}
+                  >
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
 
           </motion.div>
         </div>

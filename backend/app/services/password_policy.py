@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from app.models import User
-from app.services.portal_credentials import PASSWORD_MAX_AGE_DAYS, portal_initial_password_plain
+from app.services.portal_credentials import PASSWORD_MAX_AGE_DAYS
 
 MIN_NEW_PASSWORD_LEN = 8
 
@@ -28,7 +28,6 @@ def validate_new_portal_password(email: str, new_password: str) -> str | None:
     pw = str(new_password or "")
     if len(pw) < MIN_NEW_PASSWORD_LEN:
         return f"Password must be at least {MIN_NEW_PASSWORD_LEN} characters"
-    initial = portal_initial_password_plain(email)
-    if pw == initial:
-        return "Choose a password different from your initial temporary password"
+    if pw.strip().lower() == str(email or "").strip().lower():
+        return "Password cannot be the same as your email address"
     return None

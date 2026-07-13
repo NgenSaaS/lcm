@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from app.models import Invoice, Shipment
-from app.services.portal_credentials import portal_initial_password_plain
 from app.services.shipment_lifecycle import invoice_eligible_for_tracking
 from tests.conftest import list_items
 
@@ -26,6 +25,8 @@ def portal_token(client, auth_headers) -> str:
     )
     assert r.status_code == 201
     cid = r.json()["id"]
+    portal_pw = r.json().get("portalInitialPassword")
+    assert portal_pw
 
     r = client.post(
         "/api/invoices",
@@ -40,7 +41,7 @@ def portal_token(client, auth_headers) -> str:
     )
     assert r.status_code == 201, r.text
 
-    r = client.post("/api/auth/login", json={"email": pem, "password": portal_initial_password_plain(pem)})
+    r = client.post("/api/auth/login", json={"email": pem, "password": portal_pw})
     assert r.status_code == 200, r.text
     return r.json()["access_token"]
 

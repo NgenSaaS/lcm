@@ -11,10 +11,29 @@ class LoginRequest(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: str | None = None
     token_type: str = "bearer"
     must_change_password: bool = Field(default=False, serialization_alias="mustChangePassword")
 
     model_config = ConfigDict(populate_by_name=True)
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(..., min_length=10)
+
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: str | None = Field(default=None, max_length=4096)
+
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
+
+
+class OAuthExchangeRequest(BaseModel):
+    exchange_code: str = Field(..., min_length=8)
+
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
 
 
 class UserOut(BaseModel):

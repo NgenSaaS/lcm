@@ -99,7 +99,7 @@ def test_staff_showcase_enquiries_reference_demo_user_ids(client, auth_headers):
                 continue
             client_crud.create_client(
                 db, strip_to_model({**row.data, "id": row.id}, ClientWrite)
-            )
+            )[0]
         inserted = _ensure_staff_showcase_enquiries(db)
         db.commit()
     assert inserted == 3 + len(DEMO_SEED_EXTRA_STAFF)

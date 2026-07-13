@@ -46,3 +46,5 @@ pgbouncer-userlist.txt
 *.njsproj
 *.sln
 *.sw?
+docs/market-readiness-report.html
+docs/market-ready-implementation-path.html

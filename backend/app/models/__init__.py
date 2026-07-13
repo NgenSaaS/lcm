@@ -1,4 +1,5 @@
 """SQLAlchemy ORM models — split per entity / topic."""
+from app.models.audit_log import AuditLog
 from app.models.user import User
 from app.models.client import Client
 from app.models.enquiry import (
@@ -61,6 +62,7 @@ __all__ = [
     "DemoSeedMarker",
     "UiSettings",
     "BulkImportJob",
+    "AuditLog",
     "LkAirAwbType",
     "LkCargoCategory",
     "LkCountry",

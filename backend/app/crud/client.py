@@ -105,13 +105,14 @@ def _apply_write(row: Client, p: ClientWrite) -> None:
         row.created_at = now
 
 
-def create_client(db: Session, p: ClientWrite) -> dict[str, Any]:
+def create_client(db: Session, p: ClientWrite) -> tuple[dict[str, Any], str | None]:
     cid = (p.id or "").strip() or new_id()
     row = Client(id=cid)
     _apply_write(row, p)
     db.add(row)
+    initial_password: str | None = None
     try:
-        ensure_portal_user_for_client(db, cid, str(p.email), p.client_name)
+        _, initial_password = ensure_portal_user_for_client(db, cid, str(p.email), p.client_name)
         db.commit()
     except ValueError as e:
         db.rollback()
@@ -121,7 +122,7 @@ def create_client(db: Session, p: ClientWrite) -> dict[str, Any]:
     invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
     g = get_client(db, cid)
     assert g is not None
-    return g
+    return g, initial_password
 
 
 def replace_client(db: Session, client_id: str, p: ClientWrite) -> dict[str, Any] | None:

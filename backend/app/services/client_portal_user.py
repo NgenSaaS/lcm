@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import User
 from app.security import hash_password
-from app.services.portal_credentials import portal_initial_password_plain
+from app.services.portal_credentials import generate_portal_initial_password
 from app.services.user_auth_cache import invalidate_user_auth_cache, set_user_auth_cache
 
 
@@ -23,11 +23,11 @@ def ensure_portal_user_for_client(
     client_id: str,
     email: str,
     display_name: str,
-) -> User:
-    """Create portal user if missing; return existing portal user otherwise."""
+) -> tuple[User, str | None]:
+    """Create portal user if missing. Returns (user, initial_plain_password) when newly created."""
     existing = _portal_user_for_client(db, client_id)
     if existing:
-        return existing
+        return existing, None
 
     email_n = str(email).strip().lower()
     by_email = db.scalars(select(User).where(User.email == email_n)).first()
@@ -37,10 +37,10 @@ def ensure_portal_user_for_client(
             name = (display_name or email_n).strip()
             if name:
                 by_email.name = name
-            return by_email
+            return by_email, None
         raise ValueError(f"A user with email {email_n} already exists")
 
-    initial_plain = portal_initial_password_plain(email_n)
+    initial_plain = generate_portal_initial_password()
     uid = f"u_portal_{uuid.uuid4().hex[:12]}"
     row = User(
         id=uid,
@@ -53,7 +53,7 @@ def ensure_portal_user_for_client(
         password_changed_at=None,
     )
     db.add(row)
-    return row
+    return row, initial_plain
 
 
 def sync_portal_user_for_client(
@@ -65,7 +65,8 @@ def sync_portal_user_for_client(
     """Keep portal login email in sync with the CRM client record."""
     row = _portal_user_for_client(db, client_id)
     if not row:
-        return ensure_portal_user_for_client(db, client_id, email, display_name)
+        user, _ = ensure_portal_user_for_client(db, client_id, email, display_name)
+        return user
 
     email_n = str(email).strip().lower()
     if row.email != email_n:

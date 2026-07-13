@@ -562,7 +562,7 @@ def seed_demo_data(
     for row in _clients():
         if db.get(Client, row.id):
             continue
-        client_crud.create_client(db, strip_to_model({**row.data, "id": row.id}, ClientWrite))
+        client_crud.create_client(db, strip_to_model({**row.data, "id": row.id}, ClientWrite))[0]
 
     _seed_rows_batched(db, _bulk_clients(), Client, client_crud.stage_client, ClientWrite)
     _seed_rows_batched(db, _enquiries(alloc), Enquiry, enquiry_crud.stage_enquiry, EnquiryWrite)

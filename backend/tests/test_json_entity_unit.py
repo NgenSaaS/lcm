@@ -7,7 +7,7 @@ from app.schemas.client import ClientWrite
 
 
 def test_create_list_get_replace_delete(db_session):
-    created = client_crud.create_client(
+    created, _ = client_crud.create_client(
         db_session,
         ClientWrite.model_validate(
             {
@@ -46,7 +46,7 @@ def test_create_list_get_replace_delete(db_session):
 
 def test_create_with_explicit_id(db_session):
     cid = f"cust_{uuid.uuid4().hex[:8]}"
-    row = client_crud.create_client(
+    row, _ = client_crud.create_client(
         db_session,
         ClientWrite.model_validate(
             {

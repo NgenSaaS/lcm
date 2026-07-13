@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -8,8 +9,8 @@ from jose import JWTError, jwt
 from passlib.context import CryptContext
 
 from app.config import get_settings
+from app.services.token_revocation import is_jti_revoked, new_jti, revoke_jti, store_refresh_session
 
-# Passlib kept only for verifying very old hashes if needed; new hashes use bcrypt directly.
 _pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 settings = get_settings()
 
@@ -17,7 +18,6 @@ _BCRYPT_ROUNDS = 12
 
 
 def _password_digest(plain: str) -> str:
-    """SHA-256 hex (64 ASCII bytes) — always safe for bcrypt's 72-byte limit."""
     return hashlib.sha256(str(plain or "").encode("utf-8")).hexdigest()
 
 
@@ -26,7 +26,6 @@ def _digest_bytes(plain: str) -> bytes:
 
 
 def hash_password(plain: str) -> str:
-    """Hash password for storage. Input may be any length; only SHA-256 digest is bcrypt'd."""
     secret = _digest_bytes(plain)
     return bcrypt.hashpw(secret, bcrypt.gensalt(rounds=_BCRYPT_ROUNDS)).decode("ascii")
 
@@ -39,14 +38,12 @@ def verify_password(plain: str, hashed: str | None) -> bool:
     except (UnicodeEncodeError, AttributeError):
         return False
 
-    # Current scheme: bcrypt(SHA256(plain))
     try:
         if bcrypt.checkpw(_digest_bytes(plain), h):
             return True
     except (ValueError, TypeError):
         pass
 
-    # Legacy: bcrypt(plain) when plain fits in 72 bytes (staff "demo", portal MD5 initial password)
     raw = str(plain or "").encode("utf-8")
     if len(raw) <= 72:
         try:
@@ -62,16 +59,65 @@ def verify_password(plain: str, hashed: str | None) -> bool:
     return False
 
 
-def create_access_token(sub: str, extra: dict | None = None) -> str:
-    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expire_minutes)
-    payload = {"sub": sub, "exp": expire}
+def _encode(payload: dict) -> str:
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def create_access_token(sub: str, extra: dict | None = None) -> tuple[str, str, int]:
+    """Return (token, jti, ttl_seconds)."""
+    jti = new_jti()
+    ttl = max(1, int(settings.jwt_access_expire_minutes)) * 60
+    expire = datetime.now(timezone.utc) + timedelta(seconds=ttl)
+    payload = {"sub": sub, "exp": expire, "jti": jti, "typ": "access"}
     if extra:
         payload.update(extra)
-    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    return _encode(payload), jti, ttl
+
+
+def create_refresh_token(sub: str, extra: dict | None = None) -> tuple[str, str, int]:
+    jti = new_jti()
+    ttl = max(1, int(settings.jwt_refresh_expire_days)) * 86400
+    expire = datetime.now(timezone.utc) + timedelta(seconds=ttl)
+    payload = {"sub": sub, "exp": expire, "jti": jti, "typ": "refresh"}
+    if extra:
+        payload.update(extra)
+    token = _encode(payload)
+    store_refresh_session(jti, sub, ttl)
+    return token, jti, ttl
 
 
 def decode_token(token: str) -> dict | None:
     try:
-        return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
     except JWTError:
         return None
+    jti = payload.get("jti")
+    if jti and is_jti_revoked(str(jti)):
+        return None
+    return payload
+
+
+def revoke_access_token(payload: dict | None) -> None:
+    if not payload:
+        return
+    jti = payload.get("jti")
+    exp = payload.get("exp")
+    if not jti or not exp:
+        return
+    try:
+        exp_dt = datetime.fromtimestamp(int(exp), tz=timezone.utc)
+        ttl = max(1, int((exp_dt - datetime.now(timezone.utc)).total_seconds()))
+    except (TypeError, ValueError, OSError):
+        ttl = max(1, int(settings.jwt_access_expire_minutes)) * 60
+    revoke_jti(str(jti), ttl)
+
+
+def revoke_refresh_token(payload: dict | None) -> None:
+    from app.services.token_revocation import revoke_refresh_session
+
+    if not payload:
+        return
+    jti = payload.get("jti")
+    if jti:
+        revoke_refresh_session(str(jti))
+    revoke_access_token(payload)

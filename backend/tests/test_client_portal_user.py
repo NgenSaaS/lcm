@@ -1,17 +1,11 @@
 """Auto-provisioned client portal users and password policy."""
 from __future__ import annotations
 
-import hashlib
 import uuid
 
 import pytest
 
-from app.services.portal_credentials import portal_initial_password_plain
 from tests.conftest import list_items
-
-
-def _md5_email(email: str) -> str:
-    return hashlib.md5(email.strip().lower().encode()).hexdigest()
 
 
 def test_create_client_provisions_portal_user(client, auth_headers):
@@ -29,7 +23,10 @@ def test_create_client_provisions_portal_user(client, auth_headers):
     )
     assert r.status_code == 201, r.text
     body = r.json()
-    assert body.get("portalInitialPassword") == _md5_email(email)
+    initial_pw = body.get("portalInitialPassword")
+    assert initial_pw
+    assert len(initial_pw) >= 16
+    assert initial_pw != email.lower()
 
     users = client.get("/api/users?category=client", headers=auth_headers)
     assert users.status_code == 200
@@ -38,7 +35,7 @@ def test_create_client_provisions_portal_user(client, auth_headers):
     assert match[0]["role"] == "client_portal"
     assert match[0]["mustChangePassword"] is True
 
-    login = client.post("/api/auth/login", json={"email": email, "password": _md5_email(email)})
+    login = client.post("/api/auth/login", json={"email": email, "password": initial_pw})
     assert login.status_code == 200
     assert login.json().get("mustChangePassword") is True
 
@@ -52,7 +49,8 @@ def test_portal_user_must_change_password(client, auth_headers):
         json={"clientName": f"Pw {uid}", "email": email, "phone": "+1"},
     )
     assert cr.status_code == 201
-    initial = portal_initial_password_plain(email)
+    initial = cr.json().get("portalInitialPassword")
+    assert initial
 
     login = client.post("/api/auth/login", json={"email": email, "password": initial})
     body = login.json()

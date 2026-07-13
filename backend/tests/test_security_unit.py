@@ -22,14 +22,15 @@ def test_legacy_bcrypt_without_presha256():
     assert verify_password("demo", h)
 
 
-def test_portal_initial_md5_password_roundtrip():
-    from app.services.portal_credentials import portal_initial_password_plain
+def test_portal_initial_password_is_random_and_verifiable():
+    from app.services.portal_credentials import generate_portal_initial_password
 
-    email = "ops@acmefreight.example"
-    initial = portal_initial_password_plain(email)
-    assert len(initial) == 32
-    stored = hash_password(initial)
-    assert verify_password(initial, stored)
+    a = generate_portal_initial_password()
+    b = generate_portal_initial_password()
+    assert len(a) == 16
+    assert a != b
+    stored = hash_password(a)
+    assert verify_password(a, stored)
 
 
 def test_hash_with_very_long_email_as_plain_input():
@@ -40,7 +41,8 @@ def test_hash_with_very_long_email_as_plain_input():
 
 
 def test_jwt_encode_decode():
-    token = create_access_token("user-1", {"email": "u@test.com", "role": "admin"})
+    token, jti, _ttl = create_access_token("user-1", {"email": "u@test.com", "role": "admin"})
+    assert jti
     payload = decode_token(token)
     assert payload is not None
     assert payload["sub"] == "user-1"

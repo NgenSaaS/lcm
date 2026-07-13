@@ -25,7 +25,8 @@ class Settings(BaseSettings):
 
     jwt_secret: str = "change-me-in-production-use-openssl-rand"
     jwt_algorithm: str = "HS256"
-    jwt_expire_minutes: int = 60 * 24 * 7
+    jwt_access_expire_minutes: int = 30
+    jwt_refresh_expire_days: int = 7
 
     cors_origins: str = (
         "http://localhost:5173,http://127.0.0.1:5173,"
@@ -36,7 +37,31 @@ class Settings(BaseSettings):
     brevo_api_url: str = "https://api.brevo.com/v3/smtp/email"
 
     # When true, POST /auth/login accepts { email } only for seeded demo users (no password).
-    auth_allow_email_only: bool = True
+    # Keep false in production — dev Docker compose sets true explicitly.
+    auth_allow_email_only: bool = False
+
+    # Rate limits (per minute, Redis-backed).
+    rate_limit_login_per_minute: int = 10
+    rate_limit_brevo_send_per_minute: int = 30
+
+    # OpenAPI /docs — disabled when false (recommended for production).
+    openapi_docs_enabled: bool = True
+
+    # Response security headers (API). HSTS is also set at nginx in production.
+    security_hsts_enabled: bool = False
+    security_hsts_max_age: int = 31536000
+    security_csp: str = "default-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+
+    # OAuth / SSO (staff only). Set OAUTH_REDIRECT_BASE_URL to public API origin.
+    oauth_redirect_base_url: str = "http://localhost:8000"
+    oauth_frontend_base_url: str = "http://localhost:5173"
+    oauth_google_enabled: bool = False
+    oauth_google_client_id: str = ""
+    oauth_google_client_secret: str = ""
+    oauth_azure_enabled: bool = False
+    oauth_azure_tenant_id: str = "common"
+    oauth_azure_client_id: str = ""
+    oauth_azure_client_secret: str = ""
 
     cache_ttl_seconds: int = 30
     list_count_cache_ttl_seconds: int = 300

@@ -10,14 +10,28 @@ def test_brevo_settings_roundtrip(client, auth_headers):
     r = client.put(
         "/api/settings/brevo",
         headers=auth_headers,
-        json={"senderEmail": "noreply@test.com", "senderName": "Tests"},
+        json={"senderEmail": "noreply@test.com", "senderName": "Tests", "apiKey": "xkeysib-secret-key-1234"},
     )
     assert r.status_code == 200
-    assert r.json()["senderEmail"] == "noreply@test.com"
+    body = r.json()
+    assert body["senderEmail"] == "noreply@test.com"
+    assert body.get("apiKeyConfigured") is True
+    assert body.get("apiKey", "").startswith("*")
+    assert body["apiKey"].endswith("1234")
 
     r = client.get("/api/settings/brevo", headers=auth_headers)
     assert r.status_code == 200
     assert r.json()["senderName"] == "Tests"
+    assert r.json()["apiKey"].startswith("*")
+
+    # Masked key in PUT body must not overwrite stored secret.
+    r = client.put(
+        "/api/settings/brevo",
+        headers=auth_headers,
+        json={"senderEmail": "noreply@test.com", "senderName": "Tests", "apiKey": r.json()["apiKey"]},
+    )
+    assert r.status_code == 200
+    assert r.json()["apiKey"].endswith("1234")
 
 
 def test_ui_settings_roundtrip(client, auth_headers):
@@ -119,4 +133,6 @@ def test_demo_seed_preserves_configured_brevo(client, auth_headers):
     assert r.status_code == 200
     body = r.json()
     assert body["senderEmail"] == "ops@mycompany.example"
-    assert body["apiKey"] == "xkeysib-test"
+    assert body.get("apiKeyConfigured") is True
+    assert body["apiKey"].startswith("*")
+    assert body["apiKey"].endswith("test")

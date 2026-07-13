@@ -409,7 +409,7 @@ export function SettingsPage() {
               value={brevoSettings.apiKey}
               disabled={settingsReadOnly}
               onChange={(e) => setBrevoSettings({ apiKey: e.target.value })}
-              placeholder="xkeysib-…"
+              placeholder={brevoSettings.apiKeyConfigured ? 'Configured — enter new key to replace' : 'xkeysib-…'}
             />
           </div>
           <div>

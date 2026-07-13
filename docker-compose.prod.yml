@@ -75,7 +75,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-in-production}
       CORS_ORIGINS: http://localhost,http://127.0.0.1
-      AUTH_ALLOW_EMAIL_ONLY: "true"
+      AUTH_ALLOW_EMAIL_ONLY: ${AUTH_ALLOW_EMAIL_ONLY:-false}
+      OPENAPI_DOCS_ENABLED: ${OPENAPI_DOCS_ENABLED:-false}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       PDF_ENGINE: ${PDF_ENGINE:-weasyprint}
       WEASYPRINT_SERVICE_URL: ${WEASYPRINT_SERVICE_URL:-http://weasyprint:8080}

@@ -38,7 +38,19 @@ bootstrapDocumentThemeFromStorage()
 
 bindApiAuth({
   getToken: () => useAppStore.getState().auth?.token,
-  onUnauthorized: () => useAppStore.getState().logout(),
+  getRefresh: () => useAppStore.getState().auth?.refreshToken,
+  onUnauthorized: () => {
+    void useAppStore.getState().logout()
+  },
+  onRefreshed: (access, refresh) => {
+    useAppStore.setState((s) => ({
+      auth: {
+        ...s.auth,
+        token: access,
+        refreshToken: refresh ?? s.auth?.refreshToken ?? null,
+      },
+    }))
+  },
 })
 
 createRoot(document.getElementById('root')).render(

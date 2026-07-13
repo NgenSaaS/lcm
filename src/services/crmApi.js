@@ -1,13 +1,39 @@
-import { apiClient } from './apiClient'
+import { apiClient, getApiBaseUrl } from './apiClient'
 import { withRequestLoading } from './requestLoading'
 
-/** @returns {Promise<{ access_token: string }>} */
+/** @returns {Promise<{ access_token: string, refresh_token?: string }>} */
 export async function apiLogin(email, password) {
   const { data } = await apiClient.post('/api/auth/login', {
     email,
     ...(password ? { password } : {}),
   })
   return data
+}
+
+export async function apiRefresh(refreshToken) {
+  const { data } = await apiClient.post('/api/auth/refresh', { refreshToken })
+  return data
+}
+
+export async function apiLogout(refreshToken) {
+  await apiClient.post('/api/auth/logout', refreshToken ? { refreshToken } : {})
+}
+
+export async function apiOAuthProviders() {
+  const { data } = await apiClient.get('/api/auth/oauth/providers')
+  return data?.providers || []
+}
+
+export async function apiOAuthExchange(exchangeCode) {
+  const { data } = await apiClient.post('/api/auth/oauth/exchange', { exchangeCode })
+  return data
+}
+
+/** @param {'google'|'azure'} provider */
+export function oauthStartUrl(provider, returnTo) {
+  const base = getApiBaseUrl().replace(/\/+$/, '')
+  const q = returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ''
+  return `${base}/api/auth/oauth/${provider}/start${q}`
 }
 
 export async function apiFetchMe() {

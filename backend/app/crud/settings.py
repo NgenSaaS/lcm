@@ -15,25 +15,53 @@ _CACHE_BREVO = "crm:settings:brevo"
 _CACHE_BRANDING = "crm:settings:branding"
 
 
-def _brevo_to_dict(row: BrevoSettings | None) -> dict[str, Any]:
+def mask_api_key(key: str | None) -> str:
+    raw = str(key or "").strip()
+    if not raw:
+        return ""
+    if len(raw) <= 4:
+        return "****"
+    return f"{'*' * 8}{raw[-4:]}"
+
+
+def is_api_key_update(value: str | None) -> bool:
+    """True when the client sent a new API key (not empty / masked placeholder)."""
+    raw = str(value or "").strip()
+    if not raw:
+        return False
+    if raw.startswith("*"):
+        return False
+    return True
+
+
+def _brevo_to_dict(row: BrevoSettings | None, *, mask_api_key_field: bool = False) -> dict[str, Any]:
     if not row:
         return {}
-    return {
+    api_key = row.api_key or ""
+    out: dict[str, Any] = {
         "senderEmail": row.sender_email,
         "senderName": row.sender_name,
         "replyToEmail": row.reply_to_email,
         "organizationName": row.organization_name,
-        "apiKey": row.api_key,
+        "apiKeyConfigured": bool(str(api_key).strip()),
     }
+    if mask_api_key_field:
+        if api_key:
+            out["apiKey"] = mask_api_key(api_key)
+    else:
+        out["apiKey"] = api_key
+    return out
 
 
-def get_brevo_settings(db: Session) -> dict[str, Any]:
+def get_brevo_settings(db: Session, *, mask_api_key_field: bool = True) -> dict[str, Any]:
     hit = cache_get(_CACHE_BREVO)
     if hit is not None:
+        if mask_api_key_field and hit.get("apiKey"):
+            hit = {**hit, "apiKey": mask_api_key(hit.get("apiKey"))}
         return hit
     row = db.get(BrevoSettings, 1)
-    out = _brevo_to_dict(row)
-    cache_set(_CACHE_BREVO, out)
+    out = _brevo_to_dict(row, mask_api_key_field=mask_api_key_field)
+    cache_set(_CACHE_BREVO, _brevo_to_dict(row, mask_api_key_field=False))
     return out
 
 
@@ -46,13 +74,14 @@ def put_brevo_settings(db: Session, p: BrevoSettingsWrite) -> dict[str, Any]:
     row.sender_name = p.sender_name
     row.reply_to_email = p.reply_to_email
     row.organization_name = p.organization_name
-    row.api_key = p.api_key
+    if is_api_key_update(p.api_key):
+        row.api_key = str(p.api_key).strip()
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
     cache_delete(_CACHE_BREVO)
     invalidate_app_shell_cache()
-    return _brevo_to_dict(row)
+    return _brevo_to_dict(row, mask_api_key_field=True)
 
 
 def get_bulk_import_sync_limit(db: Session) -> int:

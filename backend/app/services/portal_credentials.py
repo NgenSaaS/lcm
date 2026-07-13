@@ -1,12 +1,15 @@
-"""Client portal login credentials — initial password is MD5(hex) of normalized email."""
+"""Client portal login credentials — cryptographically random initial passwords."""
 from __future__ import annotations
 
-import hashlib
+import secrets
+import string
 
 PASSWORD_MAX_AGE_DAYS = 90
 
+# URL-safe chars minus ambiguous symbols for one-time handoff to clients.
+_PORTAL_PASSWORD_ALPHABET = string.ascii_letters + string.digits
 
-def portal_initial_password_plain(email: str) -> str:
-    """Return the initial portal password (MD5 hex digest of lowercased email)."""
-    normalized = str(email or "").strip().lower()
-    return hashlib.md5(normalized.encode("utf-8")).hexdigest()
+
+def generate_portal_initial_password() -> str:
+    """Return a random initial portal password (16 chars). Shown once when a client is created."""
+    return "".join(secrets.choice(_PORTAL_PASSWORD_ALPHABET) for _ in range(16))
