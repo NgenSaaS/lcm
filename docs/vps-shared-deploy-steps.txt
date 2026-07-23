@@ -1,5 +1,5 @@
-================================================================================
-LOGISTICS CRM — SHARED VPS DEPLOYMENT STEPS
+﻿================================================================================
+LOGISTICS CRM â€” SHARED VPS DEPLOYMENT STEPS
 ================================================================================
 Document version : 1.0
 Date             : May 2026
@@ -22,7 +22,7 @@ ARCHITECTURE
      v
   Your existing nginx (:443, TLS termination)
      |
-     v  proxy_pass → host:8080
+     v  proxy_pass â†’ host:8080
   logistics-crm-web (nginx + Vite static)
      |
      +-- /api/* --> logistics-crm-api --> postgres, redis, pgbouncer, weasyprint
@@ -50,10 +50,10 @@ Copy these files FROM the repository TO the VPS:
 
   chmod +x ~/logistics-crm-deploy/deploy.sh   # if you copied deploy.sh
 
-Do NOT copy the entire repository — only the files above.
+Do NOT copy the entire repository â€” only the files above.
 
 ================================================================================
-FILE: .env  (create on VPS — never commit to git)
+FILE: .env  (create on VPS â€” never commit to git)
 ================================================================================
 
 Edit ~/logistics-crm-deploy/.env:
@@ -68,6 +68,7 @@ Edit ~/logistics-crm-deploy/.env:
   CORS_ORIGINS=https://ngenfreight.tsvhrms.online,http://ngenfreight.tsvhrms.online
 
   AUTH_ALLOW_EMAIL_ONLY=false
+  SEED_DEMO_STAFF_USERS=false
   BREVO_API_KEY=
 
 Generate secrets on the VPS:
@@ -75,7 +76,7 @@ Generate secrets on the VPS:
   openssl rand -hex 32    # use for JWT_SECRET
   openssl rand -hex 16    # use for POSTGRES_PASSWORD
 
-Then create PgBouncer userlist (plain password — required for Postgres 16 + SCRAM):
+Then create PgBouncer userlist (plain password â€” required for Postgres 16 + SCRAM):
 
   cd ~/logistics-crm-deploy
   chmod +x generate-pgbouncer-userlist.sh
@@ -102,7 +103,7 @@ Without this file, CRM will try to bind port 80 and fail.
 Must use ports: !reset (see vps/docker-compose.override.yml) or Compose merges 80:80 + 8080:80.
 
 ================================================================================
-STEP 1 — DNS
+STEP 1 â€” DNS
 ================================================================================
 
   1. Create an A record for your CRM subdomain (e.g. ngenfreight.tsvhrms.online).
@@ -110,7 +111,7 @@ STEP 1 — DNS
   3. Wait for DNS propagation before testing HTTPS.
 
 ================================================================================
-STEP 2 — PULL AND START CRM STACK
+STEP 2 â€” PULL AND START CRM STACK
 ================================================================================
 
 SSH into the VPS, then run:
@@ -135,7 +136,7 @@ Expected running services:
   postgres, redis, pgbouncer, weasyprint, api, web
 
 ================================================================================
-STEP 3 — VERIFY CRM BEFORE TOUCHING NGINX
+STEP 3 â€” VERIFY CRM BEFORE TOUCHING NGINX
 ================================================================================
 
   curl -sI http://127.0.0.1:8080/
@@ -148,13 +149,13 @@ You should get HTTP 200 (or 304). If not, check logs:
 Ensure port 8080 is not blocked by firewall (ufw/iptables).
 
 ================================================================================
-STEP 4 — NGINX CONFIGURATION
+STEP 4 â€” NGINX CONFIGURATION
 ================================================================================
 
 Pick ONE case below depending on how nginx runs on your VPS.
 
 --------------------------------------------------------------------------------
-CASE A — nginx runs on the HOST (systemd, not in Docker)
+CASE A â€” nginx runs on the HOST (systemd, not in Docker)
 --------------------------------------------------------------------------------
 
 Create a new site config, e.g. /etc/nginx/sites-available/crm.conf
@@ -194,10 +195,10 @@ Enable and reload:
   sudo systemctl reload nginx
 
 --------------------------------------------------------------------------------
-CASE B — nginx runs INSIDE Docker (e.g. hrms-nginx container)
+CASE B â€” nginx runs INSIDE Docker (e.g. hrms-nginx container)
 --------------------------------------------------------------------------------
 
-IMPORTANT: Do NOT use 127.0.0.1:8080 inside the nginx container — that points
+IMPORTANT: Do NOT use 127.0.0.1:8080 inside the nginx container â€” that points
 to the nginx container itself, NOT Logistics CRM on the host.
 
 A) Edit your existing HRMS/main nginx config inside the http { } block.
@@ -235,7 +236,7 @@ A) Edit your existing HRMS/main nginx config inside the http { } block.
          }
      }
 
-B) Edit your HRMS docker-compose.yml — on the nginx service add:
+B) Edit your HRMS docker-compose.yml â€” on the nginx service add:
 
      extra_hosts:
        - "host.docker.internal:host-gateway"
@@ -256,7 +257,7 @@ D) If host.docker.internal does not work on Linux, use Docker bridge gateway:
      docker exec <your-nginx-container-name> wget -qO- http://172.17.0.1:8080/
 
 ================================================================================
-STEP 5 — TLS CERTIFICATE
+STEP 5 â€” TLS CERTIFICATE
 ================================================================================
 
   - Reuse existing cert if it covers your CRM subdomain (wildcard *.tsvhrms.online
@@ -268,7 +269,7 @@ STEP 5 — TLS CERTIFICATE
   - Reload nginx after cert update.
 
 ================================================================================
-STEP 6 — FINAL VERIFICATION
+STEP 6 â€” FINAL VERIFICATION
 ================================================================================
 
   1. Open https://ngenfreight.tsvhrms.online in a browser.
@@ -277,7 +278,7 @@ STEP 6 — FINAL VERIFICATION
   4. Confirm CORS_ORIGINS in .env matches the exact browser URL (http vs https).
 
 ================================================================================
-FILES SUMMARY — CREATE vs EDIT
+FILES SUMMARY â€” CREATE vs EDIT
 ================================================================================
 
   LOCATION                                      ACTION
@@ -286,11 +287,11 @@ FILES SUMMARY — CREATE vs EDIT
   ~/logistics-crm-deploy/docker-compose.override.yml COPY from vps/ (keep always)
   ~/logistics-crm-deploy/.env                        CREATE once, edit secrets/CORS
   ~/logistics-crm-deploy/deploy.sh                   COPY optional helper
-  Existing nginx config (host or container)          EDIT — add CRM upstream + vhost
-  HRMS docker-compose.yml (if nginx in Docker)       EDIT — add extra_hosts
+  Existing nginx config (host or container)          EDIT â€” add CRM upstream + vhost
+  HRMS docker-compose.yml (if nginx in Docker)       EDIT â€” add extra_hosts
   TLS certificate                                    EXTEND if subdomain not covered
 
-Nothing on Docker Hub needs replacing — images are pulled by tag.
+Nothing on Docker Hub needs replacing â€” images are pulled by tag.
 
 ================================================================================
 UPDATING AFTER NEW IMAGE PUSH
@@ -329,7 +330,7 @@ TROUBLESHOOTING
 
   Symptom                    Check
   -------------------------  --------------------------------------------------
-  502 / blank API            docker compose logs api — DB ready? migrations OK?
+  502 / blank API            docker compose logs api â€” DB ready? migrations OK?
   CORS errors in browser     CORS_ORIGINS must match exact URL (http vs https)
   PDF generation fails       weasyprint container healthy; check api logs
   PgBouncer "wrong password type" on api startup

@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 import logging
 import re
 from contextlib import asynccontextmanager
@@ -26,7 +26,7 @@ from app.middleware.security_headers import SecurityHeadersMiddleware
 settings = get_settings()
 _log = logging.getLogger(__name__)
 
-# Local dev: any port on localhost / 127.0.0.1 (Vite etc.) — pairs with CORSMiddleware regex below.
+# Local dev: any port on localhost / 127.0.0.1 (Vite etc.) â€” pairs with CORSMiddleware regex below.
 _LOCAL_DEV_ORIGIN = re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$")
 
 
@@ -44,6 +44,8 @@ def _cors_headers_for_request(request: Request) -> dict[str, str]:
 
 
 def _seed_demo_users() -> None:
+    if not get_settings().seed_demo_staff_users:
+        return
     with SessionLocal() as db:
         commit_demo_staff_users(db)
 
@@ -68,11 +70,11 @@ def _warn_production_security() -> None:
         return
     if s.jwt_secret.strip() in _WEAK_JWT_SECRETS:
         _log.warning(
-            "JWT_SECRET is a placeholder — generate one with: openssl rand -hex 32"
+            "JWT_SECRET is a placeholder â€” generate one with: openssl rand -hex 32"
         )
     if s.auth_allow_email_only:
         _log.warning(
-            "AUTH_ALLOW_EMAIL_ONLY is enabled — passwordless demo login is active; disable for production"
+            "AUTH_ALLOW_EMAIL_ONLY is enabled â€” passwordless demo login is active; disable for production"
         )
 
 
@@ -163,3 +165,4 @@ def root():
     if settings.openapi_docs_enabled:
         payload["docs"] = "/docs"
     return payload
+

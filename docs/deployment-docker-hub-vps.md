@@ -1,4 +1,4 @@
-# Logistics CRM — QA & Staging Deployment Guide
+﻿# Logistics CRM â€” QA & Staging Deployment Guide
 
 **Docker Hub build/push and VPS deployment**
 
@@ -14,11 +14,11 @@
 
 This project ships a **production-style Docker stack** (`docker-compose.prod.yml`):
 
-- **postgres** — PostgreSQL 16
-- **redis** — Redis 7 (AOF persistence)
-- **weasyprint** — PDF rendering sidecar (custom image)
-- **api** — FastAPI backend (custom image; runs `alembic upgrade head` on start)
-- **web** — nginx serving the Vite build; proxies `/api/` to the API container
+- **postgres** â€” PostgreSQL 16
+- **redis** â€” Redis 7 (AOF persistence)
+- **weasyprint** â€” PDF rendering sidecar (custom image)
+- **api** â€” FastAPI backend (custom image; runs `alembic upgrade head` on start)
+- **web** â€” nginx serving the Vite build; proxies `/api/` to the API container
 
 For QA and staging you:
 
@@ -77,7 +77,7 @@ docker login
 docker build -f backend/Dockerfile -t "${DOCKER_USER}/logistics-crm-api:${TAG}" ./backend
 docker push "${DOCKER_USER}/logistics-crm-api:${TAG}"
 
-# Web (same-origin /api via nginx — VITE_API_BASE_URL must be empty)
+# Web (same-origin /api via nginx â€” VITE_API_BASE_URL must be empty)
 docker build -f Dockerfile.web --build-arg VITE_API_BASE_URL= -t "${DOCKER_USER}/logistics-crm-web:${TAG}" .
 docker push "${DOCKER_USER}/logistics-crm-web:${TAG}"
 
@@ -108,8 +108,8 @@ docker push "${DOCKER_USER}/logistics-crm-weasyprint:${TAG}"
 
 Run the same commands twice with different tags:
 
-- `$TAG = "qa"` — QA environment
-- `$TAG = "staging"` — staging environment
+- `$TAG = "qa"` â€” QA environment
+- `$TAG = "staging"` â€” staging environment
 
 Use separate VPS folders (or separate `.env` files) per environment.
 
@@ -185,6 +185,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       CORS_ORIGINS: ${CORS_ORIGINS}
       AUTH_ALLOW_EMAIL_ONLY: ${AUTH_ALLOW_EMAIL_ONLY:-false}
+      SEED_DEMO_STAFF_USERS: ${SEED_DEMO_STAFF_USERS:-false}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       PDF_ENGINE: weasyprint
       WEASYPRINT_SERVICE_URL: http://weasyprint:8080
@@ -221,6 +222,7 @@ POSTGRES_PASSWORD=strong-random-password-here
 JWT_SECRET=generate-with-openssl-rand-hex-32
 CORS_ORIGINS=https://staging.crm.example.com,http://staging.crm.example.com
 AUTH_ALLOW_EMAIL_ONLY=false
+SEED_DEMO_STAFF_USERS=false
 BREVO_API_KEY=
 ```
 
@@ -245,6 +247,15 @@ docker compose -f docker-compose.deploy.yml logs -f api
 ```
 
 **Verify:** open `http://YOUR_SERVER_IP` or `http://staging.crm.example.com`.
+Create the first production admin after the API is healthy:
+
+```bash
+docker compose -f docker-compose.deploy.yml exec api \
+  env BOOTSTRAP_ADMIN_PASSWORD='replace-with-a-strong-password' \
+  python scripts/bootstrap_admin.py --email admin@yourdomain.com --name "Admin User"
+```
+
+Production deploys keep `SEED_DEMO_STAFF_USERS=false`; do not enable demo users outside dev/demo environments.
 
 The browser talks to nginx on port 80; nginx proxies `/api/*` to the API container.
 
@@ -266,7 +277,7 @@ docker compose -f docker-compose.deploy.yml up -d
 | Item | Action |
 |------|--------|
 | **Secrets** | Set strong `JWT_SECRET` and `POSTGRES_PASSWORD`; never use dev defaults |
-| **Auth** | Use `AUTH_ALLOW_EMAIL_ONLY=false` on staging/QA for password login |
+| **Auth** | Use `AUTH_ALLOW_EMAIL_ONLY=false` and `SEED_DEMO_STAFF_USERS=false`; create the first admin with `scripts/bootstrap_admin.py` |
 | **CORS** | `CORS_ORIGINS` must include your public URL (scheme + host) |
 | **Database** | Volumes `pg_data` and `redis_data` persist data across restarts |
 | **Migrations** | API runs `alembic upgrade head` on every container start |
@@ -281,18 +292,18 @@ docker compose -f docker-compose.deploy.yml up -d
 ```
 [Dev PC]
   docker build (api, web, weasyprint)
-  docker push  → Docker Hub (tags: qa | staging)
+  docker push  â†’ Docker Hub (tags: qa | staging)
 
 [VPS]
   .env + docker-compose.deploy.yml
-  docker compose pull → up -d
+  docker compose pull â†’ up -d
 
 [Browser]
   https://your-domain
-       ↓
+       â†“
   nginx (web container) :80
-       ├─ static files (Vite build)
-       └─ /api/* → api:8000 → postgres, redis, weasyprint
+       â”œâ”€ static files (Vite build)
+       â””â”€ /api/* â†’ api:8000 â†’ postgres, redis, weasyprint
 ```
 
 ---
@@ -305,7 +316,7 @@ From repo root, without pushing to Docker Hub:
 docker compose -f docker-compose.prod.yml up --build
 ```
 
-Open http://localhost — same stack as VPS, built locally.
+Open http://localhost â€” same stack as VPS, built locally.
 
 Set `JWT_SECRET` in the environment when testing production-like settings.
 
@@ -315,10 +326,10 @@ Set `JWT_SECRET` in the environment when testing production-like settings.
 
 | Symptom | Check |
 |---------|--------|
-| 502 / blank API | `docker compose logs api` — DB ready? migrations OK? |
+| 502 / blank API | `docker compose logs api` â€” DB ready? migrations OK? |
 | CORS errors in browser | `CORS_ORIGINS` matches exact browser URL (http vs https) |
 | PDF generation fails | `weasyprint` healthy; `WEASYPRINT_SERVICE_URL=http://weasyprint:8080` |
-| Login fails | `AUTH_ALLOW_EMAIL_ONLY` and seeded users; check API logs |
+| Login fails | Check `AUTH_ALLOW_EMAIL_ONLY`, confirm bootstrap admin was created, and review API logs |
 | Cannot pull images | `docker login` on VPS; repo names and tags match build |
 
 ---
@@ -336,4 +347,6 @@ Set `JWT_SECRET` in the environment when testing production-like settings.
 
 ---
 
-*Logistics CRM — internal deployment guide*
+*Logistics CRM â€” internal deployment guide*
+
+

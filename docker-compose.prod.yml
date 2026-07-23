@@ -1,5 +1,5 @@
-# Production-style stack: API + nginx static + Postgres + Redis (no source bind mounts).
-# Build web with same-origin API (nginx proxies /api → api).
+﻿# Production-style stack: API + nginx static + Postgres + Redis (no source bind mounts).
+# Build web with same-origin API (nginx proxies /api â†’ api).
 #
 #   docker compose -f docker-compose.prod.yml up --build
 #   Open http://localhost
@@ -76,6 +76,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-in-production}
       CORS_ORIGINS: http://localhost,http://127.0.0.1
       AUTH_ALLOW_EMAIL_ONLY: ${AUTH_ALLOW_EMAIL_ONLY:-false}
+      SEED_DEMO_STAFF_USERS: ${SEED_DEMO_STAFF_USERS:-false}
       OPENAPI_DOCS_ENABLED: ${OPENAPI_DOCS_ENABLED:-false}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       PDF_ENGINE: ${PDF_ENGINE:-weasyprint}
@@ -144,3 +145,4 @@ volumes:
   pg_data_prod:
   redis_data_prod:
   import_uploads:
+

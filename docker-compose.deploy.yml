@@ -1,4 +1,4 @@
-# VPS / cloud deploy — pull pre-built images from Docker Hub (see .github/workflows/ci-cd.yml).
+﻿# VPS / cloud deploy â€” pull pre-built images from Docker Hub (see .github/workflows/ci-cd.yml).
 
 # Required env (e.g. .env next to this file):
 #   DOCKERHUB_USER=yourdockerhub
@@ -76,6 +76,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       CORS_ORIGINS: ${CORS_ORIGINS}
       AUTH_ALLOW_EMAIL_ONLY: ${AUTH_ALLOW_EMAIL_ONLY:-false}
+      SEED_DEMO_STAFF_USERS: ${SEED_DEMO_STAFF_USERS:-false}
       OPENAPI_DOCS_ENABLED: ${OPENAPI_DOCS_ENABLED:-false}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       PDF_ENGINE: weasyprint
@@ -139,3 +140,4 @@ volumes:
   pg_data:
   redis_data:
   import_uploads:
+

@@ -1,13 +1,13 @@
-# Logistics CRM — Postgres + Redis + FastAPI + Vite (dev-oriented).
+﻿# Logistics CRM â€” Postgres + Redis + FastAPI + Vite (dev-oriented).
 # Volumes: database, Redis AOF, node_modules (anonymous), bind mounts for source.
 #
 # Usage:
 #   docker compose up --build
-#   Frontend: http://localhost:5173  (proxies /api → api:8000)
+#   Frontend: http://localhost:5173  (proxies /api â†’ api:8000)
 #   API docs: http://localhost:8000/docs
 #
-# Env: copy backend/.env.example → backend/.env and adjust; optional root .env for JWT_SECRET.
-# PDFs: the `weasyprint` service renders HTML→PDF; the API calls it via WEASYPRINT_SERVICE_URL (set by default).
+# Env: copy backend/.env.example â†’ backend/.env and adjust; optional root .env for JWT_SECRET.
+# PDFs: the `weasyprint` service renders HTMLâ†’PDF; the API calls it via WEASYPRINT_SERVICE_URL (set by default).
 
 services:
   postgres:
@@ -87,6 +87,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-in-production}
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:80
       AUTH_ALLOW_EMAIL_ONLY: "true"
+      SEED_DEMO_STAFF_USERS: "true"
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       # Require WeasyPrint for correct invoice/BL table widths (image includes Cairo/Pango).
       PDF_ENGINE: ${PDF_ENGINE:-weasyprint}
@@ -105,7 +106,7 @@ services:
       - import_uploads:/app/uploads
     ports:
       - "8000:8000"
-    # Bind mount overwrites /app code but not site-packages — install deps from mounted requirements.txt
+    # Bind mount overwrites /app code but not site-packages â€” install deps from mounted requirements.txt
     # so Jinja2 / WeasyPrint / pypdf stay in sync without rebuilding the image on every dependency change.
     command: >
       sh -c "pip install --no-cache-dir -r /app/requirements.txt &&
@@ -126,7 +127,7 @@ services:
     working_dir: /app
     environment:
       VITE_PROXY_API: http://api:8000
-      # Paths are /api/… on same origin via Vite proxy; baseURL stays empty. Enables API mode in dev.
+      # Paths are /api/â€¦ on same origin via Vite proxy; baseURL stays empty. Enables API mode in dev.
       VITE_USE_BACKEND_API: "true"
     volumes:
       - .:/app
@@ -168,3 +169,4 @@ volumes:
   redis_data:
   web_node_modules:
   import_uploads:
+

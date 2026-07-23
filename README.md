@@ -1,6 +1,6 @@
-# Logistics CRM
+﻿# Logistics CRM
 
-Freight forwarding CRM for small and mid-size forwarders (5–50 staff). Covers the full sales pipeline — **enquiry → collaborative pricing → quotation → invoice → shipment tracking** — with a **client portal**, management reports, PDF documents, and email integration.
+Freight forwarding CRM for small and mid-size forwarders (5â€“50 staff). Covers the full sales pipeline â€” **enquiry â†’ collaborative pricing â†’ quotation â†’ invoice â†’ shipment tracking** â€” with a **client portal**, management reports, PDF documents, and email integration.
 
 Built for freight forwarders in **India and Southeast Asia**, deployable on your own VPS or on-prem server via Docker.
 
@@ -47,13 +47,14 @@ cd logistics-crm
 cp .env.deploy.example .env
 ```
 
-Edit `.env` — **required for production:**
+Edit `.env` â€” **required for production:**
 
 ```bash
 POSTGRES_PASSWORD=<strong-password>
 JWT_SECRET=$(openssl rand -hex 32)
 CORS_ORIGINS=https://crm.yourdomain.com
 AUTH_ALLOW_EMAIL_ONLY=false
+SEED_DEMO_STAFF_USERS=false
 OPENAPI_DOCS_ENABLED=false
 BREVO_API_KEY=<your-brevo-key>   # optional; can also set in Settings UI
 ```
@@ -66,21 +67,21 @@ docker compose -f docker-compose.prod.yml up --build -d
 
 Open **http://localhost** (or your domain via reverse proxy). Nginx serves the React build and proxies `/api/` to the API.
 
-### 3. First login
+### 3. First admin login
 
-Production requires email **and** password. After first deploy, seeded staff accounts use password **`demo`** until you change them:
+Production does **not** create demo staff users by default. After the stack is up, create the first admin inside the API container:
 
-| Role | Email | Default password |
-|------|-------|------------------|
-| Admin | `admin@demo.com` | `demo` |
-| Sales | `sales@demo.com` | `demo` |
-| Pricing | `pricing@demo.com` | `demo` |
-| Boss | `boss@demo.com` | `demo` |
+```bash
+docker compose -f docker-compose.prod.yml exec api \
+  env BOOTSTRAP_ADMIN_PASSWORD='replace-with-a-strong-password' \
+  python scripts/bootstrap_admin.py --email admin@yourdomain.com --name "Admin User"
+```
 
-Change all passwords immediately after first login. Remove or disable demo users you do not need.
+For VPS/pre-built image deployments, use the same command with `docker-compose.deploy.yml` from the deploy directory.
 
-**Client portal users** receive a random 16-character password when a client is created — shown once in the create-client confirmation. They must change it on first login.
+Development/demo environments may opt in to seeded `@demo.com` users with `SEED_DEMO_STAFF_USERS=true`. Never enable demo seeding or passwordless login in production.
 
+**Client portal users** receive a random 16-character password when a client is created - shown once in the create-client confirmation. They must change it on first login.
 ## Development
 
 ### Dev stack (hot reload)
@@ -89,11 +90,11 @@ Change all passwords immediately after first login. Remove or disable demo users
 docker compose up --build
 ```
 
-- **Frontend:** http://localhost:5173 (Vite proxies `/api` → API)
+- **Frontend:** http://localhost:5173 (Vite proxies `/api` â†’ API)
 - **API docs:** http://localhost:8000/docs
-- **Demo login:** `AUTH_ALLOW_EMAIL_ONLY=true` in dev compose — login with `{ "email": "admin@demo.com" }` only (no password)
+- **Demo login:** dev compose sets `SEED_DEMO_STAFF_USERS=true` and `AUTH_ALLOW_EMAIL_ONLY=true`; login with `{ "email": "admin@demo.com" }` only (no password)
 
-Dev compose intentionally enables passwordless demo login. **Never use this setting in production.**
+Dev compose intentionally enables seeded demo users and passwordless demo login. **Never use these settings in production.**
 
 ### Local without Docker
 
@@ -116,15 +117,16 @@ Set `VITE_API_BASE_URL=http://localhost:8000` in root `.env` if not using the Vi
 
 Images are built and pushed to Docker Hub on push to `main` / `develop`. See:
 
-- [`.github/DEPLOY.md`](.github/DEPLOY.md) — GitHub Actions setup
-- [`docs/deployment-docker-hub-vps.md`](docs/deployment-docker-hub-vps.md) — VPS steps
-- [`docker-compose.deploy.yml`](docker-compose.deploy.yml) — pull pre-built images
+- [`.github/DEPLOY.md`](.github/DEPLOY.md) â€” GitHub Actions setup
+- [`docs/deployment-docker-hub-vps.md`](docs/deployment-docker-hub-vps.md) â€” VPS steps
+- [`docker-compose.deploy.yml`](docker-compose.deploy.yml) â€” pull pre-built images
 
 ## Security (production checklist)
 
 | Item | Production setting |
 |------|-------------------|
 | `AUTH_ALLOW_EMAIL_ONLY` | **`false`** |
+| `SEED_DEMO_STAFF_USERS` | **`false`** in production; use bootstrap admin instead |
 | `JWT_SECRET` | Strong random value (`openssl rand -hex 32`) |
 | `OPENAPI_DOCS_ENABLED` | **`false`** (disables `/docs`) |
 | `POSTGRES_PASSWORD` | Strong, unique |
@@ -185,13 +187,16 @@ User manual: [`docs/user-manual/README.md`](docs/user-manual/README.md) (also in
 | `npm run test` | Frontend unit tests (Vitest) |
 | `npm run test:e2e` | End-to-end tests (Playwright) |
 | `cd backend && pytest` | Backend tests |
+| `cd backend && python scripts/bootstrap_admin.py --email admin@example.com --name "Admin User"` | Create or rotate the first production admin |
 
 ## CI/CD
 
 On every PR and push to `main` / `develop`: backend pytest, frontend Vitest, ESLint, Playwright e2e.
 
-After successful tests on push: Docker images → Docker Hub → VPS deploy (`develop` → staging, `main` → production).
+After successful tests on push: Docker images â†’ Docker Hub â†’ VPS deploy (`develop` â†’ staging, `main` â†’ production).
 
 ## License
 
-Proprietary — all rights reserved.
+Proprietary â€” all rights reserved.
+
+

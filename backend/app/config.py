@@ -1,4 +1,4 @@
-from functools import lru_cache
+﻿from functools import lru_cache
 from typing import Literal
 
 from pydantic import Field, field_validator
@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     debug: bool = False
 
     database_url: str = "postgresql+psycopg://logistics:logistics@localhost:5432/logistics"
-    # Migrations / DDL — direct Postgres (not via PgBouncer). Defaults to database_url.
+    # Migrations / DDL â€” direct Postgres (not via PgBouncer). Defaults to database_url.
     database_direct_url: str = ""
     # Optional read replica for reporting (defaults to primary).
     database_read_url: str = ""
@@ -37,14 +37,14 @@ class Settings(BaseSettings):
     brevo_api_url: str = "https://api.brevo.com/v3/smtp/email"
 
     # When true, POST /auth/login accepts { email } only for seeded demo users (no password).
-    # Keep false in production — dev Docker compose sets true explicitly.
+    # Keep false in production â€” dev Docker compose sets true explicitly.
     auth_allow_email_only: bool = False
 
     # Rate limits (per minute, Redis-backed).
     rate_limit_login_per_minute: int = 10
     rate_limit_brevo_send_per_minute: int = 30
 
-    # OpenAPI /docs — disabled when false (recommended for production).
+    # OpenAPI /docs â€” disabled when false (recommended for production).
     openapi_docs_enabled: bool = True
 
     # Response security headers (API). HSTS is also set at nginx in production.
@@ -68,7 +68,7 @@ class Settings(BaseSettings):
     list_page_cache_ttl_seconds: int = 90
     user_auth_cache_ttl_seconds: int = 300
 
-    # Per Uvicorn worker. Keep (workers × (pool_size + max_overflow)) near PgBouncer default_pool_size.
+    # Per Uvicorn worker. Keep (workers Ã— (pool_size + max_overflow)) near PgBouncer default_pool_size.
     db_pool_size: int = 5
     db_max_overflow: int = 10
     db_pool_recycle_seconds: int = 1800
@@ -79,10 +79,12 @@ class Settings(BaseSettings):
     reports_cache_ttl_seconds: int = 90
     report_mv_refresh_on_startup: bool = True
 
-    # When true (e.g. TESTING=true), skip demo user seed on startup — tests seed their own data.
+    # When true (e.g. TESTING=true), skip demo user seed on startup â€” tests seed their own data.
     testing: bool = False
+    # Development/demo only. Production should create the first admin via the bootstrap script instead.
+    seed_demo_staff_users: bool = False
 
-    # Bulk import — Phase 1+: dedicated worker vs in-API poll loop.
+    # Bulk import â€” Phase 1+: dedicated worker vs in-API poll loop.
     bulk_import_worker_enabled: bool = Field(default=True)
     bulk_import_worker_poll_seconds: float = 2.0
     bulk_import_maintenance_interval_seconds: int = 900
@@ -109,7 +111,7 @@ class Settings(BaseSettings):
     # Legacy identifier for the seeded primary super admin account (default ``u_admin``).
     first_super_admin_user_id: str = "u_admin"
 
-    # HTML → PDF: WeasyPrint matches CSS layout; PyMuPDF Story shrink-wraps some tables on Windows without GTK.
+    # HTML â†’ PDF: WeasyPrint matches CSS layout; PyMuPDF Story shrink-wraps some tables on Windows without GTK.
     # Env: PDF_ENGINE=auto | weasyprint | story (case-insensitive). Docker/production should use weasyprint.
     pdf_engine: Literal["auto", "weasyprint", "story"] = Field(default="auto")
 
@@ -132,3 +134,4 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
