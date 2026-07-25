@@ -15,26 +15,53 @@ _CACHE_BREVO = "crm:settings:brevo"
 _CACHE_BRANDING = "crm:settings:branding"
 
 
-def _brevo_to_dict(row: BrevoSettings | None) -> dict[str, Any]:
+def _mask_api_key(api_key: str | None) -> dict[str, Any]:
+    key = str(api_key or "").strip()
+    if not key:
+        return {"apiKey": "", "apiKeySet": False, "apiKeyHint": ""}
+    hint = f"…{key[-4:]}" if len(key) >= 4 else "…set"
+    return {"apiKey": "", "apiKeySet": True, "apiKeyHint": hint}
+
+
+def _brevo_to_dict(row: BrevoSettings | None, *, include_secret: bool = False) -> dict[str, Any]:
     if not row:
-        return {}
-    return {
+        return {
+            "senderEmail": None,
+            "senderName": None,
+            "replyToEmail": None,
+            "organizationName": None,
+            **_mask_api_key(None),
+        }
+    base = {
         "senderEmail": row.sender_email,
         "senderName": row.sender_name,
         "replyToEmail": row.reply_to_email,
         "organizationName": row.organization_name,
-        "apiKey": row.api_key,
     }
+    if include_secret:
+        return {**base, "apiKey": row.api_key or "", "apiKeySet": bool((row.api_key or "").strip()), "apiKeyHint": ""}
+    return {**base, **_mask_api_key(row.api_key)}
 
 
 def get_brevo_settings(db: Session) -> dict[str, Any]:
+    """Public settings view — API key is never returned in full."""
     hit = cache_get(_CACHE_BREVO)
     if hit is not None:
+        # Re-mask in case older cache entries stored plaintext
+        if hit.get("apiKey"):
+            hit = {**hit, **_mask_api_key(hit.get("apiKey"))}
+            hit["apiKey"] = ""
         return hit
     row = db.get(BrevoSettings, 1)
-    out = _brevo_to_dict(row)
+    out = _brevo_to_dict(row, include_secret=False)
     cache_set(_CACHE_BREVO, out)
     return out
+
+
+def get_brevo_settings_raw(db: Session) -> dict[str, Any]:
+    """Internal use only (server-side send). Includes plaintext apiKey from DB."""
+    row = db.get(BrevoSettings, 1)
+    return _brevo_to_dict(row, include_secret=True)
 
 
 def put_brevo_settings(db: Session, p: BrevoSettingsWrite) -> dict[str, Any]:
@@ -46,13 +73,16 @@ def put_brevo_settings(db: Session, p: BrevoSettingsWrite) -> dict[str, Any]:
     row.sender_name = p.sender_name
     row.reply_to_email = p.reply_to_email
     row.organization_name = p.organization_name
-    row.api_key = p.api_key
+    # Empty / placeholder apiKey means "keep existing" so masked GETs do not wipe the key
+    incoming = (p.api_key or "").strip() if p.api_key is not None else ""
+    if incoming and incoming not in ("••••", "...", "unchanged"):
+        row.api_key = incoming
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
     cache_delete(_CACHE_BREVO)
     invalidate_app_shell_cache()
-    return _brevo_to_dict(row)
+    return _brevo_to_dict(row, include_secret=False)
 
 
 def get_bulk_import_sync_limit(db: Session) -> int:

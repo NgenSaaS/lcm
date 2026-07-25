@@ -100,6 +100,8 @@ function hasSessionRole(role) {
 function defaultBrevoSettings() {
   return {
     apiKey: '',
+    apiKeySet: false,
+    apiKeyHint: '',
     senderEmail: '',
     senderName: '',
     replyToEmail: '',
@@ -407,9 +409,9 @@ export const useAppStore = create(
         }
         try {
           const loginRes = await crmApi.apiLogin(em, password || undefined)
-          const accessToken = loginRes.accessToken ?? loginRes.access_token
           const mustChangeFromLogin = Boolean(loginRes.mustChangePassword ?? loginRes.must_change_password)
-          set({ auth: { token: accessToken, user: null } })
+          // httpOnly cookie carries the session — do not keep JWT in JS memory/localStorage
+          set({ auth: { token: null, user: null } })
           const me = await crmApi.apiFetchMe()
           const userObj = {
             id: me.id,
@@ -422,7 +424,7 @@ export const useAppStore = create(
           }
           set({
             auth: {
-              token: accessToken,
+              token: null,
               user: userObj,
             },
           })
@@ -476,7 +478,32 @@ export const useAppStore = create(
 
       logout: () => {
         clearLastActivityAt()
+        if (isApiMode()) {
+          void crmApi.apiLogout()
+        }
         set({ auth: initialAuth() })
+      },
+
+      /** Rehydrate cookie session after page load (API mode). */
+      restoreSessionFromCookie: async () => {
+        if (!isApiMode()) return false
+        try {
+          const me = await crmApi.apiFetchMe()
+          const userObj = {
+            id: me.id,
+            email: me.email,
+            name: me.name,
+            role: me.role,
+            isSuperUser: me.role === 'admin' ? Boolean(me.isSuperUser ?? me.is_super_user) : false,
+            clientId: me.clientId ?? null,
+            mustChangePassword: Boolean(me.mustChangePassword),
+          }
+          set({ auth: { token: null, user: userObj } })
+          return true
+        } catch {
+          set({ auth: initialAuth() })
+          return false
+        }
       },
 
       clearAllData: () => {
@@ -1049,11 +1076,16 @@ export const useAppStore = create(
     }),
     {
       name: STORAGE_KEY,
-      version: 12,
+      version: 13,
       partialize: (state) => {
         const api = isApiMode()
+        // Never persist JWT — cookie session + user profile only
+        const authSafe = {
+          token: null,
+          user: state.auth?.user || null,
+        }
         const base = {
-          auth: state.auth,
+          auth: authSafe,
           uiTheme: state.uiTheme,
           chromeTheme: state.chromeTheme,
           appTourEnabled: state.appTourEnabled,
@@ -1135,6 +1167,12 @@ export const useAppStore = create(
         if (version < 12) {
           next.quickEnquiryBotEnabled = next.quickEnquiryBotEnabled !== false
         }
+        if (version < 13) {
+          // Drop any persisted JWT from older versions
+          if (next.auth && typeof next.auth === 'object') {
+            next.auth = { token: null, user: next.auth.user || null }
+          }
+        }
         return next
       },
       onRehydrateStorage: () => (state) => {
@@ -1145,6 +1183,9 @@ export const useAppStore = create(
         }
         queueMicrotask(() => {
           useAppStore.getState().hydrateUsersFromJson()
+          if (isApiMode() && useAppStore.getState().auth?.user) {
+            void useAppStore.getState().restoreSessionFromCookie()
+          }
         })
       },
     },

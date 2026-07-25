@@ -10,6 +10,19 @@ export async function apiLogin(email, password) {
   return data
 }
 
+export async function apiLogout() {
+  try {
+    await apiClient.post('/api/auth/logout')
+  } catch {
+    /* ignore — clear client session anyway */
+  }
+}
+
+export async function apiRefreshSession() {
+  const { data } = await apiClient.post('/api/auth/refresh')
+  return data
+}
+
 export async function apiFetchMe() {
   const { data } = await apiClient.get('/api/auth/me')
   return data

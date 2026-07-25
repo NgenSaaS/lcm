@@ -13,6 +13,23 @@ from app.models import BrevoSettings
 
 log = logging.getLogger(__name__)
 
+_ALLOWED_PAYLOAD_KEYS = frozenset(
+    {
+        "sender",
+        "to",
+        "cc",
+        "bcc",
+        "replyTo",
+        "subject",
+        "htmlContent",
+        "textContent",
+        "attachment",
+        "tags",
+        "params",
+        "templateId",
+    }
+)
+
 
 def resolve_brevo_api_key(db: Session, settings: Settings | None = None) -> str:
     """Env ``BREVO_API_KEY`` wins; otherwise use Settings → Brevo API key stored in DB."""
@@ -40,6 +57,43 @@ def brevo_sender_from_settings(brevo: dict[str, Any]) -> dict[str, str]:
     return out
 
 
+def validate_and_sanitize_brevo_payload(
+    payload: dict[str, Any],
+    *,
+    configured_sender: dict[str, str] | None = None,
+    max_recipients: int = 50,
+) -> dict[str, Any]:
+    """Restrict proxy payload shape to reduce email-abuse / SSRF-style misuse."""
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid Brevo payload")
+
+    clean: dict[str, Any] = {k: v for k, v in payload.items() if k in _ALLOWED_PAYLOAD_KEYS}
+
+    to_list = clean.get("to")
+    if not isinstance(to_list, list) or not to_list:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one recipient is required")
+    if len(to_list) > max_recipients:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Too many recipients (max {max_recipients})",
+        )
+
+    sender = clean.get("sender")
+    if configured_sender:
+        clean["sender"] = configured_sender
+    elif not isinstance(sender, dict) or not str(sender.get("email") or "").strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Sender email is required")
+
+    subject = str(clean.get("subject") or "").strip()
+    if not subject and not clean.get("templateId"):
+        clean["subject"] = "(no subject)"
+
+    if not clean.get("htmlContent") and not clean.get("textContent") and not clean.get("templateId"):
+        clean["htmlContent"] = "<p></p>"
+
+    return clean
+
+
 async def send_brevo_payload(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
     settings = get_settings()
     api_key = resolve_brevo_api_key(db, settings)
@@ -51,6 +105,21 @@ async def send_brevo_payload(db: Session, payload: dict[str, Any]) -> dict[str, 
                 "or save an API key in Settings → Brevo."
             ),
         )
+
+    row = db.get(BrevoSettings, 1)
+    configured: dict[str, str] | None = None
+    if row and (row.sender_email or "").strip():
+        configured = {"email": str(row.sender_email).strip()}
+        name = (row.sender_name or row.organization_name or "").strip()
+        if name:
+            configured["name"] = name
+
+    clean = validate_and_sanitize_brevo_payload(
+        payload,
+        configured_sender=configured,
+        max_recipients=settings.brevo_max_recipients_per_send,
+    )
+
     async with httpx.AsyncClient(timeout=60.0) as client:
         r = await client.post(
             settings.brevo_api_url,
@@ -59,7 +128,7 @@ async def send_brevo_payload(db: Session, payload: dict[str, Any]) -> dict[str, 
                 "Content-Type": "application/json",
                 "Accept": "application/json",
             },
-            json=payload,
+            json=clean,
         )
     if r.status_code >= 400:
         try:
@@ -73,11 +142,11 @@ async def send_brevo_payload(db: Session, payload: dict[str, Any]) -> dict[str, 
     except Exception:
         out = {"ok": True, "raw": r.text}
     message_id = out.get("messageId") if isinstance(out, dict) else None
-    to_addrs = payload.get("to") if isinstance(payload, dict) else None
+    to_addrs = clean.get("to") if isinstance(clean, dict) else None
     log.info(
         "Brevo send accepted messageId=%s sender=%s to=%s",
         message_id,
-        (payload.get("sender") or {}).get("email") if isinstance(payload, dict) else None,
+        (clean.get("sender") or {}).get("email") if isinstance(clean, dict) else None,
         to_addrs,
     )
     return out

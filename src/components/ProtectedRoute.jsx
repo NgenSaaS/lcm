@@ -1,12 +1,13 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAppStore } from '../store/useAppStore'
 import { IdleSessionGuard } from './session/IdleSessionGuard'
+import { selectIsAuthenticated } from '../utils/authSession'
 
 export function ProtectedRoute() {
-  const token = useAppStore((s) => s.auth.token)
+  const isAuthed = useAppStore(selectIsAuthenticated)
   const location = useLocation()
 
-  if (!token) {
+  if (!isAuthed) {
     return <Navigate to="/login" replace state={{ from: location }} />
   }
 

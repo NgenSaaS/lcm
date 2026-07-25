@@ -115,6 +115,7 @@ export function SettingsPage() {
     if (!isApiMode()) {
       const v = validateBrevoConfig({
         apiKey: brevoSettings.apiKey,
+        apiKeySet: brevoSettings.apiKeySet,
         senderEmail: brevoSettings.senderEmail,
       })
       if (!v.ok) {
@@ -406,11 +407,21 @@ export function SettingsPage() {
             <Input
               type="password"
               autoComplete="off"
-              value={brevoSettings.apiKey}
+              value={brevoSettings.apiKey || ''}
               disabled={settingsReadOnly}
               onChange={(e) => setBrevoSettings({ apiKey: e.target.value })}
-              placeholder="xkeysib-…"
+              placeholder={
+                brevoSettings.apiKeySet
+                  ? `Key saved${brevoSettings.apiKeyHint ? ` (${brevoSettings.apiKeyHint})` : ''} — enter a new key to replace`
+                  : 'xkeysib-…'
+              }
             />
+            {isApiMode() ? (
+              <p className="mt-1 text-[11px] text-slate-500">
+                The full API key is never returned by the server. Leave blank to keep the existing key.
+                Prefer setting <code className="text-[10px]">BREVO_API_KEY</code> on the server in production.
+              </p>
+            ) : null}
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">Sender email</label>

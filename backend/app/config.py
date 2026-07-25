@@ -1,8 +1,17 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_WEAK_JWT_SECRETS = frozenset(
+    {
+        "change-me-in-production-use-openssl-rand",
+        "dev-only-change-in-production",
+        "change-me-use-openssl-rand-hex-32",
+        "replace-with-openssl-rand-hex-32",
+    }
+)
 
 
 class Settings(BaseSettings):
@@ -45,6 +54,7 @@ class Settings(BaseSettings):
     # Email/API Keys
     brevo_api_key: str = ""
     brevo_api_url: str = "https://api.brevo.com/v3/smtp/email"
+    brevo_max_recipients_per_send: int = 50
 
     # Authentication — MUST be False in production
     auth_allow_email_only: bool = Field(
@@ -63,6 +73,14 @@ class Settings(BaseSettings):
     rate_limit_login_window_minutes: int = 15
     rate_limit_general_requests: int = 100
     rate_limit_general_window_seconds: int = 60
+    rate_limit_public_respond: str = "30/minute"
+    rate_limit_brevo_send: str = "20/minute"
+    # When True (default in production), use X-Forwarded-For / X-Real-IP for rate-limit keys
+    trust_forwarded_for: bool = False
+
+    # Cookie auth (httpOnly access + CSRF double-submit)
+    auth_cookie_enabled: bool = True
+    csrf_header_name: str = "X-CSRF-Token"
 
     # Caching
     cache_ttl_seconds: int = 30
@@ -136,20 +154,45 @@ class Settings(BaseSettings):
     @field_validator("jwt_secret", mode="before")
     @classmethod
     def _validate_jwt_secret(cls, v: str) -> str:
-        """Ensure JWT secret is secure in production."""
-        if not v or len(v) < 32:
+        """Ensure JWT secret meets minimum length."""
+        if not v or len(str(v)) < 32:
             raise ValueError(
                 "JWT_SECRET must be at least 32 characters. "
                 "Generate with: openssl rand -hex 32"
             )
-        return v
+        return str(v)
 
-    @field_validator("auth_allow_email_only", mode="before")
+    @field_validator("environment", mode="before")
     @classmethod
-    def _validate_auth_settings(cls, v: bool) -> bool:
-        """Warn if email-only auth is enabled (should be dev only)."""
-        # This will log a warning in production
-        return v
+    def _normalize_environment(cls, v: object) -> str:
+        s = str(v or "development").strip().lower()
+        if s not in ("development", "staging", "production", "test"):
+            return "development"
+        return s
+
+    @model_validator(mode="after")
+    def _enforce_production_security(self) -> "Settings":
+        """Reject insecure production configuration at startup."""
+        if self.testing:
+            return self
+        env = (self.environment or "").lower()
+        if env != "production":
+            return self
+        if self.auth_allow_email_only:
+            raise ValueError(
+                "AUTH_ALLOW_EMAIL_ONLY must be false when ENVIRONMENT=production"
+            )
+        secret = (self.jwt_secret or "").strip()
+        if secret in _WEAK_JWT_SECRETS or secret.startswith("change-me") or secret.startswith("dev-only"):
+            raise ValueError(
+                "JWT_SECRET must not use a known weak/default value in production. "
+                "Generate with: openssl rand -hex 32"
+            )
+        cors = (self.cors_origins or "").strip()
+        if not cors or cors == "*":
+            raise ValueError("CORS_ORIGINS must be an explicit allowlist in production")
+        # Production sits behind nginx — enable forwarded IP for rate limits by default
+        return self.model_copy(update={"trust_forwarded_for": True})
 
 
 @lru_cache

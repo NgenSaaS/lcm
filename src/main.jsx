@@ -41,6 +41,16 @@ bindApiAuth({
   onUnauthorized: () => useAppStore.getState().logout(),
 })
 
+// Restore cookie session early when a user profile was persisted without a JWT
+if (typeof window !== 'undefined') {
+  queueMicrotask(() => {
+    const st = useAppStore.getState()
+    if (st.auth?.user && !st.auth?.token) {
+      void st.restoreSessionFromCookie?.()
+    }
+  })
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>

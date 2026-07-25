@@ -140,7 +140,7 @@ services:
       # Security
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-in-production}
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:80
-      AUTH_ALLOW_EMAIL_ONLY: "true"  # Set to false in production
+      AUTH_ALLOW_EMAIL_ONLY: "true"  # DEV ONLY — production compose forces false
       ENVIRONMENT: development
       # API Keys
       BREVO_API_KEY: ${BREVO_API_KEY:-}

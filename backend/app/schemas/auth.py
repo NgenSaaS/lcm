@@ -32,7 +32,7 @@ class UserOut(BaseModel):
 
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(..., min_length=1, max_length=512)
-    new_password: str = Field(..., min_length=8, max_length=512)
+    new_password: str = Field(..., min_length=12, max_length=512)
 
     model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
 

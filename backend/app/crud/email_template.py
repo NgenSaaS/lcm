@@ -11,6 +11,7 @@ from app.default_email_templates import DEFAULT_EMAIL_TEMPLATES
 from app.models import EmailTemplate
 from app.redis_cache import cache_delete
 from app.services.app_shell_cache import invalidate_app_shell_cache, cache_get, cache_set
+from app.services.html_sanitize import sanitize_email_html
 from app.schemas.email_template import BrandingWrite, EmailTemplateWrite
 
 from app.crud.ids import new_id
@@ -49,7 +50,7 @@ def _apply_template(row: EmailTemplate, p: EmailTemplateWrite) -> None:
     row.name = p.name or ""
     row.category_code = p.category
     row.subject_template = p.subject_template
-    row.body_html_template = p.body_html_template
+    row.body_html_template = sanitize_email_html(p.body_html_template)
     row.is_default = p.is_default
     b = p.branding
     if b:

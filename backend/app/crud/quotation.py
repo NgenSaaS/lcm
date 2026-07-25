@@ -1,6 +1,7 @@
 """Quotation CRUD — reads from ``v_quotations``, writes to ``quotations`` + ``quotation_items``."""
 from __future__ import annotations
 
+import secrets
 from datetime import datetime, timezone
 from typing import Any
 
@@ -125,7 +126,11 @@ def _parse_ts(v: Any) -> datetime | None:
     return None
 
 
-def _apply_parent(q: Quotation, p: QuotationWrite) -> None:
+def _new_response_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def _apply_parent(q: Quotation, p: QuotationWrite, *, is_new: bool = False) -> None:
     q.quote_id = _n(p.quote_id)
     q.client_id = _n(p.client_id)
     q.enquiry_id = _n(p.enquiry_id)
@@ -136,7 +141,9 @@ def _apply_parent(q: Quotation, p: QuotationWrite) -> None:
     q.tax_total = p.tax_total
     q.total = p.total
     q.final_amount = p.final_amount
-    q.client_response_token = _n(p.client_response_token)
+    # Client-supplied tokens are ignored — server generates/preserves opaque tokens
+    if is_new or not (q.client_response_token or "").strip():
+        q.client_response_token = _new_response_token()
     q.client_responded_at = _parse_ts(p.client_responded_at)
     q.client_response_action = _n(p.client_response_action)
     now = datetime.now(timezone.utc)
@@ -169,7 +176,7 @@ def _replace_items(db: Session, quotation_id: str, items: list[Any]) -> None:
 def stage_quotation(db: Session, p: QuotationWrite) -> str:
     qid = (p.id or "").strip() or new_id()
     q = Quotation(id=qid)
-    _apply_parent(q, p)
+    _apply_parent(q, p, is_new=True)
     db.add(q)
     _replace_items(db, qid, p.items)
     return qid
@@ -178,7 +185,7 @@ def stage_quotation(db: Session, p: QuotationWrite) -> str:
 def create_quotation(db: Session, p: QuotationWrite) -> dict[str, Any]:
     qid = (p.id or "").strip() or new_id()
     q = Quotation(id=qid)
-    _apply_parent(q, p)
+    _apply_parent(q, p, is_new=True)
     db.add(q)
     _replace_items(db, qid, p.items)
     db.commit()
@@ -193,7 +200,7 @@ def replace_quotation(db: Session, quotation_id: str, p: QuotationWrite) -> dict
     q = db.get(Quotation, quotation_id)
     if not q:
         return None
-    _apply_parent(q, p)
+    _apply_parent(q, p, is_new=False)
     _replace_items(db, quotation_id, p.items)
     db.commit()
     db.refresh(q)

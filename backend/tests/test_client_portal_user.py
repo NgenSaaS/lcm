@@ -1,17 +1,9 @@
 """Auto-provisioned client portal users and password policy."""
 from __future__ import annotations
 
-import hashlib
 import uuid
 
-import pytest
-
-from app.services.portal_credentials import portal_initial_password_plain
 from tests.conftest import list_items
-
-
-def _md5_email(email: str) -> str:
-    return hashlib.md5(email.strip().lower().encode()).hexdigest()
 
 
 def test_create_client_provisions_portal_user(client, auth_headers):
@@ -29,7 +21,8 @@ def test_create_client_provisions_portal_user(client, auth_headers):
     )
     assert r.status_code == 201, r.text
     body = r.json()
-    assert body.get("portalInitialPassword") == _md5_email(email)
+    initial = body.get("portalInitialPassword")
+    assert initial and len(initial) >= 16
 
     users = client.get("/api/users?category=client", headers=auth_headers)
     assert users.status_code == 200
@@ -38,7 +31,7 @@ def test_create_client_provisions_portal_user(client, auth_headers):
     assert match[0]["role"] == "client_portal"
     assert match[0]["mustChangePassword"] is True
 
-    login = client.post("/api/auth/login", json={"email": email, "password": _md5_email(email)})
+    login = client.post("/api/auth/login", json={"email": email, "password": initial})
     assert login.status_code == 200
     assert login.json().get("mustChangePassword") is True
 
@@ -52,7 +45,7 @@ def test_portal_user_must_change_password(client, auth_headers):
         json={"clientName": f"Pw {uid}", "email": email, "phone": "+1"},
     )
     assert cr.status_code == 201
-    initial = portal_initial_password_plain(email)
+    initial = cr.json()["portalInitialPassword"]
 
     login = client.post("/api/auth/login", json={"email": email, "password": initial})
     body = login.json()
@@ -62,14 +55,35 @@ def test_portal_user_must_change_password(client, auth_headers):
     ch = client.post(
         "/api/auth/change-password",
         headers=h,
-        json={"currentPassword": initial, "newPassword": "NewSecure99"},
+        json={"currentPassword": initial, "newPassword": "NewSecure99!x"},
     )
     assert ch.status_code == 200, ch.text
     assert ch.json().get("mustChangePassword") is False
 
-    login2 = client.post("/api/auth/login", json={"email": email, "password": "NewSecure99"})
+    login2 = client.post("/api/auth/login", json={"email": email, "password": "NewSecure99!x"})
     assert login2.status_code == 200
     assert login2.json().get("mustChangePassword") is False
+
+
+def test_portal_apis_blocked_until_password_changed(client, auth_headers):
+    uid = uuid.uuid4().hex[:8]
+    email = f"gate-{uid}@test.com"
+    cr = client.post(
+        "/api/clients",
+        headers=auth_headers,
+        json={"clientName": f"Gate {uid}", "email": email, "phone": "+1"},
+    )
+    assert cr.status_code == 201
+    initial = cr.json()["portalInitialPassword"]
+    login = client.post("/api/auth/login", json={"email": email, "password": initial})
+    token = login.json()["access_token"]
+    h = {"Authorization": f"Bearer {token}"}
+    # /me allowed
+    assert client.get("/api/auth/me", headers=h).status_code == 200
+    # portal business APIs blocked
+    r = client.get("/api/portal/enquiries", headers=h)
+    assert r.status_code == 403
+    assert "password" in r.json()["detail"].lower()
 
 
 def test_demo_seed_backfill_creates_portal_user_for_sample_client(client, auth_headers):

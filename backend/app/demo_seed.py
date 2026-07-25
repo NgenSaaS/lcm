@@ -406,7 +406,7 @@ def _ensure_portal_users_for_seeded_clients(db: Session) -> int:
                 cid,
                 str(email),
                 str(c.get("clientName") or c.get("companyName") or ""),
-            )
+            )  # returns (user, initial_plain); seed does not surface the password
             ensured += 1
         except ValueError:
             continue

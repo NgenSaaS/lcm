@@ -91,6 +91,38 @@ jobs:
       - run: npm ci
       - run: npm run lint
 
+  security:
+    name: Security (bandit, pip-audit, npm audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+
+      - name: Install Python security tools
+        run: pip install -r backend/requirements-dev.txt
+
+      - name: Bandit (SAST)
+        working-directory: backend
+        run: bandit -r app -ll -x '*/tests/*'
+
+      - name: pip-audit
+        working-directory: backend
+        run: pip-audit -r requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+      - name: npm audit
+        run: npm audit --omit=dev --audit-level=high
+
   e2e:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
@@ -110,7 +142,7 @@ jobs:
 
   build-and-push:
     name: Build & push Docker images
-    needs: [backend-test, frontend-test, lint, e2e]
+    needs: [backend-test, frontend-test, lint, security, e2e]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
     runs-on: ubuntu-latest
     strategy:

@@ -176,8 +176,8 @@ def test_client_duplicate_staff_email_rejected(client, auth_headers):
     assert body["hasRejections"] is True
 
 
-def test_client_duplicate_portal_email_links_last_client(client, auth_headers, db_session):
-    """Same portal email on two rows creates both clients; portal user follows the last row."""
+def test_client_duplicate_portal_email_rejected(client, auth_headers, db_session):
+    """Second client with the same portal email must not reassign the portal user."""
     from app.models import User
 
     r = upload_import(
@@ -191,13 +191,12 @@ def test_client_duplicate_portal_email_links_last_client(client, auth_headers, d
         ],
     )
     body = r.json()
-    assert body["successCount"] == 2
-    assert body["rejectedCount"] == 0
-    second = db_session.scalar(select(Client).where(Client.client_name == "Second"))
+    assert body["successCount"] == 1
+    assert body["rejectedCount"] == 1
     portal = db_session.scalar(select(User).where(User.email == "dup-portal@test.com"))
-    assert second is not None
-    assert portal is not None
-    assert portal.client_id == second.id
+    first = db_session.scalar(select(Client).where(Client.client_name == "First"))
+    assert portal is not None and first is not None
+    assert portal.client_id == first.id
 
 
 def test_client_sequential_ids_in_one_file(client, auth_headers, db_session):

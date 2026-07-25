@@ -22,12 +22,13 @@ def test_legacy_bcrypt_without_presha256():
     assert verify_password("demo", h)
 
 
-def test_portal_initial_md5_password_roundtrip():
-    from app.services.portal_credentials import portal_initial_password_plain
+def test_portal_initial_random_password_roundtrip():
+    from app.services.portal_credentials import portal_generate_initial_password
 
-    email = "ops@acmefreight.example"
-    initial = portal_initial_password_plain(email)
-    assert len(initial) == 32
+    initial = portal_generate_initial_password()
+    assert len(initial) >= 16
+    other = portal_generate_initial_password()
+    assert initial != other
     stored = hash_password(initial)
     assert verify_password(initial, stored)
 

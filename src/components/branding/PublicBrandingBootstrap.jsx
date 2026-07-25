@@ -3,14 +3,15 @@ import { isApiMode } from '../../services/apiMode'
 import { apiGetPublicBranding } from '../../services/crmApi'
 import { normalizeAppBranding } from '../../services/appBranding'
 import { useAppStore } from '../../store/useAppStore'
+import { selectIsAuthenticated } from '../../utils/authSession'
 
 /** Load server branding on the login / public shell before auth (new browser, private window). */
 export function PublicBrandingBootstrap() {
-  const token = useAppStore((s) => s.auth.token)
+  const isAuthed = useAppStore(selectIsAuthenticated)
   const setAppBranding = useAppStore((s) => s.setAppBranding)
 
   useEffect(() => {
-    if (!isApiMode() || token) return
+    if (!isApiMode() || isAuthed) return
     let cancelled = false
     void (async () => {
       try {
@@ -23,7 +24,7 @@ export function PublicBrandingBootstrap() {
     return () => {
       cancelled = true
     }
-  }, [token, setAppBranding])
+  }, [isAuthed, setAppBranding])
 
   return null
 }

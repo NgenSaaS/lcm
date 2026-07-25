@@ -1,11 +1,15 @@
-"""Security utilities: rate limiting, CSRF, JWT, password validation, headers."""
+"""Security utilities: rate limiting, JWT, password hashing, headers."""
+
+from __future__ import annotations
 
 import logging
+import secrets
+import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Any, Optional
 
 import jwt
-from fastapi import HTTPException, Request, status
+from fastapi import Request
 from passlib.context import CryptContext
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -19,30 +23,58 @@ settings = get_settings()
 pwd_context = CryptContext(
     schemes=["bcrypt"],
     deprecated="auto",
-    bcrypt__rounds=12,  # NIST recommendation: 12+ rounds
+    bcrypt__rounds=12,
 )
 
-# Rate limiter
+
+def client_ip_key(request: Request) -> str:
+    """Rate-limit key: prefer first X-Forwarded-For hop when trust is enabled."""
+    if settings.trust_forwarded_for:
+        xff = (request.headers.get("X-Forwarded-For") or "").strip()
+        if xff:
+            return xff.split(",")[0].strip() or get_remote_address(request)
+        xri = (request.headers.get("X-Real-IP") or "").strip()
+        if xri:
+            return xri
+    return get_remote_address(request)
+
+
+def _limiter_storage_uri() -> str:
+    if settings.testing:
+        return "memory://"
+    url = (settings.redis_url or "").strip()
+    if url.startswith("redis://") or url.startswith("rediss://"):
+        return url
+    return "memory://"
+
+
 limiter = Limiter(
-    key_func=get_remote_address,
-    default_limits=["100 per minute"],
-    storage_uri="memory://",  # Use Redis in production
+    key_func=client_ip_key,
+    default_limits=(
+        [f"{settings.rate_limit_general_requests} per {settings.rate_limit_general_window_seconds} seconds"]
+        if settings.rate_limit_enabled
+        else []
+    ),
+    storage_uri=_limiter_storage_uri(),
+    enabled=settings.rate_limit_enabled,
 )
 
 
 def hash_password(password: str) -> str:
-    """Hash password with bcrypt (12 rounds)."""
     return pwd_context.hash(password)
 
 
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify password against hash."""
-    return pwd_context.verify(plain_password, hashed_password)
+def verify_password(plain_password: str | None, hashed_password: str | None) -> bool:
+    if not plain_password or not hashed_password:
+        return False
+    try:
+        return pwd_context.verify(plain_password, hashed_password)
+    except (ValueError, TypeError):
+        return False
 
 
-def validate_password_strength(password: str) -> dict[str, bool | str]:
-    """Validate password meets security requirements."""
-    errors = []
+def validate_password_strength(password: str) -> dict[str, bool | str | list[str]]:
+    errors: list[str] = []
 
     if len(password) < settings.password_min_length:
         errors.append(f"Password must be at least {settings.password_min_length} characters")
@@ -56,79 +88,98 @@ def validate_password_strength(password: str) -> dict[str, bool | str]:
     if settings.password_require_special and not any(c in "!@#$%^&*()-_=+[]{}|;:,.<>?" for c in password):
         errors.append("Password must contain at least one special character")
 
-    return {"valid": len(errors) == 0, "errors": errors if errors else ""}
+    return {"valid": len(errors) == 0, "errors": errors}
 
 
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """Create JWT access token."""
-    to_encode = data.copy()
+def create_access_token(
+    user_id: str,
+    claims: dict[str, Any] | None = None,
+    expires_delta: Optional[timedelta] = None,
+) -> str:
+    """Create JWT access token with ``sub``, ``jti``, and optional extra claims."""
+    to_encode: dict[str, Any] = {
+        "sub": str(user_id),
+        "jti": str(uuid.uuid4()),
+        "typ": "access",
+    }
+    if claims:
+        to_encode.update({k: v for k, v in claims.items() if k not in ("sub", "exp", "iat", "jti")})
     if expires_delta:
         expire = datetime.now(timezone.utc) + expires_delta
     else:
-        expire = datetime.now(timezone.utc) + timedelta(
-            minutes=settings.jwt_expire_minutes
-        )
+        expire = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expire_minutes)
     to_encode.update({"exp": expire, "iat": datetime.now(timezone.utc)})
-    encoded_jwt = jwt.encode(
-        to_encode, settings.jwt_secret, algorithm=settings.jwt_algorithm
-    )
-    return encoded_jwt
+    return jwt.encode(to_encode, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
-def verify_token(token: str) -> dict:
-    """Verify JWT token and return payload."""
+def create_refresh_token(user_id: str) -> str:
+    expire = datetime.now(timezone.utc) + timedelta(days=settings.jwt_refresh_expire_days)
+    to_encode = {
+        "sub": str(user_id),
+        "jti": str(uuid.uuid4()),
+        "typ": "refresh",
+        "exp": expire,
+        "iat": datetime.now(timezone.utc),
+    }
+    return jwt.encode(to_encode, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_token(token: str) -> dict[str, Any] | None:
+    if not token:
+        return None
     try:
-        payload = jwt.decode(
-            token, settings.jwt_secret, algorithms=[settings.jwt_algorithm]
-        )
-        return payload
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token has expired",
-        )
-    except jwt.InvalidTokenError:
+        return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    except jwt.PyJWTError:
+        return None
+
+
+def verify_token(token: str) -> dict[str, Any]:
+    from fastapi import HTTPException, status
+
+    payload = decode_token(token)
+    if payload is None:
+        try:
+            jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        except jwt.ExpiredSignatureError:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token has expired",
+            ) from None
+        except jwt.InvalidTokenError:
+            pass
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token",
         )
+    return payload
 
 
 def get_security_headers() -> dict[str, str]:
-    """Return security headers for responses."""
-    headers = {}
+    headers: dict[str, str] = {}
 
     if settings.enable_security_headers:
-        # HSTS: Enforce HTTPS
-        if settings.enable_hsts:
+        if settings.enable_hsts and settings.environment == "production":
             headers["Strict-Transport-Security"] = (
                 f"max-age={settings.hsts_max_age}; includeSubDomains; preload"
             )
 
-        # CSP: Content Security Policy
         if settings.enable_csp:
+            # API JSON responses: no inline scripts needed
             headers["Content-Security-Policy"] = (
                 f"default-src {settings.csp_default_src}; "
-                "script-src 'self' 'unsafe-inline'; "
+                "script-src 'self'; "
                 "style-src 'self' 'unsafe-inline'; "
                 "img-src 'self' data: https:; "
                 "font-src 'self'; "
-                "connect-src 'self'"
+                "connect-src 'self'; "
+                "frame-ancestors 'none'; "
+                "base-uri 'self'; "
+                "form-action 'self'"
             )
 
-        # X-Frame-Options: Prevent clickjacking
         headers["X-Frame-Options"] = "DENY"
-
-        # X-Content-Type-Options: Prevent MIME type sniffing
         headers["X-Content-Type-Options"] = "nosniff"
-
-        # X-XSS-Protection: Legacy XSS protection
-        headers["X-XSS-Protection"] = "1; mode=block"
-
-        # Referrer-Policy: Control referrer info
         headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-
-        # Permissions-Policy: Control browser features
         headers["Permissions-Policy"] = (
             "accelerometer=(), camera=(), geolocation=(), "
             "gyroscope=(), magnetometer=(), microphone=(), "
@@ -138,14 +189,30 @@ def get_security_headers() -> dict[str, str]:
     return headers
 
 
-def extract_token_from_request(request: Request) -> Optional[str]:
-    """Extract JWT token from Authorization header."""
+def extract_bearer_token(request: Request) -> Optional[str]:
     auth_header = request.headers.get("Authorization")
     if not auth_header:
         return None
-
     parts = auth_header.split()
     if len(parts) != 2 or parts[0].lower() != "bearer":
         return None
-
     return parts[1]
+
+
+# Backwards-compatible alias
+extract_token_from_request = extract_bearer_token
+
+
+def login_rate_limit_string() -> str:
+    return (
+        f"{settings.rate_limit_login_attempts}/"
+        f"{settings.rate_limit_login_window_minutes}minutes"
+    )
+
+
+def constant_time_equal(a: str, b: str) -> bool:
+    x = (a or "").encode("utf-8")
+    y = (b or "").encode("utf-8")
+    if not x or not y or len(x) != len(y):
+        return False
+    return secrets.compare_digest(x, y)

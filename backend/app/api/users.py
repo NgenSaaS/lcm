@@ -15,7 +15,7 @@ from app.services.user_access import user_can_assign_super_user
 from app.models import User
 from app.schemas.auth import UserCreate, UserOut, UserUpdate
 from app.security import hash_password
-from app.services.password_policy import portal_password_change_required
+from app.services.password_policy import portal_password_change_required, validate_staff_password
 from app.services.app_shell_cache import invalidate_app_shell_cache
 from app.services.user_auth_cache import invalidate_user_auth_cache, set_user_auth_cache
 
@@ -82,7 +82,12 @@ def create_user(_admin: AdminUser, body: UserCreate, db: Session = Depends(get_d
     if db.get(User, uid):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User id already exists")
     settings = get_settings()
-    hashed = hash_password(body.password) if body.password else None
+    hashed = None
+    if body.password:
+        err = validate_staff_password(body.password)
+        if err:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err)
+        hashed = hash_password(body.password)
     if not hashed and not settings.auth_allow_email_only:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password is required")
     avatar = (body.avatar_url or "").strip() or None
@@ -175,10 +180,18 @@ def update_user(user_id: str, _admin: AdminUser, body: UserUpdate, db: Session =
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Password is required",
             )
+        err = validate_staff_password(str(pw).strip())
+        if err:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err)
         row.hashed_password = hash_password(str(pw).strip())
         if row.role == "client_portal":
             row.must_change_password = True
             row.password_changed_at = None
+        else:
+            # Invalidate existing JWTs for this user
+            from datetime import datetime, timezone
+
+            row.password_changed_at = datetime.now(timezone.utc)
     if "avatar_url" in patch:
         au = patch["avatar_url"]
         row.avatar_url = (str(au).strip() or None) if au is not None else None

@@ -5,7 +5,9 @@ from app.demo_seed import seed_demo_data
 def test_brevo_settings_roundtrip(client, auth_headers):
     r = client.get("/api/settings/brevo", headers=auth_headers)
     assert r.status_code == 200
-    assert r.json() == {}
+    body = r.json()
+    assert body.get("apiKey") in ("", None)
+    assert body.get("apiKeySet") is False
 
     r = client.put(
         "/api/settings/brevo",
@@ -14,6 +16,7 @@ def test_brevo_settings_roundtrip(client, auth_headers):
     )
     assert r.status_code == 200
     assert r.json()["senderEmail"] == "noreply@test.com"
+    assert r.json().get("apiKeySet") is False
 
     r = client.get("/api/settings/brevo", headers=auth_headers)
     assert r.status_code == 200
@@ -119,4 +122,6 @@ def test_demo_seed_preserves_configured_brevo(client, auth_headers):
     assert r.status_code == 200
     body = r.json()
     assert body["senderEmail"] == "ops@mycompany.example"
-    assert body["apiKey"] == "xkeysib-test"
+    assert body.get("apiKeySet") is True
+    assert body.get("apiKey") in ("", None)
+    assert "test" in (body.get("apiKeyHint") or "")

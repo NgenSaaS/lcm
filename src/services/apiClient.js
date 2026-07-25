@@ -9,6 +9,7 @@ import { getEffectiveApiBaseUrl } from './apiEndpointConfig'
 export const apiClient = axios.create({
   baseURL: getEffectiveApiBaseUrl(),
   headers: { 'Content-Type': 'application/json' },
+  withCredentials: true,
 })
 
 let getAuthToken = () => null
@@ -20,10 +21,24 @@ export function bindApiAuth({ getToken, onUnauthorized }) {
   onAuthUnauthorized = onUnauthorized
 }
 
+function readCsrfCookie() {
+  if (typeof document === 'undefined') return ''
+  const match = document.cookie.match(/(?:^|; )lcm_csrf=([^;]*)/)
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
 apiClient.interceptors.request.use((config) => {
+  // Prefer cookie session; still send Bearer when memory token exists (tests / transitional).
   const token = getAuthToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
+  }
+  const method = String(config.method || 'get').toUpperCase()
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const csrf = readCsrfCookie()
+    if (csrf) {
+      config.headers['X-CSRF-Token'] = csrf
+    }
   }
   if (shouldTrackAxiosRequest(config)) {
     config.__trackedLoader = true
@@ -39,7 +54,9 @@ apiClient.interceptors.response.use(
   },
   (err) => {
     if (err.config?.__trackedLoader) trackRequestEnd()
-    if (err.response?.status === 401 && getAuthToken()) {
+    const status = err.response?.status
+    const url = String(err.config?.url || '')
+    if (status === 401 && !url.includes('/api/auth/login')) {
       onAuthUnauthorized()
     }
     return Promise.reject(err)

@@ -10,11 +10,13 @@ import { useAppBranding } from '../hooks/useAppBranding'
 import { toast } from 'sonner'
 import { LoginFreightHeroDesktop, LoginFreightHeroMobile } from '../components/login/LoginFreightHero'
 
+import { selectIsAuthenticated } from '../utils/authSession'
+
 export function LoginPage() {
   const { name } = useAppBranding()
   const navigate = useNavigate()
   const location = useLocation()
-  const token = useAppStore((s) => s.auth.token)
+  const isAuthed = useAppStore(selectIsAuthenticated)
   const authUser = useAppStore((s) => s.auth.user)
   const login = useAppStore((s) => s.login)
   const [email, setEmail] = useState('')
@@ -35,7 +37,7 @@ export function LoginPage() {
     ? `${fromLoc.pathname || '/'}${fromLoc.search || ''}${fromLoc.hash || ''}`
     : '/dashboard'
 
-  if (token) {
+  if (isAuthed) {
     const deep =
       fromLoc &&
       typeof fromLoc.pathname === 'string' &&

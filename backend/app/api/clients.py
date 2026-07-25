@@ -9,7 +9,6 @@ from app.crud import client as client_crud
 from app.database import get_db
 from app.deps import StaffUser
 from app.schemas.client import ClientWrite
-from app.services.portal_credentials import portal_initial_password_plain
 
 router = APIRouter()
 
@@ -37,9 +36,8 @@ def get_client(client_id: str, _user: StaffUser, db: Session = Depends(get_db)):
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_client(body: ClientWrite, _user: StaffUser, db: Session = Depends(get_db)):
     try:
-        row = client_crud.create_client(db, body)
-        row["portalInitialPassword"] = portal_initial_password_plain(str(body.email))
-        return row
+        # portalInitialPassword is set once on create when a portal user is provisioned
+        return client_crud.create_client(db, body)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e)) from e
     except IntegrityError as e:

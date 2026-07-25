@@ -13,6 +13,7 @@ import { AppBreadcrumbs } from '../components/navigation/AppBreadcrumbs'
 import { useI18n } from '../i18n/I18nProvider.jsx'
 import { AppBrandMark } from '../components/branding/AppBrandMark'
 import { SidebarCollapseToggle } from '../components/navigation/SidebarCollapseToggle'
+import { selectIsAuthenticated } from '../utils/authSession'
 
 const navDef = [
   { to: '/dashboard', labelKey: 'nav.dashboard', icon: 'dashboard', roles: ['admin', 'sales', 'pricing', 'boss'] },
@@ -87,7 +88,7 @@ function canSeeNavItem(item, role, isSuperUser) {
 }
 
 function NavItems({ onNavigate, collapsed }) {
-  const token = useAppStore((s) => s.auth.token)
+  const isAuthed = useAppStore(selectIsAuthenticated)
   const role = useEffectiveRole()
   const isSuperUser = useIsSuperUser()
   const navigate = useNavigate()
@@ -142,7 +143,7 @@ function NavItems({ onNavigate, collapsed }) {
       ) : (
         <div className="my-3 border-t border-[var(--color-va-sidebar-border)]" />
       )}
-      {!token ? (
+      {!isAuthed ? (
         <NavLink
           to="/login"
           onClick={onNavigate}
@@ -184,13 +185,13 @@ export function MainLayout() {
   const [collapsed, setCollapsed] = useState(false)
   const sessionUser = useAppStore((s) => s.auth.user)
   const effectiveRole = useEffectiveRole()
-  const token = useAppStore((s) => s.auth.token)
+  const isAuthed = useAppStore(selectIsAuthenticated)
   const bootstrapFromApi = useAppStore((s) => s.bootstrapFromApi)
   const chromeTheme = useAppStore((s) => s.chromeTheme)
   const { t } = useI18n()
 
   useEffect(() => {
-    if (!isApiMode() || !token) return
+    if (!isApiMode() || !isAuthed) return
     const { clients, invoices, enquiries, quotations } = useAppStore.getState()
     if (
       clients.length > 0 &&
@@ -204,7 +205,7 @@ export function MainLayout() {
       console.error(e)
       toast.error('Could not load data from the server.')
     })
-  }, [token, bootstrapFromApi])
+  }, [isAuthed, bootstrapFromApi])
 
   return (
     <div className="app-shell flex">

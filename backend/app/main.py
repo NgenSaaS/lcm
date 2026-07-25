@@ -8,15 +8,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import Limiter
-from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 from app.api import api_router, public_router
 from app.config import get_settings
 from app.database import (
     SessionLocal,
-    engine,
     ensure_schema_patches,
     ensure_shipment_schema_patches,
     migration_engine,
@@ -32,7 +30,7 @@ from app.middleware import (
     InputValidationMiddleware,
 )
 from app.logging_config import setup_logging
-from app.security import get_security_headers
+from app.security import get_security_headers, limiter
 
 # Setup logging
 setup_logging()
@@ -42,9 +40,6 @@ _log = logging.getLogger(__name__)
 
 # Local dev: any port on localhost / 127.0.0.1 (Vite etc.)
 _LOCAL_DEV_ORIGIN = re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$")
-
-# Rate limiter
-limiter = Limiter(key_func=get_remote_address)
 
 
 def _cors_headers_for_request(request: Request) -> dict[str, str]:
@@ -110,14 +105,24 @@ async def lifespan(app: FastAPI):
         _log.info("Shutting down")
 
 
-app = FastAPI(title=settings.app_name, lifespan=lifespan)
+_is_production = settings.environment == "production"
+app = FastAPI(
+    title=settings.app_name,
+    lifespan=lifespan,
+    docs_url=None if _is_production else "/docs",
+    redoc_url=None if _is_production else "/redoc",
+    openapi_url=None if _is_production else "/openapi.json",
+)
 
-# Security & compression middleware (order matters)
+app.state.limiter = limiter
+
+# Security & compression middleware (order matters — last added runs first)
 app.add_middleware(InputValidationMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(CSRFProtectionMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(SlowAPIMiddleware)
 
 # CORS middleware
 cors_origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
@@ -132,11 +137,9 @@ app.add_middleware(
     allow_origins=cors_origins,
     allow_origin_regex=allow_origin_regex,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],  # Explicit methods
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
-
-app.state.limiter = limiter
 
 
 @app.exception_handler(HTTPException)
@@ -179,7 +182,10 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     _log.exception("Unhandled exception")
     headers = {**_cors_headers_for_request(request)}
     headers.update(get_security_headers())
-    detail = str(exc) or type(exc).__name__
+    if settings.debug or settings.environment == "development":
+        detail = str(exc) or type(exc).__name__
+    else:
+        detail = "Internal server error"
     return JSONResponse(
         status_code=500,
         content={"detail": detail},
@@ -193,19 +199,23 @@ app.include_router(public_router, prefix="/api/public")
 
 @app.get("/")
 def root():
-    return {
+    body: dict[str, str] = {
         "service": settings.app_name,
-        "docs": "/docs",
         "health": "/api/health",
-        "environment": settings.environment,
     }
+    if not _is_production:
+        body["docs"] = "/docs"
+        body["environment"] = settings.environment
+    return body
 
 
 @app.get("/api/health")
 def health_check():
-    """Health check endpoint with dependency verification."""
-    return {
+    """Health check endpoint."""
+    out: dict[str, str] = {
         "status": "healthy",
-        "environment": settings.environment,
         "version": "1.0.0",
     }
+    if not _is_production:
+        out["environment"] = settings.environment
+    return out

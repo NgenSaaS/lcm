@@ -21,6 +21,7 @@ os.environ["AUTH_ALLOW_EMAIL_ONLY"] = "true"
 os.environ.setdefault("REDIS_URL", "redis://127.0.0.1:6379/15")
 os.environ.setdefault("CORS_ORIGINS", "http://testserver")
 os.environ.setdefault("BREVO_API_KEY", "test-brevo-key")
+os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 # Invoice/BL PDFs: default to auto (WeasyPrint when available, else Story) unless the suite sets PDF_ENGINE.
 os.environ.setdefault("PDF_ENGINE", "auto")
 

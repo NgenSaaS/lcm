@@ -9,7 +9,7 @@ services:
   pgbouncer:
     image: edoburu/pgbouncer:1.22.1-p0
     environment:
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/logistics
       AUTH_TYPE: scram-sha-256
       POOL_MODE: transaction
       MAX_CLIENT_CONN: 400
@@ -25,10 +25,12 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: logistics
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       POSTGRES_DB: logistics
     volumes:
       - pg_data:/var/lib/postgresql/data
+    expose:
+      - "5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U logistics -d logistics"]
       interval: 5s
@@ -38,11 +40,13 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: redis-server --appendonly yes
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD} --maxmemory 256mb --maxmemory-policy allkeys-lru
     volumes:
       - redis_data:/data
+    expose:
+      - "6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -69,12 +73,13 @@ services:
   api:
     image: ${DOCKERHUB_USER}/logistics-crm-api:${IMAGE_TAG}
     environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
       DATABASE_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
       DATABASE_DIRECT_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
       DATABASE_READ_URL: ${DATABASE_READ_URL:-postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
-      REDIS_URL: redis://redis:6379/0
-      JWT_SECRET: ${JWT_SECRET}
-      CORS_ORIGINS: ${CORS_ORIGINS}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS allowlist}
       AUTH_ALLOW_EMAIL_ONLY: ${AUTH_ALLOW_EMAIL_ONLY:-false}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       PDF_ENGINE: weasyprint
@@ -88,6 +93,8 @@ services:
       SHELL_CACHE_TTL_SECONDS: ${SHELL_CACHE_TTL_SECONDS:-180}
       USER_AUTH_CACHE_TTL_SECONDS: ${USER_AUTH_CACHE_TTL_SECONDS:-300}
       BULK_IMPORT_WORKER_ENABLED: "false"
+      TRUST_FORWARDED_FOR: "true"
+      RATE_LIMIT_ENABLED: "true"
     volumes:
       - import_uploads:/app/uploads
     expose:
@@ -106,10 +113,12 @@ services:
   bulk-import-worker:
     image: ${DOCKERHUB_USER}/logistics-crm-api:${IMAGE_TAG}
     environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
       DATABASE_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
       DATABASE_DIRECT_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
-      REDIS_URL: redis://redis:6379/0
-      JWT_SECRET: ${JWT_SECRET}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
+      AUTH_ALLOW_EMAIL_ONLY: "false"
       BULK_IMPORT_WORKER_ENABLED: "true"
       BULK_IMPORT_WORKER_DB_POOL_SIZE: ${BULK_IMPORT_WORKER_DB_POOL_SIZE:-2}
       BULK_IMPORT_WORKER_DB_MAX_OVERFLOW: ${BULK_IMPORT_WORKER_DB_MAX_OVERFLOW:-3}

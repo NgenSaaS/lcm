@@ -170,8 +170,8 @@ function buildQuotationClientActionsHtml({ quotationId, token, respondBaseUrl, i
     return `<p style="font-size:13px;color:#64748b">Please reply to this email or contact us to confirm this quotation.</p>`
   }
   const enc = encodeURIComponent(token)
-  const accept = `${base}/api/public/quotations/${quotationId}/respond?action=accept&token=${enc}`
-  const reject = `${base}/api/public/quotations/${quotationId}/respond?action=reject&token=${enc}`
+  const accept = `${base}/api/public/quotations/${quotationId}/respond/${enc}?action=accept`
+  const reject = `${base}/api/public/quotations/${quotationId}/respond/${enc}?action=reject`
   const btn = (href, label, bg) =>
     `<a href="${esc(href)}" style="display:inline-block;margin:6px 8px 6px 0;padding:12px 22px;background:${bg};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;border-radius:2px">${esc(label)}</a>`
   return `${sectionTitle('Your decision')}
