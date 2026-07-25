@@ -11,7 +11,7 @@ from __future__ import annotations
 import secrets
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from pydantic.alias_generators import to_camel
 from sqlalchemy import func, select, text
@@ -20,8 +20,18 @@ from sqlalchemy.orm import Session
 from app.crud.ids import new_id
 from app.database import get_db
 from app.deps import PlatformAdmin
-from app.models import Tenant, User
+from app.models import (
+    BulkImportJob,
+    Client,
+    Enquiry,
+    Invoice,
+    Quotation,
+    Shipment,
+    Tenant,
+    User,
+)
 from app.security import hash_password
+from app.services.audit import audit_from_request
 from app.services.tenant_provision import provision_tenant
 
 router = APIRouter()
@@ -50,6 +60,14 @@ class TenantOut(BaseModel):
     trial_ends_at: datetime | None = None
     created_at: datetime | None = None
     user_count: int | None = None
+    client_count: int | None = None
+    enquiry_count: int | None = None
+    quotation_count: int | None = None
+    invoice_count: int | None = None
+    shipment_count: int | None = None
+    open_import_jobs: int | None = None
+    last_user_activity_at: datetime | None = None
+    subscription_status: str | None = None
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
@@ -102,11 +120,58 @@ _ALLOWED_STATUS = frozenset({"active", "suspended", "provisioning"})
 
 
 def _tenant_out(db: Session, row: Tenant, *, with_count: bool = False) -> TenantOut:
-    count = None
+    user_count = client_count = enquiry_count = quotation_count = None
+    invoice_count = shipment_count = open_jobs = None
+    last_activity = None
+    sub_status = None
     if with_count:
-        count = int(
-            db.scalar(select(func.count()).select_from(User).where(User.tenant_id == row.id)) or 0
+        tid = row.id
+        user_count = int(
+            db.scalar(select(func.count()).select_from(User).where(User.tenant_id == tid)) or 0
         )
+        client_count = int(
+            db.scalar(select(func.count()).select_from(Client).where(Client.tenant_id == tid)) or 0
+        )
+        enquiry_count = int(
+            db.scalar(select(func.count()).select_from(Enquiry).where(Enquiry.tenant_id == tid)) or 0
+        )
+        quotation_count = int(
+            db.scalar(select(func.count()).select_from(Quotation).where(Quotation.tenant_id == tid))
+            or 0
+        )
+        invoice_count = int(
+            db.scalar(select(func.count()).select_from(Invoice).where(Invoice.tenant_id == tid)) or 0
+        )
+        shipment_count = int(
+            db.scalar(select(func.count()).select_from(Shipment).where(Shipment.tenant_id == tid))
+            or 0
+        )
+        open_jobs = int(
+            db.scalar(
+                select(func.count())
+                .select_from(BulkImportJob)
+                .where(
+                    BulkImportJob.tenant_id == tid,
+                    BulkImportJob.status.in_(("queued", "running")),
+                )
+            )
+            or 0
+        )
+        last_activity = db.scalar(
+            select(func.max(User.created_at)).where(User.tenant_id == tid)
+        )
+        try:
+            from app.models.billing import TenantSubscription
+
+            sub = db.scalar(
+                select(TenantSubscription).where(TenantSubscription.tenant_id == tid)
+            )
+            if sub:
+                sub_status = sub.status
+                if sub.updated_at and (last_activity is None or sub.updated_at > last_activity):
+                    last_activity = sub.updated_at
+        except Exception:
+            pass
     return TenantOut(
         id=row.id,
         slug=row.slug,
@@ -115,7 +180,15 @@ def _tenant_out(db: Session, row: Tenant, *, with_count: bool = False) -> Tenant
         plan=row.plan,
         trial_ends_at=row.trial_ends_at,
         created_at=row.created_at,
-        user_count=count,
+        user_count=user_count,
+        client_count=client_count,
+        enquiry_count=enquiry_count,
+        quotation_count=quotation_count,
+        invoice_count=invoice_count,
+        shipment_count=shipment_count,
+        open_import_jobs=open_jobs,
+        last_user_activity_at=last_activity,
+        subscription_status=sub_status,
     )
 
 
@@ -139,8 +212,19 @@ def create_tenant(body: TenantCreate, _admin: PlatformAdmin, db: Session = Depen
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e)) from e
+    audit_from_request(
+        db,
+        None,
+        action="platform.tenant.create",
+        actor_user_id=_admin.id,
+        tenant_id=tenant.id,
+        resource_type="tenant",
+        resource_id=tenant.id,
+        metadata={"slug": tenant.slug},
+        commit=True,
+    )
     return ProvisionResult(
-        tenant=_tenant_out(db, tenant),
+        tenant=_tenant_out(db, tenant, with_count=True),
         admin_email=admin.email,
         admin_password=password,
     )
@@ -162,7 +246,11 @@ def get_tenant(tenant_id: str, _admin: PlatformAdmin, db: Session = Depends(get_
 
 @router.patch("/tenants/{tenant_id}", response_model=TenantOut)
 def update_tenant(
-    tenant_id: str, body: TenantUpdate, _admin: PlatformAdmin, db: Session = Depends(get_db)
+    tenant_id: str,
+    body: TenantUpdate,
+    request: Request,
+    _admin: PlatformAdmin,
+    db: Session = Depends(get_db),
 ):
     row = db.get(Tenant, tenant_id)
     if not row:
@@ -178,6 +266,16 @@ def update_tenant(
         row.name = body.name.strip()
     if body.plan is not None:
         row.plan = body.plan or None
+    audit_from_request(
+        db,
+        request,
+        action="platform.tenant.update",
+        actor_user_id=_admin.id,
+        tenant_id=row.id,
+        resource_type="tenant",
+        resource_id=row.id,
+        metadata={"status": row.status, "plan": row.plan},
+    )
     db.commit()
     db.refresh(row)
     # Tenant metadata (status/slug) is cached in tenant_resolve — drop it.
@@ -228,3 +326,26 @@ def create_tenant_admin(
     db.commit()
     db.refresh(admin)
     return AdminResult(id=admin.id, email=admin.email, name=admin.name, password=password)
+
+
+@router.post("/tenants/{tenant_id}/export")
+def request_tenant_export(
+    tenant_id: str, request: Request, _admin: PlatformAdmin, db: Session = Depends(get_db)
+):
+    """Async stub — queues a tenant data export job (P2 implements the worker)."""
+    row = db.get(Tenant, tenant_id)
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+    job_id = new_id()
+    audit_from_request(
+        db,
+        request,
+        action="platform.tenant.export_requested",
+        actor_user_id=_admin.id,
+        tenant_id=tenant_id,
+        resource_type="tenant",
+        resource_id=tenant_id,
+        metadata={"jobId": job_id, "status": "queued"},
+        commit=True,
+    )
+    return {"jobId": job_id, "status": "queued", "detail": "Export worker not yet implemented"}

@@ -17,6 +17,15 @@ from app.models.shipment import Shipment
 from app.models.email_template import EmailTemplate
 from app.models.bulk_import_job import BulkImportJob
 from app.models.settings import BrevoSettings, CrmBrandingSettings, DemoSeedMarker, UiSettings
+from app.models.audit import AuditEvent
+from app.models.billing import (
+    Invite,
+    Plan,
+    StripeWebhookEvent,
+    TenantOnboarding,
+    TenantSubscription,
+    UsageCounter,
+)
 from app.models.lookups import (
     LkAirAwbType,
     LkCargoCategory,
@@ -63,6 +72,13 @@ __all__ = [
     "DemoSeedMarker",
     "UiSettings",
     "BulkImportJob",
+    "AuditEvent",
+    "Plan",
+    "TenantSubscription",
+    "UsageCounter",
+    "Invite",
+    "TenantOnboarding",
+    "StripeWebhookEvent",
     "LkAirAwbType",
     "LkCargoCategory",
     "LkCountry",

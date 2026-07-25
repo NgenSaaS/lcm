@@ -7,6 +7,7 @@ import { MainLayout } from './layouts/MainLayout'
 import { RootRedirect } from './pages/RootRedirect'
 import { LoginPage } from './pages/Login'
 import { WorkspaceNotFoundPage } from './pages/WorkspaceNotFound'
+import { ActivatePage } from './pages/Activate'
 import { PlatformPage } from './pages/Platform'
 import { DashboardPage } from './pages/Dashboard'
 import { ClientsList } from './pages/clients/ClientsList'
@@ -88,6 +89,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/activate" element={<ActivatePage />} />
         <Route path="/workspace-not-found" element={<WorkspaceNotFoundPage />} />
         <Route path="/platform" element={<PlatformPage />} />
         <Route path="/respond/quotation/:id" element={<QuoteRespondPage />} />

@@ -1,7 +1,7 @@
 """Bulk Excel import API."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -12,6 +12,8 @@ from app.config import get_settings
 from app.crud import bulk_import as bulk_import_crud
 from app.database import get_db
 from app.deps import BulkImportUser
+from app.services.audit import audit_from_request
+from app.services.entitlements import assert_feature, assert_subscription_active
 
 router = APIRouter()
 
@@ -37,11 +39,14 @@ def import_job_metrics(_user: BulkImportUser):
 
 @router.post("/upload", status_code=status.HTTP_201_CREATED)
 async def upload_import_file(
+    request: Request,
     _user: BulkImportUser,
     db: Session = Depends(get_db),
     entityType: str = Query(..., description=f"One of: {', '.join(ENTITY_TYPES)}"),
     file: UploadFile = File(...),
 ):
+    assert_subscription_active(db)
+    assert_feature(db, "bulk_import")
     if not file.filename or not file.filename.lower().endswith((".xlsx", ".xlsm")):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -67,6 +72,17 @@ async def upload_import_file(
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+    job_id = job.get("id") if isinstance(job, dict) else getattr(job, "id", None)
+    audit_from_request(
+        db,
+        request,
+        action="import.create",
+        actor_user_id=_user.id,
+        resource_type="import_job",
+        resource_id=str(job_id) if job_id else None,
+        metadata={"entityType": entityType},
+        commit=True,
+    )
     return job
 
 

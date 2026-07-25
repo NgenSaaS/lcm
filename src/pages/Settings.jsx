@@ -27,6 +27,7 @@ import { SettingsAppTour } from './settings/SettingsAppTour.jsx'
 import { SettingsQuickEnquiryBot } from './settings/SettingsQuickEnquiryBot.jsx'
 import { SettingsBulkImport } from './settings/SettingsBulkImport.jsx'
 import { SettingsApplicationBranding } from './settings/SettingsApplicationBranding.jsx'
+import { SettingsAuditLog } from './settings/SettingsAuditLog.jsx'
 import { useEffectiveRole } from '../hooks/useEffectiveRole'
 import { useIsSuperUser } from '../hooks/useIsSuperUser'
 import { canAccessSettings, canEditSettings, canAccessBulkImport } from '../utils/permissions'
@@ -501,6 +502,8 @@ export function SettingsPage() {
       {showBulkImportSettings ? <SettingsBulkImport readOnly={settingsReadOnly} /> : null}
 
       <SettingsApplicationBranding />
+
+      <SettingsAuditLog readOnly={settingsReadOnly} />
 
       <Card
         title={t('settings.i18n.title')}

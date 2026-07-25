@@ -28,6 +28,7 @@ from app.services.auth_cookies import (
 from app.services.password_policy import portal_password_change_required, validate_new_portal_password
 from app.services.token_denylist import deny_jti
 from app.services.user_auth_cache import set_user_auth_cache
+from app.services.audit import audit_from_request
 from app.tenant_context import (
     DEFAULT_TENANT_ID,
     get_current_tenant_id,
@@ -117,6 +118,13 @@ def login(
             )
         ).scalar_one_or_none()
     if not user:
+        audit_from_request(
+            db,
+            request,
+            action="auth.login_failed",
+            metadata={"email": email},
+            commit=True,
+        )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
     is_portal = user.role == "client_portal"
@@ -125,19 +133,44 @@ def login(
         if not user.hashed_password:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Password required")
         if not body.password or not verify_password(body.password, user.hashed_password):
+            audit_from_request(
+                db,
+                request,
+                action="auth.login_failed",
+                actor_user_id=user.id,
+                tenant_id=user.tenant_id,
+                commit=True,
+            )
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
     elif user.hashed_password:
         if not body.password or not verify_password(body.password, user.hashed_password):
+            audit_from_request(
+                db,
+                request,
+                action="auth.login_failed",
+                actor_user_id=user.id,
+                tenant_id=user.tenant_id,
+                commit=True,
+            )
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
     elif not settings.auth_allow_email_only:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Password required")
 
+    audit_from_request(
+        db,
+        request,
+        action="auth.login_success",
+        actor_user_id=user.id,
+        tenant_id=user.tenant_id,
+        commit=True,
+    )
     return _issue_tokens(user, response, tenant_slug=_tenant_slug_for(request, user))
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(request: Request, response: Response):
+def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     """Clear auth cookies and denylist current access/refresh JTIs."""
+    actor = None
     for name in (ACCESS_COOKIE, REFRESH_COOKIE):
         raw = request.cookies.get(name)
         if not raw:
@@ -145,6 +178,9 @@ def logout(request: Request, response: Response):
         payload = decode_token(raw)
         if payload and payload.get("jti"):
             deny_jti(str(payload["jti"]), payload.get("exp"))
+        if payload and payload.get("sub"):
+            actor = str(payload["sub"])
+    audit_from_request(db, request, action="auth.logout", actor_user_id=actor, commit=True)
     clear_auth_cookies(response)
     return None
 
@@ -206,6 +242,15 @@ def change_password(
     row.hashed_password = hash_password(body.new_password)
     row.must_change_password = False
     row.password_changed_at = datetime.now(timezone.utc)
+    audit_from_request(
+        db,
+        request,
+        action="auth.password_change",
+        actor_user_id=row.id,
+        tenant_id=row.tenant_id,
+        resource_type="user",
+        resource_id=row.id,
+    )
     db.commit()
     db.refresh(row)
     set_user_auth_cache(row)

@@ -214,6 +214,24 @@ def run_import_job(
     job.status = "completed"
     job.completed_at = datetime.now(timezone.utc)
     job.updated_at = job.completed_at
+    try:
+        from app.services.audit import record_audit
+
+        record_audit(
+            db,
+            action="import.complete",
+            actor_user_id=job.created_by_user_id,
+            tenant_id=job.tenant_id,
+            resource_type="import_job",
+            resource_id=job.id,
+            metadata={
+                "status": "completed",
+                "successCount": job.success_count,
+                "rejectedCount": job.rejected_count,
+            },
+        )
+    except Exception:
+        pass
     db.commit()
     db.refresh(job)
 

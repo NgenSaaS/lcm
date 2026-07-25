@@ -161,6 +161,31 @@ export async function apiListPlatformTenants() {
   return data
 }
 
+export async function apiListAuditEvents({ limit = 50, offset = 0 } = {}) {
+  const { data } = await apiClient.get('/api/settings/audit-events', { params: { limit, offset } })
+  return data
+}
+
+export async function apiGetOnboarding() {
+  const { data } = await apiClient.get('/api/app/onboarding')
+  return data
+}
+
+export async function apiPatchOnboarding(body) {
+  const { data } = await apiClient.patch('/api/app/onboarding', body)
+  return data
+}
+
+export async function apiActivateInvite({ token, password, name = '' }) {
+  const { data } = await apiClient.post('/api/app/invites/activate', { token, password, name })
+  return data
+}
+
+export async function apiCreateInvite(body) {
+  const { data } = await apiClient.post('/api/app/invites', body)
+  return data
+}
+
 export async function apiGetCrmBranding() {
   const { data } = await apiClient.get('/api/settings/branding')
   return data || {}

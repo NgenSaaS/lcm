@@ -10,6 +10,7 @@ import { navIcons } from '../components/ui/NavIcons'
 import { toast } from 'sonner'
 import { isApiMode } from '../services/apiMode'
 import { AppBreadcrumbs } from '../components/navigation/AppBreadcrumbs'
+import { OnboardingBanner } from '../components/OnboardingBanner'
 import { useI18n } from '../i18n/I18nProvider.jsx'
 import { AppBrandMark } from '../components/branding/AppBrandMark'
 import { SidebarCollapseToggle } from '../components/navigation/SidebarCollapseToggle'
@@ -297,6 +298,14 @@ export function MainLayout() {
             </div>
           </div>
           <div className="text-xs text-slate-400">
+            {import.meta.env.VITE_APP_VERSION || import.meta.env.VITE_GIT_SHA ? (
+              <span className="mr-2 hidden font-mono text-[10px] sm:inline">
+                v{import.meta.env.VITE_APP_VERSION || 'dev'}
+                {import.meta.env.VITE_GIT_SHA
+                  ? ` · ${String(import.meta.env.VITE_GIT_SHA).slice(0, 7)}`
+                  : ''}
+              </span>
+            ) : null}
             {import.meta.env.VITE_API_BASE_URL ? (
               <span className="hidden border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[10px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 sm:inline">
                 {import.meta.env.VITE_API_BASE_URL}
@@ -307,6 +316,7 @@ export function MainLayout() {
         <main className="va-canvas min-w-0 flex-1 p-3 sm:p-4 md:p-6 lg:p-8">
           <div className="app-outlet-frame app-page">
             <AppBreadcrumbs />
+            <OnboardingBanner />
             <Outlet />
           </div>
         </main>

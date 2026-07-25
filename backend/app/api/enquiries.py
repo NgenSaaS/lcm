@@ -40,9 +40,14 @@ def get_enquiry(enquiry_id: str, _user: StaffUser, db: Session = Depends(get_db)
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_enquiry(body: EnquiryWrite, _user: StaffUser, db: Session = Depends(get_db)):
     try:
-        return enquiry_crud.create_enquiry(db, body)
+        out = enquiry_crud.create_enquiry(db, body)
     except IntegrityError as e:
         raise HTTPException(status_code=422, detail=str(e.orig)) from e
+    from app.services.onboarding_flags import mark_onboarding
+
+    mark_onboarding(db, first_enquiry=True)
+    db.commit()
+    return out
 
 
 @router.put("/{enquiry_id}")

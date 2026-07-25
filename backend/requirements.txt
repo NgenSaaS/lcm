@@ -41,3 +41,5 @@ slowapi>=0.1.5,<1  # Rate limiting
 python-dotenv>=1.0.0  # Secure env handling
 structlog>=24.1.0  # Structured logging for security events
 bleach>=6.1.0  # HTML sanitization for user input
+sentry-sdk[fastapi]>=2.0.0,<3
+stripe>=11.0.0,<13

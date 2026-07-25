@@ -37,11 +37,16 @@ def get_client(client_id: str, _user: StaffUser, db: Session = Depends(get_db)):
 def create_client(body: ClientWrite, _user: StaffUser, db: Session = Depends(get_db)):
     try:
         # portalInitialPassword is set once on create when a portal user is provisioned
-        return client_crud.create_client(db, body)
+        out = client_crud.create_client(db, body)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e)) from e
     except IntegrityError as e:
         raise HTTPException(status_code=422, detail=str(e.orig)) from e
+    from app.services.onboarding_flags import mark_onboarding
+
+    mark_onboarding(db, clients_imported=True)
+    db.commit()
+    return out
 
 
 @router.put("/{client_id}")

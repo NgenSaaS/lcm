@@ -78,6 +78,10 @@ def prepare_schema(check_db):
     # resolution succeeds for the seeded test users (tenant_id = DEFAULT_TENANT_ID).
     with SessionLocal() as db:
         ensure_default_tenant(db)
+        from app.services.billing_seed import ensure_tenant_billing
+
+        ensure_tenant_billing(db, DEFAULT_TENANT_ID, plan_code="growth", status="active")
+        db.commit()
     yield
     # Optional: leave schema for inspection; next run drops again
 

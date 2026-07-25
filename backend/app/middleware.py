@@ -99,7 +99,9 @@ class CSRFProtectionMiddleware(BaseHTTPMiddleware):
         if request.url.path.startswith("/api/public"):
             return await call_next(request)
         # Platform uses the same /api/auth/login (Host: platform.*) — already skipped here.
-        if request.url.path in ("/api/auth/login", "/api/auth/refresh"):
+        if request.url.path in ("/api/auth/login", "/api/auth/refresh", "/api/app/invites/activate"):
+            return await call_next(request)
+        if request.url.path.startswith("/api/billing/webhooks/"):
             return await call_next(request)
 
         # Cookie session without Bearer → require CSRF header

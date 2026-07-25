@@ -39,9 +39,14 @@ def get_quotation(quotation_id: str, _user: StaffUser, db: Session = Depends(get
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_quotation(body: QuotationWrite, _user: StaffUser, db: Session = Depends(get_db)):
     try:
-        return quotation_crud.create_quotation(db, body)
+        out = quotation_crud.create_quotation(db, body)
     except IntegrityError as e:
         raise HTTPException(status_code=422, detail=str(e.orig)) from e
+    from app.services.onboarding_flags import mark_onboarding
+
+    mark_onboarding(db, first_quote=True)
+    db.commit()
+    return out
 
 
 @router.put("/{quotation_id}")

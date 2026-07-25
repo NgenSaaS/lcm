@@ -1,93 +1,122 @@
-# Logistics CRM (Vite + React)
+# Logistics CRM
 
-Ultra-modern, fully client-side logistics CRM dashboard. All data persists in **browser `localStorage`** as JSON via Zustand `persist` (mock backend).
+Cloud **freight sales CRM** for small and regional freight forwarders: clients → enquiries → pricing → quotations → invoices → shipments, plus a branded **client portal**, email (Brevo), bulk import, and management reports.
+
+Multi-tenant SaaS: each workspace is `{slug}.{ROOT_DOMAIN}` with Postgres row-level isolation. See [docs/multitenancy.md](docs/multitenancy.md) and [docs/market-readiness-report.md](docs/market-readiness-report.md).
+
+## Stack
+
+| Layer | Technology |
+|-------|------------|
+| Frontend | React 19, Vite 8, Tailwind 4, TanStack Query/Table, Zustand, React Router |
+| API | FastAPI, SQLAlchemy 2, Pydantic, Alembic |
+| Data | PostgreSQL 16, Redis, PgBouncer (prod) |
+| Auth | JWT in **httpOnly cookies** + CSRF double-submit (not localStorage) |
+| Workers | Redis-backed bulk-import worker |
+| Deploy | Docker Compose, nginx, GitHub Actions → Docker Hub → VPS |
 
 ## Prerequisites
 
 - Node.js 18+
+- Python 3.12+ (local API)
+- Docker (recommended for full stack)
+- PostgreSQL + Redis (or use Compose)
 
-## Setup
-
-```bash
-cd logistics-crm
-npm install
-```
-
-## Environment
-
-Copy `.env.example` to `.env` and adjust if needed:
-
-- `VITE_API_BASE_URL` — optional FastAPI base URL (Settings + quotation email “respond” links). Leave empty in Vite dev when using `docker compose` (same-origin `/api` proxy). See **Docker** below.
-
-## Backend API (FastAPI)
-
-The `backend/` service provides:
-
-- **PostgreSQL** (JSONB documents for clients, enquiries, quotations, invoices; users + settings + email templates)
-- **Redis** for short TTL list caching
-- **Alembic** migrations (`backend/alembic/versions/`)
-- **JWT auth** — `POST /api/auth/login` with `{ "email": "admin@demo.com" }` when `AUTH_ALLOW_EMAIL_ONLY=true` (Docker default), or `{ "email", "password" }` when disabled (seeded password `demo`)
-- **Brevo proxy** — `POST /api/brevo/send` with header `Authorization: Bearer <token>` and body `{ "payload": { ... Brevo JSON ... } }` (uses server `BREVO_API_KEY`)
-- **Public quotation respond** — `GET /api/public/quotations/{id}/respond?action=accept|reject&token=...` (HTML) or `POST` with JSON body
-
-OpenAPI: `http://localhost:8000/docs` when the API is running.
-
-Local (without Docker): install `backend/requirements.txt`, set `DATABASE_URL` / `REDIS_URL`, run `alembic upgrade head` from `backend/`, then `uvicorn app.main:app --reload`.
-
-## Docker
-
-### Dev stack (bind mounts for code + named volumes for DB/Redis/node_modules)
+## Quick start (Docker)
 
 ```bash
 docker compose up --build
 ```
 
-- **Frontend:** http://localhost:5173 — Vite proxies `/api` to the API container (`VITE_PROXY_API=http://api:8000`).
-- **API:** http://localhost:8000/docs  
-- **Postgres** data: volume `pg_data`  
-- **Redis** AOF: volume `redis_data`  
-- **node_modules:** anonymous volume `web_node_modules` (avoids overwriting Linux deps on Windows bind mounts).
+- **App (Vite):** http://localhost:5173 — proxies `/api` to the API
+- **API docs:** http://localhost:8000/docs (disabled when `ENVIRONMENT=production`)
+- Demo staff (dev only): `admin@demo.com` / password `demo` when `AUTH_ALLOW_EMAIL_ONLY=false`; email-only login when `AUTH_ALLOW_EMAIL_ONLY=true`
 
-Backend code is mounted at `./backend:/app` for live edits with `--reload`.
+Dev tenant header: `X-Tenant-Slug: default` (sent automatically by the SPA in development).
 
-### Production-style (no source mounts, nginx + static build)
+## Local API (without Docker)
 
 ```bash
-docker compose -f docker-compose.prod.yml up --build
+cd backend
+python -m venv .venv
+# activate venv, then:
+pip install -r requirements.txt
+# set DATABASE_URL, REDIS_URL, JWT_SECRET (≥32 chars)
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
 ```
 
-- **App:** http://localhost — nginx serves the Vite build and proxies `/api/` to the API.
+```bash
+npm install
+npm run dev
+```
 
-Set `JWT_SECRET` (and optionally `BREVO_API_KEY`) in the environment when deploying.
+## Environment
 
-### CI/CD (GitHub Actions)
+| Variable | Purpose |
+|----------|---------|
+| `JWT_SECRET` | Access/refresh signing (≥32 chars; required strong in production) |
+| `DATABASE_URL` | Postgres (SQLAlchemy) |
+| `REDIS_URL` | Cache, rate limits, JWT denylist, import queue |
+| `CORS_ORIGINS` | Explicit allowlist (required in production) |
+| `ROOT_DOMAIN` | Apex for `{slug}.{ROOT_DOMAIN}` tenants |
+| `DEFAULT_TENANT_SLUG` | Fallback workspace (usually `default`) |
+| `AUTH_ALLOW_EMAIL_ONLY` | **Dev only** — must be `false` in production |
+| `BREVO_API_KEY` / per-tenant Brevo settings | Transactional email |
+| `SETTINGS_ENCRYPTION_KEY` | Optional Fernet key for secrets at rest |
+| `SENTRY_DSN` | Optional error monitoring |
+| `STRIPE_*` | Billing (commercial SaaS MVP) |
+| `VITE_API_BASE_URL` | Empty for same-origin `/api`; set if API is on another origin |
+| `VITE_DEV_TENANT_SLUG` | Dev tenant slug (default `default`) |
+| `VITE_APP_VERSION` / `GIT_SHA` | Build metadata for support |
 
-On every PR and push to `main` / `develop`: backend pytest, frontend Vitest, ESLint, Playwright e2e.
-
-After a **successful** test run on push: images are built and pushed to Docker Hub; then the VPS is updated over SSH (`develop` → staging, `main` → production).
-
-Setup: [`.github/DEPLOY.md`](.github/DEPLOY.md). VPS compose file: [`docker-compose.deploy.yml`](docker-compose.deploy.yml).
-
-## Scripts
-
-| Command       | Description        |
-| ------------- | ------------------ |
-| `npm run dev` | Start Vite dev server |
-| `npm run build` | Production build   |
-| `npm run preview` | Preview production build |
-
-## User manual
-
-End-user documentation (role-based, clickable index): [docs/user-manual/README.md](docs/user-manual/README.md). The same content is available in the app under **Help**.
+Examples: [`backend/.env.example`](backend/.env.example), [`.env.deploy.example`](.env.deploy.example).
 
 ## Features
 
-- Mock login (email + password); session token stored with persisted state.
-- **Clients**, **Enquiries**, **Quotations**, **Invoices** with rich forms, TanStack Table (sort, paginate, search, column filters), and View / Edit / Delete.
-- **Dashboard** KPIs and charts derived from stored data.
-- **Settings**: API URL display, light/dark theme, **clear all local data** (testing).
-- Client delete is **blocked** when referenced by enquiries, quotations, or invoices.
+- **Staff roles:** admin, sales, pricing, boss — role-gated routes and APIs
+- **Client portal:** view-only CRM + shipments; forced password change
+- **Quotations:** email + public accept/reject links (`/api/public/...`)
+- **Documents:** invoice / BL PDF generation
+- **Bulk Excel import** with async worker and rejection workbook
+- **Settings:** branding, Brevo, UI, email templates (per tenant)
+- **Platform operators:** `/platform` + `/api/platform/tenants` (provision/suspend)
 
-## Persistence
+## Auth model
 
-Data lives under the key `logistics-crm-storage` in `localStorage`. Clearing data from Settings removes that key and resets the in-memory store.
+- Login issues **httpOnly** access + refresh cookies and a readable CSRF cookie
+- SPA sends cookies (`withCredentials`) and `X-CSRF-Token` on mutating requests
+- JWT claims include `tenant_id` / `tenant_slug`; host/header tenant must match
+- Logout denylists JTIs in Redis
+
+## Production
+
+```bash
+docker compose -f docker-compose.prod.yml up --build
+# or deploy stack:
+# docker-compose.deploy.yml + .env from .env.deploy.example
+```
+
+CI/CD: [`.github/DEPLOY.md`](.github/DEPLOY.md). Cutover: [docs/multitenancy.md](docs/multitenancy.md). Backups: [docs/backup-restore.md](docs/backup-restore.md).
+
+## Documentation
+
+| Doc | Description |
+|-----|-------------|
+| [User manual](docs/user-manual/README.md) | Role guides (also in-app Help) |
+| [Multitenancy](docs/multitenancy.md) | Subdomain tenancy cutover |
+| [Security overview](docs/security-overview.md) | Engineering controls (not a certification) |
+| [Market readiness](docs/market-readiness-report.md) | Competitive / gap analysis |
+| [Implementation roadmap](docs/implementation-roadmap.md) | P0–P4 build checklist |
+| [Pilot checklist](docs/pilot-provisioning-checklist.md) | Design-partner onboarding |
+| [Support](docs/support-severity.md) | Severity and escalation |
+
+## Scripts
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Vite dev server |
+| `npm run build` | Production SPA build |
+| `npm run test` | Vitest |
+| `npm run test:e2e` | Playwright |
+| `cd backend && pytest` | API tests (needs Postgres) |

@@ -153,6 +153,17 @@ class Settings(BaseSettings):
     enable_request_logging: bool = True
     anonymize_logs: bool = True
     sentry_dsn: str = ""  # Optional Sentry integration
+    app_version: str = "0.0.0"
+    git_sha: str = ""
+
+    # Stripe billing (optional until commercial SaaS)
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_starter: str = ""
+    stripe_price_growth: str = ""
+    stripe_price_business: str = ""
+    billing_enforce_subscriptions: bool = False  # off until Stripe configured / pilots need it
+    root_url: str = ""  # e.g. https://crm.example.com — for invite/checkout URLs
 
     @field_validator("pdf_engine", mode="before")
     @classmethod

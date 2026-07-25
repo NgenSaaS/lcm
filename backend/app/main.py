@@ -32,9 +32,11 @@ from app.middleware import (
 )
 from app.logging_config import setup_logging
 from app.security import get_security_headers, limiter
+from app.services.sentry_setup import init_sentry
 
 # Setup logging
 setup_logging()
+init_sentry()
 
 settings = get_settings()
 _log = logging.getLogger(__name__)
@@ -239,20 +241,9 @@ def root():
     body: dict[str, str] = {
         "service": settings.app_name,
         "health": "/api/health",
+        "ready": "/api/health/ready",
     }
     if not _is_production:
         body["docs"] = "/docs"
         body["environment"] = settings.environment
     return body
-
-
-@app.get("/api/health")
-def health_check():
-    """Health check endpoint."""
-    out: dict[str, str] = {
-        "status": "healthy",
-        "version": "1.0.0",
-    }
-    if not _is_production:
-        out["environment"] = settings.environment
-    return out

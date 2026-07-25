@@ -18,6 +18,8 @@ from app.security import hash_password
 from app.services.password_policy import portal_password_change_required, validate_staff_password
 from app.services.app_shell_cache import invalidate_app_shell_cache
 from app.services.user_auth_cache import invalidate_user_auth_cache, set_user_auth_cache
+from app.services.audit import record_audit
+from app.services.entitlements import assert_seat_available, assert_subscription_active
 from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id
 
 router = APIRouter()
@@ -87,6 +89,8 @@ def create_user(_admin: AdminUser, body: UserCreate, db: Session = Depends(get_d
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Client portal accounts are created automatically when a client is added",
         )
+    assert_subscription_active(db)
+    assert_seat_available(db)
     tid = _tid()
     email = str(body.email).lower().strip()
     if db.scalars(select(User).where(User.email == email, User.tenant_id == tid)).first():
@@ -123,6 +127,15 @@ def create_user(_admin: AdminUser, body: UserCreate, db: Session = Depends(get_d
         is_super_user=is_super,
     )
     db.add(row)
+    record_audit(
+        db,
+        action="user.create",
+        actor_user_id=_admin.id,
+        tenant_id=tid,
+        resource_type="user",
+        resource_id=uid,
+        metadata={"email": email, "role": role},
+    )
     db.commit()
     db.refresh(row)
     set_user_auth_cache(row)
