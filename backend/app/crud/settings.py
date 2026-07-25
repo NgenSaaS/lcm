@@ -26,8 +26,16 @@ def _cache_branding(tenant_id: str) -> str:
 
 
 def _mask_api_key(api_key: str | None) -> dict[str, Any]:
-    key = str(api_key or "").strip()
+    from app.services.secrets_crypto import decrypt_secret
+
+    try:
+        key = str(decrypt_secret(api_key) or "").strip() if api_key else ""
+    except Exception:
+        key = ""
     if not key:
+        # Still show as set if ciphertext present
+        if api_key and str(api_key).strip():
+            return {"apiKey": "", "apiKeySet": True, "apiKeyHint": "…set"}
         return {"apiKey": "", "apiKeySet": False, "apiKeyHint": ""}
     hint = f"…{key[-4:]}" if len(key) >= 4 else "…set"
     return {"apiKey": "", "apiKeySet": True, "apiKeyHint": hint}
@@ -49,7 +57,18 @@ def _brevo_to_dict(row: BrevoSettings | None, *, include_secret: bool = False) -
         "organizationName": row.organization_name,
     }
     if include_secret:
-        return {**base, "apiKey": row.api_key or "", "apiKeySet": bool((row.api_key or "").strip()), "apiKeyHint": ""}
+        from app.services.secrets_crypto import decrypt_secret
+
+        try:
+            plain = decrypt_secret(row.api_key) or ""
+        except Exception:
+            plain = ""
+        return {
+            **base,
+            "apiKey": plain,
+            "apiKeySet": bool(plain.strip()),
+            "apiKeyHint": "",
+        }
     return {**base, **_mask_api_key(row.api_key)}
 
 
@@ -87,7 +106,9 @@ def put_brevo_settings(db: Session, p: BrevoSettingsWrite, tenant_id: str | None
     row.organization_name = p.organization_name
     incoming = (p.api_key or "").strip() if p.api_key is not None else ""
     if incoming and incoming not in ("••••", "...", "unchanged"):
-        row.api_key = incoming
+        from app.services.secrets_crypto import encrypt_secret
+
+        row.api_key = encrypt_secret(incoming)
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)

@@ -117,8 +117,24 @@ def resolve_request_tenant(request: Request, db: Session) -> TenantInfo | None:
     host = request.headers.get("host") or ""
     root = settings.root_domain
 
-    # Explicit platform hosts
+    # Custom domain (verified) — checked before subdomain slug
     hostname = _host_without_port(host)
+    if hostname and hostname not in ("localhost", "127.0.0.1", "::1"):
+        custom = db.scalar(
+            select(Tenant).where(
+                Tenant.custom_domain == hostname,
+                Tenant.domain_verified_at.is_not(None),
+            )
+        )
+        if custom:
+            if custom.status == "suspended":
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Workspace is suspended")
+            info = TenantInfo(id=custom.id, slug=custom.slug, name=custom.name, status=custom.status)
+            set_tenant_context(tenant_id=info.id, tenant_slug=info.slug, platform=False)
+            request.state.tenant = info
+            return info
+
+    # Explicit platform hosts
     if hostname.startswith("admin.") or hostname.startswith("platform."):
         set_tenant_context(platform=True)
         return None

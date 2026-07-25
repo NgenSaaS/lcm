@@ -1,13 +1,15 @@
 # Epic P4 — Growth ops (ongoing)
 
-**Status:** Not started as product work; ops templates can start anytime.
+**Status:** Templates + analytics/NPS foundations in repo.
 
 ## Workstreams
-- Product analytics events for activation/engagement metrics (report §11)
-- Case-study template + anonymized metrics export
-- Partner onboarding pack (import mapping, training agenda)
-- In-app NPS/feedback; referral only after retention proven
-- Quarterly CRM-vs-ops expansion review using lost-deal reasons
+- [x] `analytics_events` + emit on login / client create; platform `GET /api/platform/analytics/funnel`
+- [x] Case-study template + partner onboarding pack under `docs/gtm/`
+- [x] In-app NPS banner + `POST /api/app/nps`
+- [ ] Referral program (blocked until 90-day retention proven)
+- [ ] Quarterly CRM-vs-ops review cadence (process)
 
 ## Exit criteria
-Activation funnel measurable; one reusable partner pack; NPS or feedback channel live for paying tenants.
+- [ ] Activation funnel used in ops reviews
+- [ ] Partner pack used on a real onboarding
+- [x] NPS/feedback channel live for admins (in-app)

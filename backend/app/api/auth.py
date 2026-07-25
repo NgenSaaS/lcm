@@ -72,7 +72,14 @@ def _user_out(user: User, tenant_slug: str | None = None) -> UserOut:
     )
 
 
-def _issue_tokens(user: User, response: Response, tenant_slug: str | None = None) -> TokenResponse:
+def _issue_tokens(
+    user: User,
+    response: Response,
+    tenant_slug: str | None = None,
+    *,
+    request: Request | None = None,
+    db: Session | None = None,
+) -> TokenResponse:
     settings = get_settings()
     claims: dict = {"email": user.email, "role": user.role}
     if user.tenant_id:
@@ -87,6 +94,19 @@ def _issue_tokens(user: User, response: Response, tenant_slug: str | None = None
     csrf = new_csrf_token()
     if settings.auth_cookie_enabled:
         set_auth_cookies(response, access_token=token, csrf_token=csrf, refresh_token=refresh)
+    if db is not None:
+        from app.services.sessions import jti_from_token, record_session
+
+        jti = jti_from_token(token)
+        if jti:
+            record_session(
+                db,
+                jti=jti,
+                user_id=user.id,
+                tenant_id=user.tenant_id,
+                request=request,
+            )
+            db.commit()
     must_change = portal_password_change_required(user) if user.role == "client_portal" else False
     return TokenResponse(access_token=token, must_change_password=must_change)
 
@@ -101,6 +121,34 @@ def login(
 ):
     settings = get_settings()
     email = str(body.email).lower().strip()
+
+    # Complete MFA challenge (password already verified when mfa_token was issued).
+    if body.mfa_token:
+        pending = decode_token(body.mfa_token)
+        if not pending or pending.get("typ") != "mfa_pending" or not pending.get("sub"):
+            raise HTTPException(status_code=400, detail="Invalid MFA token")
+        user = db.get(User, str(pending["sub"]))
+        if not user:
+            raise HTTPException(status_code=401, detail="Invalid credentials")
+        from app.services.mfa import verify_user_mfa
+
+        if not body.mfa_code or not verify_user_mfa(db, user.id, body.mfa_code):
+            raise HTTPException(status_code=401, detail="Invalid MFA code")
+        audit_from_request(
+            db,
+            request,
+            action="auth.login_success",
+            actor_user_id=user.id,
+            tenant_id=user.tenant_id,
+            commit=True,
+        )
+        from app.services.analytics_events import track_event
+
+        track_event(db, "auth.login", tenant_id=user.tenant_id, user_id=user.id, commit=True)
+        return _issue_tokens(
+            user, response, tenant_slug=_tenant_slug_for(request, user), request=request, db=db
+        )
+
     if is_platform_mode():
         # Platform control-plane login: operators have tenant_id NULL + is_platform_admin.
         user = db.execute(
@@ -156,6 +204,29 @@ def login(
     elif not settings.auth_allow_email_only:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Password required")
 
+    from app.services.mfa import mfa_is_enabled, verify_user_mfa
+    import uuid
+    import jwt
+    from datetime import timedelta
+
+    if mfa_is_enabled(db, user.id):
+        if body.mfa_code:
+            if not verify_user_mfa(db, user.id, body.mfa_code):
+                raise HTTPException(status_code=401, detail="Invalid MFA code")
+        else:
+            pending_claims = {
+                "sub": user.id,
+                "typ": "mfa_pending",
+                "email": user.email,
+                "jti": str(uuid.uuid4()),
+                "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+                "iat": datetime.now(timezone.utc),
+            }
+            pending = jwt.encode(
+                pending_claims, settings.jwt_secret, algorithm=settings.jwt_algorithm
+            )
+            return TokenResponse(access_token="", mfa_required=True, mfa_token=pending)
+
     audit_from_request(
         db,
         request,
@@ -164,7 +235,12 @@ def login(
         tenant_id=user.tenant_id,
         commit=True,
     )
-    return _issue_tokens(user, response, tenant_slug=_tenant_slug_for(request, user))
+    from app.services.analytics_events import track_event
+
+    track_event(db, "auth.login", tenant_id=user.tenant_id, user_id=user.id, commit=True)
+    return _issue_tokens(
+        user, response, tenant_slug=_tenant_slug_for(request, user), request=request, db=db
+    )
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -256,5 +332,163 @@ def change_password(
     set_user_auth_cache(row)
     slug = _tenant_slug_for(request, row)
     # Re-issue cookies so old access JWT (iat before password change) is replaced
-    _issue_tokens(row, response, tenant_slug=slug)
+    _issue_tokens(row, response, tenant_slug=slug, request=request, db=db)
     return _user_out(row, tenant_slug=slug)
+
+
+# ---------------------------------------------------------------------------
+# MFA / sessions / OIDC
+# ---------------------------------------------------------------------------
+
+
+@router.post("/mfa/enroll")
+def mfa_enroll(user: CurrentUser, db: Session = Depends(get_db)):
+    if user.role == "client_portal":
+        raise HTTPException(status_code=403, detail="Not available for portal users")
+    from app.services.mfa import generate_totp_secret, provisioning_uri, store_pending_secret
+
+    secret = generate_totp_secret()
+    store_pending_secret(db, user.id, user.tenant_id, secret)
+    db.commit()
+    return {
+        "secret": secret,
+        "otpauthUri": provisioning_uri(email=user.email, secret=secret),
+    }
+
+
+@router.post("/mfa/confirm")
+def mfa_confirm(body: dict, user: CurrentUser, db: Session = Depends(get_db)):
+    from app.services.mfa import enable_mfa
+    from app.services.audit import record_audit
+
+    code = str(body.get("code") or body.get("mfaCode") or "")
+    if not enable_mfa(db, user.id, code):
+        raise HTTPException(status_code=400, detail="Invalid MFA code")
+    record_audit(db, action="auth.mfa_enable", actor_user_id=user.id, tenant_id=user.tenant_id)
+    db.commit()
+    return {"enabled": True}
+
+
+@router.post("/mfa/disable")
+def mfa_disable(body: dict, user: CurrentUser, db: Session = Depends(get_db)):
+    from app.services.mfa import disable_mfa, verify_user_mfa
+    from app.services.audit import record_audit
+
+    code = str(body.get("code") or body.get("mfaCode") or "")
+    if not verify_user_mfa(db, user.id, code):
+        raise HTTPException(status_code=400, detail="Invalid MFA code")
+    disable_mfa(db, user.id)
+    record_audit(db, action="auth.mfa_disable", actor_user_id=user.id, tenant_id=user.tenant_id)
+    db.commit()
+    return {"enabled": False}
+
+
+@router.get("/mfa/status")
+def mfa_status(user: CurrentUser, db: Session = Depends(get_db)):
+    from app.services.mfa import mfa_is_enabled
+
+    return {"enabled": mfa_is_enabled(db, user.id)}
+
+
+@router.get("/sessions")
+def auth_sessions(user: CurrentUser, db: Session = Depends(get_db)):
+    from app.services.sessions import list_sessions
+
+    rows = list_sessions(db, user.id)
+    return {
+        "items": [
+            {
+                "id": r.id,
+                "ip": r.ip,
+                "userAgent": r.user_agent,
+                "createdAt": r.created_at,
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_auth_session(session_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    from app.services.sessions import revoke_session
+
+    if not revoke_session(db, user.id, session_id):
+        raise HTTPException(status_code=404, detail="Session not found")
+    db.commit()
+    return None
+
+
+@router.get("/oidc/start")
+def oidc_start(request: Request, db: Session = Depends(get_db)):
+    if is_platform_mode():
+        raise HTTPException(status_code=400, detail="OIDC not available on platform host")
+    from app.services.entitlements import assert_feature
+    from app.services.oidc import build_authorize_url, get_idp, new_oidc_state
+    from app.redis_cache import cache_set
+
+    assert_feature(db, "sso")
+    tid = _tid()
+    idp = get_idp(db, tid)
+    if not idp or not idp.enabled:
+        raise HTTPException(status_code=404, detail="SSO not configured")
+    settings = get_settings()
+    state = new_oidc_state()
+    cache_set(f"crm:oidc:state:{state}", {"tenant_id": tid}, ttl=600)
+    redirect_uri = f"{(settings.root_url or str(request.base_url)).rstrip('/')}/api/auth/oidc/callback"
+    url = build_authorize_url(
+        issuer=idp.issuer,
+        client_id=idp.client_id,
+        redirect_uri=redirect_uri,
+        state=state,
+        scopes=idp.scopes,
+    )
+    return {"url": url}
+
+
+@router.get("/oidc/callback")
+def oidc_callback(
+    request: Request,
+    response: Response,
+    code: str = "",
+    state: str = "",
+    db: Session = Depends(get_db),
+):
+    from app.redis_cache import cache_get, cache_delete
+    from app.services.oidc import (
+        exchange_code,
+        fetch_userinfo,
+        get_idp,
+        idp_client_secret,
+    )
+    from fastapi.responses import RedirectResponse
+
+    if not code or not state:
+        raise HTTPException(status_code=400, detail="Missing code/state")
+    cached = cache_get(f"crm:oidc:state:{state}")
+    if not isinstance(cached, dict) or not cached.get("tenant_id"):
+        raise HTTPException(status_code=400, detail="Invalid state")
+    tid = str(cached["tenant_id"])
+    cache_delete(f"crm:oidc:state:{state}")
+    idp = get_idp(db, tid)
+    if not idp or not idp.enabled:
+        raise HTTPException(status_code=404, detail="SSO not configured")
+    settings = get_settings()
+    redirect_uri = f"{(settings.root_url or str(request.base_url)).rstrip('/')}/api/auth/oidc/callback"
+    tokens = exchange_code(
+        issuer=idp.issuer,
+        client_id=idp.client_id,
+        client_secret=idp_client_secret(idp),
+        code=code,
+        redirect_uri=redirect_uri,
+    )
+    info = fetch_userinfo(idp.issuer, tokens.get("access_token") or "")
+    email = str(info.get("email") or "").lower().strip()
+    if not email:
+        raise HTTPException(status_code=400, detail="OIDC email claim required")
+    user = db.scalar(select(User).where(User.tenant_id == tid, User.email == email))
+    if not user:
+        raise HTTPException(status_code=403, detail="No matching user for SSO email")
+    slug = _tenant_slug_for(request, user)
+    _issue_tokens(user, response, tenant_slug=slug, request=request, db=db)
+    # Prefer browser redirect to app root
+    return RedirectResponse(url="/", status_code=302)

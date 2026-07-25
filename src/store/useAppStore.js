@@ -384,7 +384,7 @@ export const useAppStore = create(
       /**
        * @returns {Promise<{ ok: true } | { ok: false, error: string }>}
        */
-      login: async (email, password = '') => {
+      login: async (email, password = '', opts = {}) => {
         const em = String(email).trim().toLowerCase()
         if (!isApiMode()) {
           const list = get().users || []
@@ -408,7 +408,14 @@ export const useAppStore = create(
           return { ok: true }
         }
         try {
-          const loginRes = await crmApi.apiLogin(em, password || undefined)
+          const loginRes = await crmApi.apiLogin(em, password || undefined, opts)
+          if (loginRes.mfaRequired || loginRes.mfa_required) {
+            return {
+              ok: false,
+              mfaRequired: true,
+              mfaToken: loginRes.mfaToken || loginRes.mfa_token,
+            }
+          }
           const mustChangeFromLogin = Boolean(loginRes.mustChangePassword ?? loginRes.must_change_password)
           // httpOnly cookie carries the session — do not keep JWT in JS memory/localStorage
           set({ auth: { token: null, user: null } })

@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import { isApiMode } from '../services/apiMode'
 import { AppBreadcrumbs } from '../components/navigation/AppBreadcrumbs'
 import { OnboardingBanner } from '../components/OnboardingBanner'
+import { NpsBanner } from '../components/NpsBanner'
 import { useI18n } from '../i18n/I18nProvider.jsx'
 import { AppBrandMark } from '../components/branding/AppBrandMark'
 import { SidebarCollapseToggle } from '../components/navigation/SidebarCollapseToggle'
@@ -317,6 +318,7 @@ export function MainLayout() {
           <div className="app-outlet-frame app-page">
             <AppBreadcrumbs />
             <OnboardingBanner />
+            <NpsBanner />
             <Outlet />
           </div>
         </main>

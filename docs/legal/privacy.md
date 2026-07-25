@@ -23,7 +23,7 @@ See [subprocessors.md](subprocessors.md).
 
 ## Retention
 
-Operational retention defaults are documented in product settings / DPA. Backups follow [backup-restore.md](../backup-restore.md).
+Operational retention defaults will be finalized with counsel for the launch region. Until then, retain CRM data for the life of the subscription plus a short post-termination window sufficient for export. Customers can request export or scheduled deletion via Settings (`/api/settings/data-export`, `/api/settings/data-delete`). Backups follow [backup-restore.md](../backup-restore.md).
 
 ## Rights
 

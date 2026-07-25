@@ -45,6 +45,18 @@ def create_client(body: ClientWrite, _user: StaffUser, db: Session = Depends(get
     from app.services.onboarding_flags import mark_onboarding
 
     mark_onboarding(db, clients_imported=True)
+    try:
+        from app.services.webhooks import emit_webhook
+        from app.tenant_context import get_current_tenant_id
+        from app.services.analytics_events import track_event
+
+        tid = get_current_tenant_id()
+        cid = out.get("id") if isinstance(out, dict) else None
+        if tid:
+            emit_webhook(db, tid, "client.created", {"id": cid})
+            track_event(db, "client.created", tenant_id=tid, user_id=_user.id)
+    except Exception:
+        pass
     db.commit()
     return out
 

@@ -122,9 +122,22 @@ async def lifespan(app: FastAPI):
 
         if settings.bulk_import_worker_enabled:
             worker_task = asyncio.create_task(bulk_import_worker_loop(use_worker_pool=False))
+        # Webhook delivery worker (thread — sync httpx)
+        import threading
+        from app.services.webhooks import webhook_worker_loop
+
+        wh_stop = threading.Event()
+        wh_thread = threading.Thread(
+            target=webhook_worker_loop, args=(wh_stop,), name="webhook-worker", daemon=True
+        )
+        wh_thread.start()
+        app.state.webhook_stop = wh_stop
     try:
         yield
     finally:
+        stop = getattr(app.state, "webhook_stop", None)
+        if stop is not None:
+            stop.set()
         if worker_task:
             worker_task.cancel()
             try:

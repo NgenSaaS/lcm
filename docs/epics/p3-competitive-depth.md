@@ -1,19 +1,23 @@
 # Epic P3 — Competitive depth (demand-gated)
 
-**Status:** Not started. Implement **only** after pilot win/loss evidence (see market-readiness report §12).  
+**Status:** Gate docs + default #1 MVP (email-to-enquiry) shipped; remaining items backlog.  
 **Horizon:** ~4–8 months if evidence supports.
 
-## Default order (if evidence is even)
+## Gate
+Use [`docs/gtm/win-loss-log.md`](../gtm/win-loss-log.md). Require same reason ≥3 times or written design-partner commitment.
 
-1. **Email-to-enquiry** — Brevo inbound or IMAP; draft enquiry review queue; link source MIME
-2. **Quote assist** — template / prior-quote suggestions with provenance; no silent auto-send
-3. **Tracking connector** — 1–2 carriers → normalize into `Shipment` timeline
-4. **Portal docs/notifications** — PDF download + milestone email prefs
-5. **Accounting export** — CSV/API to region-preferred GL (Tally/QuickBooks) after ICP confirmation
-6. **Regional tax/docs** — GST helpers only with counsel for chosen geography
+## Default order
+
+1. **Email-to-enquiry** — [x] MVP: `POST /api/app/inbound/brevo`, enquiry drafts review UI in Settings
+2. **Quote assist** — [ ] backlog
+3. **Tracking connector** — [ ] backlog (`shipment_events` not yet added)
+4. **Portal docs/notifications** — [ ] backlog
+5. **Accounting export** — [ ] backlog
+6. **Regional tax/docs** — [ ] backlog (counsel)
 
 ## Explicit non-goals
 WMS, customs suite, statutory GL, CargoWise/Magaya feature parity.
 
 ## Exit criteria
-At least one depth feature shipped that maps to a documented lost-deal or expansion reason; others stay backlog.
+- [ ] ≥1 depth feature mapped to documented lost-deal reason (email inbound ready; await evidence)
+- [ ] Measured time savings for ≥1 reference tenant

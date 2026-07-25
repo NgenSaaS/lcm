@@ -1,6 +1,6 @@
 # Epic P2 — Trust and integrations
 
-**Status:** Not started (demand- and deal-gated after P1 exit).  
+**Status:** In progress / largely implemented in repo (Alembic `021_p2_p4`).  
 **Horizon:** ~2–4 months after commercial MVP.
 
 ## Goals
@@ -10,33 +10,33 @@ Enterprise trust signals and programmable access without rewriting core CRM.
 ## Workstreams
 
 ### Identity
-- Table `tenant_identity_providers` (OIDC issuer, client_id, secret encrypted with `SETTINGS_ENCRYPTION_KEY`)
-- Login: OIDC authorization code → map email to `(tenant_id, email)` user
-- MFA: TOTP for password users (`user_mfa_secrets`); session list + revoke endpoint
-- No support impersonation until audited, consented, time-boxed design ships
+- [x] Fernet secrets crypto + Brevo encrypt-at-rest
+- [x] `user_mfa_secrets` + TOTP enroll/confirm/disable + login MFA challenge
+- [x] `user_sessions` list + revoke (jti denylist)
+- [x] `tenant_identity_providers` + OIDC start/callback (`assert_feature("sso")`)
+- [x] No support impersonation
 
 ### External API product
-- Stable prefix `/api/v1/...` for clients, enquiries, quotations, shipments (thin wrappers over existing CRUD)
-- `api_keys`: hashed secret, scopes, expiry, `last_used_at`
-- `webhooks` + `webhook_deliveries`: URL, secret, events; Redis retry/backoff worker
+- [x] `/api/v1` clients/enquiries/quotations/shipments (API-key auth)
+- [x] `api_keys` hashed secrets + scopes
+- [x] `webhooks` + `webhook_deliveries` + Redis worker
+- [x] [`docs/api-v1.md`](../api-v1.md)
 
 ### Privacy
-- `POST /api/settings/data-export` → zip of tenant CRM JSON/CSV + uploads manifest
-- `POST /api/settings/data-delete` → soft-delete schedule + hard purge job (legal hold flag)
-- Document retention defaults in privacy policy (counsel)
+- [x] `POST /api/settings/data-export` (+ download)
+- [x] `POST /api/settings/data-delete` (schedule + legal_hold)
+- [ ] Counsel-reviewed retention text (stub remains in legal/)
 
 ### Domains / email
-- `tenants.custom_domain` + DNS TXT verification; resolve after subdomain in tenant middleware
-- Brevo: bounce/complaint stats if API allows; else SPF/DKIM checklist
+- [x] `tenants.custom_domain` + verify + resolve after subdomain
+- [x] [`docs/email-sender-trust.md`](../email-sender-trust.md)
 
 ### Assurance
-- Schedule external pentest after API + billing land
-- SOC2 prep checklist only if deals require it
-
-## Conventions
-- Every new table: `tenant_id` + RLS + app filter
-- Tests: IDOR coverage in `test_multitenancy.py` style
-- Prefer plan entitlements (`api_access`, `sso`) over env toggles
+- [x] [`docs/security-pentest.md`](../security-pentest.md)
+- [x] [`docs/soc2-prep-checklist.md`](../soc2-prep-checklist.md) (deal-gated)
 
 ## Exit criteria
-OIDC or MFA available for at least one pilot; API key auth for one integration; export path usable for offboarding.
+- [ ] MFA or OIDC used by ≥1 pilot tenant (ops)
+- [ ] External integration with API key + webhook delivery proof (ops)
+- [ ] Export/delete tested on non-prod tenant (ops)
+- [ ] Pentest findings triaged (ops)

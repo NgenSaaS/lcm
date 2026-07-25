@@ -21,6 +21,8 @@ export function LoginPage() {
   const login = useAppStore((s) => s.login)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [mfaCode, setMfaCode] = useState('')
+  const [mfaToken, setMfaToken] = useState('')
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [searchParams] = useSearchParams()
@@ -58,7 +60,8 @@ export function LoginPage() {
     const e = {}
     if (!email.trim()) e.email = 'Email is required'
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = 'Invalid email'
-    if (!password) e.password = 'Password is required'
+    if (!mfaToken && !password) e.password = 'Password is required'
+    if (mfaToken && !mfaCode.trim()) e.mfaCode = 'MFA code is required'
     setErrors(e)
     return Object.keys(e).length === 0
   }
@@ -71,7 +74,16 @@ export function LoginPage() {
     }
     setSubmitting(true)
     try {
-      const res = await login(email.trim(), password)
+      const res = await login(
+        email.trim(),
+        password,
+        mfaToken ? { mfaToken, mfaCode: mfaCode.trim() } : {},
+      )
+      if (res.mfaRequired) {
+        setMfaToken(res.mfaToken || '')
+        toast.info('Enter your authenticator code')
+        return
+      }
       if (!res.ok) {
         toast.error(res.error)
         return
@@ -139,7 +151,7 @@ export function LoginPage() {
                   className="py-3"
                 />
               </FormField>
-              <FormField label="Password" htmlFor="password" error={errors.password} required>
+              <FormField label="Password" htmlFor="password" error={errors.password} required={!mfaToken}>
                 <Input
                   id="password"
                   type="password"
@@ -149,8 +161,23 @@ export function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   error={errors.password}
                   className="py-3"
+                  disabled={Boolean(mfaToken)}
                 />
               </FormField>
+              {mfaToken ? (
+                <FormField label="Authenticator code" htmlFor="mfaCode" error={errors.mfaCode} required>
+                  <Input
+                    id="mfaCode"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="6-digit code"
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value)}
+                    error={errors.mfaCode}
+                    className="py-3"
+                  />
+                </FormField>
+              ) : null}
 
               <Button
                 type="submit"

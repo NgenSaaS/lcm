@@ -1,11 +1,13 @@
 import { apiClient } from './apiClient'
 import { withRequestLoading } from './requestLoading'
 
-/** @returns {Promise<{ access_token: string }>} */
-export async function apiLogin(email, password) {
+/** @returns {Promise<object>} */
+export async function apiLogin(email, password, { mfaCode, mfaToken } = {}) {
   const { data } = await apiClient.post('/api/auth/login', {
     email,
     ...(password ? { password } : {}),
+    ...(mfaCode ? { mfaCode } : {}),
+    ...(mfaToken ? { mfaToken } : {}),
   })
   return data
 }

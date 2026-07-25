@@ -332,11 +332,13 @@ def create_tenant_admin(
 def request_tenant_export(
     tenant_id: str, request: Request, _admin: PlatformAdmin, db: Session = Depends(get_db)
 ):
-    """Async stub — queues a tenant data export job (P2 implements the worker)."""
+    """Trigger tenant data export (privacy export job)."""
     row = db.get(Tenant, tenant_id)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
-    job_id = new_id()
+    from app.services.privacy_jobs import request_export, run_export_job
+
+    job = request_export(db, tenant_id, _admin.id)
     audit_from_request(
         db,
         request,
@@ -345,7 +347,21 @@ def request_tenant_export(
         tenant_id=tenant_id,
         resource_type="tenant",
         resource_id=tenant_id,
-        metadata={"jobId": job_id, "status": "queued"},
-        commit=True,
+        metadata={"jobId": job.id},
     )
-    return {"jobId": job_id, "status": "queued", "detail": "Export worker not yet implemented"}
+    db.commit()
+    run_export_job(db, job.id)
+    return {"jobId": job.id, "status": "completed"}
+
+
+@router.get("/analytics/funnel")
+def platform_funnel(
+    _admin: PlatformAdmin, db: Session = Depends(get_db), tenant_id: str | None = None
+):
+    from app.models.privacy_growth import AnalyticsEvent
+
+    q = select(AnalyticsEvent.event, func.count()).group_by(AnalyticsEvent.event)
+    if tenant_id:
+        q = q.where(AnalyticsEvent.tenant_id == tenant_id)
+    rows = db.execute(q).all()
+    return {"events": {str(e): int(c) for e, c in rows}}

@@ -26,6 +26,15 @@ from app.models.billing import (
     TenantSubscription,
     UsageCounter,
 )
+from app.models.identity import TenantIdentityProvider, UserMfaSecret, UserSession
+from app.models.api_product import ApiKey, Webhook, WebhookDelivery
+from app.models.privacy_growth import (
+    AnalyticsEvent,
+    EnquiryDraft,
+    InboundMessage,
+    NpsResponse,
+    PrivacyJob,
+)
 from app.models.lookups import (
     LkAirAwbType,
     LkCargoCategory,
@@ -79,6 +88,17 @@ __all__ = [
     "Invite",
     "TenantOnboarding",
     "StripeWebhookEvent",
+    "UserMfaSecret",
+    "UserSession",
+    "TenantIdentityProvider",
+    "ApiKey",
+    "Webhook",
+    "WebhookDelivery",
+    "PrivacyJob",
+    "InboundMessage",
+    "EnquiryDraft",
+    "AnalyticsEvent",
+    "NpsResponse",
     "LkAirAwbType",
     "LkCargoCategory",
     "LkCountry",

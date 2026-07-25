@@ -7,12 +7,18 @@ from app.schemas.common import OptStr
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str | None = Field(default=None, max_length=512)
+    mfa_code: str | None = Field(default=None, max_length=16, alias="mfaCode")
+    mfa_token: str | None = Field(default=None, max_length=2048, alias="mfaToken")
+
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class TokenResponse(BaseModel):
-    access_token: str
+    access_token: str = ""
     token_type: str = "bearer"
     must_change_password: bool = Field(default=False, serialization_alias="mustChangePassword")
+    mfa_required: bool = Field(default=False, serialization_alias="mfaRequired")
+    mfa_token: str | None = Field(default=None, serialization_alias="mfaToken")
 
     model_config = ConfigDict(populate_by_name=True)
 

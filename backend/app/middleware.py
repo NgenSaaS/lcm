@@ -103,6 +103,12 @@ class CSRFProtectionMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
         if request.url.path.startswith("/api/billing/webhooks/"):
             return await call_next(request)
+        if request.url.path.startswith("/api/auth/oidc/"):
+            return await call_next(request)
+        if request.url.path.startswith("/api/app/inbound/"):
+            return await call_next(request)
+        if request.url.path.startswith("/api/v1"):
+            return await call_next(request)
 
         # Cookie session without Bearer → require CSRF header
         has_bearer = bool(extract_bearer_token(request))

@@ -28,6 +28,8 @@ import { SettingsQuickEnquiryBot } from './settings/SettingsQuickEnquiryBot.jsx'
 import { SettingsBulkImport } from './settings/SettingsBulkImport.jsx'
 import { SettingsApplicationBranding } from './settings/SettingsApplicationBranding.jsx'
 import { SettingsAuditLog } from './settings/SettingsAuditLog.jsx'
+import { SettingsSecurity } from './settings/SettingsSecurity.jsx'
+import { SettingsEnquiryDrafts } from './settings/SettingsEnquiryDrafts.jsx'
 import { useEffectiveRole } from '../hooks/useEffectiveRole'
 import { useIsSuperUser } from '../hooks/useIsSuperUser'
 import { canAccessSettings, canEditSettings, canAccessBulkImport } from '../utils/permissions'
@@ -504,6 +506,8 @@ export function SettingsPage() {
       <SettingsApplicationBranding />
 
       <SettingsAuditLog readOnly={settingsReadOnly} />
+      <SettingsSecurity readOnly={settingsReadOnly} />
+      <SettingsEnquiryDrafts readOnly={settingsReadOnly} />
 
       <Card
         title={t('settings.i18n.title')}

@@ -21,7 +21,7 @@ email-validator==2.2.0
 cryptography>=43.0.0
 passlib[bcrypt]==1.7.4
 bcrypt>=4.1,<5
-PyJWT>=2.8.0  # Modern JWT library
+pyotp>=2.9.0,<3
 
 # HTTP & Email
 httpx==0.28.1
