@@ -1,13 +1,18 @@
 """Structured logging configuration for production."""
 
+from __future__ import annotations
+
+import json
 import logging
 import logging.config
-import json
-from typing import Any
+from pathlib import Path
 
 from app.config import get_settings
 
 settings = get_settings()
+
+_LOG_DIR = Path("/var/log/lcm")
+_LOG_FILE = _LOG_DIR / "api.log"
 
 
 class JSONFormatter(logging.Formatter):
@@ -38,45 +43,56 @@ class JSONFormatter(logging.Formatter):
         return json.dumps(log_data)
 
 
-LOGGING_CONFIG = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "formatters": {
-        "default": {
-            "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-        },
-        "json": {
-            "()": "app.logging_config.JSONFormatter",
-        },
-    },
-    "handlers": {
+def setup_logging() -> None:
+    """Configure logging for the application.
+
+    File handlers are only registered in production. dictConfig instantiates
+    every handler in the config, so including a file path that does not exist
+    would crash local/dev containers even when the handler is unused.
+    """
+    is_prod = settings.environment == "production"
+    handlers: dict[str, dict] = {
         "console": {
             "class": "logging.StreamHandler",
-            "formatter": "json" if settings.environment == "production" else "default",
+            "formatter": "json" if is_prod else "default",
         },
-        "file": {
+    }
+    app_handlers = ["console"]
+    if is_prod:
+        _LOG_DIR.mkdir(parents=True, exist_ok=True)
+        handlers["file"] = {
             "class": "logging.handlers.RotatingFileHandler",
-            "filename": "/var/log/lcm/api.log",
+            "filename": str(_LOG_FILE),
             "maxBytes": 10485760,  # 10MB
             "backupCount": 10,
             "formatter": "json",
-        },
-    },
-    "loggers": {
-        "app": {
-            "handlers": ["console"] if settings.environment != "production" else ["console", "file"],
-            "level": settings.log_level,
-            "propagate": False,
-        },
-        "uvicorn": {
-            "handlers": ["console"],
-            "level": "INFO",
-            "propagate": False,
-        },
-    },
-}
+        }
+        app_handlers = ["console", "file"]
 
-
-def setup_logging() -> None:
-    """Configure logging for the application."""
-    logging.config.dictConfig(LOGGING_CONFIG)
+    logging.config.dictConfig(
+        {
+            "version": 1,
+            "disable_existing_loggers": False,
+            "formatters": {
+                "default": {
+                    "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+                },
+                "json": {
+                    "()": "app.logging_config.JSONFormatter",
+                },
+            },
+            "handlers": handlers,
+            "loggers": {
+                "app": {
+                    "handlers": app_handlers,
+                    "level": settings.log_level,
+                    "propagate": False,
+                },
+                "uvicorn": {
+                    "handlers": ["console"],
+                    "level": "INFO",
+                    "propagate": False,
+                },
+            },
+        }
+    )

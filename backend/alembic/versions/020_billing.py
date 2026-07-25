@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Union
 
 from alembic import op
+from sqlalchemy import text
 
 revision: str = "020_billing"
 down_revision: Union[str, None] = "019_audit_events"
@@ -16,8 +17,10 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # Escape ``:true`` / ``:false`` in JSON so SQLAlchemy does not treat them as bind params.
     op.execute(
-        """
+        text(
+            r"""
         CREATE TABLE IF NOT EXISTS plans (
             code VARCHAR(64) PRIMARY KEY,
             name VARCHAR(128) NOT NULL,
@@ -28,11 +31,11 @@ def upgrade() -> None:
         );
         INSERT INTO plans (code, name, seat_limit, features, sort_order) VALUES
           ('starter', 'Starter', 5,
-            '{"bulk_import":true,"branding":true,"reports":false,"api_access":false,"sso":false,"audit_log":true}'::jsonb, 10),
+            '{"bulk_import"\:true,"branding"\:true,"reports"\:false,"api_access"\:false,"sso"\:false,"audit_log"\:true}'::jsonb, 10),
           ('growth', 'Growth', 20,
-            '{"bulk_import":true,"branding":true,"reports":true,"api_access":false,"sso":false,"audit_log":true}'::jsonb, 20),
+            '{"bulk_import"\:true,"branding"\:true,"reports"\:true,"api_access"\:false,"sso"\:false,"audit_log"\:true}'::jsonb, 20),
           ('business', 'Business', 100,
-            '{"bulk_import":true,"branding":true,"reports":true,"api_access":true,"sso":true,"audit_log":true}'::jsonb, 30)
+            '{"bulk_import"\:true,"branding"\:true,"reports"\:true,"api_access"\:true,"sso"\:true,"audit_log"\:true}'::jsonb, 30)
         ON CONFLICT (code) DO NOTHING;
 
         CREATE TABLE IF NOT EXISTS tenant_subscriptions (
@@ -99,6 +102,7 @@ def upgrade() -> None:
         SELECT 't_default' WHERE EXISTS (SELECT 1 FROM tenants WHERE id = 't_default')
         ON CONFLICT DO NOTHING;
         """
+        )
     )
 
     for table in ("tenant_subscriptions", "usage_counters", "invites", "tenant_onboarding"):
