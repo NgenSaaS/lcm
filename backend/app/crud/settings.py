@@ -1,4 +1,4 @@
-"""Brevo / UI singleton settings CRUD."""
+"""Brevo / UI / branding settings CRUD — scoped per tenant."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -10,9 +10,19 @@ from app.models import BrevoSettings, CrmBrandingSettings, UiSettings
 from app.redis_cache import cache_delete, cache_get, cache_set
 from app.services.app_shell_cache import invalidate_app_shell_cache
 from app.schemas.settings import BrevoSettingsWrite, CrmBrandingSettingsWrite, UiSettingsWrite
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, tenant_cache_prefix
 
-_CACHE_BREVO = "crm:settings:brevo"
-_CACHE_BRANDING = "crm:settings:branding"
+
+def _tid(tenant_id: str | None = None) -> str:
+    return tenant_id or get_current_tenant_id() or DEFAULT_TENANT_ID
+
+
+def _cache_brevo(tenant_id: str) -> str:
+    return f"{tenant_cache_prefix(tenant_id)}settings:brevo"
+
+
+def _cache_branding(tenant_id: str) -> str:
+    return f"{tenant_cache_prefix(tenant_id)}settings:branding"
 
 
 def _mask_api_key(api_key: str | None) -> dict[str, Any]:
@@ -43,75 +53,77 @@ def _brevo_to_dict(row: BrevoSettings | None, *, include_secret: bool = False) -
     return {**base, **_mask_api_key(row.api_key)}
 
 
-def get_brevo_settings(db: Session) -> dict[str, Any]:
+def get_brevo_settings(db: Session, tenant_id: str | None = None) -> dict[str, Any]:
     """Public settings view — API key is never returned in full."""
-    hit = cache_get(_CACHE_BREVO)
+    tid = _tid(tenant_id)
+    hit = cache_get(_cache_brevo(tid))
     if hit is not None:
-        # Re-mask in case older cache entries stored plaintext
         if hit.get("apiKey"):
             hit = {**hit, **_mask_api_key(hit.get("apiKey"))}
             hit["apiKey"] = ""
         return hit
-    row = db.get(BrevoSettings, 1)
+    row = db.get(BrevoSettings, tid)
     out = _brevo_to_dict(row, include_secret=False)
-    cache_set(_CACHE_BREVO, out)
+    cache_set(_cache_brevo(tid), out)
     return out
 
 
-def get_brevo_settings_raw(db: Session) -> dict[str, Any]:
+def get_brevo_settings_raw(db: Session, tenant_id: str | None = None) -> dict[str, Any]:
     """Internal use only (server-side send). Includes plaintext apiKey from DB."""
-    row = db.get(BrevoSettings, 1)
+    tid = _tid(tenant_id)
+    row = db.get(BrevoSettings, tid)
     return _brevo_to_dict(row, include_secret=True)
 
 
-def put_brevo_settings(db: Session, p: BrevoSettingsWrite) -> dict[str, Any]:
-    row = db.get(BrevoSettings, 1)
+def put_brevo_settings(db: Session, p: BrevoSettingsWrite, tenant_id: str | None = None) -> dict[str, Any]:
+    tid = _tid(tenant_id)
+    row = db.get(BrevoSettings, tid)
     if not row:
-        row = BrevoSettings(id=1)
+        row = BrevoSettings(tenant_id=tid)
         db.add(row)
     row.sender_email = p.sender_email
     row.sender_name = p.sender_name
     row.reply_to_email = p.reply_to_email
     row.organization_name = p.organization_name
-    # Empty / placeholder apiKey means "keep existing" so masked GETs do not wipe the key
     incoming = (p.api_key or "").strip() if p.api_key is not None else ""
     if incoming and incoming not in ("••••", "...", "unchanged"):
         row.api_key = incoming
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
-    cache_delete(_CACHE_BREVO)
-    invalidate_app_shell_cache()
+    cache_delete(_cache_brevo(tid))
+    invalidate_app_shell_cache(tid)
     return _brevo_to_dict(row, include_secret=False)
 
 
-def get_bulk_import_sync_limit(db: Session) -> int:
-    row = db.get(UiSettings, 1)
+def get_bulk_import_sync_limit(db: Session, tenant_id: str | None = None) -> int:
+    row = db.get(UiSettings, _tid(tenant_id))
     if not row or row.bulk_import_sync_limit is None:
         return 50
     return max(1, int(row.bulk_import_sync_limit))
 
 
-def get_bulk_import_max_rows(db: Session) -> int:
+def get_bulk_import_max_rows(db: Session, tenant_id: str | None = None) -> int:
     from app.config import get_settings
 
-    row = db.get(UiSettings, 1)
+    row = db.get(UiSettings, _tid(tenant_id))
     if row and getattr(row, "bulk_import_max_rows", None) is not None:
         return max(1, int(row.bulk_import_max_rows))
     return max(1, get_settings().bulk_import_max_rows_default)
 
 
-def get_bulk_import_worker_batch_size(db: Session) -> int:
+def get_bulk_import_worker_batch_size(db: Session, tenant_id: str | None = None) -> int:
     from app.config import get_settings
 
-    row = db.get(UiSettings, 1)
+    row = db.get(UiSettings, _tid(tenant_id))
     if row and getattr(row, "bulk_import_worker_batch_size", None) is not None:
         return max(1, int(row.bulk_import_worker_batch_size))
     return max(1, get_settings().bulk_import_worker_batch_size_default)
 
 
-def get_ui_settings(db: Session) -> dict[str, Any]:
-    row = db.get(UiSettings, 1)
+def get_ui_settings(db: Session, tenant_id: str | None = None) -> dict[str, Any]:
+    tid = _tid(tenant_id)
+    row = db.get(UiSettings, tid)
     if not row:
         return {
             "appTourEnabled": True,
@@ -125,9 +137,9 @@ def get_ui_settings(db: Session) -> dict[str, Any]:
         "dashboardShowKpis": row.dashboard_show_kpis,
         "appTourEnabled": bool(row.app_tour_enabled),
         "quickEnquiryBotEnabled": bool(getattr(row, "quick_enquiry_bot_enabled", True)),
-        "bulkImportSyncLimit": get_bulk_import_sync_limit(db),
-        "bulkImportMaxRows": get_bulk_import_max_rows(db),
-        "bulkImportWorkerBatchSize": get_bulk_import_worker_batch_size(db),
+        "bulkImportSyncLimit": get_bulk_import_sync_limit(db, tid),
+        "bulkImportMaxRows": get_bulk_import_max_rows(db, tid),
+        "bulkImportWorkerBatchSize": get_bulk_import_worker_batch_size(db, tid),
     }
 
 
@@ -149,25 +161,29 @@ def _branding_to_dict(row: CrmBrandingSettings | None) -> dict[str, Any]:
     }
 
 
-def get_crm_branding_settings(db: Session) -> dict[str, Any]:
-    hit = cache_get(_CACHE_BRANDING)
+def get_crm_branding_settings(db: Session, tenant_id: str | None = None) -> dict[str, Any]:
+    tid = _tid(tenant_id)
+    hit = cache_get(_cache_branding(tid))
     if hit is not None:
         return hit
-    row = db.get(CrmBrandingSettings, 1)
+    row = db.get(CrmBrandingSettings, tid)
     if not row:
-        row = CrmBrandingSettings(id=1)
+        row = CrmBrandingSettings(tenant_id=tid)
         db.add(row)
         db.commit()
         db.refresh(row)
     out = _branding_to_dict(row)
-    cache_set(_CACHE_BRANDING, out)
+    cache_set(_cache_branding(tid), out)
     return out
 
 
-def put_crm_branding_settings(db: Session, p: CrmBrandingSettingsWrite) -> dict[str, Any]:
-    row = db.get(CrmBrandingSettings, 1)
+def put_crm_branding_settings(
+    db: Session, p: CrmBrandingSettingsWrite, tenant_id: str | None = None
+) -> dict[str, Any]:
+    tid = _tid(tenant_id)
+    row = db.get(CrmBrandingSettings, tid)
     if not row:
-        row = CrmBrandingSettings(id=1)
+        row = CrmBrandingSettings(tenant_id=tid)
         db.add(row)
     if p.application_name is not None:
         v = (p.application_name or "").strip()
@@ -187,15 +203,16 @@ def put_crm_branding_settings(db: Session, p: CrmBrandingSettingsWrite) -> dict[
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
-    cache_delete(_CACHE_BRANDING)
-    invalidate_app_shell_cache()
+    cache_delete(_cache_branding(tid))
+    invalidate_app_shell_cache(tid)
     return _branding_to_dict(row)
 
 
-def put_ui_settings(db: Session, p: UiSettingsWrite) -> dict[str, Any]:
-    row = db.get(UiSettings, 1)
+def put_ui_settings(db: Session, p: UiSettingsWrite, tenant_id: str | None = None) -> dict[str, Any]:
+    tid = _tid(tenant_id)
+    row = db.get(UiSettings, tid)
     if not row:
-        row = UiSettings(id=1)
+        row = UiSettings(tenant_id=tid)
         db.add(row)
     if p.sidebar_collapsed is not None:
         row.sidebar_collapsed = p.sidebar_collapsed
@@ -214,13 +231,13 @@ def put_ui_settings(db: Session, p: UiSettingsWrite) -> dict[str, Any]:
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
-    invalidate_app_shell_cache()
+    invalidate_app_shell_cache(tid)
     return {
         "sidebarCollapsed": row.sidebar_collapsed,
         "dashboardShowKpis": row.dashboard_show_kpis,
         "appTourEnabled": bool(row.app_tour_enabled),
         "quickEnquiryBotEnabled": bool(getattr(row, "quick_enquiry_bot_enabled", True)),
-        "bulkImportSyncLimit": get_bulk_import_sync_limit(db),
-        "bulkImportMaxRows": get_bulk_import_max_rows(db),
-        "bulkImportWorkerBatchSize": get_bulk_import_worker_batch_size(db),
+        "bulkImportSyncLimit": get_bulk_import_sync_limit(db, tid),
+        "bulkImportMaxRows": get_bulk_import_max_rows(db, tid),
+        "bulkImportWorkerBatchSize": get_bulk_import_worker_batch_size(db, tid),
     }

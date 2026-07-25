@@ -24,6 +24,7 @@ from app.crud import invoice as invoice_crud
 from app.crud import quotation as quotation_crud
 from app.crud import shipment as shipment_crud
 from app.lookup_data import MODE_TYPES
+from app.models import LkShipmentTrackingStatus, Shipment
 from app.schemas.client import ClientWrite
 from app.schemas.enquiry import EnquiryWrite, LineItemWrite
 from app.schemas.invoice import InvoiceItemWrite, InvoiceWrite

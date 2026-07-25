@@ -7,12 +7,14 @@ from sqlalchemy import DateTime, ForeignKey, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.mixins import TenantIdColumn
 
 
 class Shipment(Base):
     __tablename__ = "shipments"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = TenantIdColumn()
 
     #: Opaque identifier safe to put in URLs; immutable once assigned.
     tracking_public_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)

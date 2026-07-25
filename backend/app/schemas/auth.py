@@ -26,6 +26,10 @@ class UserOut(BaseModel):
     client_id: str | None = None
     must_change_password: bool = False
     is_super_user: bool = False
+    #: SaaS tenant this user belongs to (NULL for platform operators).
+    tenant_id: str | None = None
+    tenant_slug: str | None = None
+    is_platform_admin: bool = False
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 

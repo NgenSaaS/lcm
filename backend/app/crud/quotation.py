@@ -8,16 +8,21 @@ from typing import Any
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
-from app.crud.list_query import invalidate_list_cache, list_view_page
+from app.crud.list_query import invalidate_list_cache, list_view_page, tenant_list_keys
 from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList, clamp_limit
 from app.models import Quotation, QuotationItem
-from app.redis_cache import cache_delete
 from app.schemas.quotation import QuotationItemWrite, QuotationWrite
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, with_tenant_filter
 
 from app.crud.ids import new_id
 
-_COUNT_KEY = "crm:quotations:count"
-_PAGE_PREFIX = "crm:quotations:page:"
+
+def _tid() -> str:
+    return get_current_tenant_id() or DEFAULT_TENANT_ID
+
+
+def _list_keys() -> tuple[str, str]:
+    return tenant_list_keys("quotations")
 
 
 def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]:
@@ -26,8 +31,16 @@ def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]
     return d
 
 
+def _owned_quotation(db: Session, quotation_id: str) -> Quotation | None:
+    row = db.get(Quotation, quotation_id)
+    if not row or row.tenant_id != _tid():
+        return None
+    return row
+
+
 def count_quotations(db: Session) -> int:
-    return int(db.scalar(select(func.count()).select_from(Quotation)) or 0)
+    q = with_tenant_filter(select(func.count()).select_from(Quotation), Quotation, _tid())
+    return int(db.scalar(q) or 0)
 
 
 def list_quotations_page(
@@ -40,16 +53,18 @@ def list_quotations_page(
 ) -> PaginatedList:
     if client_id:
         return _list_quotations_for_client_page(db, client_id=client_id, limit=limit)
+    count_key, page_prefix = _list_keys()
     return list_view_page(
         db,
         view_name="v_quotations_list",
-        count_cache_key=_COUNT_KEY,
-        page_cache_prefix=_PAGE_PREFIX,
+        count_cache_key=count_key,
+        page_cache_prefix=page_prefix,
         count_fn=count_quotations,
         row_to_api=_view_row_to_api,
         limit=limit,
         offset=offset,
         cursor=cursor,
+        tenant_table="quotations",
     )
 
 
@@ -57,7 +72,7 @@ def _list_quotations_for_client_page(
     db: Session, *, client_id: str, limit: int
 ) -> PaginatedList:
     limit = clamp_limit(limit)
-    params: dict[str, Any] = {"client_id": client_id, "limit": limit + 1}
+    params: dict[str, Any] = {"client_id": client_id, "limit": limit + 1, "tid": _tid()}
     rows = list(
         db.execute(
             text(
@@ -65,7 +80,7 @@ def _list_quotations_for_client_page(
                 SELECT v.id, v.data, v.created_at
                 FROM v_quotations_list v
                 INNER JOIN quotations q ON q.id = v.id
-                WHERE q.client_id = :client_id
+                WHERE q.client_id = :client_id AND q.tenant_id = :tid
                 ORDER BY v.created_at DESC, v.id DESC
                 LIMIT :limit
                 """
@@ -93,6 +108,8 @@ def list_quotations(db: Session) -> list[dict[str, Any]]:
 
 
 def get_quotation(db: Session, quotation_id: str) -> dict[str, Any] | None:
+    if not _owned_quotation(db, quotation_id):
+        return None
     row = db.execute(
         text("SELECT id, data FROM v_quotations WHERE id = :id"),
         {"id": quotation_id},
@@ -152,7 +169,7 @@ def _apply_parent(q: Quotation, p: QuotationWrite, *, is_new: bool = False) -> N
         q.created_at = now
 
 
-def _replace_items(db: Session, quotation_id: str, items: list[Any]) -> None:
+def _replace_items(db: Session, quotation_id: str, items: list[Any], *, tenant_id: str) -> None:
     db.execute(delete(QuotationItem).where(QuotationItem.quotation_id == quotation_id))
     for i, it in enumerate(items or []):
         if isinstance(it, QuotationItemWrite):
@@ -163,6 +180,7 @@ def _replace_items(db: Session, quotation_id: str, items: list[Any]) -> None:
         db.add(
             QuotationItem(
                 id=iid,
+                tenant_id=tenant_id,
                 quotation_id=quotation_id,
                 position=i,
                 name=iw.name,
@@ -174,47 +192,49 @@ def _replace_items(db: Session, quotation_id: str, items: list[Any]) -> None:
 
 
 def stage_quotation(db: Session, p: QuotationWrite) -> str:
+    tid = _tid()
     qid = (p.id or "").strip() or new_id()
-    q = Quotation(id=qid)
+    q = Quotation(id=qid, tenant_id=tid)
     _apply_parent(q, p, is_new=True)
     db.add(q)
-    _replace_items(db, qid, p.items)
+    _replace_items(db, qid, p.items, tenant_id=tid)
     return qid
 
 
 def create_quotation(db: Session, p: QuotationWrite) -> dict[str, Any]:
+    tid = _tid()
     qid = (p.id or "").strip() or new_id()
-    q = Quotation(id=qid)
+    q = Quotation(id=qid, tenant_id=tid)
     _apply_parent(q, p, is_new=True)
     db.add(q)
-    _replace_items(db, qid, p.items)
+    _replace_items(db, qid, p.items, tenant_id=tid)
     db.commit()
     db.refresh(q)
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*_list_keys())
     g = get_quotation(db, qid)
     assert g is not None
     return g
 
 
 def replace_quotation(db: Session, quotation_id: str, p: QuotationWrite) -> dict[str, Any] | None:
-    q = db.get(Quotation, quotation_id)
+    q = _owned_quotation(db, quotation_id)
     if not q:
         return None
     _apply_parent(q, p, is_new=False)
-    _replace_items(db, quotation_id, p.items)
+    _replace_items(db, quotation_id, p.items, tenant_id=q.tenant_id)
     db.commit()
     db.refresh(q)
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*_list_keys())
     g = get_quotation(db, quotation_id)
     assert g is not None
     return g
 
 
 def delete_quotation(db: Session, quotation_id: str) -> bool:
-    q = db.get(Quotation, quotation_id)
+    q = _owned_quotation(db, quotation_id)
     if not q:
         return False
     db.delete(q)
     db.commit()
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*_list_keys())
     return True

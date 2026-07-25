@@ -5,13 +5,25 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.crud.list_query import invalidate_list_cache, list_shipments_page
+from app.crud.list_query import invalidate_list_cache, list_shipments_page, tenant_list_keys
 from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList
 from app.models import Client, Invoice, LkShipmentTrackingStatus, Shipment
 from app.schemas.shipment import ShipmentPatch
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, with_tenant_filter
+
+
+def _tid() -> str:
+    return get_current_tenant_id() or DEFAULT_TENANT_ID
+
+
+def _owned_shipment(db: Session, shipment_id: str) -> Shipment | None:
+    s = db.get(Shipment, shipment_id)
+    if not s or s.tenant_id != _tid():
+        return None
+    return s
 
 
 def _status_labels(db: Session) -> dict[str, str]:
@@ -69,7 +81,8 @@ def _admin_row_from_mapping(row: Any, status_labels: dict[str, str]) -> dict[str
 
 
 def count_shipments(db: Session) -> int:
-    return int(db.scalar(select(func.count()).select_from(Shipment)) or 0)
+    q = with_tenant_filter(select(func.count()).select_from(Shipment), Shipment, _tid())
+    return int(db.scalar(q) or 0)
 
 
 def list_shipments_admin_page(
@@ -93,7 +106,7 @@ def list_shipments_admin_page(
 
 
 def invalidate_shipment_list_caches() -> None:
-    invalidate_list_cache("crm:shipments:count", "crm:shipments:page:")
+    invalidate_list_cache(*tenant_list_keys("shipments"))
 
 
 def list_shipments_admin(db: Session) -> list[dict[str, Any]]:
@@ -111,7 +124,7 @@ def shipment_admin_row(db: Session, s: Shipment) -> dict[str, Any]:
 
 
 def patch_shipment(db: Session, shipment_id: str, body: ShipmentPatch) -> dict[str, Any] | None:
-    s = db.get(Shipment, shipment_id)
+    s = _owned_shipment(db, shipment_id)
     if not s:
         return None
     data = body.model_dump(exclude_unset=True)

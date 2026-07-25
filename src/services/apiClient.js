@@ -27,6 +27,28 @@ function readCsrfCookie() {
   return match ? decodeURIComponent(match[1]) : ''
 }
 
+export const DEV_TENANT_SLUG_KEY = 'lcm_dev_tenant_slug'
+
+/**
+ * Tenant slug for local development. In production the tenant is resolved from the
+ * request Host (subdomain), so no header is sent. In dev (Vite) there is no
+ * subdomain, so we forward `X-Tenant-Slug` from `VITE_DEV_TENANT_SLUG` or the
+ * `lcm_dev_tenant_slug` localStorage override (default `default`).
+ */
+export function getDevTenantSlug() {
+  const env = String(import.meta.env.VITE_DEV_TENANT_SLUG ?? '').trim()
+  if (env) return env
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const ls = localStorage.getItem(DEV_TENANT_SLUG_KEY)
+      if (ls && ls.trim()) return ls.trim()
+    }
+  } catch {
+    /* private mode / storage disabled */
+  }
+  return 'default'
+}
+
 apiClient.interceptors.request.use((config) => {
   // Prefer cookie session; still send Bearer when memory token exists (tests / transitional).
   const token = getAuthToken()
@@ -39,6 +61,11 @@ apiClient.interceptors.request.use((config) => {
     if (csrf) {
       config.headers['X-CSRF-Token'] = csrf
     }
+  }
+  // Dev tenant resolution (no subdomain locally). Never overwrite an explicit header.
+  if (import.meta.env.DEV && !config.headers['X-Tenant-Slug']) {
+    const slug = getDevTenantSlug()
+    if (slug) config.headers['X-Tenant-Slug'] = slug
   }
   if (shouldTrackAxiosRequest(config)) {
     config.__trackedLoader = true

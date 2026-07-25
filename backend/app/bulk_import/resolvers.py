@@ -114,12 +114,26 @@ def resolve_user_ids(db: Session, raw: str | None) -> list[str]:
         if not p:
             continue
         if "@" in p:
-            uid = db.scalar(select(User.id).where(func.lower(User.email) == p.lower()).limit(1))
+            from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id
+
+            tid = get_current_tenant_id() or DEFAULT_TENANT_ID
+            uid = db.scalar(
+                select(User.id).where(
+                    func.lower(User.email) == p.lower(),
+                    User.tenant_id == tid,
+                ).limit(1)
+            )
             if not uid:
                 raise ValueError(f"pricing user not found: {p}")
             out.append(uid)
             continue
-        if not db.get(User, p):
+        u = db.get(User, p)
+        if not u:
+            raise ValueError(f"pricing user not found: {p}")
+        from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id
+
+        tid = get_current_tenant_id() or DEFAULT_TENANT_ID
+        if u.tenant_id and u.tenant_id != tid:
             raise ValueError(f"pricing user not found: {p}")
         out.append(p)
     return out

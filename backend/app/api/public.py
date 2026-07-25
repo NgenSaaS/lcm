@@ -7,22 +7,24 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.crud.list_query import invalidate_list_cache
+from app.crud.list_query import invalidate_list_cache, tenant_list_keys
 from app.database import get_db
 from app.crud import settings as settings_crud
 from app.models import Quotation
 from app.schemas.json_doc import QuoteRespondRequest
 from app.security import limiter
-
-_COUNT_KEY = "crm:quotations:count"
-_PAGE_PREFIX = "crm:quotations:page:"
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id
 
 router = APIRouter()
 
 
+def _tid() -> str:
+    return get_current_tenant_id() or DEFAULT_TENANT_ID
+
+
 @router.get("/branding")
 def get_public_branding(db: Session = Depends(get_db)):
-    return settings_crud.get_crm_branding_settings(db)
+    return settings_crud.get_crm_branding_settings(db, _tid())
 
 
 def _tokens_equal(stored: str, provided: str) -> bool:
@@ -35,7 +37,7 @@ def _tokens_equal(stored: str, provided: str) -> bool:
 
 def _apply_respond(db: Session, quotation_id: str, token: str, action: str) -> tuple[bool, str, str]:
     row = db.get(Quotation, quotation_id)
-    if not row:
+    if not row or row.tenant_id != _tid():
         # Uniform not_found to avoid ID probing (L2)
         return False, "not_found", "Quotation not found."
 
@@ -57,7 +59,7 @@ def _apply_respond(db: Session, quotation_id: str, token: str, action: str) -> t
     row.client_response_action = new_status
     row.client_response_token = None
     db.commit()
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*tenant_list_keys("quotations"))
     return True, new_status, "Recorded successfully."
 
 
@@ -98,7 +100,11 @@ def _confirm_page(quotation_id: str, action: str, token: str) -> str:
 
 def _load_for_confirm(db: Session, quotation_id: str, token: str):
     row = db.get(Quotation, quotation_id)
-    if not row or not _tokens_equal(str(row.client_response_token or ""), token):
+    if (
+        not row
+        or row.tenant_id != _tid()
+        or not _tokens_equal(str(row.client_response_token or ""), token)
+    ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quotation not found.")
     if row.status_code in ("Accepted", "Rejected"):
         return None, HTMLResponse(

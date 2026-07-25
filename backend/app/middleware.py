@@ -67,6 +67,8 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
                 "client_ip": client_ip,
                 "status_code": status_code,
                 "process_time_ms": f"{process_time * 1000:.2f}",
+                "tenant_id": getattr(getattr(request.state, "tenant", None), "id", None),
+                "tenant_slug": getattr(getattr(request.state, "tenant", None), "slug", None),
             },
         )
 
@@ -96,6 +98,7 @@ class CSRFProtectionMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
         if request.url.path.startswith("/api/public"):
             return await call_next(request)
+        # Platform uses the same /api/auth/login (Host: platform.*) — already skipped here.
         if request.url.path in ("/api/auth/login", "/api/auth/refresh"):
             return await call_next(request)
 
@@ -113,6 +116,54 @@ class CSRFProtectionMiddleware(BaseHTTPMiddleware):
                 )
 
         return await call_next(request)
+
+
+class TenantMiddleware(BaseHTTPMiddleware):
+    """Resolve SaaS tenant from Host (or X-Tenant-Slug in development) before handlers run."""
+
+    SKIP_PREFIXES = (
+        "/api/health",
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+    )
+
+    async def dispatch(self, request: Request, call_next: Callable) -> object:
+        from app.database import SessionLocal
+        from app.services.tenant_resolve import resolve_request_tenant
+        from app.tenant_context import clear_tenant_context, set_tenant_context
+
+        path = request.url.path
+        if path == "/" or any(path.startswith(p) for p in self.SKIP_PREFIXES):
+            clear_tenant_context()
+            return await call_next(request)
+
+        # Platform control-plane routes resolve without a CRM tenant
+        if path.startswith("/api/platform"):
+            set_tenant_context(platform=True)
+            request.state.tenant = None
+            try:
+                return await call_next(request)
+            finally:
+                clear_tenant_context()
+
+        db = SessionLocal()
+        try:
+            try:
+                resolve_request_tenant(request, db)
+            except Exception as exc:
+                from fastapi import HTTPException
+
+                if isinstance(exc, HTTPException):
+                    return JSONResponse(
+                        status_code=exc.status_code,
+                        content={"detail": exc.detail},
+                    )
+                raise
+            return await call_next(request)
+        finally:
+            db.close()
+            clear_tenant_context()
 
 
 class InputValidationMiddleware(BaseHTTPMiddleware):

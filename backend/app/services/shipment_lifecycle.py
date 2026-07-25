@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.crud.ids import new_id
 from app.models import Invoice, Shipment
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id
 
 #: Default status for newly created shipment rows.
 DEFAULT_TRACKING_STATUS = "to_be_picked_up"
@@ -47,8 +48,10 @@ def ensure_shipment_for_invoice(
     existing = db.scalars(select(Shipment).where(Shipment.invoice_id == inv.id)).first()
     if existing:
         return existing
+    tenant_id = inv.tenant_id or get_current_tenant_id() or DEFAULT_TENANT_ID
     row = Shipment(
         id=new_id(),
+        tenant_id=tenant_id,
         tracking_public_id=(tracking_public_id or new_tracking_public_id()).strip(),
         client_id=inv.client_id,  # type: ignore[arg-type]
         invoice_id=inv.id,

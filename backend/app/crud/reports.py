@@ -66,13 +66,15 @@ def _range_clause(alias: str, params: dict[str, Any], start: datetime | None, en
 
 
 def _cache_key(preset: str, from_iso: str | None, to_iso: str | None, sales_uid: str | None) -> str:
+    from app.tenant_context import tenant_cache_prefix
+
     raw = json.dumps(
         {"p": preset, "f": from_iso, "t": to_iso, "s": sales_uid},
         sort_keys=True,
         separators=(",", ":"),
     )
     h = hashlib.sha256(raw.encode()).hexdigest()[:16]
-    return f"crm:reports:{h}"
+    return f"{tenant_cache_prefix()}reports:{h}"
 
 
 def _rows(db: Session, sql: str, params: dict[str, Any]) -> list[dict[str, Any]]:

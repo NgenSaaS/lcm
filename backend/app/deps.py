@@ -18,6 +18,7 @@ from app.services.user_access import (
     user_can_edit_settings,
 )
 from app.services.user_auth_cache import load_authenticated_user
+from app.tenant_context import TenantInfo, get_current_tenant_id, is_platform_mode
 
 security = HTTPBearer(auto_error=False)
 
@@ -61,6 +62,20 @@ def _payload_still_valid(payload: dict, user: User) -> bool:
     return True
 
 
+def get_current_tenant(request: Request) -> TenantInfo | None:
+    return getattr(request.state, "tenant", None)
+
+
+def require_tenant(request: Request) -> TenantInfo:
+    tenant = get_current_tenant(request)
+    if not tenant:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Workspace not found",
+        )
+    return tenant
+
+
 def get_current_user(
     request: Request,
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(security)],
@@ -77,11 +92,41 @@ def get_current_user(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
     if not _payload_still_valid(payload, user):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token revoked")
+
+    # Platform admins only on platform routes
+    if getattr(user, "is_platform_admin", False) and not user.tenant_id:
+        if not is_platform_mode() and not request.url.path.startswith("/api/platform"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Platform admin cannot access tenant workspace APIs",
+            )
+        return user
+
+    tenant = get_current_tenant(request)
+    token_tenant = payload.get("tenant_id")
+    if tenant:
+        if user.tenant_id and user.tenant_id != tenant.id:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token tenant mismatch",
+            )
+        if token_tenant and str(token_tenant) != tenant.id:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token tenant mismatch",
+            )
+    elif token_tenant and get_current_tenant_id() and str(token_tenant) != get_current_tenant_id():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token tenant mismatch",
+        )
     return user
 
 
 DbSession = Annotated[Session, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
+CurrentTenant = Annotated[TenantInfo, Depends(require_tenant)]
+OptionalTenant = Annotated[TenantInfo | None, Depends(get_current_tenant)]
 
 
 def require_client_portal(user: CurrentUser) -> User:
@@ -143,6 +188,18 @@ def require_admin(user: CurrentUser) -> User:
 
 
 AdminUser = Annotated[User, Depends(require_admin)]
+
+
+def require_platform_admin(user: CurrentUser) -> User:
+    if not getattr(user, "is_platform_admin", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform admin required",
+        )
+    return user
+
+
+PlatformAdmin = Annotated[User, Depends(require_platform_admin)]
 
 
 def require_settings_access(user: CurrentUser) -> User:

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.bulk_import.runner import run_import_job
 from app.models import Client, Enquiry, Invoice, Quotation, Shipment, UiSettings
+from app.tenant_context import DEFAULT_TENANT_ID
 
 
 def workbook_bytes(headers: list[str], rows: list[list]) -> bytes:
@@ -181,9 +182,9 @@ def seed_invoice(
 
 
 def set_sync_limit(db_session: Session, limit: int) -> None:
-    row = db_session.get(UiSettings, 1)
+    row = db_session.get(UiSettings, DEFAULT_TENANT_ID)
     if not row:
-        row = UiSettings(id=1)
+        row = UiSettings(tenant_id=DEFAULT_TENANT_ID)
         db_session.add(row)
     row.bulk_import_sync_limit = max(1, limit)
     db_session.commit()

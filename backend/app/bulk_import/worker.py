@@ -68,8 +68,19 @@ def process_import_job(job_id: str, *, use_worker_pool: bool = False) -> None:
         with SessionLocal() as db:
             batch_size = get_bulk_import_worker_batch_size(db)
 
+    from app.tenant_context import apply_rls_session, clear_tenant_context, set_tenant_context
+
     try:
         with session_factory() as db:
+            job = db.get(BulkImportJob, job_id)
+            if job and job.tenant_id:
+                set_tenant_context(tenant_id=job.tenant_id)
+                try:
+                    apply_rls_session(db, job.tenant_id)
+                except Exception:
+                    pass
+                if batch_size is None:
+                    batch_size = get_bulk_import_worker_batch_size(db, job.tenant_id)
             run_import_job(db, job_id, batch_size=batch_size)
     except Exception as exc:
         _log.exception("bulk import job %s failed", job_id)
@@ -81,6 +92,8 @@ def process_import_job(job_id: str, *, use_worker_pool: bool = False) -> None:
                 job.completed_at = datetime.now(timezone.utc)
                 db.commit()
                 metrics.record_completion(0, 0, 0, failed=True)
+    finally:
+        clear_tenant_context()
 
 
 def _poll_once(*, use_worker_pool: bool = False) -> bool:

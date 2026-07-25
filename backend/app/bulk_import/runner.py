@@ -34,8 +34,11 @@ class Rejection:
     remark: str
 
 
-def job_dir(job_id: str) -> Path:
-    return UPLOADS_ROOT / job_id
+def job_dir(job_id: str, tenant_id: str | None = None) -> Path:
+    from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id
+
+    tid = tenant_id or get_current_tenant_id() or DEFAULT_TENANT_ID
+    return UPLOADS_ROOT / tid / job_id
 
 
 def _write_rejections_xlsx(path: Path, entity_type: EntityType, rejections: list[Rejection]) -> None:
@@ -204,7 +207,7 @@ def run_import_job(
         raise ValueError("job not found")
 
     if rejections:
-        rej_path = job_dir(job_id) / "rejections.xlsx"
+        rej_path = job_dir(job_id, job.tenant_id) / "rejections.xlsx"
         _write_rejections_xlsx(rej_path, entity_type, rejections)
         job.rejection_file_path = str(rej_path)
 

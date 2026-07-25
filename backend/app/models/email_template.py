@@ -7,12 +7,14 @@ from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, fun
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.mixins import TenantIdColumn
 
 
 class EmailTemplate(Base):
     __tablename__ = "email_templates"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = TenantIdColumn()
     name: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
     category_code: Mapped[str | None] = mapped_column(
         ForeignKey("lk_email_template_category.code", ondelete="RESTRICT"), nullable=True

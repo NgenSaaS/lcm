@@ -82,6 +82,20 @@ class Settings(BaseSettings):
     auth_cookie_enabled: bool = True
     csrf_header_name: str = "X-CSRF-Token"
 
+    # Multi-tenancy
+    root_domain: str = Field(
+        default="",
+        description="Apex domain for subdomain tenants, e.g. crm.example.com (no scheme).",
+    )
+    default_tenant_slug: str = Field(
+        default="default",
+        description="Slug used when Host has no tenant subdomain (legacy / apex).",
+    )
+    settings_encryption_key: str = Field(
+        default="",
+        description="Optional Fernet key for encrypting per-tenant secrets (Brevo API keys).",
+    )
+
     # Caching
     cache_ttl_seconds: int = 30
     list_count_cache_ttl_seconds: int = 300

@@ -7,17 +7,22 @@ from typing import Any
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
-from app.crud.list_query import invalidate_list_cache, list_view_page
+from app.crud.list_query import invalidate_list_cache, list_view_page, tenant_list_keys
 from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList
 from app.models import Invoice, InvoiceItem
 from app.services.shipment_lifecycle import ensure_shipment_for_invoice
-from app.redis_cache import cache_delete
 from app.schemas.invoice import InvoiceItemWrite, InvoiceWrite
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, with_tenant_filter
 
 from app.crud.ids import new_id
 
-_COUNT_KEY = "crm:invoices:count"
-_PAGE_PREFIX = "crm:invoices:page:"
+
+def _tid() -> str:
+    return get_current_tenant_id() or DEFAULT_TENANT_ID
+
+
+def _list_keys() -> tuple[str, str]:
+    return tenant_list_keys("invoices")
 
 
 def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]:
@@ -26,8 +31,16 @@ def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]
     return d
 
 
+def _owned_invoice(db: Session, invoice_id: str) -> Invoice | None:
+    row = db.get(Invoice, invoice_id)
+    if not row or row.tenant_id != _tid():
+        return None
+    return row
+
+
 def count_invoices(db: Session) -> int:
-    return int(db.scalar(select(func.count()).select_from(Invoice)) or 0)
+    q = with_tenant_filter(select(func.count()).select_from(Invoice), Invoice, _tid())
+    return int(db.scalar(q) or 0)
 
 
 def list_invoices_page(
@@ -37,16 +50,18 @@ def list_invoices_page(
     offset: int = 0,
     cursor: str | None = None,
 ) -> PaginatedList:
+    count_key, page_prefix = _list_keys()
     return list_view_page(
         db,
         view_name="v_invoices_list",
-        count_cache_key=_COUNT_KEY,
-        page_cache_prefix=_PAGE_PREFIX,
+        count_cache_key=count_key,
+        page_cache_prefix=page_prefix,
         count_fn=count_invoices,
         row_to_api=_view_row_to_api,
         limit=limit,
         offset=offset,
         cursor=cursor,
+        tenant_table="invoices",
     )
 
 
@@ -56,6 +71,8 @@ def list_invoices(db: Session) -> list[dict[str, Any]]:
 
 
 def get_invoice(db: Session, invoice_id: str) -> dict[str, Any] | None:
+    if not _owned_invoice(db, invoice_id):
+        return None
     row = db.execute(
         text("SELECT id, data FROM v_invoices WHERE id = :id"),
         {"id": invoice_id},
@@ -89,7 +106,7 @@ def _apply_parent(inv: Invoice, p: InvoiceWrite) -> None:
         inv.created_at = now
 
 
-def _replace_items(db: Session, invoice_id: str, items: list[Any]) -> None:
+def _replace_items(db: Session, invoice_id: str, items: list[Any], *, tenant_id: str) -> None:
     db.execute(delete(InvoiceItem).where(InvoiceItem.invoice_id == invoice_id))
     for i, it in enumerate(items or []):
         if isinstance(it, InvoiceItemWrite):
@@ -100,6 +117,7 @@ def _replace_items(db: Session, invoice_id: str, items: list[Any]) -> None:
         db.add(
             InvoiceItem(
                 id=iid,
+                tenant_id=tenant_id,
                 invoice_id=invoice_id,
                 position=i,
                 name=iw.name,
@@ -111,11 +129,12 @@ def _replace_items(db: Session, invoice_id: str, items: list[Any]) -> None:
 
 
 def stage_invoice(db: Session, p: InvoiceWrite, *, ensure_shipment: bool = True) -> str:
+    tid = _tid()
     iid = (p.id or "").strip() or new_id()
-    inv = Invoice(id=iid)
+    inv = Invoice(id=iid, tenant_id=tid)
     _apply_parent(inv, p)
     db.add(inv)
-    _replace_items(db, iid, p.items)
+    _replace_items(db, iid, p.items, tenant_id=tid)
     if ensure_shipment:
         db.flush()
         ensure_shipment_for_invoice(db, inv)
@@ -123,42 +142,43 @@ def stage_invoice(db: Session, p: InvoiceWrite, *, ensure_shipment: bool = True)
 
 
 def create_invoice(db: Session, p: InvoiceWrite) -> dict[str, Any]:
+    tid = _tid()
     iid = (p.id or "").strip() or new_id()
-    inv = Invoice(id=iid)
+    inv = Invoice(id=iid, tenant_id=tid)
     _apply_parent(inv, p)
     db.add(inv)
-    _replace_items(db, iid, p.items)
+    _replace_items(db, iid, p.items, tenant_id=tid)
     db.flush()
     ensure_shipment_for_invoice(db, inv)
     db.commit()
     db.refresh(inv)
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*_list_keys())
     g = get_invoice(db, iid)
     assert g is not None
     return g
 
 
 def replace_invoice(db: Session, invoice_id: str, p: InvoiceWrite) -> dict[str, Any] | None:
-    inv = db.get(Invoice, invoice_id)
+    inv = _owned_invoice(db, invoice_id)
     if not inv:
         return None
     _apply_parent(inv, p)
-    _replace_items(db, invoice_id, p.items)
+    _replace_items(db, invoice_id, p.items, tenant_id=inv.tenant_id)
     db.flush()
     ensure_shipment_for_invoice(db, inv)
     db.commit()
     db.refresh(inv)
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*_list_keys())
     g = get_invoice(db, invoice_id)
     assert g is not None
     return g
 
 
 def delete_invoice(db: Session, invoice_id: str) -> bool:
-    inv = db.get(Invoice, invoice_id)
+    inv = _owned_invoice(db, invoice_id)
     if not inv:
         return False
     db.delete(inv)
     db.commit()
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*_list_keys())
     return True

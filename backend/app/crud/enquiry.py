@@ -7,7 +7,7 @@ from typing import Any, cast
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
-from app.crud.list_query import invalidate_list_cache, list_view_page
+from app.crud.list_query import invalidate_list_cache, list_view_page, tenant_list_keys
 from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList, clamp_limit
 from app.models import (
     Enquiry,
@@ -18,14 +18,19 @@ from app.models import (
     EnquiryPricingUser,
     EnquiryServiceTag,
 )
-from app.redis_cache import cache_delete
 from app.schemas.enquiry import EnquiryWrite, LineItemWrite, PricingQuoteRow
 from app.services.enquiry_normalize import normalize_enquiry_write
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, with_tenant_filter
 
 from app.crud.ids import new_id
 
-_COUNT_KEY = "crm:enquiries:count"
-_PAGE_PREFIX = "crm:enquiries:page:"
+
+def _tid() -> str:
+    return get_current_tenant_id() or DEFAULT_TENANT_ID
+
+
+def _list_keys() -> tuple[str, str]:
+    return tenant_list_keys("enquiries")
 
 
 def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]:
@@ -34,8 +39,16 @@ def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]
     return d
 
 
+def _owned_enquiry(db: Session, enquiry_id: str) -> Enquiry | None:
+    row = db.get(Enquiry, enquiry_id)
+    if not row or row.tenant_id != _tid():
+        return None
+    return row
+
+
 def count_enquiries(db: Session) -> int:
-    return int(db.scalar(select(func.count()).select_from(Enquiry)) or 0)
+    q = with_tenant_filter(select(func.count()).select_from(Enquiry), Enquiry, _tid())
+    return int(db.scalar(q) or 0)
 
 
 def list_enquiries_page(
@@ -48,16 +61,18 @@ def list_enquiries_page(
 ) -> PaginatedList:
     if client_id:
         return _list_enquiries_for_client_page(db, client_id=client_id, limit=limit)
+    count_key, page_prefix = _list_keys()
     return list_view_page(
         db,
         view_name="v_enquiries_list",
-        count_cache_key=_COUNT_KEY,
-        page_cache_prefix=_PAGE_PREFIX,
+        count_cache_key=count_key,
+        page_cache_prefix=page_prefix,
         count_fn=count_enquiries,
         row_to_api=_view_row_to_api,
         limit=limit,
         offset=offset,
         cursor=cursor,
+        tenant_table="enquiries",
     )
 
 
@@ -66,7 +81,7 @@ def _list_enquiries_for_client_page(
 ) -> PaginatedList:
     """Dropdown helper — enquiries for one client (indexed on enquiries.client_id)."""
     limit = clamp_limit(limit)
-    params: dict[str, Any] = {"client_id": client_id, "limit": limit + 1}
+    params: dict[str, Any] = {"client_id": client_id, "limit": limit + 1, "tid": _tid()}
     rows = list(
         db.execute(
             text(
@@ -74,7 +89,7 @@ def _list_enquiries_for_client_page(
                 SELECT v.id, v.data, v.created_at
                 FROM v_enquiries_list v
                 INNER JOIN enquiries e ON e.id = v.id
-                WHERE e.client_id = :client_id
+                WHERE e.client_id = :client_id AND e.tenant_id = :tid
                 ORDER BY v.created_at DESC, v.id DESC
                 LIMIT :limit
                 """
@@ -102,6 +117,8 @@ def list_enquiries(db: Session) -> list[dict[str, Any]]:
 
 
 def get_enquiry(db: Session, enquiry_id: str) -> dict[str, Any] | None:
+    if not _owned_enquiry(db, enquiry_id):
+        return None
     row = db.execute(
         text("SELECT id, data FROM v_enquiries WHERE id = :id"),
         {"id": enquiry_id},
@@ -260,10 +277,11 @@ def _delete_enquiry_children(db: Session, enquiry_id: str) -> None:
     db.execute(delete(EnquiryServiceTag).where(EnquiryServiceTag.enquiry_id == enquiry_id))
 
 
-def _persist_children(db: Session, enquiry_id: str, p: EnquiryWrite) -> None:
+def _persist_children(db: Session, enquiry_id: str, p: EnquiryWrite, *, tenant_id: str) -> None:
     for i, cl in enumerate(p.cargo_lines or []):
         row = EnquiryCargoLine(
             id=_n(cl.id) or new_id(),
+            tenant_id=tenant_id,
             enquiry_id=enquiry_id,
             position=i,
             description=_n(cl.description),
@@ -284,6 +302,7 @@ def _persist_children(db: Session, enquiry_id: str, p: EnquiryWrite) -> None:
         db.add(
             EnquiryLineItem(
                 id=lid,
+                tenant_id=tenant_id,
                 enquiry_id=enquiry_id,
                 position=i,
                 description=li.description,
@@ -292,17 +311,23 @@ def _persist_children(db: Session, enquiry_id: str, p: EnquiryWrite) -> None:
         )
         for uid in li.assigned_pricing_user_ids or []:
             if uid:
-                db.add(EnquiryLineItemPricingUser(line_item_id=lid, user_id=uid))
+                db.add(
+                    EnquiryLineItemPricingUser(
+                        tenant_id=tenant_id, line_item_id=lid, user_id=uid
+                    )
+                )
 
     pbu = p.pricing_by_user or {}
     pricing_user_ids = {u for u in (p.assigned_pricing_user_ids or []) if u} | {u for u in pbu if u}
     for uid in pricing_user_ids:
-        db.add(EnquiryPricingUser(enquiry_id=enquiry_id, user_id=uid))
+        db.add(EnquiryPricingUser(tenant_id=tenant_id, enquiry_id=enquiry_id, user_id=uid))
 
     for t in p.additional_service_tags or []:
         tt = (t or "").strip()
         if tt:
-            db.add(EnquiryServiceTag(enquiry_id=enquiry_id, tag=tt[:128]))
+            db.add(
+                EnquiryServiceTag(tenant_id=tenant_id, enquiry_id=enquiry_id, tag=tt[:128])
+            )
 
     for user_id, by_li in pbu.items():
         for line_key, quotes in (by_li or {}).items():
@@ -312,6 +337,7 @@ def _persist_children(db: Session, enquiry_id: str, p: EnquiryWrite) -> None:
                 db.add(
                     EnquiryPricingQuote(
                         id=_n(pr.id) or new_id(),
+                        tenant_id=tenant_id,
                         enquiry_id=enquiry_id,
                         line_item_id=target_lid,
                         user_id=user_id,
@@ -325,24 +351,26 @@ def _persist_children(db: Session, enquiry_id: str, p: EnquiryWrite) -> None:
 
 def stage_enquiry(db: Session, p: EnquiryWrite) -> str:
     """Insert enquiry + children without commit (batch demo seed)."""
+    tid = _tid()
     eid = (p.id or "").strip() or new_id()
-    e = Enquiry(id=eid)
+    e = Enquiry(id=eid, tenant_id=tid)
     _apply_parent(e, p)
     db.add(e)
-    _persist_children(db, eid, p)
+    _persist_children(db, eid, p, tenant_id=tid)
     return eid
 
 
 def create_enquiry(db: Session, p: EnquiryWrite) -> dict[str, Any]:
     p = normalize_enquiry_write(p)
+    tid = _tid()
     eid = (p.id or "").strip() or new_id()
-    e = Enquiry(id=eid)
+    e = Enquiry(id=eid, tenant_id=tid)
     _apply_parent(e, p)
     db.add(e)
-    _persist_children(db, eid, p)
+    _persist_children(db, eid, p, tenant_id=tid)
     db.commit()
     db.refresh(e)
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*_list_keys())
     g = get_enquiry(db, eid)
     assert g is not None
     return g
@@ -354,10 +382,11 @@ def append_enquiry_line_items(
     """Append pricing line items to an existing enquiry (bulk import)."""
     if not items:
         raise ValueError("at least one line item is required")
-    e = db.get(Enquiry, enquiry_id)
+    e = _owned_enquiry(db, enquiry_id)
     if not e:
         raise ValueError(f"enquiry not found: {enquiry_id}")
 
+    tid = e.tenant_id
     max_pos = db.scalar(
         select(func.coalesce(func.max(EnquiryLineItem.position), -1)).where(
             EnquiryLineItem.enquiry_id == enquiry_id
@@ -374,6 +403,7 @@ def append_enquiry_line_items(
         db.add(
             EnquiryLineItem(
                 id=lid,
+                tenant_id=tid,
                 enquiry_id=enquiry_id,
                 position=next_pos + i,
                 description=desc,
@@ -383,7 +413,11 @@ def append_enquiry_line_items(
         for uid in li.assigned_pricing_user_ids or []:
             if uid:
                 pricing_user_ids.add(uid)
-                db.add(EnquiryLineItemPricingUser(line_item_id=lid, user_id=uid))
+                db.add(
+                    EnquiryLineItemPricingUser(
+                        tenant_id=tid, line_item_id=lid, user_id=uid
+                    )
+                )
 
     existing_pricing_users = set(
         db.scalars(
@@ -392,11 +426,11 @@ def append_enquiry_line_items(
     )
     for uid in pricing_user_ids:
         if uid not in existing_pricing_users:
-            db.add(EnquiryPricingUser(enquiry_id=enquiry_id, user_id=uid))
+            db.add(EnquiryPricingUser(tenant_id=tid, enquiry_id=enquiry_id, user_id=uid))
 
     e.updated_at = datetime.now(timezone.utc)
     db.commit()
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*_list_keys())
     g = get_enquiry(db, enquiry_id)
     assert g is not None
     return g
@@ -404,26 +438,26 @@ def append_enquiry_line_items(
 
 def replace_enquiry(db: Session, enquiry_id: str, p: EnquiryWrite) -> dict[str, Any] | None:
     p = normalize_enquiry_write(p)
-    e = db.get(Enquiry, enquiry_id)
+    e = _owned_enquiry(db, enquiry_id)
     if not e:
         return None
     _apply_parent(e, p)
     _delete_enquiry_children(db, enquiry_id)
     db.flush()
-    _persist_children(db, enquiry_id, p)
+    _persist_children(db, enquiry_id, p, tenant_id=e.tenant_id)
     db.commit()
     db.refresh(e)
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*_list_keys())
     g = get_enquiry(db, enquiry_id)
     assert g is not None
     return g
 
 
 def delete_enquiry(db: Session, enquiry_id: str) -> bool:
-    e = db.get(Enquiry, enquiry_id)
+    e = _owned_enquiry(db, enquiry_id)
     if not e:
         return False
     db.delete(e)
     db.commit()
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*_list_keys())
     return True

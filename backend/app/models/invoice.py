@@ -15,12 +15,14 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models.mixins import TenantIdColumn
 
 
 class Invoice(Base):
     __tablename__ = "invoices"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = TenantIdColumn()
     invoice_id: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     client_id: Mapped[str | None] = mapped_column(
@@ -61,6 +63,7 @@ class InvoiceItem(Base):
     __tablename__ = "invoice_items"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = TenantIdColumn()
     invoice_id: Mapped[str] = mapped_column(
         ForeignKey("invoices.id", ondelete="CASCADE"), nullable=False, index=True
     )

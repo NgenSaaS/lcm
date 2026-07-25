@@ -9,7 +9,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
-from app.models import BrevoSettings
+from app.crud import settings as settings_crud
 
 log = logging.getLogger(__name__)
 
@@ -37,10 +37,8 @@ def resolve_brevo_api_key(db: Session, settings: Settings | None = None) -> str:
     env_key = (settings.brevo_api_key or "").strip()
     if env_key:
         return env_key
-    row = db.get(BrevoSettings, 1)
-    if row and row.api_key:
-        return str(row.api_key).strip()
-    return ""
+    raw = settings_crud.get_brevo_settings_raw(db)
+    return str(raw.get("apiKey") or "").strip()
 
 
 def brevo_sender_from_settings(brevo: dict[str, Any]) -> dict[str, str]:
@@ -106,11 +104,12 @@ async def send_brevo_payload(db: Session, payload: dict[str, Any]) -> dict[str, 
             ),
         )
 
-    row = db.get(BrevoSettings, 1)
+    raw = settings_crud.get_brevo_settings_raw(db)
     configured: dict[str, str] | None = None
-    if row and (row.sender_email or "").strip():
-        configured = {"email": str(row.sender_email).strip()}
-        name = (row.sender_name or row.organization_name or "").strip()
+    sender_email = str(raw.get("senderEmail") or "").strip()
+    if sender_email:
+        configured = {"email": sender_email}
+        name = str(raw.get("senderName") or raw.get("organizationName") or "").strip()
         if name:
             configured["name"] = name
 

@@ -6,6 +6,8 @@ import { RoleRoute, SalesPipelineRoute, SettingsRoute, BulkImportRoute, StaffOnl
 import { MainLayout } from './layouts/MainLayout'
 import { RootRedirect } from './pages/RootRedirect'
 import { LoginPage } from './pages/Login'
+import { WorkspaceNotFoundPage } from './pages/WorkspaceNotFound'
+import { PlatformPage } from './pages/Platform'
 import { DashboardPage } from './pages/Dashboard'
 import { ClientsList } from './pages/clients/ClientsList'
 import { ClientsCreate } from './pages/clients/ClientsCreate'
@@ -86,6 +88,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/workspace-not-found" element={<WorkspaceNotFoundPage />} />
+        <Route path="/platform" element={<PlatformPage />} />
         <Route path="/respond/quotation/:id" element={<QuoteRespondPage />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<StaffOnlyRoute />}>

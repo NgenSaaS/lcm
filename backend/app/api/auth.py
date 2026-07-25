@@ -28,11 +28,33 @@ from app.services.auth_cookies import (
 from app.services.password_policy import portal_password_change_required, validate_new_portal_password
 from app.services.token_denylist import deny_jti
 from app.services.user_auth_cache import set_user_auth_cache
+from app.tenant_context import (
+    DEFAULT_TENANT_ID,
+    get_current_tenant_id,
+    get_current_tenant_slug,
+    is_platform_mode,
+)
 
 router = APIRouter()
 
 
-def _user_out(user: User) -> UserOut:
+def _tid() -> str:
+    return get_current_tenant_id() or DEFAULT_TENANT_ID
+
+
+def _tenant_slug_for(request: Request, user: User) -> str | None:
+    """Best-effort tenant slug for a user — from request state, then context."""
+    if not user.tenant_id:
+        return None
+    tenant = getattr(request.state, "tenant", None)
+    if tenant is not None and getattr(tenant, "id", None) == user.tenant_id:
+        return tenant.slug
+    if get_current_tenant_id() == user.tenant_id:
+        return get_current_tenant_slug()
+    return None
+
+
+def _user_out(user: User, tenant_slug: str | None = None) -> UserOut:
     must = portal_password_change_required(user) if user.role == "client_portal" else False
     return UserOut(
         id=user.id,
@@ -43,12 +65,23 @@ def _user_out(user: User) -> UserOut:
         client_id=user.client_id,
         must_change_password=must,
         is_super_user=bool(user.is_super_user) if user.role == "admin" else False,
+        tenant_id=user.tenant_id,
+        tenant_slug=tenant_slug,
+        is_platform_admin=bool(getattr(user, "is_platform_admin", False)),
     )
 
 
-def _issue_tokens(user: User, response: Response) -> TokenResponse:
+def _issue_tokens(user: User, response: Response, tenant_slug: str | None = None) -> TokenResponse:
     settings = get_settings()
-    token = create_access_token(user.id, {"email": user.email, "role": user.role})
+    claims: dict = {"email": user.email, "role": user.role}
+    if user.tenant_id:
+        claims["tenant_id"] = user.tenant_id
+        slug = tenant_slug or get_current_tenant_slug()
+        if slug:
+            claims["tenant_slug"] = slug
+    elif getattr(user, "is_platform_admin", False):
+        claims["is_platform_admin"] = True
+    token = create_access_token(user.id, claims)
     refresh = create_refresh_token(user.id)
     csrf = new_csrf_token()
     if settings.auth_cookie_enabled:
@@ -66,7 +99,23 @@ def login(
     db: Session = Depends(get_db),
 ):
     settings = get_settings()
-    user = db.execute(select(User).where(User.email == str(body.email).lower().strip())).scalar_one_or_none()
+    email = str(body.email).lower().strip()
+    if is_platform_mode():
+        # Platform control-plane login: operators have tenant_id NULL + is_platform_admin.
+        user = db.execute(
+            select(User).where(
+                User.email == email,
+                User.tenant_id.is_(None),
+                User.is_platform_admin.is_(True),
+            )
+        ).scalar_one_or_none()
+    else:
+        user = db.execute(
+            select(User).where(
+                User.email == email,
+                User.tenant_id == _tid(),
+            )
+        ).scalar_one_or_none()
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
@@ -83,7 +132,7 @@ def login(
     elif not settings.auth_allow_email_only:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Password required")
 
-    return _issue_tokens(user, response)
+    return _issue_tokens(user, response, tenant_slug=_tenant_slug_for(request, user))
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -124,16 +173,17 @@ def refresh_session(request: Request, response: Response, db: Session = Depends(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
     # Rotate: denylist old refresh
     deny_jti(str(payload.get("jti")), payload.get("exp"))
-    return _issue_tokens(user, response)
+    return _issue_tokens(user, response, tenant_slug=_tenant_slug_for(request, user))
 
 
 @router.get("/me", response_model=UserOut)
-def me(user: CurrentUser):
-    return _user_out(user)
+def me(request: Request, user: CurrentUser):
+    return _user_out(user, tenant_slug=_tenant_slug_for(request, user))
 
 
 @router.post("/change-password", response_model=UserOut)
 def change_password(
+    request: Request,
     body: ChangePasswordRequest,
     user: CurrentUser,
     response: Response,
@@ -159,6 +209,7 @@ def change_password(
     db.commit()
     db.refresh(row)
     set_user_auth_cache(row)
+    slug = _tenant_slug_for(request, row)
     # Re-issue cookies so old access JWT (iat before password change) is replaced
-    _issue_tokens(row, response)
-    return _user_out(row)
+    _issue_tokens(row, response, tenant_slug=slug)
+    return _user_out(row, tenant_slug=slug)

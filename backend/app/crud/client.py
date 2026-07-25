@@ -7,23 +7,27 @@ from typing import Any
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app.crud.list_query import invalidate_list_cache, list_view_page
+from app.crud.list_query import invalidate_list_cache, list_view_page, tenant_list_keys
 from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList
 from app.models import Client
-from app.redis_cache import cache_delete
 from app.schemas.client import ClientWrite
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, with_tenant_filter
 
 from app.crud.ids import new_id
 from app.services.client_portal_user import (
     delete_portal_user_for_client,
     ensure_portal_user_for_client,
-    invalidate_portal_user_auth_cache,
     refresh_portal_user_auth_cache,
     sync_portal_user_for_client,
 )
 
-_COUNT_KEY = "crm:clients:count"
-_PAGE_PREFIX = "crm:clients:page:"
+
+def _tid() -> str:
+    return get_current_tenant_id() or DEFAULT_TENANT_ID
+
+
+def _list_keys() -> tuple[str, str]:
+    return tenant_list_keys("clients")
 
 
 def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]:
@@ -32,8 +36,16 @@ def _view_row_to_api(row_id: str, data: dict[str, Any] | None) -> dict[str, Any]
     return d
 
 
+def _owned_client(db: Session, client_id: str) -> Client | None:
+    row = db.get(Client, client_id)
+    if not row or row.tenant_id != _tid():
+        return None
+    return row
+
+
 def count_clients(db: Session) -> int:
-    return int(db.scalar(select(func.count()).select_from(Client)) or 0)
+    q = with_tenant_filter(select(func.count()).select_from(Client), Client, _tid())
+    return int(db.scalar(q) or 0)
 
 
 def list_clients_page(
@@ -43,16 +55,18 @@ def list_clients_page(
     offset: int = 0,
     cursor: str | None = None,
 ) -> PaginatedList:
+    count_key, page_prefix = _list_keys()
     return list_view_page(
         db,
         view_name="v_clients",
-        count_cache_key=_COUNT_KEY,
-        page_cache_prefix=_PAGE_PREFIX,
+        count_cache_key=count_key,
+        page_cache_prefix=page_prefix,
         count_fn=count_clients,
         row_to_api=_view_row_to_api,
         limit=limit,
         offset=offset,
         cursor=cursor,
+        tenant_table="clients",
     )
 
 
@@ -64,7 +78,7 @@ def list_clients(db: Session) -> list[dict[str, Any]]:
 def stage_client(db: Session, p: ClientWrite) -> str:
     """Insert client row without commit (batch demo seed). Skips portal user provisioning."""
     cid = (p.id or "").strip() or new_id()
-    row = Client(id=cid)
+    row = Client(id=cid, tenant_id=_tid())
     _apply_write(row, p)
     db.add(row)
     return cid
@@ -76,6 +90,9 @@ def get_client(db: Session, client_id: str) -> dict[str, Any] | None:
         {"id": client_id},
     ).mappings().first()
     if not row:
+        return None
+    owned = _owned_client(db, client_id)
+    if not owned:
         return None
     return _view_row_to_api(row["id"], row["data"])
 
@@ -107,7 +124,7 @@ def _apply_write(row: Client, p: ClientWrite) -> None:
 
 def create_client(db: Session, p: ClientWrite) -> dict[str, Any]:
     cid = (p.id or "").strip() or new_id()
-    row = Client(id=cid)
+    row = Client(id=cid, tenant_id=_tid())
     _apply_write(row, p)
     db.add(row)
     initial_plain: str | None = None
@@ -121,7 +138,7 @@ def create_client(db: Session, p: ClientWrite) -> dict[str, Any]:
         raise ValueError(str(e)) from e
     db.refresh(row)
     refresh_portal_user_auth_cache(db, cid)
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*_list_keys())
     g = get_client(db, cid)
     assert g is not None
     if initial_plain:
@@ -130,7 +147,7 @@ def create_client(db: Session, p: ClientWrite) -> dict[str, Any]:
 
 
 def replace_client(db: Session, client_id: str, p: ClientWrite) -> dict[str, Any] | None:
-    row = db.get(Client, client_id)
+    row = _owned_client(db, client_id)
     if not row:
         return None
     _apply_write(row, p)
@@ -142,18 +159,18 @@ def replace_client(db: Session, client_id: str, p: ClientWrite) -> dict[str, Any
         raise ValueError(str(e)) from e
     db.refresh(row)
     refresh_portal_user_auth_cache(db, client_id)
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*_list_keys())
     g = get_client(db, client_id)
     assert g is not None
     return g
 
 
 def delete_client(db: Session, client_id: str) -> bool:
-    row = db.get(Client, client_id)
+    row = _owned_client(db, client_id)
     if not row:
         return False
     delete_portal_user_for_client(db, client_id)
     db.delete(row)
     db.commit()
-    invalidate_list_cache(_COUNT_KEY, _PAGE_PREFIX)
+    invalidate_list_cache(*_list_keys())
     return True

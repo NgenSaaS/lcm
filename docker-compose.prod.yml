@@ -85,6 +85,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://127.0.0.1}
       AUTH_ALLOW_EMAIL_ONLY: "false"
+      ROOT_DOMAIN: ${ROOT_DOMAIN:-}
+      DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       PDF_ENGINE: ${PDF_ENGINE:-weasyprint}
       WEASYPRINT_SERVICE_URL: ${WEASYPRINT_SERVICE_URL:-http://weasyprint:8080}

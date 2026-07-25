@@ -24,10 +24,12 @@ def _ttl() -> int:
 def _serialize(user: User) -> dict[str, Any]:
     return {
         "id": user.id,
+        "tenant_id": user.tenant_id,
         "email": user.email,
         "name": user.name,
         "role": user.role,
         "is_super_user": bool(user.is_super_user),
+        "is_platform_admin": bool(getattr(user, "is_platform_admin", False)),
         "avatar_url": user.avatar_url,
         "must_change_password": bool(user.must_change_password),
         "password_changed_at": (
@@ -51,10 +53,12 @@ def _parse_dt(value: str | None) -> datetime | None:
 def _deserialize(data: dict[str, Any]) -> User:
     return User(
         id=str(data["id"]),
+        tenant_id=data.get("tenant_id"),
         email=str(data["email"]),
         name=str(data.get("name") or ""),
         role=str(data["role"]),
         is_super_user=bool(data.get("is_super_user")),
+        is_platform_admin=bool(data.get("is_platform_admin")),
         avatar_url=data.get("avatar_url"),
         must_change_password=bool(data.get("must_change_password")),
         password_changed_at=_parse_dt(data.get("password_changed_at")),

@@ -13,6 +13,8 @@ ACCESS_COOKIE = "lcm_access"
 CSRF_COOKIE = "lcm_csrf"
 REFRESH_COOKIE = "lcm_refresh"
 
+# Host-only cookies (no Domain=) — sessions cannot cross tenant subdomains.
+
 
 def _secure() -> bool:
     return get_settings().environment == "production"

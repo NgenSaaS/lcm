@@ -1,24 +1,32 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.mixins import TenantIdColumn
 
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "email", name="uq_users_tenant_email"),
+    )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    #: NULL only for platform operators (``is_platform_admin``).
+    tenant_id: Mapped[str | None] = TenantIdColumn(nullable=True, ondelete="CASCADE")
+    email: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
     name: Mapped[str] = mapped_column(String(255), default="")
     role: Mapped[str] = mapped_column(
         ForeignKey("lk_user_role.code", ondelete="RESTRICT"),
         default="sales",
         nullable=False,
     )
-    #: Admin-only: grants access to Settings (boss always has settings access).
+    #: Admin-only within a tenant: grants access to Settings (boss always has settings access).
     is_super_user: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    #: LCM platform operator — manages tenants; ``tenant_id`` must be NULL.
+    is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     hashed_password: Mapped[str | None] = mapped_column(Text, nullable=True)
     must_change_password: Mapped[bool] = mapped_column(default=False, nullable=False)

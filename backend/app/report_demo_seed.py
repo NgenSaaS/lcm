@@ -136,20 +136,17 @@ def _patch_invoice_due(db: Session, inv_id: str, due_date: date) -> None:
 
 
 def _invalidate_report_caches() -> None:
-    from app.crud.list_query import invalidate_list_cache
+    from app.crud.list_query import invalidate_list_cache, tenant_list_keys
     from app.redis_cache import cache_delete, cache_invalidate_prefix
     from app.services.app_shell_cache import invalidate_app_shell_cache
+    from app.tenant_context import tenant_cache_prefix
 
-    for count_key, prefix in (
-        ("crm:clients:count", "crm:clients:page:"),
-        ("crm:enquiries:count", "crm:enquiries:page:"),
-        ("crm:quotations:count", "crm:quotations:page:"),
-        ("crm:invoices:count", "crm:invoices:page:"),
-    ):
-        invalidate_list_cache(count_key, prefix)
-    cache_delete("crm:email-templates:list")
+    for entity in ("clients", "enquiries", "quotations", "invoices"):
+        invalidate_list_cache(*tenant_list_keys(entity))
+    prefix = tenant_cache_prefix()
+    cache_delete(f"{prefix}email-templates:list")
     invalidate_app_shell_cache()
-    cache_invalidate_prefix("crm:reports:")
+    cache_invalidate_prefix(f"{prefix}reports:")
     try:
         from app.database import migration_engine
         from app.services.report_views import refresh_report_materialized_views

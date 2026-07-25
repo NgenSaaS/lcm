@@ -40,6 +40,8 @@ from app.main import app  # noqa: E402
 from app.demo_image_urls import dicebear_user_avatar  # noqa: E402
 from app.models import User  # noqa: E402
 from app import redis_cache  # noqa: E402
+from app.services.tenant_provision import ensure_default_tenant  # noqa: E402
+from app.tenant_context import DEFAULT_TENANT_ID  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -72,6 +74,10 @@ def prepare_schema(check_db):
     from app.services.report_views import ensure_report_materialized_views
 
     ensure_report_materialized_views(engine)
+    # Multi-tenancy: the default workspace must exist so Host/X-Tenant-Slug
+    # resolution succeeds for the seeded test users (tenant_id = DEFAULT_TENANT_ID).
+    with SessionLocal() as db:
+        ensure_default_tenant(db)
     yield
     # Optional: leave schema for inspection; next run drops again
 
@@ -85,6 +91,7 @@ def ensure_staff_seed_users(prepare_schema):
         db.merge(
             User(
                 id="u_test_admin",
+                tenant_id=DEFAULT_TENANT_ID,
                 email="admin@test.com",
                 name="Test Admin",
                 role="admin",
@@ -96,6 +103,7 @@ def ensure_staff_seed_users(prepare_schema):
         db.merge(
             User(
                 id="u_test_sales",
+                tenant_id=DEFAULT_TENANT_ID,
                 email="sales@test.com",
                 name="Test Sales",
                 role="sales",
@@ -117,10 +125,15 @@ def clean_entity_tables(ensure_staff_seed_users):
                 "TRUNCATE TABLE enquiry_pricing_quotes, enquiry_line_item_pricing_users, "
                 "enquiry_line_items, enquiry_cargo_lines, enquiry_pricing_users, enquiry_service_tags, "
                 "quotation_items, shipments, invoice_items, invoices, quotations, enquiries, clients, "
-                "bulk_import_jobs, email_templates, brevo_settings, ui_settings, demo_seed_marker "
+                "bulk_import_jobs, email_templates "
                 "RESTART IDENTITY CASCADE"
             )
         )
+        db.commit()
+        # Keep per-tenant settings rows (do not truncate); recreate if missing.
+        from app.services.tenant_provision import ensure_tenant_settings
+
+        ensure_tenant_settings(db, DEFAULT_TENANT_ID, name="Default Workspace")
         db.commit()
 
 
@@ -135,6 +148,9 @@ def fake_redis(monkeypatch):
 @pytest.fixture
 def client() -> TestClient:
     with TestClient(app, raise_server_exceptions=True) as c:
+        # Dev/test tenant resolution: default workspace unless a test overrides
+        # the header per-request (see test_multitenancy).
+        c.headers.update({"X-Tenant-Slug": "default"})
         yield c
 
 

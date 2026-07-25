@@ -18,12 +18,14 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models.mixins import TenantIdColumn
 
 
 class Enquiry(Base):
     __tablename__ = "enquiries"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = TenantIdColumn()
 
     # Display / classification
     enquiry_id: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -223,6 +225,7 @@ class EnquiryCargoLine(Base):
     __tablename__ = "enquiry_cargo_lines"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = TenantIdColumn()
     enquiry_id: Mapped[str] = mapped_column(
         ForeignKey("enquiries.id", ondelete="CASCADE"), nullable=False, index=True
     )
@@ -243,6 +246,7 @@ class EnquiryLineItem(Base):
     __tablename__ = "enquiry_line_items"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = TenantIdColumn()
     enquiry_id: Mapped[str] = mapped_column(
         ForeignKey("enquiries.id", ondelete="CASCADE"), nullable=False, index=True
     )
@@ -260,6 +264,7 @@ class EnquiryLineItemPricingUser(Base):
     __tablename__ = "enquiry_line_item_pricing_users"
     __table_args__ = (PrimaryKeyConstraint("line_item_id", "user_id"),)
 
+    tenant_id: Mapped[str] = TenantIdColumn()
     line_item_id: Mapped[str] = mapped_column(
         ForeignKey("enquiry_line_items.id", ondelete="CASCADE"), nullable=False
     )
@@ -276,6 +281,7 @@ class EnquiryPricingUser(Base):
     __tablename__ = "enquiry_pricing_users"
     __table_args__ = (PrimaryKeyConstraint("enquiry_id", "user_id"),)
 
+    tenant_id: Mapped[str] = TenantIdColumn()
     enquiry_id: Mapped[str] = mapped_column(
         ForeignKey("enquiries.id", ondelete="CASCADE"), nullable=False
     )
@@ -292,6 +298,7 @@ class EnquiryServiceTag(Base):
     __tablename__ = "enquiry_service_tags"
     __table_args__ = (PrimaryKeyConstraint("enquiry_id", "tag"),)
 
+    tenant_id: Mapped[str] = TenantIdColumn()
     enquiry_id: Mapped[str] = mapped_column(
         ForeignKey("enquiries.id", ondelete="CASCADE"), nullable=False
     )
@@ -306,6 +313,7 @@ class EnquiryPricingQuote(Base):
     __tablename__ = "enquiry_pricing_quotes"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = TenantIdColumn()
     enquiry_id: Mapped[str] = mapped_column(
         ForeignKey("enquiries.id", ondelete="CASCADE"), nullable=False, index=True
     )

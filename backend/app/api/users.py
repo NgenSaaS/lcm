@@ -18,8 +18,20 @@ from app.security import hash_password
 from app.services.password_policy import portal_password_change_required, validate_staff_password
 from app.services.app_shell_cache import invalidate_app_shell_cache
 from app.services.user_auth_cache import invalidate_user_auth_cache, set_user_auth_cache
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id
 
 router = APIRouter()
+
+
+def _tid() -> str:
+    return get_current_tenant_id() or DEFAULT_TENANT_ID
+
+
+def _owned_user(db: Session, user_id: str) -> User | None:
+    row = db.get(User, user_id)
+    if not row or row.tenant_id != _tid():
+        return None
+    return row
 
 
 def _user_out(row: User) -> UserOut:
@@ -42,7 +54,7 @@ def _user_out_dict(row: User) -> dict:
 
 @router.get("/{user_id}", response_model=UserOut)
 def get_user(user_id: str, _admin: AdminUser, db: Session = Depends(get_db)):
-    row = db.get(User, user_id)
+    row = _owned_user(db, user_id)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return _user_out(row)
@@ -75,8 +87,9 @@ def create_user(_admin: AdminUser, body: UserCreate, db: Session = Depends(get_d
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Client portal accounts are created automatically when a client is added",
         )
+    tid = _tid()
     email = str(body.email).lower().strip()
-    if db.scalars(select(User).where(User.email == email)).first():
+    if db.scalars(select(User).where(User.email == email, User.tenant_id == tid)).first():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already exists")
     uid = (body.id or "").strip() or f"u_{uuid.uuid4().hex[:12]}"
     if db.get(User, uid):
@@ -100,6 +113,7 @@ def create_user(_admin: AdminUser, body: UserCreate, db: Session = Depends(get_d
         )
     row = User(
         id=uid,
+        tenant_id=tid,
         email=email,
         name=body.name.strip(),
         role=role,
@@ -119,7 +133,7 @@ def create_user(_admin: AdminUser, body: UserCreate, db: Session = Depends(get_d
 
 @router.put("/{user_id}", response_model=UserOut)
 def update_user(user_id: str, _admin: AdminUser, body: UserUpdate, db: Session = Depends(get_db)):
-    row = db.get(User, user_id)
+    row = _owned_user(db, user_id)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
 
@@ -146,7 +160,11 @@ def update_user(user_id: str, _admin: AdminUser, body: UserUpdate, db: Session =
 
     if "email" in patch:
         email = str(patch["email"]).lower().strip()
-        other = db.scalars(select(User).where(User.email == email, User.id != user_id)).first()
+        other = db.scalars(
+            select(User).where(
+                User.email == email, User.tenant_id == _tid(), User.id != user_id
+            )
+        ).first()
         if other:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already exists")
         row.email = email
@@ -210,7 +228,7 @@ def update_user(user_id: str, _admin: AdminUser, body: UserUpdate, db: Session =
 def delete_user(user_id: str, _admin: AdminUser, db: Session = Depends(get_db)):
     if user_id == _admin.id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot delete your own account")
-    row = db.get(User, user_id)
+    row = _owned_user(db, user_id)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     if row.role == "client_portal":

@@ -116,8 +116,18 @@ class Base(DeclarativeBase):
 
 
 def get_db() -> Generator[Session, None, None]:
+    from app.tenant_context import apply_rls_session, get_current_tenant_id, is_platform_mode
+
     db = SessionLocal()
     try:
+        try:
+            apply_rls_session(
+                db,
+                get_current_tenant_id(),
+                platform=is_platform_mode(),
+            )
+        except Exception:
+            _log.debug("SET LOCAL app.tenant_id skipped", exc_info=True)
         yield db
     finally:
         db.close()
@@ -125,8 +135,18 @@ def get_db() -> Generator[Session, None, None]:
 
 def get_read_db() -> Generator[Session, None, None]:
     """Read-optimized session (replica when configured)."""
+    from app.tenant_context import apply_rls_session, get_current_tenant_id, is_platform_mode
+
     db = ReadSessionLocal()
     try:
+        try:
+            apply_rls_session(
+                db,
+                get_current_tenant_id(),
+                platform=is_platform_mode(),
+            )
+        except Exception:
+            _log.debug("SET LOCAL app.tenant_id skipped (read)", exc_info=True)
         yield db
     finally:
         db.close()

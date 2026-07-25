@@ -7,12 +7,14 @@ from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.mixins import TenantIdColumn
 
 
 class BulkImportJob(Base):
     __tablename__ = "bulk_import_jobs"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = TenantIdColumn()
     entity_type: Mapped[str] = mapped_column(String(32), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, server_default="queued")
     file_name: Mapped[str] = mapped_column(Text, nullable=False)

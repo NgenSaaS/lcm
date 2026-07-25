@@ -6,10 +6,18 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import User
+from app.models import Client, User
 from app.security import hash_password
 from app.services.portal_credentials import portal_generate_initial_password
 from app.services.user_auth_cache import invalidate_user_auth_cache, set_user_auth_cache
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id
+
+
+def _client_tenant_id(db: Session, client_id: str) -> str:
+    cli = db.get(Client, client_id)
+    if cli and cli.tenant_id:
+        return str(cli.tenant_id)
+    return get_current_tenant_id() or DEFAULT_TENANT_ID
 
 
 def _portal_user_for_client(db: Session, client_id: str) -> User | None:
@@ -33,8 +41,11 @@ def ensure_portal_user_for_client(
     if existing:
         return existing, None
 
+    tenant_id = _client_tenant_id(db, client_id)
     email_n = str(email).strip().lower()
-    by_email = db.scalars(select(User).where(User.email == email_n)).first()
+    by_email = db.scalars(
+        select(User).where(User.email == email_n, User.tenant_id == tenant_id)
+    ).first()
     if by_email:
         # Never silently reassign an existing portal login to another client (tenant isolation).
         raise ValueError(f"A user with email {email_n} already exists")
@@ -43,6 +54,7 @@ def ensure_portal_user_for_client(
     uid = f"u_portal_{uuid.uuid4().hex[:12]}"
     row = User(
         id=uid,
+        tenant_id=tenant_id,
         email=email_n,
         name=(display_name or email_n).strip() or email_n,
         role="client_portal",
@@ -67,9 +79,14 @@ def sync_portal_user_for_client(
         user, _ = ensure_portal_user_for_client(db, client_id, email, display_name)
         return user
 
+    tenant_id = row.tenant_id or _client_tenant_id(db, client_id)
     email_n = str(email).strip().lower()
     if row.email != email_n:
-        conflict = db.scalars(select(User).where(User.email == email_n, User.id != row.id)).first()
+        conflict = db.scalars(
+            select(User).where(
+                User.email == email_n, User.tenant_id == tenant_id, User.id != row.id
+            )
+        ).first()
         if conflict:
             raise ValueError(f"Cannot update portal email — {email_n} is already in use")
         row.email = email_n

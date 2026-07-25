@@ -13,28 +13,55 @@ from app.redis_cache import cache_delete
 from app.services.app_shell_cache import invalidate_app_shell_cache, cache_get, cache_set
 from app.services.html_sanitize import sanitize_email_html
 from app.schemas.email_template import BrandingWrite, EmailTemplateWrite
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, tenant_cache_prefix
 
 from app.crud.ids import new_id
 
-_LIST_KEY = "crm:email-templates:list"
+
+def _tid() -> str:
+    return get_current_tenant_id() or DEFAULT_TENANT_ID
+
+
+def _list_key() -> str:
+    return f"{tenant_cache_prefix()}email-templates:list"
+
+
+def _owned_template(db: Session, template_id: str) -> EmailTemplate | None:
+    row = db.get(EmailTemplate, template_id)
+    if not row or row.tenant_id != _tid():
+        return None
+    return row
 
 
 def list_templates_from_view(db: Session) -> list[dict[str, Any]]:
-    hit = cache_get(_LIST_KEY)
+    key = _list_key()
+    hit = cache_get(key)
     if hit is not None:
         return hit
+    tid = _tid()
     out: list[dict[str, Any]] = []
     for r in db.execute(
-        text("SELECT id, data FROM v_email_templates ORDER BY created_at")
+        text(
+            """
+            SELECT v.id, v.data
+            FROM v_email_templates v
+            INNER JOIN email_templates t ON t.id = v.id
+            WHERE t.tenant_id = :tid
+            ORDER BY v.created_at
+            """
+        ),
+        {"tid": tid},
     ).mappings():
         d = dict(r["data"] or {})
         d["id"] = r["id"]
         out.append(d)
-    cache_set(_LIST_KEY, out)
+    cache_set(key, out)
     return out
 
 
 def get_template_data(db: Session, template_id: str) -> dict[str, Any] | None:
+    if not _owned_template(db, template_id):
+        return None
     row = db.execute(
         text("SELECT id, data FROM v_email_templates WHERE id = :id"),
         {"id": template_id},
@@ -68,47 +95,53 @@ def _apply_template(row: EmailTemplate, p: EmailTemplateWrite) -> None:
 
 
 def create_template(db: Session, p: EmailTemplateWrite) -> dict[str, Any]:
-    tid = (p.id or "").strip() or new_id()
-    row = EmailTemplate(id=tid)
+    tid = _tid()
+    template_id = (p.id or "").strip() or new_id()
+    row = EmailTemplate(id=template_id, tenant_id=tid)
     _apply_template(row, p)
     db.add(row)
     db.commit()
     db.refresh(row)
-    cache_delete(_LIST_KEY)
+    cache_delete(_list_key())
     invalidate_app_shell_cache()
-    d = get_template_data(db, tid)
+    d = get_template_data(db, template_id)
     assert d is not None
     return d
 
 
 def replace_template(db: Session, template_id: str, p: EmailTemplateWrite) -> dict[str, Any] | None:
-    row = db.get(EmailTemplate, template_id)
+    row = _owned_template(db, template_id)
     if not row:
         return None
     _apply_template(row, p)
     db.commit()
     db.refresh(row)
-    cache_delete(_LIST_KEY)
+    cache_delete(_list_key())
     invalidate_app_shell_cache()
     return get_template_data(db, template_id)
 
 
 def delete_template(db: Session, template_id: str) -> bool:
-    row = db.get(EmailTemplate, template_id)
+    row = _owned_template(db, template_id)
     if not row:
         return False
     db.delete(row)
     db.commit()
-    cache_delete(_LIST_KEY)
+    cache_delete(_list_key())
     invalidate_app_shell_cache()
     return True
 
 
 def ensure_default_email_templates(db: Session) -> int:
     """Insert built-in templates for categories that have none. Returns count created."""
+    tid = _tid()
     existing_cats = {
         c
-        for c in db.scalars(select(EmailTemplate.category_code).distinct()).all()
+        for c in db.scalars(
+            select(EmailTemplate.category_code)
+            .where(EmailTemplate.tenant_id == tid)
+            .distinct()
+        ).all()
         if c
     }
     created = 0
@@ -117,8 +150,11 @@ def ensure_default_email_templates(db: Session) -> int:
         if not cat or cat in existing_cats:
             continue
         branding_spec = spec.get("branding") or {}
+        # Fixed demo IDs are unique only within the default tenant; others get fresh ids.
+        raw_id = spec.get("id")
+        template_id = raw_id if tid == DEFAULT_TENANT_ID else None
         payload = EmailTemplateWrite(
-            id=spec.get("id"),
+            id=template_id,
             name=spec.get("name") or "Untitled",
             category=cat,
             subject_template=spec.get("subjectTemplate"),

@@ -155,6 +155,12 @@ export async function apiGetPublicBranding() {
   return data
 }
 
+/** Platform control-plane — list SaaS tenants (requires isPlatformAdmin). */
+export async function apiListPlatformTenants() {
+  const { data } = await apiClient.get('/api/platform/tenants')
+  return data
+}
+
 export async function apiGetCrmBranding() {
   const { data } = await apiClient.get('/api/settings/branding')
   return data || {}

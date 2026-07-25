@@ -421,6 +421,9 @@ export const useAppStore = create(
             isSuperUser: me.role === 'admin' ? Boolean(me.isSuperUser ?? me.is_super_user) : false,
             clientId: me.clientId ?? null,
             mustChangePassword: Boolean(me.mustChangePassword ?? mustChangeFromLogin),
+            tenantId: me.tenantId ?? me.tenant_id ?? null,
+            tenantSlug: me.tenantSlug ?? me.tenant_slug ?? null,
+            isPlatformAdmin: Boolean(me.isPlatformAdmin ?? me.is_platform_admin),
           }
           set({
             auth: {
@@ -497,6 +500,9 @@ export const useAppStore = create(
             isSuperUser: me.role === 'admin' ? Boolean(me.isSuperUser ?? me.is_super_user) : false,
             clientId: me.clientId ?? null,
             mustChangePassword: Boolean(me.mustChangePassword),
+            tenantId: me.tenantId ?? me.tenant_id ?? null,
+            tenantSlug: me.tenantSlug ?? me.tenant_slug ?? null,
+            isPlatformAdmin: Boolean(me.isPlatformAdmin ?? me.is_platform_admin),
           }
           set({ auth: { token: null, user: userObj } })
           return true

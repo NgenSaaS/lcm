@@ -52,6 +52,12 @@ from app.schemas.invoice import InvoiceWrite
 from app.schemas.quotation import QuotationWrite
 from app.schemas.settings import BrevoSettingsWrite, UiSettingsWrite
 from app.seed_marshal import strip_to_model
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, tenant_cache_prefix
+
+
+def _seed_tid() -> str:
+    return get_current_tenant_id() or DEFAULT_TENANT_ID
+
 
 SAMPLE_TAG = "sampleData"
 VERSION = "v10"
@@ -479,24 +485,19 @@ def _seed_rows_batched(
 
 
 def _invalidate_crm_list_caches() -> None:
-    from app.crud.list_query import invalidate_list_cache
+    from app.crud.list_query import invalidate_list_cache, tenant_list_keys
 
-    for count_key, prefix in (
-        ("crm:clients:count", "crm:clients:page:"),
-        ("crm:enquiries:count", "crm:enquiries:page:"),
-        ("crm:quotations:count", "crm:quotations:page:"),
-        ("crm:invoices:count", "crm:invoices:page:"),
-        ("crm:shipments:count", "crm:shipments:page:"),
-    ):
-        invalidate_list_cache(count_key, prefix)
-    for key in ("crm:email-templates:list", "crm:settings:brevo"):
+    for entity in ("clients", "enquiries", "quotations", "invoices", "shipments"):
+        invalidate_list_cache(*tenant_list_keys(entity))
+    prefix = tenant_cache_prefix()
+    for key in (f"{prefix}email-templates:list", f"{prefix}settings:brevo"):
         cache_delete(key)
     from app.services.app_shell_cache import invalidate_app_shell_cache
 
     invalidate_app_shell_cache()
     from app.redis_cache import cache_invalidate_prefix
 
-    cache_invalidate_prefix("crm:reports:")
+    cache_invalidate_prefix(f"{prefix}reports:")
     from app.crud.user_list import invalidate_user_list_caches
 
     invalidate_user_list_caches()
@@ -510,7 +511,7 @@ def _invalidate_crm_list_caches() -> None:
 
 
 def demo_data_status(db: Session) -> dict:
-    marker = db.get(DemoSeedMarker, 1)
+    marker = db.get(DemoSeedMarker, _seed_tid())
     ver = marker.sample_data_version if marker else None
     return {"installed": ver == VERSION, "version": ver}
 
@@ -530,7 +531,7 @@ def seed_demo_data(
     ``enquiryId`` / ``quoteId`` / ``invoiceId`` on seeded CRM rows follow the same rules as the UI document
     numbering settings (optional ``code_conventions`` / ``code_counters`` from the client; otherwise defaults).
     """
-    marker = db.get(DemoSeedMarker, 1)
+    marker = db.get(DemoSeedMarker, _seed_tid())
 
     if marker and marker.sample_data_version == VERSION and not replace:
         staff_created = _commit_demo_staff_users(db)
@@ -600,9 +601,9 @@ def seed_demo_data(
             continue
         email_crud.create_template(db, strip_to_model({**row.data, "id": row.id}, EmailTemplateWrite))
 
-    m = db.get(DemoSeedMarker, 1)
+    m = db.get(DemoSeedMarker, _seed_tid())
     if not m:
-        m = DemoSeedMarker(id=1)
+        m = DemoSeedMarker(tenant_id=_seed_tid())
         db.add(m)
     m.sample_data_version = VERSION
     staff_created += _commit_demo_staff_users(db)
@@ -623,7 +624,7 @@ def seed_demo_data(
 def remove_demo_data(db: Session) -> dict:
     """Remove all sample_* CRM rows and the demo marker; does not remove real user data."""
     _delete_samples(db)
-    m = db.get(DemoSeedMarker, 1)
+    m = db.get(DemoSeedMarker, _seed_tid())
     if m:
         m.sample_data_version = None
     db.commit()
@@ -2257,11 +2258,12 @@ def _brevo_settings_configured(row: BrevoSettings | None) -> bool:
 
 def _apply_demo_brevo_settings(db: Session, data: dict[str, Any]) -> None:
     """Seed demo Brevo defaults only when an operator has not configured Brevo yet."""
-    row = db.get(BrevoSettings, 1)
+    tid = _seed_tid()
+    row = db.get(BrevoSettings, tid)
     if _brevo_settings_configured(row):
         return
     if not row:
-        row = BrevoSettings(id=1)
+        row = BrevoSettings(tenant_id=tid)
         db.add(row)
     b = strip_to_model(data, BrevoSettingsWrite)
     row.sender_email = b.sender_email
@@ -2272,9 +2274,10 @@ def _apply_demo_brevo_settings(db: Session, data: dict[str, Any]) -> None:
 
 
 def _apply_demo_ui_settings(db: Session, data: dict[str, Any]) -> None:
-    row = db.get(UiSettings, 1)
+    tid = _seed_tid()
+    row = db.get(UiSettings, tid)
     if not row:
-        row = UiSettings(id=1)
+        row = UiSettings(tenant_id=tid)
         db.add(row)
     u = strip_to_model(data, UiSettingsWrite)
     if u.sidebar_collapsed is not None:

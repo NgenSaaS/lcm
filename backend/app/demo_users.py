@@ -10,6 +10,7 @@ from app.config import get_settings
 from app.demo_image_urls import dicebear_user_avatar
 from app.models import User
 from app.security import hash_password
+from app.tenant_context import DEFAULT_TENANT_ID
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,7 +120,9 @@ def ensure_demo_staff_users(db: Session, *, create_only: bool = True) -> int:
             continue
 
         email = spec.email.strip().lower()
-        by_email = db.scalars(select(User).where(User.email == email)).first()
+        by_email = db.scalars(
+            select(User).where(User.email == email, User.tenant_id == DEFAULT_TENANT_ID)
+        ).first()
         if by_email is not None and by_email.id != spec.id:
             if by_email.role == "client_portal":
                 by_email.email = f"portal+{by_email.id}@demo-logistics.invalid"
@@ -130,6 +133,7 @@ def ensure_demo_staff_users(db: Session, *, create_only: bool = True) -> int:
         db.add(
             User(
                 id=spec.id,
+                tenant_id=DEFAULT_TENANT_ID,
                 email=email,
                 name=spec.name,
                 role=spec.role,

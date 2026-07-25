@@ -23,6 +23,18 @@ from app.crud.settings import (
     get_bulk_import_worker_batch_size,
 )
 from app.models import BulkImportJob
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, with_tenant_filter
+
+
+def _tid() -> str:
+    return get_current_tenant_id() or DEFAULT_TENANT_ID
+
+
+def _owned_job(db: Session, job_id: str) -> BulkImportJob | None:
+    job = db.get(BulkImportJob, job_id)
+    if not job or job.tenant_id != _tid():
+        return None
+    return job
 
 
 def create_import_job(
@@ -44,7 +56,8 @@ def create_import_job(
 
     et: EntityType = normalize_entity_type(entity_type)
     job_id = new_id()
-    dest = job_dir(job_id)
+    tid = _tid()
+    dest = job_dir(job_id, tid)
     dest.mkdir(parents=True, exist_ok=True)
     source_path = dest / "upload.xlsx"
     source_path.write_bytes(file_bytes)
@@ -66,7 +79,7 @@ def create_import_job(
 
     job = BulkImportJob(
         id=job_id,
-        entity_type=et,
+        tenant_id=tid,        entity_type=et,
         status="running" if run_sync else "queued",
         file_name=file_name,
         source_file_path=str(source_path),
@@ -90,7 +103,7 @@ def create_import_job(
 
 
 def cancel_import_job(db: Session, job_id: str) -> dict[str, Any] | None:
-    job = db.get(BulkImportJob, job_id)
+    job = _owned_job(db, job_id)
     if not job:
         return None
     if job.status in ("completed", "failed", "cancelled"):
@@ -109,7 +122,7 @@ def cancel_import_job(db: Session, job_id: str) -> dict[str, Any] | None:
 
 
 def get_import_job(db: Session, job_id: str) -> dict[str, Any] | None:
-    job = db.get(BulkImportJob, job_id)
+    job = _owned_job(db, job_id)
     if not job:
         return None
     return _job_to_api(job)
@@ -126,13 +139,23 @@ def list_import_jobs_page(
     offset: int = 0,
 ) -> PaginatedList:
     limit = clamp_limit(limit)
-    total = int(db.scalar(select(func.count()).select_from(BulkImportJob)) or 0)
+    tid = _tid()
+    total = int(
+        db.scalar(
+            with_tenant_filter(select(func.count()).select_from(BulkImportJob), BulkImportJob, tid)
+        )
+        or 0
+    )
     rows = list(
         db.scalars(
-            select(BulkImportJob)
-            .order_by(BulkImportJob.created_at.desc(), BulkImportJob.id.desc())
-            .offset(offset)
-            .limit(limit)
+            with_tenant_filter(
+                select(BulkImportJob)
+                .order_by(BulkImportJob.created_at.desc(), BulkImportJob.id.desc())
+                .offset(offset)
+                .limit(limit),
+                BulkImportJob,
+                tid,
+            )
         ).all()
     )
     items = [_job_to_api(r) for r in rows]
@@ -148,7 +171,7 @@ def list_import_jobs_page(
 
 
 def get_rejection_file_path(db: Session, job_id: str) -> Path | None:
-    job = db.get(BulkImportJob, job_id)
+    job = _owned_job(db, job_id)
     if not job or not job.rejection_file_path:
         return None
     p = Path(job.rejection_file_path)

@@ -15,12 +15,14 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models.mixins import TenantIdColumn
 
 
 class Quotation(Base):
     __tablename__ = "quotations"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = TenantIdColumn()
     quote_id: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     client_id: Mapped[str | None] = mapped_column(
@@ -63,6 +65,7 @@ class QuotationItem(Base):
     __tablename__ = "quotation_items"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = TenantIdColumn()
     quotation_id: Mapped[str] = mapped_column(
         ForeignKey("quotations.id", ondelete="CASCADE"), nullable=False, index=True
     )

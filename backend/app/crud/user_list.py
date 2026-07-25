@@ -10,20 +10,25 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.crud.list_query import MAX_LIST_OFFSET, cached_count, invalidate_list_cache
+from app.crud.list_query import MAX_LIST_OFFSET, cached_count, invalidate_list_cache, tenant_list_keys
 from app.crud.pagination import PaginatedList, clamp_limit, clamp_offset
 from app.models import User
 from app.redis_cache import cache_get, cache_set
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, with_tenant_filter
 
 UserCategory = Literal["app", "client", "all"]
 
 
+def _tid() -> str:
+    return get_current_tenant_id() or DEFAULT_TENANT_ID
+
+
 def _count_key(category: UserCategory) -> str:
-    return f"crm:users:count:{category}"
+    return tenant_list_keys(f"users:{category}")[0]
 
 
 def _page_prefix(category: UserCategory) -> str:
-    return f"crm:users:page:{category}:"
+    return tenant_list_keys(f"users:{category}")[1]
 
 
 def _category_filter(category: UserCategory):
@@ -35,7 +40,7 @@ def _category_filter(category: UserCategory):
 
 
 def count_users(db: Session, category: UserCategory = "all") -> int:
-    q = select(func.count()).select_from(User)
+    q = with_tenant_filter(select(func.count()).select_from(User), User, _tid())
     filt = _category_filter(category)
     if filt is not None:
         q = q.where(filt)
@@ -83,7 +88,7 @@ def list_users_page(
 
     total = cached_count(db, count_key, lambda d, cat=category: count_users(d, cat))
     filt = _category_filter(category)
-    q = select(User)
+    q = with_tenant_filter(select(User), User, _tid())
     if filt is not None:
         q = q.where(filt)
     if cursor:

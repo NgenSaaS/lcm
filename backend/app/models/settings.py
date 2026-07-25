@@ -1,9 +1,9 @@
-"""Singleton-row settings tables (one row per namespace, ``id`` always ``1``)."""
+"""Per-tenant settings tables (one row per tenant)."""
 from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, Text, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -11,9 +11,10 @@ from app.database import Base
 
 class BrevoSettings(Base):
     __tablename__ = "brevo_settings"
-    __table_args__ = (CheckConstraint("id = 1", name="brevo_settings_singleton_chk"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, server_default="1")
+    tenant_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
     sender_email: Mapped[str | None] = mapped_column(Text, nullable=True)
     sender_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     reply_to_email: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -26,9 +27,10 @@ class BrevoSettings(Base):
 
 class UiSettings(Base):
     __tablename__ = "ui_settings"
-    __table_args__ = (CheckConstraint("id = 1", name="ui_settings_singleton_chk"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, server_default="1")
+    tenant_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
     sidebar_collapsed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     dashboard_show_kpis: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     app_tour_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -45,9 +47,10 @@ class CrmBrandingSettings(Base):
     """App shell branding + logo/header for freight invoice / BL PDF templates."""
 
     __tablename__ = "crm_branding_settings"
-    __table_args__ = (CheckConstraint("id = 1", name="crm_branding_settings_singleton_chk"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, server_default="1")
+    tenant_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
     application_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     application_logo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     favicon_url: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -59,12 +62,13 @@ class CrmBrandingSettings(Base):
 
 
 class DemoSeedMarker(Base):
-    """Replaces the legacy ``app_settings('seed')`` row used by demo data tooling."""
+    """Tracks demo/sample data version per tenant."""
 
     __tablename__ = "demo_seed_marker"
-    __table_args__ = (CheckConstraint("id = 1", name="demo_seed_marker_singleton_chk"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, server_default="1")
+    tenant_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
     sample_data_version: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False

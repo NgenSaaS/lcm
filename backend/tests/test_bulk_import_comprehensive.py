@@ -817,10 +817,12 @@ def test_cancel_queued_import_job(client, auth_headers, db_session):
 
 
 def test_upload_rejects_too_many_rows(client, auth_headers, db_session):
+    from app.tenant_context import DEFAULT_TENANT_ID
+
     set_sync_limit(db_session, 50)
-    row = db_session.get(UiSettings, 1)
+    row = db_session.get(UiSettings, DEFAULT_TENANT_ID)
     if not row:
-        row = UiSettings(id=1)
+        row = UiSettings(tenant_id=DEFAULT_TENANT_ID)
         db_session.add(row)
     row.bulk_import_max_rows = 2
     db_session.commit()
