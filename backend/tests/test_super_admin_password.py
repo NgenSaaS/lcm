@@ -27,16 +27,16 @@ def test_super_admin_can_reset_password(client, auth_headers, db_session):
     r = client.put(
         f"/api/users/{target.id}",
         headers=auth_headers,
-        json={"password": "NewSecure99"},
+        json={"password": "NewSecure99!"},
     )
-    assert r.status_code == 200
+    assert r.status_code == 200, r.text
 
     r_boss = client.put(
         f"/api/users/{boss.id}",
         headers=auth_headers,
-        json={"password": "BossSecure99"},
+        json={"password": "BossSecure99!"},
     )
-    assert r_boss.status_code == 200
+    assert r_boss.status_code == 200, r_boss.text
 
 
 def test_non_super_admin_cannot_reset_password(client, auth_headers, db_session):
@@ -46,7 +46,7 @@ def test_non_super_admin_cannot_reset_password(client, auth_headers, db_session)
     r = client.put(
         f"/api/users/{target.id}",
         headers={"Authorization": f"Bearer {_login(client, plain_admin.email)}"},
-        json={"password": "AnotherSecure99"},
+        json={"password": "AnotherSecure99!"},
     )
     assert r.status_code == 403
 

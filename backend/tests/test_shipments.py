@@ -42,6 +42,17 @@ def portal_token(client, auth_headers) -> str:
 
     r = client.post("/api/auth/login", json={"email": pem, "password": initial})
     assert r.status_code == 200, r.text
+    token = r.json()["access_token"]
+    # Portal business APIs require completing the forced password change first.
+    new_pw = f"PortalPass1!{uid}"
+    r = client.post(
+        "/api/auth/change-password",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"currentPassword": initial, "newPassword": new_pw},
+    )
+    assert r.status_code == 200, r.text
+    r = client.post("/api/auth/login", json={"email": pem, "password": new_pw})
+    assert r.status_code == 200, r.text
     return r.json()["access_token"]
 
 
@@ -139,7 +150,7 @@ def test_admin_lists_and_patches_shipment(client, auth_headers, db_session: Sess
 def test_portal_sees_only_own_shipments(client, auth_headers, portal_token: str):
     h = {"Authorization": f"Bearer {portal_token}"}
     r = client.get("/api/portal/shipments", headers=h)
-    assert r.status_code == 200
+    assert r.status_code == 200, r.text
     data = r.json()
     assert len(data) >= 1
     tid = data[0]["trackingPublicId"]

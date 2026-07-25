@@ -1,8 +1,10 @@
 """Demo seed must create shipment tracking rows for demo invoices."""
 from __future__ import annotations
 
+import pytest
 from sqlalchemy import func, or_, select
 
+import app.demo_seed as demo_seed_module
 from app.database import SessionLocal
 from app.demo_seed import (
     BULK_INV_PREFIX,
@@ -11,6 +13,12 @@ from app.demo_seed import (
     seed_demo_data,
 )
 from app.models import Invoice, Shipment
+
+
+@pytest.fixture(autouse=True)
+def _small_bulk_demo(monkeypatch):
+    """Keep seed tests fast (default DEMO_BULK_COUNT is 1000)."""
+    monkeypatch.setattr(demo_seed_module, "BULK_COUNT", 5)
 
 
 def test_ensure_demo_shipments_creates_rows_for_sample_invoices(client, auth_headers):

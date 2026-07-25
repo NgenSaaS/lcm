@@ -130,10 +130,19 @@ def clean_entity_tables(ensure_staff_seed_users):
             )
         )
         db.commit()
-        # Keep per-tenant settings rows (do not truncate); recreate if missing.
+        # Keep per-tenant settings rows (do not truncate); recreate if missing and
+        # clear secrets that demo-seed / prior tests may have written.
+        from app.models import BrevoSettings
         from app.services.tenant_provision import ensure_tenant_settings
 
         ensure_tenant_settings(db, DEFAULT_TENANT_ID, name="Default Workspace")
+        brevo = db.get(BrevoSettings, DEFAULT_TENANT_ID)
+        if brevo is not None:
+            brevo.api_key = None
+            brevo.sender_email = None
+            brevo.sender_name = None
+            brevo.reply_to_email = None
+            brevo.organization_name = None
         db.commit()
 
 

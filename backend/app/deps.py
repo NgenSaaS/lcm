@@ -46,7 +46,10 @@ def _payload_still_valid(payload: dict, user: User) -> bool:
     typ = payload.get("typ")
     if typ and typ != "access":
         return False
-    # Invalidate access tokens issued before password change
+    # Invalidate access tokens issued before password change.
+    # Compare at whole-second resolution: JWT ``iat`` is typically an int, while
+    # ``password_changed_at`` has microsecond precision — a same-second token
+    # must remain valid.
     changed = user.password_changed_at
     if changed is not None:
         if changed.tzinfo is None:
@@ -57,7 +60,7 @@ def _payload_still_valid(payload: dict, user: User) -> bool:
                 iat_ts = float(iat) if not isinstance(iat, datetime) else iat.timestamp()
             except (TypeError, ValueError):
                 iat_ts = None
-            if iat_ts is not None and changed.timestamp() > iat_ts:
+            if iat_ts is not None and int(changed.timestamp()) > int(iat_ts):
                 return False
     return True
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import secrets
 import uuid
@@ -25,6 +26,11 @@ pwd_context = CryptContext(
     deprecated="auto",
     bcrypt__rounds=12,
 )
+
+
+def _prehash_password(password: str) -> str:
+    """SHA-256 hex digest so bcrypt never silently truncates past 72 bytes."""
+    return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
 
 def client_ip_key(request: Request) -> str:
@@ -61,12 +67,18 @@ limiter = Limiter(
 
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    return pwd_context.hash(_prehash_password(password))
 
 
 def verify_password(plain_password: str | None, hashed_password: str | None) -> bool:
     if not plain_password or not hashed_password:
         return False
+    try:
+        if pwd_context.verify(_prehash_password(plain_password), hashed_password):
+            return True
+    except (ValueError, TypeError):
+        pass
+    # Legacy hashes stored bcrypt(plain) without the SHA-256 wrap.
     try:
         return pwd_context.verify(plain_password, hashed_password)
     except (ValueError, TypeError):
