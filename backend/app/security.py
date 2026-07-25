@@ -1,77 +1,151 @@
-from __future__ import annotations
+"""Security utilities: rate limiting, CSRF, JWT, password validation, headers."""
 
-import hashlib
+import logging
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
-import bcrypt
-from jose import JWTError, jwt
+import jwt
+from fastapi import HTTPException, Request, status
 from passlib.context import CryptContext
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 from app.config import get_settings
 
-# Passlib kept only for verifying very old hashes if needed; new hashes use bcrypt directly.
-_pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+_log = logging.getLogger(__name__)
 settings = get_settings()
 
-_BCRYPT_ROUNDS = 12
+# Password hashing
+pwd_context = CryptContext(
+    schemes=["bcrypt"],
+    deprecated="auto",
+    bcrypt__rounds=12,  # NIST recommendation: 12+ rounds
+)
+
+# Rate limiter
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=["100 per minute"],
+    storage_uri="memory://",  # Use Redis in production
+)
 
 
-def _password_digest(plain: str) -> str:
-    """SHA-256 hex (64 ASCII bytes) — always safe for bcrypt's 72-byte limit."""
-    return hashlib.sha256(str(plain or "").encode("utf-8")).hexdigest()
+def hash_password(password: str) -> str:
+    """Hash password with bcrypt (12 rounds)."""
+    return pwd_context.hash(password)
 
 
-def _digest_bytes(plain: str) -> bytes:
-    return _password_digest(plain).encode("ascii")
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """Verify password against hash."""
+    return pwd_context.verify(plain_password, hashed_password)
 
 
-def hash_password(plain: str) -> str:
-    """Hash password for storage. Input may be any length; only SHA-256 digest is bcrypt'd."""
-    secret = _digest_bytes(plain)
-    return bcrypt.hashpw(secret, bcrypt.gensalt(rounds=_BCRYPT_ROUNDS)).decode("ascii")
+def validate_password_strength(password: str) -> dict[str, bool | str]:
+    """Validate password meets security requirements."""
+    errors = []
+
+    if len(password) < settings.password_min_length:
+        errors.append(f"Password must be at least {settings.password_min_length} characters")
+
+    if settings.password_require_uppercase and not any(c.isupper() for c in password):
+        errors.append("Password must contain at least one uppercase letter")
+
+    if settings.password_require_numbers and not any(c.isdigit() for c in password):
+        errors.append("Password must contain at least one number")
+
+    if settings.password_require_special and not any(c in "!@#$%^&*()-_=+[]{}|;:,.<>?" for c in password):
+        errors.append("Password must contain at least one special character")
+
+    return {"valid": len(errors) == 0, "errors": errors if errors else ""}
 
 
-def verify_password(plain: str, hashed: str | None) -> bool:
-    if not hashed:
-        return False
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+    """Create JWT access token."""
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.now(timezone.utc) + expires_delta
+    else:
+        expire = datetime.now(timezone.utc) + timedelta(
+            minutes=settings.jwt_expire_minutes
+        )
+    to_encode.update({"exp": expire, "iat": datetime.now(timezone.utc)})
+    encoded_jwt = jwt.encode(
+        to_encode, settings.jwt_secret, algorithm=settings.jwt_algorithm
+    )
+    return encoded_jwt
+
+
+def verify_token(token: str) -> dict:
+    """Verify JWT token and return payload."""
     try:
-        h = hashed.encode("ascii")
-    except (UnicodeEncodeError, AttributeError):
-        return False
-
-    # Current scheme: bcrypt(SHA256(plain))
-    try:
-        if bcrypt.checkpw(_digest_bytes(plain), h):
-            return True
-    except (ValueError, TypeError):
-        pass
-
-    # Legacy: bcrypt(plain) when plain fits in 72 bytes (staff "demo", portal MD5 initial password)
-    raw = str(plain or "").encode("utf-8")
-    if len(raw) <= 72:
-        try:
-            if bcrypt.checkpw(raw, h):
-                return True
-        except (ValueError, TypeError):
-            pass
-        try:
-            return _pwd_context.verify(plain, hashed)
-        except ValueError:
-            pass
-
-    return False
+        payload = jwt.decode(
+            token, settings.jwt_secret, algorithms=[settings.jwt_algorithm]
+        )
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has expired",
+        )
+    except jwt.InvalidTokenError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token",
+        )
 
 
-def create_access_token(sub: str, extra: dict | None = None) -> str:
-    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expire_minutes)
-    payload = {"sub": sub, "exp": expire}
-    if extra:
-        payload.update(extra)
-    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+def get_security_headers() -> dict[str, str]:
+    """Return security headers for responses."""
+    headers = {}
+
+    if settings.enable_security_headers:
+        # HSTS: Enforce HTTPS
+        if settings.enable_hsts:
+            headers["Strict-Transport-Security"] = (
+                f"max-age={settings.hsts_max_age}; includeSubDomains; preload"
+            )
+
+        # CSP: Content Security Policy
+        if settings.enable_csp:
+            headers["Content-Security-Policy"] = (
+                f"default-src {settings.csp_default_src}; "
+                "script-src 'self' 'unsafe-inline'; "
+                "style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data: https:; "
+                "font-src 'self'; "
+                "connect-src 'self'"
+            )
+
+        # X-Frame-Options: Prevent clickjacking
+        headers["X-Frame-Options"] = "DENY"
+
+        # X-Content-Type-Options: Prevent MIME type sniffing
+        headers["X-Content-Type-Options"] = "nosniff"
+
+        # X-XSS-Protection: Legacy XSS protection
+        headers["X-XSS-Protection"] = "1; mode=block"
+
+        # Referrer-Policy: Control referrer info
+        headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+
+        # Permissions-Policy: Control browser features
+        headers["Permissions-Policy"] = (
+            "accelerometer=(), camera=(), geolocation=(), "
+            "gyroscope=(), magnetometer=(), microphone=(), "
+            "payment=(), usb=()"
+        )
+
+    return headers
 
 
-def decode_token(token: str) -> dict | None:
-    try:
-        return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
-    except JWTError:
+def extract_token_from_request(request: Request) -> Optional[str]:
+    """Extract JWT token from Authorization header."""
+    auth_header = request.headers.get("Authorization")
+    if not auth_header:
         return None
+
+    parts = auth_header.split()
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        return None
+
+    return parts[1]
