@@ -15,9 +15,10 @@ import { NpsBanner } from '../components/NpsBanner'
 import { useI18n } from '../i18n/I18nProvider.jsx'
 import { AppBrandMark } from '../components/branding/AppBrandMark'
 import { SidebarCollapseToggle } from '../components/navigation/SidebarCollapseToggle'
-import { selectIsAuthenticated } from '../utils/authSession'
+import { selectIsAuthenticated, selectIsPlatformAdmin } from '../utils/authSession'
 
 const navDef = [
+  { to: '/platform', labelKey: 'nav.platform', icon: 'settings', roles: ['admin', 'sales', 'pricing', 'boss'], platformAdminOnly: true },
   { to: '/dashboard', labelKey: 'nav.dashboard', icon: 'dashboard', roles: ['admin', 'sales', 'pricing', 'boss'] },
   { to: '/reports', labelKey: 'nav.reports', icon: 'reports', roles: ['admin', 'boss'] },
   { to: '/shipments', labelKey: 'nav.shipments', icon: 'enquiries', roles: ['admin', 'boss'] },
@@ -35,6 +36,7 @@ const navDef = [
 
 /** Sidebar order for everyone except `boss` (still filtered by each item's `roles`). */
 const navOrderNonBoss = [
+  '/platform',
   '/dashboard',
   '/clients',
   '/enquiries',
@@ -52,6 +54,7 @@ const navOrderNonBoss = [
 
 /** Sidebar order for `boss` only. */
 const navOrderBoss = [
+  '/platform',
   '/dashboard',
   '/reports',
   '/clients',
@@ -81,7 +84,8 @@ function isNavActive(pathname, itemTo) {
   return pathname === itemTo || pathname.startsWith(`${itemTo}/`)
 }
 
-function canSeeNavItem(item, role, isSuperUser) {
+function canSeeNavItem(item, role, isSuperUser, isPlatformAdmin) {
+  if (item.platformAdminOnly) return Boolean(isPlatformAdmin)
   if (item.to === '/settings') return canAccessSettings(role, isSuperUser)
   if (item.to === '/import/upload' || item.to === '/import/jobs') {
     return canAccessBulkImport(role, isSuperUser)
@@ -91,6 +95,7 @@ function canSeeNavItem(item, role, isSuperUser) {
 
 function NavItems({ onNavigate, collapsed }) {
   const isAuthed = useAppStore(selectIsAuthenticated)
+  const isPlatformAdmin = useAppStore(selectIsPlatformAdmin)
   const role = useEffectiveRole()
   const isSuperUser = useIsSuperUser()
   const navigate = useNavigate()
@@ -99,7 +104,7 @@ function NavItems({ onNavigate, collapsed }) {
   const { t } = useI18n()
 
   const nav = sortNavForRole(
-    navDef.filter((item) => canSeeNavItem(item, role, isSuperUser)),
+    navDef.filter((item) => canSeeNavItem(item, role, isSuperUser, isPlatformAdmin)),
     role,
   )
 

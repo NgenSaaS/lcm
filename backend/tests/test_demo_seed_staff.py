@@ -28,7 +28,7 @@ def test_ensure_demo_staff_users_creates_all_roles_when_table_empty():
     assert roles == {"admin", "sales", "pricing", "boss"}
 
 
-def test_ensure_demo_staff_users_does_not_alter_existing_rows():
+def test_ensure_demo_staff_users_realigns_master_admin_only():
     _delete_all_users()
     with SessionLocal() as db:
         commit_demo_staff_users(db)
@@ -36,12 +36,16 @@ def test_ensure_demo_staff_users_does_not_alter_existing_rows():
         assert admin is not None
         admin.name = "Custom Admin Name"
         admin.role = "sales"
+        admin.is_platform_admin = False
         db.commit()
         created = commit_demo_staff_users(db)
         assert created == 0
         admin2 = db.get(User, "u_admin")
-        assert admin2.name == "Custom Admin Name"
-        assert admin2.role == "sales"
+        # Master operator is always restored to platform-admin control-plane identity.
+        assert admin2.name == "Praburaj R"
+        assert admin2.role == "admin"
+        assert admin2.email == "reachpraburaj@gmail.com"
+        assert admin2.is_platform_admin is True
 
 
 def test_commit_demo_staff_users_frees_email_when_portal_blocks_admin():
@@ -50,7 +54,7 @@ def test_commit_demo_staff_users_frees_email_when_portal_blocks_admin():
         db.add(
             User(
                 id="u_portal_admin_block",
-                email="admin@demo.com",
+                email="reachpraburaj@gmail.com",
                 name="Wrong Portal",
                 role="client_portal",
                 client_id=None,
@@ -62,7 +66,7 @@ def test_commit_demo_staff_users_frees_email_when_portal_blocks_admin():
     with SessionLocal() as db:
         admin = db.get(User, "u_admin")
         assert admin is not None
-        assert admin.email == "admin@demo.com"
+        assert admin.email == "reachpraburaj@gmail.com"
 
 
 def test_demo_seed_backfill_creates_staff_when_only_portal_users_exist():
@@ -84,7 +88,7 @@ def test_demo_seed_backfill_creates_staff_when_only_portal_users_exist():
 
     with SessionLocal() as db:
         emails = {u.email for u in db.scalars(select(User).where(User.role != "client_portal"))}
-    assert "admin@demo.com" in emails
+    assert "reachpraburaj@gmail.com" in emails
     assert "sales@demo.com" in emails
     assert "pricing@demo.com" in emails
     assert "pricing2@demo.com" in emails

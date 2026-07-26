@@ -36,7 +36,7 @@ def ensure_default_tenant(db: Session) -> Tenant:
     row = Tenant(
         id=DEFAULT_TENANT_ID,
         slug=slug,
-        name="Default Workspace",
+        name="Platform Management",
         status="active",
         created_at=datetime.now(timezone.utc),
     )

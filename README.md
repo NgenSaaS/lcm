@@ -30,7 +30,7 @@ docker compose up --build
 
 - **App (Vite):** http://localhost:5173 — proxies `/api` to the API
 - **API docs:** http://localhost:8000/docs (disabled when `ENVIRONMENT=production`)
-- Demo staff (dev only): `admin@demo.com` / password `demo` when `AUTH_ALLOW_EMAIL_ONLY=false`; email-only login when `AUTH_ALLOW_EMAIL_ONLY=true`
+- Demo staff (dev only): master platform admin `reachpraburaj@gmail.com` (password set in seed); other demo users `*@demo.com` / `demo` when `AUTH_ALLOW_EMAIL_ONLY=false`
 
 Dev tenant header: `X-Tenant-Slug: default` (sent automatically by the SPA in development).
 

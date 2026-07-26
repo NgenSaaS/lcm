@@ -17,3 +17,9 @@ export function selectTenantSlug(state) {
 export function selectIsPlatformAdmin(state) {
   return Boolean(state?.auth?.user?.isPlatformAdmin)
 }
+
+/** First-tenant master operator — only this user may grant platform admin. */
+export function selectIsPrimaryPlatformAdmin(state) {
+  const user = state?.auth?.user
+  return Boolean(user?.isPlatformAdmin && user?.id === 'u_admin')
+}

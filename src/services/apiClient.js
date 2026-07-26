@@ -50,6 +50,8 @@ export function getDevTenantSlug() {
 }
 
 apiClient.interceptors.request.use((config) => {
+  // Resolve on every request so clearing a stale Settings override takes effect without a hard reload.
+  config.baseURL = getEffectiveApiBaseUrl()
   // Prefer cookie session; still send Bearer when memory token exists (tests / transitional).
   const token = getAuthToken()
   if (token) {

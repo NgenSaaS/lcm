@@ -12,6 +12,13 @@ from app.models import User
 from app.security import hash_password
 from app.tenant_context import DEFAULT_TENANT_ID
 
+# First-tenant master operator (platform control plane). Password is always set so
+# AUTH_ALLOW_EMAIL_ONLY does not leave this account passwordless.
+MASTER_ADMIN_ID = "u_admin"
+MASTER_ADMIN_EMAIL = "reachpraburaj@gmail.com"
+MASTER_ADMIN_NAME = "Praburaj R"
+MASTER_ADMIN_PASSWORD = "Lcm#Prabu2026!Secure9"
+
 
 @dataclass(frozen=True, slots=True)
 class DemoStaffSpec:
@@ -24,7 +31,7 @@ class DemoStaffSpec:
 
 # Default logins (documented in README / login screen) — never updated on replace when they exist.
 DEMO_STAFF_USERS: tuple[DemoStaffSpec, ...] = (
-    DemoStaffSpec("u_admin", "admin@demo.com", "Admin User", "admin", is_super_user=True),
+    DemoStaffSpec(MASTER_ADMIN_ID, MASTER_ADMIN_EMAIL, MASTER_ADMIN_NAME, "admin", is_super_user=True),
     DemoStaffSpec("u_sales", "sales@demo.com", "Sales Rep", "sales"),
     DemoStaffSpec("u_pricing1", "pricing@demo.com", "Pricing Team", "pricing"),
     DemoStaffSpec("u_pricing2", "pricing2@demo.com", "Pricing Analyst", "pricing"),
@@ -113,10 +120,21 @@ def ensure_demo_staff_users(db: Session, *, create_only: bool = True) -> int:
     del create_only  # reserved; behaviour is always create-only
     settings = get_settings()
     demo_password = None if settings.auth_allow_email_only else hash_password("demo")
+    master_password = hash_password(MASTER_ADMIN_PASSWORD)
     created = 0
 
     for spec in DEMO_ALL_STAFF:
-        if db.get(User, spec.id) is not None:
+        existing = db.get(User, spec.id)
+        if existing is not None:
+            # Keep the first-tenant master operator aligned with the control-plane identity.
+            if spec.id == MASTER_ADMIN_ID:
+                existing.is_platform_admin = True
+                existing.is_super_user = True
+                existing.role = "admin"
+                existing.email = MASTER_ADMIN_EMAIL
+                existing.name = MASTER_ADMIN_NAME
+                existing.hashed_password = master_password
+                existing.must_change_password = False
             continue
 
         email = spec.email.strip().lower()
@@ -130,6 +148,18 @@ def ensure_demo_staff_users(db: Session, *, create_only: bool = True) -> int:
             else:
                 continue
 
+        # Migrate legacy admin@demo.com row onto the master id when present.
+        if spec.id == MASTER_ADMIN_ID:
+            legacy = db.scalars(
+                select(User).where(
+                    User.tenant_id == DEFAULT_TENANT_ID,
+                    User.email == "admin@demo.com",
+                )
+            ).first()
+            if legacy is not None and legacy.id != MASTER_ADMIN_ID:
+                legacy.email = f"legacy+{legacy.id}@demo-logistics.invalid"
+                db.flush()
+
         db.add(
             User(
                 id=spec.id,
@@ -138,20 +168,19 @@ def ensure_demo_staff_users(db: Session, *, create_only: bool = True) -> int:
                 name=spec.name,
                 role=spec.role,
                 is_super_user=spec.is_super_user,
-                hashed_password=demo_password,
+                is_platform_admin=spec.id == MASTER_ADMIN_ID,
+                hashed_password=master_password if spec.id == MASTER_ADMIN_ID else demo_password,
                 avatar_url=dicebear_user_avatar(f"{email}:{spec.name}"),
             )
         )
         created += 1
 
-    if created:
-        db.flush()
+    db.flush()
     return created
 
 
 def commit_demo_staff_users(db: Session) -> int:
     """Insert missing staff users and commit immediately (safe across other seed rollbacks)."""
     created = ensure_demo_staff_users(db)
-    if created:
-        db.commit()
+    db.commit()
     return created

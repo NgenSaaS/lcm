@@ -269,9 +269,12 @@ export function SettingsPage() {
                 API base URL override (optional)
               </label>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Leave empty to use same-origin <code className="text-[11px]">/api/*</code> (recommended for VPS/nginx).
-                Set a full origin only when the API is on another host, e.g.{' '}
-                <code className="text-[11px]">https://ngenfreight.tsvhrms.online</code>. Reload after saving.
+                Leave empty to use same-origin <code className="text-[11px]">/api/*</code> (recommended for
+                local Docker + Vite proxy and for VPS/nginx). Do not set{' '}
+                <code className="text-[11px]">http://127.0.0.1:8000</code> while browsing{' '}
+                <code className="text-[11px]">localhost:5173</code> — cookies will not be sent and login
+                will look broken. Set a full origin only when the API is on another host. Reload after
+                saving.
               </p>
               <Input
                 id="api-base-url"

@@ -1,113 +1,626 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate } from 'react-router-dom'
+import { createColumnHelper } from '@tanstack/react-table'
+import { format, parseISO } from 'date-fns'
+import { toast } from 'sonner'
 import { useAppStore } from '../store/useAppStore'
-import { selectIsAuthenticated, selectIsPlatformAdmin } from '../utils/authSession'
-import { apiListPlatformTenants } from '../services/crmApi'
+import {
+  selectIsAuthenticated,
+  selectIsPlatformAdmin,
+  selectIsPrimaryPlatformAdmin,
+} from '../utils/authSession'
+import {
+  apiCreatePlatformTenant,
+  apiCreatePlatformTenantAdmin,
+  apiExportPlatformTenant,
+  apiListPlatformTenantAdmins,
+  apiListPlatformTenants,
+  apiSetPlatformAdminAccess,
+  apiUpdatePlatformTenant,
+} from '../services/crmApi'
+import { DataTable } from '../components/tables/DataTable'
+import { ACTION_COLUMN_META, ROW_ACTIONS_CLASS } from '../components/tables/tableActionColumn'
+import { Badge } from '../components/ui/Badge'
+import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { IconButton } from '../components/ui/IconButton'
+import { Input } from '../components/ui/Input'
+import { Modal } from '../components/ui/Modal'
+import { Select } from '../components/ui/Select'
 import { Skeleton } from '../components/ui/Skeleton'
+import { icons } from '../components/icons/TableActionIcons'
+import { useHydrated } from '../hooks/useHydrated'
+
+const columnHelper = createColumnHelper()
+
+const EMPTY_TENANT = {
+  slug: '',
+  name: '',
+  adminEmail: '',
+  adminName: '',
+  adminPassword: '',
+  plan: 'growth',
+}
+
+function errorMessage(error, fallback) {
+  const detail = error?.response?.data?.detail
+  return typeof detail === 'string' ? detail : error?.message || fallback
+}
+
+function Field({ label, children, hint }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+        {label}
+      </span>
+      {children}
+      {hint ? <span className="mt-1 block text-xs text-slate-500">{hint}</span> : null}
+    </label>
+  )
+}
+
+function Credentials({ result }) {
+  if (!result) return null
+  return (
+    <div className="mt-4 border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950/30">
+      <p className="font-semibold text-amber-900 dark:text-amber-200">
+        Save these one-time credentials now
+      </p>
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        <dt className="text-slate-500">Email</dt>
+        <dd className="font-mono select-all">{result.adminEmail || result.email}</dd>
+        <dt className="text-slate-500">Password</dt>
+        <dd className="font-mono select-all">{result.adminPassword || result.password}</dd>
+      </dl>
+    </div>
+  )
+}
 
 /**
- * Platform control-plane — SaaS tenants with usage and subscription status.
+ * Platform control-plane — create and manage all SaaS workspaces.
  */
 export function PlatformPage() {
+  const hydrated = useHydrated()
   const isAuthed = useAppStore(selectIsAuthenticated)
   const isPlatformAdmin = useAppStore(selectIsPlatformAdmin)
-  const [tenants, setTenants] = useState(null)
+  const isPrimaryPlatformAdmin = useAppStore(selectIsPrimaryPlatformAdmin)
+  const [tenants, setTenants] = useState([])
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createForm, setCreateForm] = useState(EMPTY_TENANT)
+  const [editTenant, setEditTenant] = useState(null)
+  const [adminTenant, setAdminTenant] = useState(null)
+  const [adminForm, setAdminForm] = useState({ email: '', name: '', password: '' })
+  const [credentials, setCredentials] = useState(null)
+  const [admins, setAdmins] = useState(null)
+  const [viewTenant, setViewTenant] = useState(null)
 
-  useEffect(() => {
+  const refresh = useCallback(async () => {
     if (!isAuthed || !isPlatformAdmin) return
-    let cancelled = false
-    void (async () => {
-      try {
-        const rows = await apiListPlatformTenants()
-        if (!cancelled) setTenants(Array.isArray(rows) ? rows : [])
-      } catch (e) {
-        if (!cancelled) {
-          const d = e?.response?.data?.detail
-          setError(typeof d === 'string' ? d : e?.message || 'Failed to load tenants')
-        }
-      }
-    })()
-    return () => {
-      cancelled = true
+    setError('')
+    setLoading(true)
+    try {
+      const rows = await apiListPlatformTenants()
+      setTenants(Array.isArray(rows) ? rows : [])
+    } catch (e) {
+      setError(errorMessage(e, 'Failed to load tenants'))
+      setTenants([])
+    } finally {
+      setLoading(false)
     }
   }, [isAuthed, isPlatformAdmin])
 
+  useEffect(() => {
+    if (!hydrated) return
+    void refresh()
+  }, [hydrated, refresh])
+
+  async function createTenant(event) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      const result = await apiCreatePlatformTenant({
+        ...createForm,
+        adminPassword: createForm.adminPassword || undefined,
+      })
+      setCredentials(result)
+      setCreateForm(EMPTY_TENANT)
+      await refresh()
+      toast.success(`Tenant ${result.tenant?.name || 'created'} is active`)
+    } catch (e) {
+      toast.error(errorMessage(e, 'Failed to create tenant'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveTenant(event) {
+    event.preventDefault()
+    if (!editTenant) return
+    setBusy(true)
+    try {
+      await apiUpdatePlatformTenant(editTenant.id, {
+        name: editTenant.name,
+        status: editTenant.status,
+        plan: editTenant.plan || null,
+      })
+      setEditTenant(null)
+      await refresh()
+      toast.success('Tenant updated')
+    } catch (e) {
+      toast.error(errorMessage(e, 'Failed to update tenant'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function toggleTenant(tenant) {
+    const next = tenant.status === 'active' ? 'suspended' : 'active'
+    if (tenant.isManagement || tenant.is_management) return
+    setBusy(true)
+    try {
+      await apiUpdatePlatformTenant(tenant.id, { status: next })
+      await refresh()
+      toast.success(`${tenant.name} ${next === 'active' ? 'activated' : 'suspended'}`)
+    } catch (e) {
+      toast.error(errorMessage(e, 'Failed to update status'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function openAdmins(tenant) {
+    setAdminTenant(tenant)
+    setAdmins(null)
+    setCredentials(null)
+    try {
+      const rows = await apiListPlatformTenantAdmins(tenant.id)
+      setAdmins(Array.isArray(rows) ? rows : [])
+    } catch (e) {
+      setAdmins([])
+      toast.error(errorMessage(e, 'Failed to load tenant admins'))
+    }
+  }
+
+  async function createAdmin(event) {
+    event.preventDefault()
+    if (!adminTenant) return
+    setBusy(true)
+    try {
+      const result = await apiCreatePlatformTenantAdmin(adminTenant.id, {
+        ...adminForm,
+        password: adminForm.password || undefined,
+      })
+      setCredentials(result)
+      setAdminForm({ email: '', name: '', password: '' })
+      const rows = await apiListPlatformTenantAdmins(adminTenant.id)
+      setAdmins(Array.isArray(rows) ? rows : [])
+      await refresh()
+      toast.success('Tenant administrator created')
+    } catch (e) {
+      toast.error(errorMessage(e, 'Failed to create administrator'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function togglePlatformAccess(admin) {
+    if (!adminTenant || !isPrimaryPlatformAdmin) return
+    const next = !(admin.isPlatformAdmin ?? admin.is_platform_admin)
+    setBusy(true)
+    try {
+      await apiSetPlatformAdminAccess(adminTenant.id, admin.id, next)
+      const rows = await apiListPlatformTenantAdmins(adminTenant.id)
+      setAdmins(Array.isArray(rows) ? rows : [])
+      toast.success(next ? 'Platform admin granted' : 'Platform admin revoked')
+    } catch (e) {
+      toast.error(errorMessage(e, 'Failed to update platform access'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function exportTenant(tenant) {
+    setBusy(true)
+    try {
+      const result = await apiExportPlatformTenant(tenant.id)
+      toast.success(`Export ${result.status || 'completed'} (job ${result.jobId})`)
+    } catch (e) {
+      toast.error(errorMessage(e, 'Failed to export tenant'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const columns = useMemo(
+    () => [
+      columnHelper.accessor('name', {
+        header: 'Tenant',
+        cell: (info) => {
+          const row = info.row.original
+          const management = row.isManagement ?? row.is_management
+          return (
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-slate-900 dark:text-white">{info.getValue()}</span>
+                {management ? <Badge tone="violet">Master</Badge> : null}
+              </div>
+              <div className="mt-0.5 font-mono text-xs text-slate-500">{row.slug}</div>
+            </div>
+          )
+        },
+      }),
+      columnHelper.accessor('status', {
+        header: 'Status',
+        cell: (info) => (
+          <Badge tone={info.getValue() === 'active' ? 'green' : 'red'}>{info.getValue()}</Badge>
+        ),
+        filterFn: 'equals',
+        meta: {
+          filter: 'select',
+          filterLabel: 'Status',
+          options: [
+            { value: 'active', label: 'Active' },
+            { value: 'suspended', label: 'Suspended' },
+            { value: 'provisioning', label: 'Provisioning' },
+          ],
+        },
+      }),
+      columnHelper.accessor('plan', {
+        header: 'Plan',
+        cell: (info) => info.getValue() || '—',
+      }),
+      columnHelper.accessor((row) => row.subscriptionStatus ?? row.subscription_status, {
+        id: 'subscription',
+        header: 'Subscription',
+        cell: (info) => info.getValue() || '—',
+      }),
+      columnHelper.accessor((row) => row.userCount ?? row.user_count ?? 0, {
+        id: 'users',
+        header: 'Users',
+      }),
+      columnHelper.accessor(
+        (row) =>
+          Number(row.clientCount ?? row.client_count ?? 0) +
+          Number(row.enquiryCount ?? row.enquiry_count ?? 0) +
+          Number(row.quotationCount ?? row.quotation_count ?? 0),
+        {
+          id: 'crmActivity',
+          header: 'CRM records',
+        },
+      ),
+      columnHelper.accessor((row) => row.createdAt || row.created_at, {
+        id: 'createdAt',
+        header: 'Created',
+        cell: (info) => {
+          const v = info.getValue()
+          try {
+            return v ? format(parseISO(v), 'PP') : '—'
+          } catch {
+            return v || '—'
+          }
+        },
+      }),
+      columnHelper.display({
+        id: 'actions',
+        header: 'Actions',
+        meta: ACTION_COLUMN_META,
+        cell: ({ row }) => {
+          const tenant = row.original
+          const management = tenant.isManagement ?? tenant.is_management
+          const active = tenant.status === 'active'
+          return (
+            <div className={ROW_ACTIONS_CLASS}>
+              <IconButton action="view" title="View" onClick={() => setViewTenant(tenant)}>
+                {icons.eye}
+              </IconButton>
+              <IconButton action="edit" title="Edit" onClick={() => setEditTenant({ ...tenant })}>
+                {icons.pencil}
+              </IconButton>
+              <IconButton action="view" title="Administrators" onClick={() => void openAdmins(tenant)}>
+                {icons.users}
+              </IconButton>
+              <IconButton
+                action="view"
+                title="Export"
+                disabled={busy}
+                onClick={() => void exportTenant(tenant)}
+              >
+                {icons.download}
+              </IconButton>
+              {!management ? (
+                <IconButton
+                  action={active ? 'delete' : 'edit'}
+                  title={active ? 'Suspend' : 'Activate'}
+                  disabled={busy}
+                  onClick={() => void toggleTenant(tenant)}
+                >
+                  {active ? icons.ban : icons.check}
+                </IconButton>
+              ) : null}
+            </div>
+          )
+        },
+        enableSorting: false,
+      }),
+    ],
+    [busy],
+  )
+
   if (!isAuthed) return <Navigate to="/login" replace />
-  if (!isPlatformAdmin) return <Navigate to="/" replace />
+  if (!isPlatformAdmin) return <Navigate to="/dashboard" replace />
+
+  if (!hydrated || loading) {
+    return (
+      <div className="space-y-3">
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    )
+  }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 px-6 py-10">
-      <div className="mx-auto max-w-6xl">
-        <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">
-          Platform — Tenants
-        </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          SaaS workspaces managed by LCM operators.
-        </p>
-
-        {error ? (
-          <p className="mt-6 text-sm text-red-600">{error}</p>
-        ) : tenants == null ? (
-          <div className="mt-6 space-y-3">
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-          </div>
-        ) : (
-          <Card className="mt-6 overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300">
-                <tr>
-                  <th className="px-3 py-3 font-medium">Slug</th>
-                  <th className="px-3 py-3 font-medium">Name</th>
-                  <th className="px-3 py-3 font-medium">Status</th>
-                  <th className="px-3 py-3 font-medium">Plan</th>
-                  <th className="px-3 py-3 font-medium">Sub</th>
-                  <th className="px-3 py-3 font-medium">Users</th>
-                  <th className="px-3 py-3 font-medium">Clients</th>
-                  <th className="px-3 py-3 font-medium">Enq</th>
-                  <th className="px-3 py-3 font-medium">Quotes</th>
-                  <th className="px-3 py-3 font-medium">Inv</th>
-                  <th className="px-3 py-3 font-medium">Ship</th>
-                  <th className="px-3 py-3 font-medium">Imports</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tenants.length === 0 ? (
-                  <tr>
-                    <td colSpan={12} className="px-4 py-6 text-slate-500">
-                      No tenants yet.
-                    </td>
-                  </tr>
-                ) : (
-                  tenants.map((t) => (
-                    <tr
-                      key={t.id}
-                      className="border-t border-slate-200 dark:border-slate-800"
-                    >
-                      <td className="px-3 py-3 font-mono text-xs">{t.slug}</td>
-                      <td className="px-3 py-3">{t.name}</td>
-                      <td className="px-3 py-3 capitalize">{t.status}</td>
-                      <td className="px-3 py-3">{t.plan || '—'}</td>
-                      <td className="px-3 py-3">
-                        {t.subscriptionStatus ?? t.subscription_status ?? '—'}
-                      </td>
-                      <td className="px-3 py-3">{t.userCount ?? t.user_count ?? '—'}</td>
-                      <td className="px-3 py-3">{t.clientCount ?? t.client_count ?? '—'}</td>
-                      <td className="px-3 py-3">{t.enquiryCount ?? t.enquiry_count ?? '—'}</td>
-                      <td className="px-3 py-3">{t.quotationCount ?? t.quotation_count ?? '—'}</td>
-                      <td className="px-3 py-3">{t.invoiceCount ?? t.invoice_count ?? '—'}</td>
-                      <td className="px-3 py-3">{t.shipmentCount ?? t.shipment_count ?? '—'}</td>
-                      <td className="px-3 py-3">{t.openImportJobs ?? t.open_import_jobs ?? '—'}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </Card>
-        )}
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Tenants</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Create and manage every customer workspace from the platform control plane.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="neutral" onClick={() => void refresh()} disabled={busy}>
+            Refresh
+          </Button>
+          <Button
+            onClick={() => {
+              setCredentials(null)
+              setCreateOpen(true)
+            }}
+          >
+            Create tenant
+          </Button>
+        </div>
       </div>
+
+      {error ? (
+        <div className="border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>
+      ) : (
+        <Card className="overflow-hidden p-0">
+          <DataTable
+            columns={columns}
+            data={tenants}
+            pageSize={10}
+            toolbar={
+              <span className="text-xs text-slate-500">
+                {tenants.length} workspace{tenants.length === 1 ? '' : 's'}
+              </span>
+            }
+          />
+        </Card>
+      )}
+
+      <Modal open={createOpen} title="Create customer tenant" onClose={() => setCreateOpen(false)} wide>
+        <form className="space-y-4" onSubmit={createTenant}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Workspace name">
+              <Input
+                required
+                value={createForm.name}
+                onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+              />
+            </Field>
+            <Field label="Slug" hint="Lowercase subdomain, e.g. acme-logistics">
+              <Input
+                required
+                pattern="[a-z0-9][a-z0-9-]*"
+                value={createForm.slug}
+                onChange={(e) => setCreateForm({ ...createForm, slug: e.target.value.toLowerCase() })}
+              />
+            </Field>
+            <Field label="First admin name">
+              <Input
+                value={createForm.adminName}
+                onChange={(e) => setCreateForm({ ...createForm, adminName: e.target.value })}
+              />
+            </Field>
+            <Field label="First admin email">
+              <Input
+                required
+                type="email"
+                value={createForm.adminEmail}
+                onChange={(e) => setCreateForm({ ...createForm, adminEmail: e.target.value })}
+              />
+            </Field>
+            <Field label="Plan">
+              <Select
+                value={createForm.plan}
+                onChange={(e) => setCreateForm({ ...createForm, plan: e.target.value })}
+              >
+                <option value="starter">Starter</option>
+                <option value="growth">Growth</option>
+                <option value="business">Business</option>
+              </Select>
+            </Field>
+            <Field label="Temporary password" hint="Leave blank to generate securely">
+              <Input
+                type="password"
+                value={createForm.adminPassword}
+                onChange={(e) => setCreateForm({ ...createForm, adminPassword: e.target.value })}
+              />
+            </Field>
+          </div>
+          <Credentials result={credentials} />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setCreateOpen(false)}>
+              Close
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? 'Creating…' : 'Create tenant'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={Boolean(editTenant)} title="Edit tenant" onClose={() => setEditTenant(null)}>
+        {editTenant ? (
+          <form className="space-y-4" onSubmit={saveTenant}>
+            <Field label="Workspace name">
+              <Input
+                required
+                value={editTenant.name}
+                onChange={(e) => setEditTenant({ ...editTenant, name: e.target.value })}
+              />
+            </Field>
+            <Field label="Status">
+              <Select
+                value={editTenant.status}
+                disabled={editTenant.isManagement ?? editTenant.is_management}
+                onChange={(e) => setEditTenant({ ...editTenant, status: e.target.value })}
+              >
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+              </Select>
+            </Field>
+            <Field label="Plan">
+              <Select
+                value={editTenant.plan || ''}
+                onChange={(e) => setEditTenant({ ...editTenant, plan: e.target.value })}
+              >
+                <option value="">No plan</option>
+                <option value="starter">Starter</option>
+                <option value="growth">Growth</option>
+                <option value="business">Business</option>
+              </Select>
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setEditTenant(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy}>
+                Save changes
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(viewTenant)}
+        title={viewTenant?.name || 'Tenant'}
+        onClose={() => setViewTenant(null)}
+      >
+        {viewTenant ? (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            <dt className="text-slate-500">Slug</dt>
+            <dd className="font-mono">{viewTenant.slug}</dd>
+            <dt className="text-slate-500">Status</dt>
+            <dd className="capitalize">{viewTenant.status}</dd>
+            <dt className="text-slate-500">Plan</dt>
+            <dd>{viewTenant.plan || '—'}</dd>
+            <dt className="text-slate-500">Users</dt>
+            <dd>{viewTenant.userCount ?? viewTenant.user_count ?? 0}</dd>
+            <dt className="text-slate-500">Clients</dt>
+            <dd>{viewTenant.clientCount ?? viewTenant.client_count ?? 0}</dd>
+            <dt className="text-slate-500">Enquiries</dt>
+            <dd>{viewTenant.enquiryCount ?? viewTenant.enquiry_count ?? 0}</dd>
+            <dt className="text-slate-500">Quotations</dt>
+            <dd>{viewTenant.quotationCount ?? viewTenant.quotation_count ?? 0}</dd>
+            <dt className="text-slate-500">Invoices</dt>
+            <dd>{viewTenant.invoiceCount ?? viewTenant.invoice_count ?? 0}</dd>
+            <dt className="text-slate-500">Shipments</dt>
+            <dd>{viewTenant.shipmentCount ?? viewTenant.shipment_count ?? 0}</dd>
+          </dl>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(adminTenant)}
+        title={`${adminTenant?.name || ''} administrators`}
+        onClose={() => setAdminTenant(null)}
+        wide
+      >
+        <div className="mb-5 space-y-2">
+          {admins == null ? (
+            <Skeleton className="h-10 w-full" />
+          ) : admins.length ? (
+            admins.map((admin) => {
+              const platform = admin.isPlatformAdmin ?? admin.is_platform_admin
+              const primary = admin.id === 'u_admin'
+              const managementTenant =
+                (adminTenant?.isManagement ?? adminTenant?.is_management) === true
+              return (
+                <div
+                  key={admin.id}
+                  className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 p-3 dark:border-slate-700"
+                >
+                  <div>
+                    <div className="font-medium">{admin.name}</div>
+                    <div className="text-xs text-slate-500">{admin.email}</div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {admin.isSuperUser ?? admin.is_super_user ? (
+                      <Badge tone="blue">Super admin</Badge>
+                    ) : null}
+                    {platform ? <Badge tone="violet">Platform admin</Badge> : null}
+                    {primary ? <Badge tone="yellow">Primary</Badge> : null}
+                    {isPrimaryPlatformAdmin && managementTenant && !primary ? (
+                      <Button
+                        variant={platform ? 'warning' : 'outline'}
+                        className="!px-3 !py-1.5"
+                        disabled={busy}
+                        onClick={() => void togglePlatformAccess(admin)}
+                      >
+                        {platform ? 'Revoke platform' : 'Make platform admin'}
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              )
+            })
+          ) : (
+            <p className="text-sm text-slate-500">No administrators found.</p>
+          )}
+        </div>
+        <form
+          className="space-y-3 border-t border-slate-200 pt-5 dark:border-slate-700"
+          onSubmit={createAdmin}
+        >
+          <h3 className="font-semibold">Add administrator</h3>
+          <Field label="Name">
+            <Input
+              value={adminForm.name}
+              onChange={(e) => setAdminForm({ ...adminForm, name: e.target.value })}
+            />
+          </Field>
+          <Field label="Email">
+            <Input
+              required
+              type="email"
+              value={adminForm.email}
+              onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })}
+            />
+          </Field>
+          <Field label="Temporary password" hint="Leave blank to generate securely">
+            <Input
+              type="password"
+              value={adminForm.password}
+              onChange={(e) => setAdminForm({ ...adminForm, password: e.target.value })}
+            />
+          </Field>
+          <Credentials result={credentials} />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setAdminTenant(null)}>
+              Close
+            </Button>
+            <Button type="submit" disabled={busy}>
+              Add administrator
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   )
 }

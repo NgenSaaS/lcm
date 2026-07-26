@@ -91,11 +91,11 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/activate" element={<ActivatePage />} />
         <Route path="/workspace-not-found" element={<WorkspaceNotFoundPage />} />
-        <Route path="/platform" element={<PlatformPage />} />
         <Route path="/respond/quotation/:id" element={<QuoteRespondPage />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<StaffOnlyRoute />}>
             <Route element={<MainLayout />}>
+            <Route path="platform" element={<PlatformPage />} />
             <Route path="dashboard" element={<DashboardPage />} />
             <Route element={<RoleRoute roles={['admin', 'boss']} />}>
               <Route path="reports" element={<ReportsPage />} />

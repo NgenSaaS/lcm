@@ -150,11 +150,11 @@ def login(
         )
 
     if is_platform_mode():
-        # Platform control-plane login: operators have tenant_id NULL + is_platform_admin.
+        # Platform operators normally belong to the protected management tenant.
+        # Tenant-less operators remain supported for backwards compatibility.
         user = db.execute(
             select(User).where(
                 User.email == email,
-                User.tenant_id.is_(None),
                 User.is_platform_admin.is_(True),
             )
         ).scalar_one_or_none()

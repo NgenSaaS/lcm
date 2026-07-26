@@ -1,7 +1,8 @@
 """Platform control-plane API — tenant lifecycle for LCM operators.
 
-All routes require a :class:`PlatformAdmin` (``is_platform_admin`` user with NULL
-``tenant_id``). The :class:`TenantMiddleware` puts ``/api/platform`` requests in
+All routes require a :class:`PlatformAdmin`. Platform operators belong to the
+reserved first workspace, while legacy tenant-less operators remain supported.
+The :class:`TenantMiddleware` puts ``/api/platform`` requests in
 platform mode; tenant-scoped writes below temporarily drop RLS scoping to the
 unrestricted (``''``) setting so provisioning can read defaults and insert rows
 for the freshly created tenant.
@@ -32,7 +33,9 @@ from app.models import (
 )
 from app.security import hash_password
 from app.services.audit import audit_from_request
+from app.services.platform_admin import is_primary_platform_admin, primary_platform_admin_id
 from app.services.tenant_provision import provision_tenant
+from app.tenant_context import DEFAULT_TENANT_ID
 
 router = APIRouter()
 
@@ -68,6 +71,7 @@ class TenantOut(BaseModel):
     open_import_jobs: int | None = None
     last_user_activity_at: datetime | None = None
     subscription_status: str | None = None
+    is_management: bool = False
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
@@ -112,6 +116,23 @@ class AdminResult(BaseModel):
     email: str
     name: str
     password: str
+
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
+
+
+class TenantAdminOut(BaseModel):
+    id: str
+    email: str
+    name: str
+    is_super_user: bool = False
+    is_platform_admin: bool = False
+    created_at: datetime | None = None
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
+
+
+class PlatformAccessBody(BaseModel):
+    is_platform_admin: bool = Field(..., alias="isPlatformAdmin")
 
     model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
 
@@ -189,6 +210,7 @@ def _tenant_out(db: Session, row: Tenant, *, with_count: bool = False) -> Tenant
         open_import_jobs=open_jobs,
         last_user_activity_at=last_activity,
         subscription_status=sub_status,
+        is_management=row.id == DEFAULT_TENANT_ID,
     )
 
 
@@ -232,12 +254,14 @@ def create_tenant(body: TenantCreate, _admin: PlatformAdmin, db: Session = Depen
 
 @router.get("/tenants", response_model=list[TenantOut])
 def list_tenants(_admin: PlatformAdmin, db: Session = Depends(get_db)):
+    _unrestrict_rls(db)
     rows = db.scalars(select(Tenant).order_by(Tenant.created_at.desc())).all()
     return [_tenant_out(db, r, with_count=True) for r in rows]
 
 
 @router.get("/tenants/{tenant_id}", response_model=TenantOut)
 def get_tenant(tenant_id: str, _admin: PlatformAdmin, db: Session = Depends(get_db)):
+    _unrestrict_rls(db)
     row = db.get(Tenant, tenant_id)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
@@ -252,6 +276,7 @@ def update_tenant(
     _admin: PlatformAdmin,
     db: Session = Depends(get_db),
 ):
+    _unrestrict_rls(db)
     row = db.get(Tenant, tenant_id)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
@@ -260,6 +285,11 @@ def update_tenant(
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=f"status must be one of {sorted(_ALLOWED_STATUS)}",
+            )
+        if row.id == DEFAULT_TENANT_ID and body.status != "active":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The platform-management tenant cannot be suspended",
             )
         row.status = body.status
     if body.name is not None:
@@ -296,6 +326,7 @@ def update_tenant(
 def create_tenant_admin(
     tenant_id: str, body: TenantAdminCreate, _admin: PlatformAdmin, db: Session = Depends(get_db)
 ):
+    _unrestrict_rls(db)
     tenant = db.get(Tenant, tenant_id)
     if not tenant:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
@@ -325,7 +356,95 @@ def create_tenant_admin(
     db.add(admin)
     db.commit()
     db.refresh(admin)
+    audit_from_request(
+        db,
+        None,
+        action="platform.tenant.admin_created",
+        actor_user_id=_admin.id,
+        tenant_id=tenant_id,
+        resource_type="user",
+        resource_id=admin.id,
+        metadata={"email": admin.email},
+        commit=True,
+    )
     return AdminResult(id=admin.id, email=admin.email, name=admin.name, password=password)
+
+
+@router.get("/tenants/{tenant_id}/admins", response_model=list[TenantAdminOut])
+def list_tenant_admins(
+    tenant_id: str, _admin: PlatformAdmin, db: Session = Depends(get_db)
+):
+    _unrestrict_rls(db)
+    if not db.get(Tenant, tenant_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+    rows = db.scalars(
+        select(User)
+        .where(User.tenant_id == tenant_id, User.role == "admin")
+        .order_by(User.created_at)
+    ).all()
+    return [TenantAdminOut.model_validate(row) for row in rows]
+
+
+@router.patch("/tenants/{tenant_id}/admins/{user_id}/platform-access", response_model=TenantAdminOut)
+def set_platform_access(
+    tenant_id: str,
+    user_id: str,
+    body: PlatformAccessBody,
+    request: Request,
+    admin: PlatformAdmin,
+    db: Session = Depends(get_db),
+):
+    """Grant or revoke platform-admin on a tenant admin.
+
+    Only the primary platform administrator (first-tenant master) may do this.
+    """
+    if not is_primary_platform_admin(admin):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the primary platform administrator can grant or revoke platform admin",
+        )
+    _unrestrict_rls(db)
+    if tenant_id != DEFAULT_TENANT_ID:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Platform admin can only be granted to administrators of the management tenant",
+        )
+    row = db.scalar(
+        select(User).where(
+            User.id == user_id,
+            User.tenant_id == tenant_id,
+            User.role == "admin",
+        )
+    )
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Admin user not found")
+    if row.id == primary_platform_admin_id() and not body.is_platform_admin:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The primary platform administrator cannot be demoted",
+        )
+    row.is_platform_admin = bool(body.is_platform_admin)
+    if row.is_platform_admin:
+        row.is_super_user = True
+    audit_from_request(
+        db,
+        request,
+        action="platform.operator.access_changed",
+        actor_user_id=admin.id,
+        tenant_id=tenant_id,
+        resource_type="user",
+        resource_id=row.id,
+        metadata={"isPlatformAdmin": row.is_platform_admin},
+    )
+    db.commit()
+    db.refresh(row)
+    try:
+        from app.services.user_auth_cache import invalidate_user_auth_cache
+
+        invalidate_user_auth_cache(row.id)
+    except Exception:
+        pass
+    return TenantAdminOut.model_validate(row)
 
 
 @router.post("/tenants/{tenant_id}/export")
@@ -333,6 +452,7 @@ def request_tenant_export(
     tenant_id: str, request: Request, _admin: PlatformAdmin, db: Session = Depends(get_db)
 ):
     """Trigger tenant data export (privacy export job)."""
+    _unrestrict_rls(db)
     row = db.get(Tenant, tenant_id)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
@@ -360,6 +480,7 @@ def platform_funnel(
 ):
     from app.models.privacy_growth import AnalyticsEvent
 
+    _unrestrict_rls(db)
     q = select(AnalyticsEvent.event, func.count()).group_by(AnalyticsEvent.event)
     if tenant_id:
         q = q.where(AnalyticsEvent.tenant_id == tenant_id)

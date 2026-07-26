@@ -14,7 +14,8 @@ class User(Base):
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    #: NULL only for platform operators (``is_platform_admin``).
+    #: Customer workspace or the reserved platform-management workspace.
+    #: NULL remains valid for legacy platform-only operators.
     tenant_id: Mapped[str | None] = TenantIdColumn(nullable=True, ondelete="CASCADE")
     email: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
     name: Mapped[str] = mapped_column(String(255), default="")
@@ -25,7 +26,7 @@ class User(Base):
     )
     #: Admin-only within a tenant: grants access to Settings (boss always has settings access).
     is_super_user: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    #: LCM platform operator — manages tenants; ``tenant_id`` must be NULL.
+    #: LCM platform operator — manages all tenants from the control plane.
     is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     hashed_password: Mapped[str | None] = mapped_column(Text, nullable=True)

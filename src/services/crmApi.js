@@ -163,6 +163,39 @@ export async function apiListPlatformTenants() {
   return data
 }
 
+export async function apiCreatePlatformTenant(body) {
+  const { data } = await apiClient.post('/api/platform/tenants', body)
+  return data
+}
+
+export async function apiUpdatePlatformTenant(tenantId, body) {
+  const { data } = await apiClient.patch(`/api/platform/tenants/${tenantId}`, body)
+  return data
+}
+
+export async function apiListPlatformTenantAdmins(tenantId) {
+  const { data } = await apiClient.get(`/api/platform/tenants/${tenantId}/admins`)
+  return data
+}
+
+export async function apiCreatePlatformTenantAdmin(tenantId, body) {
+  const { data } = await apiClient.post(`/api/platform/tenants/${tenantId}/admins`, body)
+  return data
+}
+
+export async function apiSetPlatformAdminAccess(tenantId, userId, isPlatformAdmin) {
+  const { data } = await apiClient.patch(
+    `/api/platform/tenants/${tenantId}/admins/${userId}/platform-access`,
+    { isPlatformAdmin },
+  )
+  return data
+}
+
+export async function apiExportPlatformTenant(tenantId) {
+  const { data } = await apiClient.post(`/api/platform/tenants/${tenantId}/export`)
+  return data
+}
+
 export async function apiListAuditEvents({ limit = 50, offset = 0 } = {}) {
   const { data } = await apiClient.get('/api/settings/audit-events', { params: { limit, offset } })
   return data

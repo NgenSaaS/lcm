@@ -417,8 +417,11 @@ export const useAppStore = create(
             }
           }
           const mustChangeFromLogin = Boolean(loginRes.mustChangePassword ?? loginRes.must_change_password)
-          // httpOnly cookie carries the session — do not keep JWT in JS memory/localStorage
-          set({ auth: { token: null, user: null } })
+          // Prefer httpOnly cookie when same-origin (Vite proxy). Keep Bearer from the login
+          // body when the UI talks cross-origin to the API (e.g. localhost → 127.0.0.1:8000),
+          // because SameSite=Lax cookies are not sent on that XHR and /auth/me would 401.
+          const accessToken = loginRes.access_token || loginRes.accessToken || null
+          set({ auth: { token: accessToken, user: null } })
           const me = await crmApi.apiFetchMe()
           const userObj = {
             id: me.id,
@@ -434,7 +437,7 @@ export const useAppStore = create(
           }
           set({
             auth: {
-              token: null,
+              token: accessToken,
               user: userObj,
             },
           })

@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n/I18nProvider.jsx'
 /** @typedef {{ to?: string, labelKey?: string, label?: string }} Crumb */
 
 const SECTION = {
+  platform: { list: '/platform', listKey: 'breadcrumb.platform' },
   reports: { list: '/reports', listKey: 'breadcrumb.reports' },
   shipments: { list: '/shipments', listKey: 'breadcrumb.shipments' },
   clients: {
