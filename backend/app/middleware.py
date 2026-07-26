@@ -22,7 +22,7 @@ _SENSITIVE_PATH = re.compile(r"/api/public/quotations/[^/]+/respond")
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: Callable) -> object:
         response = await call_next(request)
-        headers = get_security_headers()
+        headers = get_security_headers(path=request.url.path)
         for key, value in headers.items():
             response.headers[key] = value
         return response

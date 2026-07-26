@@ -166,7 +166,16 @@ def verify_token(token: str) -> dict[str, Any]:
     return payload
 
 
-def get_security_headers() -> dict[str, str]:
+_DOCS_PATH_PREFIXES = ("/docs", "/redoc")
+
+
+def _is_openapi_docs_path(path: str | None) -> bool:
+    if not path:
+        return False
+    return any(path == p or path.startswith(f"{p}/") for p in _DOCS_PATH_PREFIXES)
+
+
+def get_security_headers(*, path: str | None = None) -> dict[str, str]:
     headers: dict[str, str] = {}
 
     if settings.enable_security_headers:
@@ -176,18 +185,33 @@ def get_security_headers() -> dict[str, str]:
             )
 
         if settings.enable_csp:
-            # API JSON responses: no inline scripts needed
-            headers["Content-Security-Policy"] = (
-                f"default-src {settings.csp_default_src}; "
-                "script-src 'self'; "
-                "style-src 'self' 'unsafe-inline'; "
-                "img-src 'self' data: https:; "
-                "font-src 'self'; "
-                "connect-src 'self'; "
-                "frame-ancestors 'none'; "
-                "base-uri 'self'; "
-                "form-action 'self'"
-            )
+            if _is_openapi_docs_path(path):
+                # FastAPI Swagger/ReDoc load assets from jsdelivr and use inline init scripts.
+                # Docs are disabled in production; keep the strict CSP for API responses.
+                headers["Content-Security-Policy"] = (
+                    f"default-src {settings.csp_default_src}; "
+                    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                    "img-src 'self' data: https:; "
+                    "font-src 'self' https://cdn.jsdelivr.net data:; "
+                    "connect-src 'self'; "
+                    "frame-ancestors 'none'; "
+                    "base-uri 'self'; "
+                    "form-action 'self'"
+                )
+            else:
+                # API JSON responses: no inline scripts needed
+                headers["Content-Security-Policy"] = (
+                    f"default-src {settings.csp_default_src}; "
+                    "script-src 'self'; "
+                    "style-src 'self' 'unsafe-inline'; "
+                    "img-src 'self' data: https:; "
+                    "font-src 'self'; "
+                    "connect-src 'self'; "
+                    "frame-ancestors 'none'; "
+                    "base-uri 'self'; "
+                    "form-action 'self'"
+                )
 
         headers["X-Frame-Options"] = "DENY"
         headers["X-Content-Type-Options"] = "nosniff"
