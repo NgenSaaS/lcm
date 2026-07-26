@@ -46,6 +46,9 @@ def ensure_default_tenant(db: Session) -> Tenant:
     from app.services.billing_seed import ensure_tenant_billing
 
     ensure_tenant_billing(db, row.id, plan_code="growth", status="active")
+    from app.services.tenant_modules import ensure_tenant_modules
+
+    ensure_tenant_modules(db, row.id)
     db.commit()
     db.refresh(row)
     return row
@@ -163,6 +166,9 @@ def provision_tenant(
     from app.services.billing_seed import ensure_tenant_billing
 
     ensure_tenant_billing(db, tenant_id, plan_code=plan or "growth", status="trialing")
+    from app.services.tenant_modules import ensure_tenant_modules
+
+    ensure_tenant_modules(db, tenant_id)
     tenant.status = "active"
     db.commit()
     db.refresh(tenant)

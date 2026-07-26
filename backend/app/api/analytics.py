@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.crud import analytics as analytics_crud
 from app.crud import reports as reports_crud
 from app.database import get_read_db
-from app.deps import StaffUser
+from app.deps import StaffUser, require_module
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -20,7 +20,7 @@ def get_dashboard_summary(user: StaffUser, db: Session = Depends(get_read_db)):
     return analytics_crud.dashboard_summary(db, assigned_sales_user_id=sales_uid)
 
 
-@router.get("/reports")
+@router.get("/reports", dependencies=[Depends(require_module("reports"))])
 def get_reports_bundle(
     _user: StaffUser,
     db: Session = Depends(get_read_db),

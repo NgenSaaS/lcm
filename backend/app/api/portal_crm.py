@@ -9,10 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.crud import portal as portal_crud
 from app.database import get_db
-from app.deps import PortalUser
+from app.deps import PortalUser, require_module
 from app.services import pdf_documents
 
-router = APIRouter(tags=["portal"])
+router = APIRouter(tags=["portal"], dependencies=[Depends(require_module("client_portal"))])
 
 
 @router.get("/portal/enquiries")

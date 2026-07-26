@@ -55,7 +55,12 @@ def _tenant_slug_for(request: Request, user: User) -> str | None:
     return None
 
 
-def _user_out(user: User, tenant_slug: str | None = None) -> UserOut:
+def _user_out(
+    user: User,
+    tenant_slug: str | None = None,
+    *,
+    enabled_modules: list[str] | None = None,
+) -> UserOut:
     must = portal_password_change_required(user) if user.role == "client_portal" else False
     return UserOut(
         id=user.id,
@@ -69,6 +74,7 @@ def _user_out(user: User, tenant_slug: str | None = None) -> UserOut:
         tenant_id=user.tenant_id,
         tenant_slug=tenant_slug,
         is_platform_admin=bool(getattr(user, "is_platform_admin", False)),
+        enabled_modules=list(enabled_modules or []),
     )
 
 
@@ -289,8 +295,14 @@ def refresh_session(request: Request, response: Response, db: Session = Depends(
 
 
 @router.get("/me", response_model=UserOut)
-def me(request: Request, user: CurrentUser):
-    return _user_out(user, tenant_slug=_tenant_slug_for(request, user))
+def me(request: Request, user: CurrentUser, db: Session = Depends(get_db)):
+    modules: list[str] = []
+    tid = user.tenant_id or get_current_tenant_id()
+    if tid:
+        from app.services.tenant_modules import get_enabled_modules
+
+        modules = sorted(get_enabled_modules(db, tid))
+    return _user_out(user, tenant_slug=_tenant_slug_for(request, user), enabled_modules=modules)
 
 
 @router.post("/change-password", response_model=UserOut)

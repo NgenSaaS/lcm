@@ -23,3 +23,9 @@ export function selectIsPrimaryPlatformAdmin(state) {
   const user = state?.auth?.user
   return Boolean(user?.isPlatformAdmin && user?.id === 'u_admin')
 }
+
+/** Enabled CRM module codes from `/me` (`enabledModules`). */
+export function selectEnabledModules(state) {
+  const list = state?.auth?.user?.enabledModules
+  return Array.isArray(list) ? list : []
+}

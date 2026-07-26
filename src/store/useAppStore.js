@@ -434,6 +434,11 @@ export const useAppStore = create(
             tenantId: me.tenantId ?? me.tenant_id ?? null,
             tenantSlug: me.tenantSlug ?? me.tenant_slug ?? null,
             isPlatformAdmin: Boolean(me.isPlatformAdmin ?? me.is_platform_admin),
+            enabledModules: Array.isArray(me.enabledModules)
+              ? me.enabledModules
+              : Array.isArray(me.enabled_modules)
+                ? me.enabled_modules
+                : [],
           }
           set({
             auth: {
@@ -513,6 +518,11 @@ export const useAppStore = create(
             tenantId: me.tenantId ?? me.tenant_id ?? null,
             tenantSlug: me.tenantSlug ?? me.tenant_slug ?? null,
             isPlatformAdmin: Boolean(me.isPlatformAdmin ?? me.is_platform_admin),
+            enabledModules: Array.isArray(me.enabledModules)
+              ? me.enabledModules
+              : Array.isArray(me.enabled_modules)
+                ? me.enabled_modules
+                : [],
           }
           set({ auth: { token: null, user: userObj } })
           return true

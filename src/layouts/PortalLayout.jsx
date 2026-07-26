@@ -3,6 +3,8 @@ import { useAppStore } from '../store/useAppStore'
 import { Button } from '../components/ui/Button'
 import { AppBrandMark } from '../components/branding/AppBrandMark'
 import { PORTAL_NAV } from '../pages/portal/portalNav'
+import { selectEnabledModules } from '../utils/authSession'
+import { isModuleEnabled } from '../utils/tenantModules'
 
 const navLinkClass = ({ isActive }) =>
   `rounded-none border px-3 py-2 text-sm font-medium ${
@@ -14,7 +16,9 @@ const navLinkClass = ({ isActive }) =>
 export function PortalLayout() {
   const navigate = useNavigate()
   const user = useAppStore((s) => s.auth.user)
+  const enabledModules = useAppStore(selectEnabledModules)
   const logout = useAppStore((s) => s.logout)
+  const portalOn = isModuleEnabled(enabledModules, 'client_portal')
 
   function onLogout() {
     logout()
@@ -37,18 +41,20 @@ export function PortalLayout() {
               Sign out
             </Button>
           </div>
-          <nav className="mt-4 -mx-1 flex gap-2 overflow-x-auto pb-1">
-            {PORTAL_NAV.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={`${navLinkClass} shrink-0 whitespace-nowrap`}
-                data-tour={`portal-nav${item.to.replace(/^\/portal/, '').replace(/\//g, '-') || '-home'}`}
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
+          {portalOn ? (
+            <nav className="mt-4 -mx-1 flex gap-2 overflow-x-auto pb-1">
+              {PORTAL_NAV.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={`${navLinkClass} shrink-0 whitespace-nowrap`}
+                  data-tour={`portal-nav${item.to.replace(/^\/portal/, '').replace(/\//g, '-') || '-home'}`}
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+          ) : null}
         </div>
       </header>
       <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-3 py-6 sm:px-4 sm:py-8">

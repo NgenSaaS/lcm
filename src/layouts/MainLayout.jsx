@@ -15,21 +15,22 @@ import { NpsBanner } from '../components/NpsBanner'
 import { useI18n } from '../i18n/I18nProvider.jsx'
 import { AppBrandMark } from '../components/branding/AppBrandMark'
 import { SidebarCollapseToggle } from '../components/navigation/SidebarCollapseToggle'
-import { selectIsAuthenticated, selectIsPlatformAdmin } from '../utils/authSession'
+import { selectEnabledModules, selectIsAuthenticated, selectIsPlatformAdmin } from '../utils/authSession'
+import { isModuleEnabled, moduleForPath } from '../utils/tenantModules'
 
 const navDef = [
   { to: '/platform', labelKey: 'nav.platform', icon: 'settings', roles: ['admin', 'sales', 'pricing', 'boss'], platformAdminOnly: true },
   { to: '/dashboard', labelKey: 'nav.dashboard', icon: 'dashboard', roles: ['admin', 'sales', 'pricing', 'boss'] },
-  { to: '/reports', labelKey: 'nav.reports', icon: 'reports', roles: ['admin', 'boss'] },
-  { to: '/shipments', labelKey: 'nav.shipments', icon: 'enquiries', roles: ['admin', 'boss'] },
-  { to: '/clients', labelKey: 'nav.clients', icon: 'clients', roles: ['admin', 'sales', 'boss'] },
-  { to: '/enquiries', labelKey: 'nav.enquiries', icon: 'enquiries', roles: ['admin', 'sales', 'pricing', 'boss'] },
-  { to: '/quotations', labelKey: 'nav.quotations', icon: 'quotations', roles: ['admin', 'sales', 'boss'] },
-  { to: '/invoices', labelKey: 'nav.invoices', icon: 'invoices', roles: ['admin', 'sales', 'boss'] },
-  { to: '/import/upload', labelKey: 'nav.importUpload', icon: 'clients', roles: ['admin'] },
-  { to: '/import/jobs', labelKey: 'nav.importJobs', icon: 'reports', roles: ['admin'] },
+  { to: '/reports', labelKey: 'nav.reports', icon: 'reports', roles: ['admin', 'boss'], module: 'reports' },
+  { to: '/shipments', labelKey: 'nav.shipments', icon: 'enquiries', roles: ['admin', 'boss'], module: 'shipments' },
+  { to: '/clients', labelKey: 'nav.clients', icon: 'clients', roles: ['admin', 'sales', 'boss'], module: 'clients' },
+  { to: '/enquiries', labelKey: 'nav.enquiries', icon: 'enquiries', roles: ['admin', 'sales', 'pricing', 'boss'], module: 'enquiries' },
+  { to: '/quotations', labelKey: 'nav.quotations', icon: 'quotations', roles: ['admin', 'sales', 'boss'], module: 'quotations' },
+  { to: '/invoices', labelKey: 'nav.invoices', icon: 'invoices', roles: ['admin', 'sales', 'boss'], module: 'invoices' },
+  { to: '/import/upload', labelKey: 'nav.importUpload', icon: 'clients', roles: ['admin'], module: 'bulk_import' },
+  { to: '/import/jobs', labelKey: 'nav.importJobs', icon: 'reports', roles: ['admin'], module: 'bulk_import' },
   { to: '/users', labelKey: 'nav.users', icon: 'users', roles: ['admin', 'boss'] },
-  { to: '/email-templates', labelKey: 'nav.emailTemplates', icon: 'mail', roles: ['admin', 'boss'] },
+  { to: '/email-templates', labelKey: 'nav.emailTemplates', icon: 'mail', roles: ['admin', 'boss'], module: 'email_templates' },
   { to: '/help', labelKey: 'nav.help', icon: 'help', roles: ['admin', 'sales', 'pricing', 'boss'] },
   { to: '/settings', labelKey: 'nav.settings', icon: 'settings', roles: ['boss'] },
 ]
@@ -84,8 +85,10 @@ function isNavActive(pathname, itemTo) {
   return pathname === itemTo || pathname.startsWith(`${itemTo}/`)
 }
 
-function canSeeNavItem(item, role, isSuperUser, isPlatformAdmin) {
+function canSeeNavItem(item, role, isSuperUser, isPlatformAdmin, enabledModules) {
   if (item.platformAdminOnly) return Boolean(isPlatformAdmin)
+  const moduleCode = item.module || moduleForPath(item.to)
+  if (!isModuleEnabled(enabledModules, moduleCode)) return false
   if (item.to === '/settings') return canAccessSettings(role, isSuperUser)
   if (item.to === '/import/upload' || item.to === '/import/jobs') {
     return canAccessBulkImport(role, isSuperUser)
@@ -96,6 +99,7 @@ function canSeeNavItem(item, role, isSuperUser, isPlatformAdmin) {
 function NavItems({ onNavigate, collapsed }) {
   const isAuthed = useAppStore(selectIsAuthenticated)
   const isPlatformAdmin = useAppStore(selectIsPlatformAdmin)
+  const enabledModules = useAppStore(selectEnabledModules)
   const role = useEffectiveRole()
   const isSuperUser = useIsSuperUser()
   const navigate = useNavigate()
@@ -104,7 +108,9 @@ function NavItems({ onNavigate, collapsed }) {
   const { t } = useI18n()
 
   const nav = sortNavForRole(
-    navDef.filter((item) => canSeeNavItem(item, role, isSuperUser, isPlatformAdmin)),
+    navDef.filter((item) =>
+      canSeeNavItem(item, role, isSuperUser, isPlatformAdmin, enabledModules),
+    ),
     role,
   )
 

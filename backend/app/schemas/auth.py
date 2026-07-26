@@ -36,6 +36,8 @@ class UserOut(BaseModel):
     tenant_id: str | None = None
     tenant_slug: str | None = None
     is_platform_admin: bool = False
+    #: Toggleable + always-on module codes enabled for the current workspace.
+    enabled_modules: list[str] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 

@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session
 from app.api.list_params import list_pagination_params, run_list_page
 from app.crud import client as client_crud
 from app.database import get_db
-from app.deps import StaffUser
+from app.deps import StaffUser, require_module
 from app.schemas.client import ClientWrite
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_module("clients"))])
 
 
 @router.get("")

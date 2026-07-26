@@ -163,6 +163,11 @@ export async function apiListPlatformTenants() {
   return data
 }
 
+export async function apiListPlatformModules() {
+  const { data } = await apiClient.get('/api/platform/modules')
+  return data
+}
+
 export async function apiCreatePlatformTenant(body) {
   const { data } = await apiClient.post('/api/platform/tenants', body)
   return data

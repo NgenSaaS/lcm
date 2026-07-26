@@ -7,10 +7,14 @@ from sqlalchemy.orm import Session
 from app.api.list_params import list_pagination_params, run_list_page
 from app.crud import shipment as shipment_crud
 from app.database import get_db
-from app.deps import AdminUser
+from app.deps import AdminUser, require_module
 from app.schemas.shipment import ShipmentPatch
 
-router = APIRouter(prefix="/shipments", tags=["shipments"])
+router = APIRouter(
+    prefix="/shipments",
+    tags=["shipments"],
+    dependencies=[Depends(require_module("shipments"))],
+)
 
 
 @router.get("")

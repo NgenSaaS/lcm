@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { useAppStore } from './store/useAppStore'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { RoleRoute, SalesPipelineRoute, SettingsRoute, BulkImportRoute, StaffOnlyRoute, ClientPortalRoute } from './components/RoleRoute'
+import { ModuleRoute, PortalModuleGate } from './components/ModuleRoute'
 import { MainLayout } from './layouts/MainLayout'
 import { RootRedirect } from './pages/RootRedirect'
 import { LoginPage } from './pages/Login'
@@ -98,43 +99,61 @@ export default function App() {
             <Route path="platform" element={<PlatformPage />} />
             <Route path="dashboard" element={<DashboardPage />} />
             <Route element={<RoleRoute roles={['admin', 'boss']} />}>
-              <Route path="reports" element={<ReportsPage />} />
-              <Route path="shipments" element={<ShipmentsAdminList />} />
+              <Route element={<ModuleRoute module="reports" />}>
+                <Route path="reports" element={<ReportsPage />} />
+              </Route>
+              <Route element={<ModuleRoute module="shipments" />}>
+                <Route path="shipments" element={<ShipmentsAdminList />} />
+              </Route>
             </Route>
 
             <Route element={<SalesPipelineRoute />}>
-              <Route path="clients" element={<ClientsList />} />
-              <Route path="clients/new" element={<ClientsCreate />} />
-              <Route path="clients/:id/edit" element={<ClientsEdit />} />
-              <Route path="clients/:id" element={<ClientsView />} />
-              <Route path="enquiries/new" element={<EnquiriesCreate />} />
-              <Route path="enquiries/:id/edit" element={<EnquiriesEdit />} />
-              <Route path="quotations" element={<QuotationsList />} />
-              <Route path="quotations/new" element={<QuotationsCreate />} />
-              <Route path="quotations/:id/edit" element={<QuotationsEdit />} />
-              <Route path="quotations/:id" element={<QuotationsView />} />
-              <Route path="invoices" element={<InvoicesList />} />
-              <Route path="invoices/new" element={<InvoicesCreate />} />
-              <Route path="invoices/:id/edit" element={<InvoicesEdit />} />
-              <Route path="invoices/:id" element={<InvoicesView />} />
+              <Route element={<ModuleRoute module="clients" />}>
+                <Route path="clients" element={<ClientsList />} />
+                <Route path="clients/new" element={<ClientsCreate />} />
+                <Route path="clients/:id/edit" element={<ClientsEdit />} />
+                <Route path="clients/:id" element={<ClientsView />} />
+              </Route>
+              <Route element={<ModuleRoute module="enquiries" />}>
+                <Route path="enquiries/new" element={<EnquiriesCreate />} />
+                <Route path="enquiries/:id/edit" element={<EnquiriesEdit />} />
+              </Route>
+              <Route element={<ModuleRoute module="quotations" />}>
+                <Route path="quotations" element={<QuotationsList />} />
+                <Route path="quotations/new" element={<QuotationsCreate />} />
+                <Route path="quotations/:id/edit" element={<QuotationsEdit />} />
+                <Route path="quotations/:id" element={<QuotationsView />} />
+              </Route>
+              <Route element={<ModuleRoute module="invoices" />}>
+                <Route path="invoices" element={<InvoicesList />} />
+                <Route path="invoices/new" element={<InvoicesCreate />} />
+                <Route path="invoices/:id/edit" element={<InvoicesEdit />} />
+                <Route path="invoices/:id" element={<InvoicesView />} />
+              </Route>
             </Route>
 
             <Route element={<BulkImportRoute />}>
-              <Route path="import/upload" element={<BulkImportPage />} />
-              <Route path="import/jobs" element={<ImportJobsPage />} />
+              <Route element={<ModuleRoute module="bulk_import" />}>
+                <Route path="import/upload" element={<BulkImportPage />} />
+                <Route path="import/jobs" element={<ImportJobsPage />} />
+              </Route>
             </Route>
 
             <Route element={<RoleRoute roles={['admin', 'sales', 'pricing', 'boss']} />}>
-              <Route path="enquiries" element={<EnquiriesList />} />
-              <Route path="enquiries/:id/pricing" element={<EnquiryPricing />} />
-              <Route path="enquiries/:id" element={<EnquiriesView />} />
+              <Route element={<ModuleRoute module="enquiries" />}>
+                <Route path="enquiries" element={<EnquiriesList />} />
+                <Route path="enquiries/:id/pricing" element={<EnquiryPricing />} />
+                <Route path="enquiries/:id" element={<EnquiriesView />} />
+              </Route>
             </Route>
 
             <Route element={<RoleRoute roles={['admin', 'boss']} />}>
               <Route path="users" element={<UsersList />} />
               <Route path="users/new" element={<UsersCreate />} />
               <Route path="users/:id/edit" element={<UsersEdit />} />
-              <Route path="email-templates" element={<EmailTemplatesPage />} />
+              <Route element={<ModuleRoute module="email_templates" />}>
+                <Route path="email-templates" element={<EmailTemplatesPage />} />
+              </Route>
             </Route>
 
             <Route path="help" element={<HelpPage />} />
@@ -152,7 +171,14 @@ export default function App() {
                 </PortalChangePasswordRedirect>
               }
             />
-            <Route path="portal" element={<PortalLayout />}>
+            <Route
+              path="portal"
+              element={
+                <PortalModuleGate>
+                  <PortalLayout />
+                </PortalModuleGate>
+              }
+            >
               <Route element={<PortalPasswordGate />}>
               <Route index element={<Navigate to="enquiries" replace />} />
               <Route path="enquiries" element={<PortalEnquiriesList />} />

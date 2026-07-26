@@ -11,11 +11,11 @@ from app.bulk_import.templates import build_template_workbook, template_filename
 from app.config import get_settings
 from app.crud import bulk_import as bulk_import_crud
 from app.database import get_db
-from app.deps import BulkImportUser
+from app.deps import BulkImportUser, require_module
 from app.services.audit import audit_from_request
 from app.services.entitlements import assert_feature, assert_subscription_active
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_module("bulk_import"))])
 
 
 @router.get("/templates/{entity_type}")

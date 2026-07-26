@@ -7,11 +7,15 @@ from sqlalchemy.orm import Session
 
 from app.crud.shipment import _status_labels, shipment_to_public_dict
 from app.database import get_db
-from app.deps import PortalUser
+from app.deps import PortalUser, require_module
 from app.models import Shipment
 from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id
 
-router = APIRouter(prefix="/portal/shipments", tags=["portal"])
+router = APIRouter(
+    prefix="/portal/shipments",
+    tags=["portal"],
+    dependencies=[Depends(require_module("client_portal"))],
+)
 
 
 def _portal_tid(user: PortalUser) -> str:

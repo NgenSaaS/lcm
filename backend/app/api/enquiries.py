@@ -8,10 +8,10 @@ from sqlalchemy.orm import Session
 from app.api.list_params import list_pagination_params, run_list_page
 from app.crud import enquiry as enquiry_crud
 from app.database import get_db
-from app.deps import StaffUser
+from app.deps import StaffUser, require_module
 from app.schemas.enquiry import EnquiryWrite
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_module("enquiries"))])
 
 
 @router.get("")

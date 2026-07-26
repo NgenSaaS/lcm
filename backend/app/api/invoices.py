@@ -13,7 +13,7 @@ from app.api.list_params import list_pagination_params, run_list_page
 from app.crud import invoice as invoice_crud
 from app.crud import settings as settings_crud
 from app.database import get_db
-from app.deps import StaffUser
+from app.deps import StaffUser, require_module
 from app.schemas.brevo_share import InvoiceBrevoShareWrite
 from app.schemas.invoice import InvoiceWrite
 from app.services import pdf_documents
@@ -21,7 +21,7 @@ from app.services.brevo_send import brevo_sender_from_settings, send_brevo_paylo
 
 log = logging.getLogger(__name__)
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_module("invoices"))])
 
 
 @router.get("")

@@ -13,6 +13,7 @@ import {
   apiCreatePlatformTenant,
   apiCreatePlatformTenantAdmin,
   apiExportPlatformTenant,
+  apiListPlatformModules,
   apiListPlatformTenantAdmins,
   apiListPlatformTenants,
   apiSetPlatformAdminAccess,
@@ -30,6 +31,11 @@ import { Select } from '../components/ui/Select'
 import { Skeleton } from '../components/ui/Skeleton'
 import { icons } from '../components/icons/TableActionIcons'
 import { useHydrated } from '../hooks/useHydrated'
+import {
+  cascadeHint,
+  defaultModulesMap,
+  resolveModuleCascade,
+} from '../utils/tenantModules'
 
 const columnHelper = createColumnHelper()
 
@@ -40,6 +46,7 @@ const EMPTY_TENANT = {
   adminName: '',
   adminPassword: '',
   plan: 'growth',
+  modules: null,
 }
 
 function errorMessage(error, fallback) {
@@ -56,6 +63,69 @@ function Field({ label, children, hint }) {
       {children}
       {hint ? <span className="mt-1 block text-xs text-slate-500">{hint}</span> : null}
     </label>
+  )
+}
+
+function ModuleChecklist({ catalog, value, onChange }) {
+  const toggleable = (catalog || []).filter((m) => !m.alwaysOn)
+  if (!toggleable.length) return null
+  return (
+    <div className="space-y-2 rounded border border-slate-200 p-3 dark:border-slate-700">
+      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Modules
+      </div>
+      <p className="text-xs text-slate-500">
+        Disabling a module hides it for this tenant but keeps all existing data. Dependents are
+        turned off automatically; enabling a module turns prerequisites back on.
+      </p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {toggleable.map((mod) => {
+          const checked = value?.[mod.code] !== false
+          return (
+            <label
+              key={mod.code}
+              className="flex cursor-pointer items-start gap-2 rounded border border-transparent p-1.5 hover:border-slate-200 dark:hover:border-slate-600"
+              title={cascadeHint(mod.code, !checked, catalog)}
+            >
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={checked}
+                onChange={(e) => {
+                  const flipped = { [mod.code]: e.target.checked }
+                  const nextDesired = { ...(value || {}), ...flipped }
+                  onChange(resolveModuleCascade(nextDesired, catalog, flipped))
+                }}
+              />
+              <span>
+                <span className="block text-sm font-medium text-slate-800 dark:text-slate-100">
+                  {mod.label}
+                </span>
+                {mod.description ? (
+                  <span className="block text-xs text-slate-500">{mod.description}</span>
+                ) : null}
+              </span>
+            </label>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function ModuleSummary({ modules, catalog }) {
+  const map = modules || {}
+  const toggleable = (catalog || []).filter((m) => !m.alwaysOn)
+  if (!toggleable.length) return null
+  const enabled = toggleable.filter((m) => map[m.code] !== false)
+  const disabled = toggleable.filter((m) => map[m.code] === false)
+  return (
+    <>
+      <dt className="text-slate-500">Modules on</dt>
+      <dd>{enabled.map((m) => m.label).join(', ') || '—'}</dd>
+      <dt className="text-slate-500">Modules off</dt>
+      <dd>{disabled.map((m) => m.label).join(', ') || 'None'}</dd>
+    </>
   )
 }
 
@@ -96,14 +166,19 @@ export function PlatformPage() {
   const [credentials, setCredentials] = useState(null)
   const [admins, setAdmins] = useState(null)
   const [viewTenant, setViewTenant] = useState(null)
+  const [moduleCatalog, setModuleCatalog] = useState([])
 
   const refresh = useCallback(async () => {
     if (!isAuthed || !isPlatformAdmin) return
     setError('')
     setLoading(true)
     try {
-      const rows = await apiListPlatformTenants()
+      const [rows, catalog] = await Promise.all([
+        apiListPlatformTenants(),
+        apiListPlatformModules().catch(() => ({ modules: [] })),
+      ])
       setTenants(Array.isArray(rows) ? rows : [])
+      setModuleCatalog(Array.isArray(catalog?.modules) ? catalog.modules : [])
     } catch (e) {
       setError(errorMessage(e, 'Failed to load tenants'))
       setTenants([])
@@ -117,16 +192,23 @@ export function PlatformPage() {
     void refresh()
   }, [hydrated, refresh])
 
+  const allModulesOn = useMemo(
+    () => defaultModulesMap(moduleCatalog.filter((m) => !m.alwaysOn).map((m) => m.code), true),
+    [moduleCatalog],
+  )
+
   async function createTenant(event) {
     event.preventDefault()
     setBusy(true)
     try {
+      const modules = resolveModuleCascade(createForm.modules || allModulesOn, moduleCatalog)
       const result = await apiCreatePlatformTenant({
         ...createForm,
         adminPassword: createForm.adminPassword || undefined,
+        modules,
       })
       setCredentials(result)
-      setCreateForm(EMPTY_TENANT)
+      setCreateForm({ ...EMPTY_TENANT, modules: allModulesOn })
       await refresh()
       toast.success(`Tenant ${result.tenant?.name || 'created'} is active`)
     } catch (e) {
@@ -141,10 +223,12 @@ export function PlatformPage() {
     if (!editTenant) return
     setBusy(true)
     try {
+      const modules = resolveModuleCascade(editTenant.modules || allModulesOn, moduleCatalog)
       await apiUpdatePlatformTenant(editTenant.id, {
         name: editTenant.name,
         status: editTenant.status,
         plan: editTenant.plan || null,
+        modules,
       })
       setEditTenant(null)
       await refresh()
@@ -316,7 +400,19 @@ export function PlatformPage() {
               <IconButton action="view" title="View" onClick={() => setViewTenant(tenant)}>
                 {icons.eye}
               </IconButton>
-              <IconButton action="edit" title="Edit" onClick={() => setEditTenant({ ...tenant })}>
+              <IconButton
+                action="edit"
+                title="Edit"
+                onClick={() =>
+                  setEditTenant({
+                    ...tenant,
+                    modules: resolveModuleCascade(
+                      tenant.modules || allModulesOn,
+                      moduleCatalog,
+                    ),
+                  })
+                }
+              >
                 {icons.pencil}
               </IconButton>
               <IconButton action="view" title="Administrators" onClick={() => void openAdmins(tenant)}>
@@ -377,6 +473,7 @@ export function PlatformPage() {
           <Button
             onClick={() => {
               setCredentials(null)
+              setCreateForm({ ...EMPTY_TENANT, modules: allModulesOn })
               setCreateOpen(true)
             }}
           >
@@ -452,6 +549,11 @@ export function PlatformPage() {
               />
             </Field>
           </div>
+          <ModuleChecklist
+            catalog={moduleCatalog}
+            value={createForm.modules || allModulesOn}
+            onChange={(modules) => setCreateForm({ ...createForm, modules })}
+          />
           <Credentials result={credentials} />
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="ghost" onClick={() => setCreateOpen(false)}>
@@ -495,6 +597,11 @@ export function PlatformPage() {
                 <option value="business">Business</option>
               </Select>
             </Field>
+            <ModuleChecklist
+              catalog={moduleCatalog}
+              value={editTenant.modules || allModulesOn}
+              onChange={(modules) => setEditTenant({ ...editTenant, modules })}
+            />
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setEditTenant(null)}>
                 Cancel
@@ -532,6 +639,7 @@ export function PlatformPage() {
             <dd>{viewTenant.invoiceCount ?? viewTenant.invoice_count ?? 0}</dd>
             <dt className="text-slate-500">Shipments</dt>
             <dd>{viewTenant.shipmentCount ?? viewTenant.shipment_count ?? 0}</dd>
+            <ModuleSummary modules={viewTenant.modules} catalog={moduleCatalog} />
           </dl>
         ) : null}
       </Modal>

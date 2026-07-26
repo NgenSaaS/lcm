@@ -34,6 +34,11 @@ from app.models import (
 from app.security import hash_password
 from app.services.audit import audit_from_request
 from app.services.platform_admin import is_primary_platform_admin, primary_platform_admin_id
+from app.services.tenant_modules import (
+    catalog_payload,
+    get_modules_map,
+    set_modules,
+)
 from app.services.tenant_provision import provision_tenant
 from app.tenant_context import DEFAULT_TENANT_ID
 
@@ -72,6 +77,7 @@ class TenantOut(BaseModel):
     last_user_activity_at: datetime | None = None
     subscription_status: str | None = None
     is_management: bool = False
+    modules: dict[str, bool] | None = None
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
@@ -83,6 +89,7 @@ class TenantCreate(BaseModel):
     admin_name: str = Field(default="", max_length=255)
     admin_password: str | None = Field(default=None, max_length=512)
     plan: str | None = Field(default=None, max_length=64)
+    modules: dict[str, bool] | None = None
 
     model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
 
@@ -91,6 +98,7 @@ class TenantUpdate(BaseModel):
     status: str | None = Field(default=None)
     name: str | None = Field(default=None, min_length=1)
     plan: str | None = None
+    modules: dict[str, bool] | None = None
 
     model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
 
@@ -193,6 +201,7 @@ def _tenant_out(db: Session, row: Tenant, *, with_count: bool = False) -> Tenant
                     last_activity = sub.updated_at
         except Exception:
             pass
+    modules = get_modules_map(db, row.id)
     return TenantOut(
         id=row.id,
         slug=row.slug,
@@ -211,6 +220,7 @@ def _tenant_out(db: Session, row: Tenant, *, with_count: bool = False) -> Tenant
         last_user_activity_at=last_activity,
         subscription_status=sub_status,
         is_management=row.id == DEFAULT_TENANT_ID,
+        modules=modules,
     )
 
 
@@ -219,8 +229,19 @@ def _tenant_out(db: Session, row: Tenant, *, with_count: bool = False) -> Tenant
 # ---------------------------------------------------------------------------
 
 
+@router.get("/modules")
+def list_module_catalog(_admin: PlatformAdmin):
+    """Code-defined module catalog + dependency edges for the platform UI."""
+    return catalog_payload()
+
+
 @router.post("/tenants", response_model=ProvisionResult, status_code=status.HTTP_201_CREATED)
-def create_tenant(body: TenantCreate, _admin: PlatformAdmin, db: Session = Depends(get_db)):
+def create_tenant(
+    body: TenantCreate,
+    request: Request,
+    _admin: PlatformAdmin,
+    db: Session = Depends(get_db),
+):
     _unrestrict_rls(db)
     try:
         tenant, admin, password = provision_tenant(
@@ -234,6 +255,19 @@ def create_tenant(body: TenantCreate, _admin: PlatformAdmin, db: Session = Depen
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e)) from e
+    if body.modules is not None:
+        result = set_modules(db, tenant.id, body.modules, actor_id=_admin.id)
+        audit_from_request(
+            db,
+            request,
+            action="tenant.modules.updated",
+            actor_user_id=_admin.id,
+            tenant_id=tenant.id,
+            resource_type="tenant",
+            resource_id=tenant.id,
+            metadata={"before": result.before, "after": result.after, "changed": result.changed},
+        )
+        db.commit()
     audit_from_request(
         db,
         None,
@@ -296,6 +330,20 @@ def update_tenant(
         row.name = body.name.strip()
     if body.plan is not None:
         row.plan = body.plan or None
+    module_meta = None
+    if body.modules is not None:
+        result = set_modules(db, row.id, body.modules, actor_id=_admin.id)
+        module_meta = {"before": result.before, "after": result.after, "changed": result.changed}
+        audit_from_request(
+            db,
+            request,
+            action="tenant.modules.updated",
+            actor_user_id=_admin.id,
+            tenant_id=row.id,
+            resource_type="tenant",
+            resource_id=row.id,
+            metadata=module_meta,
+        )
     audit_from_request(
         db,
         request,
@@ -304,7 +352,7 @@ def update_tenant(
         tenant_id=row.id,
         resource_type="tenant",
         resource_id=row.id,
-        metadata={"status": row.status, "plan": row.plan},
+        metadata={"status": row.status, "plan": row.plan, "modulesChanged": bool(module_meta)},
     )
     db.commit()
     db.refresh(row)

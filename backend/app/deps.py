@@ -237,3 +237,19 @@ def require_bulk_import(user: CurrentUser) -> User:
 
 
 BulkImportUser = Annotated[User, Depends(require_bulk_import)]
+
+
+def require_module(module_code: str):
+    """FastAPI dependency factory — 403 when the tenant module is disabled."""
+
+    def _dep(db: Annotated[Session, Depends(get_db)]) -> None:
+        from app.services.tenant_modules import assert_module
+
+        assert_module(db, module_code)
+
+    return _dep
+
+
+def ModuleEnabled(module_code: str):
+    """Annotated dependency alias: ``_mod: Annotated[None, Depends(ModuleEnabled(\"clients\"))]``."""
+    return Depends(require_module(module_code))

@@ -13,6 +13,7 @@ from app.crud import settings as settings_crud
 from app.models import Quotation
 from app.schemas.json_doc import QuoteRespondRequest
 from app.security import limiter
+from app.services.tenant_modules import assert_module
 from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id
 
 router = APIRouter()
@@ -21,6 +22,9 @@ router = APIRouter()
 def _tid() -> str:
     return get_current_tenant_id() or DEFAULT_TENANT_ID
 
+
+def _assert_quotations_module(db: Session) -> None:
+    assert_module(db, "quotations", _tid())
 
 @router.get("/branding")
 def get_public_branding(db: Session = Depends(get_db)):
@@ -36,6 +40,7 @@ def _tokens_equal(stored: str, provided: str) -> bool:
 
 
 def _apply_respond(db: Session, quotation_id: str, token: str, action: str) -> tuple[bool, str, str]:
+    _assert_quotations_module(db)
     row = db.get(Quotation, quotation_id)
     if not row or row.tenant_id != _tid():
         # Uniform not_found to avoid ID probing (L2)
@@ -99,6 +104,7 @@ def _confirm_page(quotation_id: str, action: str, token: str) -> str:
 
 
 def _load_for_confirm(db: Session, quotation_id: str, token: str):
+    _assert_quotations_module(db)
     row = db.get(Quotation, quotation_id)
     if (
         not row

@@ -6,10 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.crud import email_template as tpl_crud
 from app.database import get_db
-from app.deps import StaffUser
+from app.deps import StaffUser, require_module
 from app.schemas.email_template import EmailTemplateWrite
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_module("email_templates"))])
 
 
 @router.get("")
