@@ -1,8 +1,8 @@
 # Logistics CRM — Market Readiness, Competitive and Gap Analysis
 
-**Assessment date:** 27 July 2026 (post-68 refresh)  
+**Assessment date:** 27 July 2026 (post-74 refresh)  
 **Product:** Logistics CRM (LCM)  
-**Source of truth (scores):** [`market-readiness-report.html`](market-readiness-report.html) — **Overall 74/100**  
+**Source of truth (scores):** [`market-readiness-report.html`](market-readiness-report.html) — **Overall 75/100**  
 **Recommended market position:** Cloud freight sales CRM for small and regional freight forwarders and light 3PLs  
 **Primary buyer:** Owners, sales leaders, pricing teams, and operations managers in firms with approximately 5–50 software seats  
 **Readiness verdict:** **Ready for assisted design-partner pilots (incl. freight collect + GL); not ready for self-service GA or enterprise RFPs**
@@ -13,19 +13,19 @@
 
 | Dimension | Score |
 |-----------|------:|
-| Overall | **74** |
+| Overall | **75** |
 | Core CRM | 85 |
 | Security | 80 |
-| Enterprise SaaS | 62 |
+| Enterprise SaaS | 65 |
 | Integrations | 56 |
 | Compliance | 37 |
 | AI / Automation | 34 |
 
-**Deltas vs prior HTML 68/100:** Overall +6 · Security +6 · Enterprise +4 · Integrations +16 · Compliance +3 · AI +16.
+**Deltas vs prior HTML 74/100:** Overall +1 · Enterprise SaaS +3 (verified multi-tenant isolation seed + Host prod-posture rehearsal). Other dimensions unchanged.
 
-**Shipped since 68 (code):** Razorpay freight payment-link + webhook, GL CSV, Redis denylist fail-closed in production, CRM mutation audit, FedEx/DHL MVP, portal pay, SMS/WhatsApp outbox, AI doc-extract MVP, load/pen prep docs.
+**Verified since 74:** Namespaced demo tenants (alpha/bravo/charlie), local HTTPS Host tenancy (`docs/demo-verification-tenants.md`), Secure-cookie override — evidence only; does not close QBO/Xero, customs/EDI, or SOC Gaps.
 
-**Still Gap / Local-off:** SOC attestation empty; external pen not filed; first staging load report pending; `billing_enforce_subscriptions` Local-off; QBO/Xero live sync Gap.
+**Still Gap / Local-off:** SOC attestation empty; external pen not filed; first staging load report pending; `billing_enforce_subscriptions` Local-off; QBO/Xero live sync Gap; CORVI-class ops/customs Gap.
 
 ---
 
@@ -41,7 +41,7 @@ That position targets smaller forwarders that find enterprise platforms expensiv
 
 ### Overall readiness
 
-**Weighted market-readiness score: 74/100** (see HTML for full tables)
+**Weighted market-readiness score: 75/100** (see HTML for full tables)
 
 | Launch stage | Verdict |
 |---|---|
@@ -231,6 +231,12 @@ The top-level [`README.md`](../README.md) materially understates and misrepresen
 - Trade-off: materially broader operating depth than LCM and therefore the most important aspirational benchmark.
 - Implication for LCM: its user experience, automation, onboarding, and customer visibility claims raise the minimum bar for an SMB freight SaaS.
 
+**Kale CORVI (freight FFMS)**
+
+- Strengths (public claims): SaaS freight-forwarding command centre — sales/CRM & targets, multimodal booking/jobs/milestones, BL/AWB documentation, finance + SAP/Navision/Tally connectors, customs filing, carrier/agent EDI, customer portal, deep MIS/BI.
+- Trade-off: ops/customs depth implies heavier implementation and training than a CRM-first wedge; broader Kale airport/community products are out of this peer set.
+- Implication for LCM: **closest regional mid-market FFMS foil**. Compete on modern multi-tenant SaaS, enquiry→quote→invoice→portal-pay speed, and India/SEA Razorpay+GL path — not on customs, EDI, warehouse jobs, or ERP-grade finance. Full HTML comparison: [`market-readiness-report.html` §3b](market-readiness-report.html#kale-corvi).
+
 **Softlink Logi-Sys and Riege Scope**
 
 - Strengths: deep forwarding workflows and regional/customs expertise.
@@ -382,19 +388,19 @@ These are expensive product categories with substantial domain and regulatory re
 
 ## 6. Market-readiness scorecard
 
-> **Superseded for display:** use HTML dimension scores (Overall **74**). The weighted table below is refreshed to align.
+> **Superseded for display:** use HTML dimension scores (Overall **75**). The weighted table below is refreshed to align.
 
 | Category | Weight | Score | Weighted points | Rationale |
 |---|---:|---:|---:|---|
 | Core product workflow | 20% | 4.25 | 17.0 | Lifecycle + portal pay + freight collect |
-| SaaS tenancy and administration | 15% | 4.0 | 12.0 | Multi-tenant + platform UI; billing enforce Local-off |
+| SaaS tenancy and administration | 15% | 4.2 | 12.6 | Multi-tenant + RLS isolation verified; billing enforce Local-off |
 | Security engineering | 15% | 4.0 | 12.0 | Fail-closed denylist + audit depth; pen not filed |
 | Reliability and operations | 10% | 3.25 | 6.5 | k6/RoE prep; first load report pending |
 | Compliance and customer trust | 10% | 1.85 | 3.7 | FAQ/RoE/ASVS; SOC empty |
 | Integrations and ecosystem | 10% | 2.8 | 5.6 | Razorpay, GL CSV, FedEx/DHL, notify, webhooks |
-| Go-to-market execution | 10% | 1.5 | 3.0 | Pilots possible; marketing surface thin |
-| Differentiation | 10% | 3.2 | 6.4 | CRM-first + payments/GL in one stack |
-| **Total** | **100%** |  | **~74/100** | **Pilot-ready with Milestone A code; not GA/RFP** |
+| Go-to-market execution | 10% | 1.6 | 3.2 | Demo tenants + Host rehearsal; marketing surface thin |
+| Differentiation | 10% | 3.2 | 6.4 | CRM-first + payments/GL; not CORVI ops parity |
+| **Total** | **100%** |  | **~75/100** | **Pilot-ready with verified tenancy; not GA/RFP / not CORVI displace** |
 
 ### Readiness gates
 

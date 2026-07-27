@@ -32,6 +32,8 @@ import { UsersList } from './pages/users/UsersList'
 import { UsersCreate } from './pages/users/UsersCreate'
 import { UsersEdit } from './pages/users/UsersEdit'
 import { SettingsPage } from './pages/Settings'
+import { SecurityPage } from './pages/security/SecurityPage'
+import { AuditLogsPage } from './pages/audit/AuditLogsPage'
 import { ReportsPage } from './pages/reports/ReportsPage'
 import { EmailTemplatesPage } from './pages/templates/EmailTemplatesPage'
 import { QuoteRespondPage } from './pages/public/QuoteRespondPage'
@@ -149,6 +151,8 @@ export default function App() {
             <Route path="help" element={<HelpPage />} />
             <Route element={<SettingsRoute />}>
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="security" element={<SecurityPage />} />
+              <Route path="audit-logs" element={<AuditLogsPage />} />
             </Route>
             </Route>
           </Route>

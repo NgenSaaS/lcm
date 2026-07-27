@@ -43,6 +43,8 @@ const SECTION = {
     editKey: 'breadcrumb.editUser',
   },
   settings: { list: '/settings', listKey: 'breadcrumb.settings' },
+  security: { list: '/security', listKey: 'breadcrumb.security' },
+  'audit-logs': { list: '/audit-logs', listKey: 'breadcrumb.auditLogs' },
   'email-templates': { list: '/email-templates', listKey: 'breadcrumb.emailTemplates' },
 }
 

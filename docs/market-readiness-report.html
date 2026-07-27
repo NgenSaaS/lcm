@@ -334,13 +334,14 @@
 
     <header class="report-header">
       <h1>Logistics CRM — Market Readiness Report</h1>
-      <p class="meta">Post-68 refresh · branch <code style="background:#1e293b;color:#cbd5e1">security/production-hardening</code> · 27 July 2026</p>
+      <p class="meta">Post-74 refresh · branch <code style="background:#1e293b;color:#cbd5e1">security/production-hardening</code> · 27 July 2026</p>
     </header>
 
     <div class="callout callout-info">
-      <strong>Overall readiness score: 74/100</strong> — Assisted design-partner / VPS <strong>pilot-ready</strong> with Milestone A product gaps closed in code.
-      Since the prior 68/100 snapshot: Razorpay freight payment links + webhooks, GL CSV, Redis denylist fail-closed in production, CRM mutation audit,
-      FedEx/DHL track MVP, portal pay, SMS/WhatsApp outbox, AI doc-extract MVP, and load/pen prep artifacts.
+      <strong>Overall readiness score: 75/100</strong> — Assisted design-partner / VPS <strong>pilot-ready</strong> with Milestone A product gaps closed in code
+      and <strong>verified multi-tenant isolation</strong> (seeded alpha/bravo/charlie + Host-based local HTTPS prod-posture).
+      Since the prior 74/100 snapshot: namespaced demo seed for three verification tenants, local TLS compose overlay (<code>*.exphosted.com:8443</code>),
+      Secure-cookie override, and prod API log-dir fix. Product Gaps vs peers (QBO/Xero, broad carriers, SOC attestation, completed load/pen) are <em>unchanged</em>.
       Still blocked for self-serve GA and regulated enterprise: subscription billing enforce not flipped for paying tenants, SOC/pen <em>evidence</em> empty,
       QBO/Xero live sync, and completed staging load/pen campaigns.
     </div>
@@ -355,8 +356,8 @@
 
     <div class="score-grid">
       <div class="score-card score-overall">
-        <div class="value">74%</div>
-        <div class="label">Overall <span class="delta">+6</span></div>
+        <div class="value">75%</div>
+        <div class="label">Overall <span class="delta">+1</span></div>
       </div>
       <div class="score-card score-good">
         <div class="value">85%</div>
@@ -364,23 +365,23 @@
       </div>
       <div class="score-card score-good">
         <div class="value">80%</div>
-        <div class="label">Security <span class="delta">+6</span></div>
+        <div class="label">Security</div>
       </div>
       <div class="score-card score-warn">
-        <div class="value">62%</div>
-        <div class="label">Enterprise SaaS <span class="delta">+4</span></div>
+        <div class="value">65%</div>
+        <div class="label">Enterprise SaaS <span class="delta">+3</span></div>
       </div>
       <div class="score-card score-warn">
         <div class="value">56%</div>
-        <div class="label">Integrations <span class="delta">+16</span></div>
+        <div class="label">Integrations</div>
       </div>
       <div class="score-card score-warn">
         <div class="value">37%</div>
-        <div class="label">Compliance <span class="delta">+3</span></div>
+        <div class="label">Compliance</div>
       </div>
       <div class="score-card score-warn">
         <div class="value">34%</div>
-        <div class="label">AI / Automation <span class="delta">+16</span></div>
+        <div class="label">AI / Automation</div>
       </div>
     </div>
 
@@ -390,6 +391,7 @@
         <li><a href="#exec">Executive summary</a></li>
         <li><a href="#local-vs-prod">Codebase vs local runtime</a></li>
         <li><a href="#competitive">Competitive feature matrix</a></li>
+        <li><a href="#kale-corvi">Full comparison: LCM vs Kale CORVI</a></li>
         <li><a href="#features">Feature analysis</a></li>
         <li><a href="#security">Security &amp; compliance</a></li>
         <li><a href="#integrations">External integrations</a></li>
@@ -410,13 +412,16 @@
       Deployable as multi-tenant SaaS (<code>{slug}.{ROOT_DOMAIN}</code> with Postgres RLS) or assisted VPS pilots.
     </p>
     <p>
-      <strong>What shipped since 68/100 (same-day post-68 implementation):</strong>
-      Razorpay freight <code>payment-link</code> + signed webhook + <code>invoice.paid</code> emit; GL CSV export; Redis denylist fail-closed in production;
-      audit on user update/delete + enquiry/quotation/invoice CRUD; FedEx/DHL track → shipment update; portal Pay invoice;
-      SMS/WhatsApp notification outbox; AI BL/AWB doc-extract MVP + human review; load (k6) / pen (RoE, ASVS, ZAP) prep docs.
+      <strong>What verified since 74/100:</strong>
+      Tenant-namespaced demo CRM seed + <code>provision_and_seed_demo_tenants.py</code> (alpha / bravo / charlie);
+      local HTTPS prod-posture compose overlay (Host <code>{slug}.exphosted.com:8443</code>, Secure cookies, CSP Google Fonts);
+      <code>AUTH_COOKIE_SECURE</code> override; prod API writable <code>/var/log/lcm</code>.
+      These raise <strong>Enterprise SaaS</strong> confidence (isolation rehearsal) — they do <em>not</em> close carrier, QBO/Xero, or SOC Gaps.
     </p>
     <p>
-      <strong>Already counted at 68:</strong> multi-tenant + RLS; cookie JWT + CSRF; Stripe SaaS billing code; platform UI; modules; API keys + webhooks MVP.
+      <strong>Already counted at 74 (post-68 product Gaps):</strong>
+      Razorpay freight pay + GL CSV; Redis denylist fail-closed; CRM audit depth; FedEx/DHL MVP; portal pay; SMS/WhatsApp outbox;
+      AI doc-extract MVP; load/pen prep; multi-tenant + RLS; Stripe SaaS billing code; platform UI.
     </p>
 
     <h3>Readiness by category</h3>
@@ -433,8 +438,8 @@
       </div>
       <div class="bar-row">
         <span class="bar-label">Enterprise SaaS</span>
-        <div class="bar-track"><div class="bar-fill warn" style="width:62%"></div></div>
-        <span class="bar-value">62</span>
+        <div class="bar-track"><div class="bar-fill warn" style="width:65%"></div></div>
+        <span class="bar-value">65</span>
       </div>
       <div class="bar-row">
         <span class="bar-label">Integrations</span>
@@ -601,12 +606,16 @@
     </div>
 
     <h2 id="competitive">3. Competitive Feature Matrix</h2>
+    <p style="font-size:0.9rem;color:var(--slate-600)">
+      Kale column = <strong>CORVI</strong> freight-forwarding SaaS (public product claims). Broader Kale airport/community products are out of scope.
+    </p>
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
             <th>Capability</th>
             <th>Logistics CRM</th>
+            <th>Kale CORVI</th>
             <th>GoFreight</th>
             <th>Magaya</th>
             <th>CargoWise</th>
@@ -619,24 +628,60 @@
             <td><span class="pill pill-success">Full</span></td>
             <td><span class="pill pill-success">Full</span></td>
             <td><span class="pill pill-success">Full</span></td>
+            <td><span class="pill pill-success">Full</span></td>
+          </tr>
+          <tr>
+            <td>Sales CRM / leads / targets</td>
+            <td><span class="pill pill-warning">Enquiry-centric CRM</span></td>
+            <td><span class="pill pill-success">Sales + leads + targets</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
           </tr>
           <tr>
             <td>Client portal</td>
             <td><span class="pill pill-warning">Read + Pay invoice</span></td>
+            <td><span class="pill pill-success">Track + feedback</span></td>
             <td><span class="pill pill-success">Branded self-service</span></td>
             <td><span class="pill pill-success">Self-service</span></td>
             <td><span class="pill pill-success">Enterprise portal</span></td>
           </tr>
           <tr>
+            <td>Multimodal ops / job centre</td>
+            <td><span class="pill pill-danger">Gap — CRM + shipment status</span></td>
+            <td><span class="pill pill-success">Booking + job + milestones</span></td>
+            <td><span class="pill pill-success">Ops depth</span></td>
+            <td><span class="pill pill-success">Forwarding + WMS</span></td>
+            <td><span class="pill pill-success">Global network</span></td>
+          </tr>
+          <tr>
             <td>Shipment tracking</td>
             <td><span class="pill pill-warning">Manual + FedEx/DHL MVP</span></td>
+            <td><span class="pill pill-success">Milestones + agents</span></td>
             <td><span class="pill pill-success">Carrier APIs</span></td>
             <td><span class="pill pill-success">Carrier + WMS</span></td>
             <td><span class="pill pill-success">Global network</span></td>
           </tr>
           <tr>
+            <td>Trade docs (BL / AWB)</td>
+            <td><span class="pill pill-warning">PDF + AI extract MVP</span></td>
+            <td><span class="pill pill-success">BL / AWB / DO suite</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+          </tr>
+          <tr>
+            <td>Customs / EDI</td>
+            <td><span class="pill pill-danger">Gap</span></td>
+            <td><span class="pill pill-success">Customs + line/agent EDI</span></td>
+            <td><span class="pill pill-warning">Varies</span></td>
+            <td><span class="pill pill-success">Customs depth</span></td>
+            <td><span class="pill pill-success">Deep</span></td>
+          </tr>
+          <tr>
             <td>Multi-tenant SaaS</td>
-            <td><span class="pill pill-success">Subdomain + RLS</span></td>
+            <td><span class="pill pill-success">Subdomain + RLS (verified)</span></td>
+            <td><span class="pill pill-success">SaaS / per-user</span></td>
             <td><span class="pill pill-success">Yes</span></td>
             <td><span class="pill pill-success">Yes</span></td>
             <td><span class="pill pill-success">Yes</span></td>
@@ -644,6 +689,7 @@
           <tr>
             <td>SSO / OIDC</td>
             <td><span class="pill pill-warning">Shipped / Local-off</span></td>
+            <td><span class="pill pill-warning">Enterprise-oriented</span></td>
             <td><span class="pill pill-success">Yes</span></td>
             <td><span class="pill pill-success">Yes</span></td>
             <td><span class="pill pill-success">Yes</span></td>
@@ -651,13 +697,15 @@
           <tr>
             <td>Audit trail</td>
             <td><span class="pill pill-warning">CRM + auth depth</span></td>
+            <td><span class="pill pill-success">Ops + finance controls</span></td>
             <td><span class="pill pill-success">Full</span></td>
             <td><span class="pill pill-success">Full</span></td>
             <td><span class="pill pill-success">Full</span></td>
           </tr>
           <tr>
             <td>SaaS subscription billing</td>
-            <td><span class="pill pill-warning">Shipped / enforce Local-off</span></td>
+            <td><span class="pill pill-warning">Stripe / enforce Local-off</span></td>
+            <td><span class="pill pill-success">Per-user SaaS</span></td>
             <td><span class="pill pill-success">Yes</span></td>
             <td><span class="pill pill-success">Yes</span></td>
             <td><span class="pill pill-success">Yes</span></td>
@@ -665,6 +713,7 @@
           <tr>
             <td>Freight invoice payments</td>
             <td><span class="pill pill-warning">Razorpay / Local-off</span></td>
+            <td><span class="pill pill-warning">Invoice + vendor pay</span></td>
             <td><span class="pill pill-success">Yes</span></td>
             <td><span class="pill pill-success">Yes</span></td>
             <td><span class="pill pill-success">Yes</span></td>
@@ -672,6 +721,7 @@
           <tr>
             <td>Accounting sync</td>
             <td><span class="pill pill-warning">GL CSV (no QBO/Xero API)</span></td>
+            <td><span class="pill pill-success">SAP / Nav / Tally APIs</span></td>
             <td><span class="pill pill-success">QuickBooks</span></td>
             <td><span class="pill pill-success">Integrated</span></td>
             <td><span class="pill pill-success">Full GL</span></td>
@@ -679,6 +729,7 @@
           <tr>
             <td>API / webhooks</td>
             <td><span class="pill pill-warning">/api/v1 + invoice.paid</span></td>
+            <td><span class="pill pill-success">Finance + partner APIs</span></td>
             <td><span class="pill pill-success">Yes</span></td>
             <td><span class="pill pill-success">Yes</span></td>
             <td><span class="pill pill-success">Yes</span></td>
@@ -686,6 +737,7 @@
           <tr>
             <td>AI document / RFQ</td>
             <td><span class="pill pill-warning">Doc-extract MVP + email heuristic</span></td>
+            <td><span class="pill pill-warning">BI / MIS (not LLM-first)</span></td>
             <td><span class="pill pill-success">GoNexus</span></td>
             <td><span class="pill pill-warning">Limited</span></td>
             <td><span class="pill pill-warning">Expanding</span></td>
@@ -693,6 +745,7 @@
           <tr>
             <td>SOC 2 / ISO</td>
             <td><span class="pill pill-danger">Gap — prep empty</span></td>
+            <td><span class="pill pill-warning">Enterprise vendor posture</span></td>
             <td><span class="pill pill-success">Yes</span></td>
             <td><span class="pill pill-success">Yes</span></td>
             <td><span class="pill pill-success">SOC 3</span></td>
@@ -706,7 +759,7 @@
         <h3>Current strengths</h3>
         <ul class="checklist">
           <li>Full freight sales pipeline + portal + reports + PDFs</li>
-          <li>Multi-tenant: subdomain, JWT tenant claims, Postgres RLS</li>
+          <li>Multi-tenant: subdomain, JWT tenant claims, Postgres RLS — <strong>isolation verified</strong> across demo tenants</li>
           <li>Cookie JWT + CSRF; rate limits; security headers; HSTS in production</li>
           <li>Redis denylist <strong>fail-closed</strong> in production</li>
           <li>Razorpay freight collect + GL CSV + portal Pay invoice</li>
@@ -721,13 +774,127 @@
         <ul class="checklist gaps">
           <li>QBO / Xero live accounting APIs <span class="pill pill-danger">Gap</span></li>
           <li>Maersk / broad carrier + EDI depth <span class="pill pill-danger">Gap</span></li>
+          <li>Customs filing / FF job centre (vs CORVI) <span class="pill pill-danger">Gap</span></li>
           <li>SOC 2 attestation; completed external pen evidence <span class="pill pill-danger">Gap</span></li>
           <li>First staging load campaign report still pending</li>
           <li>Subscription enforce flag Local-off until flipped for paying tenants</li>
           <li>RFQ / rate-card LLM intelligence beyond doc-extract MVP</li>
-          <li>Customs / ERP connectors (partner-led later)</li>
         </ul>
       </div>
+    </div>
+
+    <h2 id="kale-corvi">3b. Full comparison: LCM vs Kale CORVI</h2>
+    <p>
+      <strong>Peer definition:</strong> Kale’s <a href="https://www.kalelogistics.com/products/freight-forwarding-management-system" rel="noopener">CORVI</a>
+      freight-forwarding management system (SaaS / per-user), not Kale’s broader airport or cargo-community products.
+      Public CORVI claims emphasize sales/CRM, multimodal booking &amp; jobs, documentation (BL/AWB), finance + ERP connectors, customs/EDI, portal, and MIS.
+    </p>
+
+    <div class="callout callout-info">
+      <strong>Positioning in one line:</strong>
+      LCM = modern <em>CRM-first SaaS wedge</em> for India/SEA SME forwarders (enquiry → quote → invoice → portal pay).
+      CORVI = <em>ops command centre FFMS</em> for mid-market forwarders that need jobs, customs, carrier/agent messaging, and ERP-grade finance links.
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>Logistics CRM</th>
+            <th>Kale CORVI (public claims)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Primary buyer</td>
+            <td>Owners / sales / pricing in ~5–50 seat forwarders</td>
+            <td>Mid &amp; small forwarders needing unified ops + finance</td>
+          </tr>
+          <tr>
+            <td>Sales &amp; CRM</td>
+            <td>Enquiry-centric pipeline, collaborative pricing, quotations</td>
+            <td>Leads, sales targets, team activities, advanced quotation &amp; contracts</td>
+          </tr>
+          <tr>
+            <td>Pricing</td>
+            <td>Per-enquiry pricing by user; no central vendor-rate card engine</td>
+            <td>Vendor/selling rates, customer &amp; enquiry contracts</td>
+          </tr>
+          <tr>
+            <td>Operations</td>
+            <td>Shipment status + FedEx/DHL track MVP — not a job/booking centre</td>
+            <td>Air/ocean/rail/road booking, job orders, milestone tracking, warehouse</td>
+          </tr>
+          <tr>
+            <td>Documentation</td>
+            <td>CRM PDFs + AI BL/AWB extract MVP (human review)</td>
+            <td>BL, AWB, arrival notice, delivery order, e-docket sharing</td>
+          </tr>
+          <tr>
+            <td>Finance</td>
+            <td>Invoices, Razorpay freight links, GL CSV; Stripe for SaaS seats</td>
+            <td>Customer invoicing, vendor pay, tax; SAP / Navision / Tally / finance APIs</td>
+          </tr>
+          <tr>
+            <td>Customer portal</td>
+            <td>Read shipments/invoices + Pay invoice</td>
+            <td>Track &amp; trace, complaints / feedback</td>
+          </tr>
+          <tr>
+            <td>Integrations</td>
+            <td>Brevo, Razorpay, FedEx/DHL MVP, webhooks; QBO/Xero Gap</td>
+            <td>Customs filing, shipping lines / airlines / agents, ERP connectors</td>
+          </tr>
+          <tr>
+            <td>Multi-tenant &amp; security</td>
+            <td>Subdomain + Postgres RLS; cookie JWT/CSRF; isolation verified on demo tenants</td>
+            <td>SaaS delivery; enterprise vendor controls (public detail thinner on RLS)</td>
+          </tr>
+          <tr>
+            <td>Analytics</td>
+            <td>Management reports + dashboard</td>
+            <td>Large MIS / BI report library</td>
+          </tr>
+          <tr>
+            <td>AI</td>
+            <td>Doc-extract MVP + inbound email heuristic</td>
+            <td>BI/MIS-led; not positioned as LLM RFQ platform</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>Where LCM wins</h3>
+        <ul class="checklist">
+          <li>Modern multi-tenant SaaS with Postgres RLS and Host isolation</li>
+          <li>Fast CRM loop: enquiry → collaborative quote → invoice → portal pay</li>
+          <li>India/SEA-friendly freight collect (Razorpay) + GL CSV in one stack</li>
+          <li>Stripe seat billing + platform control plane for assisted SaaS</li>
+          <li>Lightweight deploy for design partners; verified demo tenants for diligence</li>
+          <li>Design-partner UX without FFMS training burden</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Where CORVI wins</h3>
+        <ul class="checklist gaps">
+          <li>True multimodal booking / job order / milestone ops centre</li>
+          <li>Customs filing and carrier / agent EDI messaging</li>
+          <li>Mature trade-document suite (BL/AWB/DO) and e-docket workflows</li>
+          <li>ERP-grade finance connectors (SAP, Navision, Tally, finance APIs)</li>
+          <li>Warehouse / transit ops and deep MIS reporting</li>
+          <li>Central rate/contract management beyond per-enquiry pricing</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout callout-warning">
+      <strong>Deal guidance:</strong>
+      Pitch LCM when the pain is <em>sales execution, quoting speed, client visibility, and SaaS tenancy</em> — not when the RFP requires customs filing,
+      airline/shipping-line EDI, warehouse jobs, or full FFMS documentation. Do <strong>not</strong> claim CORVI or CargoWise parity.
+      Compete on wedge + time-to-pilot; partner or defer when ops/customs depth is mandatory.
     </div>
 
     <h2 id="features">4. Feature Analysis</h2>
@@ -1035,7 +1202,7 @@
     <h2 id="pathway">8. Go-to-Market Pathway (remaining)</h2>
 
     <div class="pathway-flow" aria-label="Pathway">
-      <span class="pathway-step">Today 74 — Milestone A code</span>
+      <span class="pathway-step">Today 75 — verified tenancy</span>
       <span class="pathway-arrow">→</span>
       <span class="pathway-step">Enforce + run load/pen</span>
       <span class="pathway-arrow">→</span>
@@ -1129,12 +1296,16 @@
             <td><span class="pill pill-warning">Closer</span> — payments/GL/carriers MVP in; attestation + AI depth still lag</td>
           </tr>
           <tr>
+            <td>Ready to displace Kale CORVI?</td>
+            <td><span class="pill pill-warning">CRM wedge only</span> — win light forwarders on sales/SaaS tenancy; lose RFPs needing customs, EDI, job/ops centre, or ERP connectors. See <a href="#kale-corvi">§3b</a>.</td>
+          </tr>
+          <tr>
             <td>Unique advantage today?</td>
-            <td>Modern UX, multi-tenant + RLS, freight pay + GL in one stack, platform control plane, fast pilot deploy</td>
+            <td>Modern UX, multi-tenant + RLS (isolation verified), freight pay + GL in one stack, platform control plane, fast pilot deploy</td>
           </tr>
           <tr>
             <td>Score trajectory</td>
-            <td>58 → 65/66 → 68 → <strong>74/100</strong> (post-68 implementation refresh)</td>
+            <td>58 → 65/66 → 68 → 74 → <strong>75/100</strong> (post-74 tenancy verification + Kale CORVI comparison)</td>
           </tr>
         </tbody>
       </table>
@@ -1146,14 +1317,14 @@
       (2) flip Stripe billing enforce for paying SaaS tenants,
       (3) execute k6 + ZAP + schedule external pen,
       (4) deepen carriers / notify,
-      (5) keep SOC deal-gated — do not over-claim compliance.
+      (5) keep SOC deal-gated — do not over-claim compliance or CORVI/CargoWise parity.
     </div>
 
     <footer class="report-footer">
-      <p>Logistics CRM Market Readiness Report — post-68 refresh 27 July 2026 (overall <strong>74/100</strong>) · branch security/production-hardening.</p>
+      <p>Logistics CRM Market Readiness Report — post-74 refresh 27 July 2026 (overall <strong>75/100</strong>) · branch security/production-hardening.</p>
       <p>Scores = production-capable codebase posture. Local/dev “disabled” controls are documented in §2 and are not treated as missing code.</p>
-      <p>Prior snapshot: 68/100 (same day, pre post-68 product Gaps). Companion path HTML synced to Today=74.</p>
-      <p>Related: <code>docs/soc2-prep-checklist.md</code> · <code>docs/security-roe-load-pen.md</code> · <code>docs/market-ready-implementation-path.html</code> · <code>loadtest/README.md</code> · <code>README.md</code></p>
+      <p>Prior snapshot: 74/100 (post-68 product Gaps). Companion path HTML synced to Today=75. Kale peer = CORVI freight FFMS only.</p>
+      <p>Related: <code>docs/soc2-prep-checklist.md</code> · <code>docs/security-roe-load-pen.md</code> · <code>docs/market-ready-implementation-path.html</code> · <code>docs/demo-verification-tenants.md</code> · <code>loadtest/README.md</code> · <code>README.md</code></p>
     </footer>
 
   </div>

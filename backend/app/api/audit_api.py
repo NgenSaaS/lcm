@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -23,6 +23,9 @@ def list_audit_events(
 ):
     assert_feature(db, "audit_log")
     tid = get_current_tenant_id() or DEFAULT_TENANT_ID
+    total = db.scalar(
+        select(func.count()).select_from(AuditEvent).where(AuditEvent.tenant_id == tid)
+    ) or 0
     rows = db.scalars(
         select(AuditEvent)
         .where(AuditEvent.tenant_id == tid)
@@ -44,5 +47,9 @@ def list_audit_events(
                 "createdAt": r.created_at,
             }
             for r in rows
-        ]
+        ],
+        "total": int(total),
+        "limit": limit,
+        "offset": offset,
+        "hasMore": offset + len(rows) < int(total),
     }

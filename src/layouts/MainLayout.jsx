@@ -34,6 +34,8 @@ const navDef = [
   { to: '/users', labelKey: 'nav.users', icon: 'users', roles: ['admin', 'boss'] },
   { to: '/email-templates', labelKey: 'nav.emailTemplates', icon: 'mail', roles: ['admin', 'boss'], module: 'email_templates' },
   { to: '/help', labelKey: 'nav.help', icon: 'help', roles: ['admin', 'sales', 'pricing', 'boss'] },
+  { to: '/security', labelKey: 'nav.security', icon: 'security', roles: ['boss'] },
+  { to: '/audit-logs', labelKey: 'nav.auditLogs', icon: 'audit', roles: ['boss'] },
   { to: '/settings', labelKey: 'nav.settings', icon: 'settings', roles: ['boss'] },
 ]
 
@@ -52,6 +54,8 @@ const navOrderNonBoss = [
   '/users',
   '/email-templates',
   '/help',
+  '/security',
+  '/audit-logs',
   '/settings',
 ]
 
@@ -70,6 +74,8 @@ const navOrderBoss = [
   '/users',
   '/email-templates',
   '/help',
+  '/security',
+  '/audit-logs',
   '/settings',
 ]
 
@@ -91,7 +97,9 @@ function canSeeNavItem(item, role, isSuperUser, isPlatformAdmin, enabledModules)
   if (item.platformAdminOnly) return Boolean(isPlatformAdmin)
   const moduleCode = item.module || moduleForPath(item.to)
   if (!isModuleEnabled(enabledModules, moduleCode)) return false
-  if (item.to === '/settings') return canAccessSettings(role, isSuperUser)
+  if (item.to === '/settings' || item.to === '/security' || item.to === '/audit-logs') {
+    return canAccessSettings(role, isSuperUser)
+  }
   if (item.to === '/import/upload' || item.to === '/import/jobs') {
     return canAccessBulkImport(role, isSuperUser)
   }

@@ -23,6 +23,8 @@ test.describe('admin navigation @smoke', () => {
     { nav: 'Users', heading: /Users/i, path: '/users' },
     { nav: 'Email templates', heading: /Email templates/i, path: '/email-templates' },
     { nav: 'Help', heading: /User manual|Help/i, path: '/help' },
+    { nav: 'Security', heading: /Security/i, path: '/security' },
+    { nav: 'Audit logs', heading: /Audit logs/i, path: '/audit-logs' },
     { nav: 'Settings', heading: /Settings/i, path: '/settings' },
   ]
 

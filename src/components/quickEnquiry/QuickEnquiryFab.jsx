@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { QuickEnquiryIcon } from './QuickEnquiryIcon'
 import { LightningField } from './LightningField'
 import { QuickEnquiryWizard } from './QuickEnquiryWizard'
 import { useEffectiveRole } from '../../hooks/useEffectiveRole'
@@ -12,6 +11,7 @@ const STORAGE_KEY = 'logistics-crm-qeb-fab-pos'
 const FAB_SIZE = 64
 const EDGE = 20
 const DRAG_THRESHOLD = 8
+const FAB_BOT_SRC = '/images/quick-enquiry-bot.png'
 
 function clamp(n, min, max) {
   return Math.min(max, Math.max(min, n))
@@ -135,7 +135,14 @@ export function QuickEnquiryFab() {
               aria-label="Quick enquiry — drag to move, click to open"
               className={`qeb-fab touch-none select-none ${isDragging ? 'qeb-fab--dragging' : ''}`}
             >
-              <QuickEnquiryIcon className="h-8 w-8" variant="on-blue" showCrate={false} />
+              <img
+                src={FAB_BOT_SRC}
+                alt=""
+                width={FAB_SIZE}
+                height={FAB_SIZE}
+                className="qeb-fab-img"
+                draggable={false}
+              />
             </button>
           </div>
           <LightningField active={!isDragging} />
