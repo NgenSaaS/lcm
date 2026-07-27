@@ -106,9 +106,17 @@ CI/CD: [`.github/DEPLOY.md`](.github/DEPLOY.md). Cutover: [docs/multitenancy.md]
 | [User manual](docs/user-manual/README.md) | Role guides (also in-app Help) |
 | [Multitenancy](docs/multitenancy.md) | Subdomain tenancy cutover |
 | [Security overview](docs/security-overview.md) | Engineering controls (not a certification) |
+| [SOC 2 Type I prep](docs/soc2/README.md) | Deal-gated policies + control matrix (not attested) |
 | [Market readiness](docs/market-readiness-report.md) | Competitive / gap analysis |
 | [Implementation roadmap](docs/implementation-roadmap.md) | P0–P4 build checklist |
 | [Pilot checklist](docs/pilot-provisioning-checklist.md) | Design-partner onboarding |
+| [Production posture](docs/pilot-production-checklist.md) | Prod/staging deploy gates (post-68) |
+| [Security FAQ](docs/security-faq.md) | Trust Center draft for diligence |
+| [Load & pen RoE](docs/security-roe-load-pen.md) | Rules of engagement for k6 + pen |
+| [Load testing (k6)](loadtest/README.md) | Smoke/average/peak/soak scenarios |
+| [Pen test tracker](docs/security-pentest.md) | OWASP prep + findings log |
+| [Pen engagement package](docs/security-pen-engagement-package.md) | Vendor handoff + SLA |
+| [Go / no-go](docs/load-pen-go-no-go.md) | Load + pen release gate |
 | [Support](docs/support-severity.md) | Severity and escalation |
 
 ## Scripts

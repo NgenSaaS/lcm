@@ -17,7 +17,9 @@ from app.deps import StaffUser, require_module
 from app.schemas.brevo_share import InvoiceBrevoShareWrite
 from app.schemas.invoice import InvoiceWrite
 from app.services import pdf_documents
+from app.services.audit import record_audit
 from app.services.brevo_send import brevo_sender_from_settings, send_brevo_payload
+from app.services.gl_export import export_invoices_gl_csv
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +35,23 @@ def list_invoices(
     limit, offset, cursor = pagination
     return run_list_page(
         lambda: invoice_crud.list_invoices_page(db, limit=limit, offset=offset, cursor=cursor)
+    )
+
+
+@router.get("/export/gl.csv")
+def export_gl_csv(
+    _user: StaffUser,
+    db: Session = Depends(get_db),
+    paid: Literal["all", "paid", "unpaid"] = Query("all"),
+    date_from: str | None = Query(None, alias="dateFrom"),
+    date_to: str | None = Query(None, alias="dateTo"),
+):
+    """Tally-friendly GL CSV export for invoices (Milestone A)."""
+    csv_text = export_invoices_gl_csv(db, paid=paid, date_from=date_from, date_to=date_to)
+    return Response(
+        content=csv_text,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="invoices-gl.csv"'},
     )
 
 
@@ -237,9 +256,18 @@ def get_invoice(invoice_id: str, _user: StaffUser, db: Session = Depends(get_db)
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_invoice(body: InvoiceWrite, _user: StaffUser, db: Session = Depends(get_db)):
     try:
-        return invoice_crud.create_invoice(db, body)
+        out = invoice_crud.create_invoice(db, body)
     except IntegrityError as e:
         raise HTTPException(status_code=422, detail=str(e.orig)) from e
+    record_audit(
+        db,
+        action="invoice.create",
+        actor_user_id=_user.id,
+        resource_type="invoice",
+        resource_id=str(out.get("id") or ""),
+        commit=True,
+    )
+    return out
 
 
 @router.put("/{invoice_id}")
@@ -252,6 +280,14 @@ def update_invoice(
         raise HTTPException(status_code=422, detail=str(e.orig)) from e
     if not out:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    record_audit(
+        db,
+        action="invoice.update",
+        actor_user_id=_user.id,
+        resource_type="invoice",
+        resource_id=invoice_id,
+        commit=True,
+    )
     return out
 
 
@@ -259,4 +295,12 @@ def update_invoice(
 def remove_invoice(invoice_id: str, _user: StaffUser, db: Session = Depends(get_db)):
     if not invoice_crud.delete_invoice(db, invoice_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    record_audit(
+        db,
+        action="invoice.delete",
+        actor_user_id=_user.id,
+        resource_type="invoice",
+        resource_id=invoice_id,
+        commit=True,
+    )
     return None

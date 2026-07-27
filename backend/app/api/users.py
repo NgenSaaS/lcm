@@ -234,6 +234,15 @@ def update_user(user_id: str, _admin: AdminUser, body: UserUpdate, db: Session =
     set_user_auth_cache(row)
     invalidate_user_list_caches()
     invalidate_app_shell_cache()
+    record_audit(
+        db,
+        action="user.update",
+        actor_user_id=_admin.id,
+        resource_type="user",
+        resource_id=user_id,
+        metadata={"fields": sorted(patch.keys())},
+        commit=True,
+    )
     return _user_out(row)
 
 
@@ -254,4 +263,12 @@ def delete_user(user_id: str, _admin: AdminUser, db: Session = Depends(get_db)):
     invalidate_user_auth_cache(user_id)
     invalidate_user_list_caches()
     invalidate_app_shell_cache()
+    record_audit(
+        db,
+        action="user.delete",
+        actor_user_id=_admin.id,
+        resource_type="user",
+        resource_id=user_id,
+        commit=True,
+    )
     return None

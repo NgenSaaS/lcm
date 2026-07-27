@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { createColumnHelper } from '@tanstack/react-table'
+import { toast } from 'sonner'
 import { isApiMode } from '../../services/apiMode'
 import * as crmApi from '../../services/crmApi'
 import { useCrmPaginatedList } from '../../hooks/useCrmPaginatedList'
@@ -33,6 +34,8 @@ const emptyEdit = () => ({
   locationLabel: '',
   latitude: '',
   longitude: '',
+  carrier: 'fedex',
+  carrierTrackingNumber: '',
 })
 
 export function ShipmentsAdminList() {
@@ -82,6 +85,8 @@ export function ShipmentsAdminList() {
                   locationLabel: r.locationLabel || '',
                   latitude: r.latitude != null ? String(r.latitude) : '',
                   longitude: r.longitude != null ? String(r.longitude) : '',
+                  carrier: 'fedex',
+                  carrierTrackingNumber: '',
                 })
                 setEditing(r)
               }}
@@ -112,6 +117,43 @@ export function ShipmentsAdminList() {
       } catch (e) {
         const d = e?.response?.data?.detail
         toast.error(typeof d === 'string' ? d : e?.message || 'Update failed')
+      }
+    })()
+  }
+
+  function refreshFromCarrier() {
+    if (!editing) return
+    const tn = form.carrierTrackingNumber?.trim()
+    if (!tn) {
+      toast.error('Enter a carrier tracking number')
+      return
+    }
+    void (async () => {
+      try {
+        const result = await crmApi.apiTrackCarrier({
+          carrier: form.carrier,
+          trackingNumber: tn,
+          shipmentId: editing.id,
+          applyToShipment: true,
+        })
+        if (result?.shipment) {
+          setForm((f) => ({
+            ...f,
+            statusCode: result.shipment.statusCode || f.statusCode,
+            locationLabel: result.shipment.locationLabel || f.locationLabel,
+          }))
+          toast.success(
+            result.mappedStatusCode
+              ? `Updated from ${form.carrier}: ${result.mappedStatusCode}`
+              : result.message || 'Carrier response received',
+          )
+          await reload()
+        } else {
+          toast.message(result?.message || result?.statusDetail || 'Tracked (shipment not updated)')
+        }
+      } catch (e) {
+        const d = e?.response?.data?.detail
+        toast.error(typeof d === 'string' ? d : e?.message || 'Carrier track failed')
       }
     })()
   }
@@ -187,6 +229,36 @@ export function ShipmentsAdminList() {
               placeholder="e.g. Port of Singapore"
             />
           </FormField>
+          <div className="rounded-md border border-slate-200 p-3 dark:border-slate-700">
+            <p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+              Carrier refresh (FedEx / DHL)
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField label="Carrier" htmlFor="carrier">
+                <Select
+                  id="carrier"
+                  value={form.carrier}
+                  onChange={(e) => setForm((f) => ({ ...f, carrier: e.target.value }))}
+                >
+                  <option value="fedex">FedEx</option>
+                  <option value="dhl">DHL</option>
+                </Select>
+              </FormField>
+              <FormField label="Tracking number" htmlFor="carrierTrackingNumber">
+                <Input
+                  id="carrierTrackingNumber"
+                  value={form.carrierTrackingNumber}
+                  onChange={(e) => setForm((f) => ({ ...f, carrierTrackingNumber: e.target.value }))}
+                  placeholder="Carrier AWB / tracking #"
+                />
+              </FormField>
+            </div>
+            <div className="mt-2">
+              <Button type="button" variant="outline" onClick={refreshFromCarrier}>
+                Refresh from carrier
+              </Button>
+            </div>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <FormField label="Latitude" htmlFor="latitude">
               <Input

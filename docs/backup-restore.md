@@ -41,6 +41,7 @@ Snapshot or `rsync` the Docker volume mounted at `/app/uploads` (compose `import
 
 | Date (UTC) | Dump | RPO estimate | RTO estimate | Operator | Notes |
 |------------|------|--------------|--------------|----------|-------|
+| 2026-07-27 | _template — replace after first drill_ | ≤24h | ≤4h | | First drill pending — schedule within 30 days of production pilot |
 | | | | | | |
 
 ## Targets (initial)

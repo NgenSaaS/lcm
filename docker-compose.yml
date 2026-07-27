@@ -138,7 +138,7 @@ services:
       # Redis with authentication
       REDIS_URL: redis://:${REDIS_PASSWORD:-dev-redis-password}@redis:6379/0
       # Security
-      JWT_SECRET: ${JWT_SECRET:-dev-only-change-in-production}
+      JWT_SECRET: ${JWT_SECRET:-nF7xQ9Lm2Vw8ZaK5rP1HsD4YcE6tBjXuX8mK2qNpL4vYs9HcR7tDf1ZwEa5JuBgM}
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:80
       AUTH_ALLOW_EMAIL_ONLY: "true"  # DEV ONLY — production compose forces false
       # Local DX: avoid locking yourself out while debugging login
@@ -236,7 +236,7 @@ services:
       DATABASE_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@pgbouncer:5432/logistics
       DATABASE_DIRECT_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
       REDIS_URL: redis://:${REDIS_PASSWORD:-dev-redis-password}@redis:6379/0
-      JWT_SECRET: ${JWT_SECRET:-dev-only-change-in-production}
+      JWT_SECRET: ${JWT_SECRET:-nF7xQ9Lm2Vw8ZaK5rP1HsD4YcE6tBjXuX8mK2qNpL4vYs9HcR7tDf1ZwEa5JuBgM}
       BULK_IMPORT_WORKER_ENABLED: "true"
       BULK_IMPORT_ROW_DELAY_SECONDS: "0"
       ENVIRONMENT: development

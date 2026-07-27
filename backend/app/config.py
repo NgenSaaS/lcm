@@ -165,6 +165,31 @@ class Settings(BaseSettings):
     billing_enforce_subscriptions: bool = False  # off until Stripe configured / pilots need it
     root_url: str = ""  # e.g. https://crm.example.com — for invite/checkout URLs
 
+    # When Redis is unavailable: True = treat tokens as denied (fail-closed). Recommended in production.
+    auth_denylist_fail_closed: bool = False
+
+    # Freight invoice payments (Razorpay) — distinct from Stripe SaaS subscription billing
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
+
+    # WhatsApp / SMS notifications (optional)
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from_number: str = ""
+    meta_whatsapp_token: str = ""
+    meta_whatsapp_phone_number_id: str = ""
+
+    # Carrier tracking (optional API keys)
+    fedex_client_id: str = ""
+    fedex_client_secret: str = ""
+    dhl_api_key: str = ""
+
+    # AI document extraction (optional LLM proxy)
+    ai_doc_extract_enabled: bool = False
+    ai_doc_extract_api_url: str = ""
+    ai_doc_extract_api_key: str = ""
+
     @field_validator("pdf_engine", mode="before")
     @classmethod
     def _normalize_pdf_engine(cls, v: object) -> str:

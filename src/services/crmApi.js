@@ -404,6 +404,72 @@ export async function apiFetchInvoice(id) {
   return data
 }
 
+/** Create Razorpay freight payment link for outstanding balance. */
+export async function apiCreateInvoicePaymentLink(invoiceId) {
+  const { data } = await apiClient.post(
+    `/api/invoices/${encodeURIComponent(invoiceId)}/payment-link`,
+  )
+  return data
+}
+
+/** Download GL CSV export (blob). */
+export async function apiExportInvoicesGlCsv({ paid = 'all', dateFrom, dateTo } = {}) {
+  const { data } = await apiClient.get('/api/invoices/export/gl.csv', {
+    params: {
+      paid,
+      ...(dateFrom ? { dateFrom } : {}),
+      ...(dateTo ? { dateTo } : {}),
+    },
+    responseType: 'blob',
+  })
+  return data
+}
+
+/** Portal: create payment link for own invoice. */
+export async function apiPortalInvoicePaymentLink(invoiceId) {
+  const { data } = await apiClient.post(
+    `/api/portal/invoices/${encodeURIComponent(invoiceId)}/payment-link`,
+  )
+  return data
+}
+
+/** FedEx/DHL track; optionally apply mapped status to a shipment. */
+export async function apiTrackCarrier({
+  carrier,
+  trackingNumber,
+  shipmentId,
+  applyToShipment = true,
+} = {}) {
+  const { data } = await apiClient.post('/api/integrations/carriers/track', {
+    carrier,
+    trackingNumber,
+    shipmentId,
+    applyToShipment,
+  })
+  return data
+}
+
+/** Enqueue SMS / WhatsApp notification. */
+export async function apiEnqueueNotification({ channel, templateCode, toAddress, payload } = {}) {
+  const { data } = await apiClient.post('/api/integrations/notifications', {
+    channel,
+    templateCode,
+    toAddress,
+    payload,
+  })
+  return data
+}
+
+/** Upload BL/AWB for AI / heuristic extract. */
+export async function apiDocExtractUpload(file) {
+  const form = new FormData()
+  form.append('file', file)
+  const { data } = await apiClient.post('/api/integrations/doc-extract', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}
+
 export async function apiFetchQuotation(id) {
   const { data } = await apiClient.get(`/api/quotations/${encodeURIComponent(id)}`)
   return data

@@ -1,0 +1,41 @@
+{
+  "description": "Sample Zapier / outbound webhook payloads for Logistics CRM (X-LCM-Event header).",
+  "signatureHeader": "X-LCM-Signature",
+  "eventHeader": "X-LCM-Event",
+  "events": {
+    "invoice.paid": {
+      "event": "invoice.paid",
+      "data": {
+        "id": "inv_01HX...",
+        "invoiceId": "INV-2026-0042",
+        "amount": 12500.0,
+        "currency": "INR",
+        "paidAmount": 12500.0,
+        "paymentStatus": "Paid"
+      }
+    },
+    "shipment.status_changed": {
+      "event": "shipment.status_changed",
+      "data": {
+        "id": "shp_01HX...",
+        "trackingPublicId": "TRK-AB12CD",
+        "statusCode": "in_transit",
+        "previousStatusCode": "loaded",
+        "carrier": "fedex",
+        "trackingNumber": "7946..."
+      }
+    },
+    "client.created": {
+      "event": "client.created",
+      "data": {
+        "id": "cli_01HX..."
+      }
+    }
+  },
+  "zapierTips": [
+    "Create a Catch Hook trigger; paste the URL into Settings → Webhooks.",
+    "Subscribe to invoice.paid and/or *.",
+    "Verify X-LCM-Signature with your webhook secret (HMAC-SHA256 of raw body).",
+    "Map invoice.paid → Google Sheets row or Slack message."
+  ]
+}

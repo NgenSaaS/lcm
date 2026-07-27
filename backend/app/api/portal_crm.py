@@ -54,6 +54,36 @@ def get_portal_invoice(invoice_id: str, user: PortalUser, db: Session = Depends(
     return row
 
 
+@router.post("/portal/invoices/{invoice_id}/payment-link")
+def portal_invoice_payment_link(
+    invoice_id: str, user: PortalUser, db: Session = Depends(get_db)
+):
+    """Client portal self-service pay — same Razorpay link flow as staff Collect payment."""
+    row = portal_crud.get_invoice_portal(db, user, invoice_id)
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
+    from app.models.invoice import Invoice
+    from app.services import freight_payments as fp
+
+    inv = db.get(Invoice, invoice_id)
+    if not inv:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
+    if (inv.payment_status_code or "") == "Paid":
+        raise HTTPException(status_code=400, detail="Invoice is already paid")
+    try:
+        intent = fp.create_payment_link(db, invoice=inv, actor_user_id=user.id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+    return {
+        "id": intent.id,
+        "invoiceId": invoice_id,
+        "paymentUrl": intent.payment_url,
+        "amount": float(intent.amount),
+        "currency": intent.currency,
+        "status": intent.status,
+    }
+
+
 @router.get("/portal/invoices/{invoice_id}/documents/invoice")
 def download_portal_invoice_document(
     invoice_id: str,

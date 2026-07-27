@@ -1,0 +1,85 @@
+# Load testing (k6)
+
+Industry-standard HTTP load tests for Logistics CRM. Prefer **Bearer** tokens (same as [`backend/scripts/load_test.py`](../backend/scripts/load_test.py)) so CSRF is not required.
+
+**Target:** staging / production-posture only — see [docs/security-roe-load-pen.md](../docs/security-roe-load-pen.md).
+
+## Prerequisites
+
+1. Staging API reachable (`BASE_URL`, e.g. `https://demo.example.com` or `http://127.0.0.1:8000`).
+2. Redis + Postgres healthy: `GET /api/health/ready`.
+3. Seed volume (optional but recommended):
+
+```bash
+# inside API container or with DATABASE_* set
+python backend/scripts/seed_bulk_load_test.py --force --bulk-count 25000
+```
+
+4. Install [k6](https://k6.io/docs/get-started/installation/) **or** use Docker: `docker pull grafana/k6`.
+5. Credentials (password login — `AUTH_ALLOW_EMAIL_ONLY=false` on prod posture):
+
+```bash
+export BASE_URL=https://your-staging.example.com
+export LOAD_EMAIL=admin@demo.com
+export LOAD_PASSWORD='your-strong-password'
+# Optional tenant header for local/dev only:
+# export TENANT_SLUG=demo
+```
+
+## Scenarios
+
+| Script | Purpose |
+|--------|---------|
+| `k6/smoke.js` | 5 VU, 2 min — gate before larger runs |
+| `k6/average.js` | Ramp 0→50 VU, 15 min |
+| `k6/peak.js` | Ramp to 120 VU, 10 min |
+| `k6/spike.js` | 10→200 VU spike |
+| `k6/soak.js` | 35 VU, 2 h (override with `SOAK_DURATION`) |
+| `k6/stress.js` | Push past peak; document break point |
+| `k6/login_429.js` | Login storm — expects eventual **429** |
+| `k6/mixed.js` | Weighted mix (bootstrap / lists / light write / portal) |
+
+Quick local sanity (no k6):
+
+```bash
+python backend/scripts/load_test.py --workers 20 --requests 30 --base-url http://127.0.0.1:8000
+```
+
+## Run examples
+
+```bash
+cd loadtest
+k6 run -e BASE_URL="$BASE_URL" -e LOAD_EMAIL="$LOAD_EMAIL" -e LOAD_PASSWORD="$LOAD_PASSWORD" k6/smoke.js
+
+# Docker equivalent:
+docker run --rm -v "${PWD}:/scripts" -e BASE_URL -e LOAD_EMAIL -e LOAD_PASSWORD \
+  grafana/k6 run /scripts/k6/smoke.js
+```
+
+Orchestrated campaign (writes dated stub report):
+
+```bash
+# PowerShell / bash — see docs/load-test-campaign-runbook.md
+./scripts/run-campaign.sh smoke    # or: pwsh ./scripts/run-campaign.ps1 smoke
+```
+
+## SLOs (initial thresholds in scripts)
+
+| Profile | Error rate | List p95 | Shell p95 |
+|---------|------------|----------|-----------|
+| Smoke | &lt; 1% | &lt; 500 ms | &lt; 400 ms |
+| Average | &lt; 1% | &lt; 800 ms | &lt; 400 ms |
+| Peak | &lt; 2% | &lt; 1500 ms | &lt; 800 ms |
+| Soak | &lt; 1% | drift &lt; 20% vs first 15 min | — |
+
+Tune after first baseline; update [docs/load-test-report-TEMPLATE.md](../docs/load-test-report-TEMPLATE.md).
+
+## Monitoring during runs
+
+- `GET /api/health/ready`
+- API / Postgres / Redis / WeasyPrint resource use
+- Ratio of **429** (expected under abuse) vs **5xx** (failure)
+
+## CI
+
+Optional manual workflow: [`.github/workflows/load-k6.yml`](../.github/workflows/load-k6.yml) (`workflow_dispatch`).

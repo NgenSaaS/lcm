@@ -66,9 +66,17 @@ FastAPI `GZipMiddleware` compresses responses ≥ 1 KB.
 
 ## Load testing
 
+Industry-standard **k6** suite: [`loadtest/README.md`](../loadtest/README.md)  
+Campaign runbook: [`load-test-campaign-runbook.md`](load-test-campaign-runbook.md)  
+RoE: [`security-roe-load-pen.md`](security-roe-load-pen.md)
+
 ```bash
+# Quick Python sanity (list + bootstrap)
 python backend/scripts/benchmark_list_endpoints.py
 python backend/scripts/load_test.py --workers 20 --requests 30
+
+# k6 (preferred for SLOs / CI)
+cd loadtest && k6 run -e BASE_URL=http://127.0.0.1:8000 -e LOAD_EMAIL=admin@demo.com -e LOAD_PASSWORD=... k6/smoke.js
 ```
 
 ## Production read replica

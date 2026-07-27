@@ -1,34 +1,53 @@
 # Logistics CRM — Market Readiness, Competitive and Gap Analysis
 
-**Assessment date:** 25 July 2026  
+**Assessment date:** 27 July 2026 (post-68 refresh)  
 **Product:** Logistics CRM (LCM)  
+**Source of truth (scores):** [`market-readiness-report.html`](market-readiness-report.html) — **Overall 74/100**  
 **Recommended market position:** Cloud freight sales CRM for small and regional freight forwarders and light 3PLs  
 **Primary buyer:** Owners, sales leaders, pricing teams, and operations managers in firms with approximately 5–50 software seats  
-**Readiness verdict:** **Ready for assisted design-partner pilots; not ready for self-service general availability**
+**Readiness verdict:** **Ready for assisted design-partner pilots (incl. freight collect + GL); not ready for self-service GA or enterprise RFPs**
 
-> This report distinguishes capabilities evidenced in this repository from market claims. Competitor observations and price ranges are based on public material available at the assessment date and should be independently verified during procurement or formal positioning work.
+> HTML is authoritative for scores and Local-off vs Gap classification. This Markdown keeps a short headline sync so it does not contradict the HTML.
+
+### Headline scores (27 Jul 2026)
+
+| Dimension | Score |
+|-----------|------:|
+| Overall | **74** |
+| Core CRM | 85 |
+| Security | 80 |
+| Enterprise SaaS | 62 |
+| Integrations | 56 |
+| Compliance | 37 |
+| AI / Automation | 34 |
+
+**Deltas vs prior HTML 68/100:** Overall +6 · Security +6 · Enterprise +4 · Integrations +16 · Compliance +3 · AI +16.
+
+**Shipped since 68 (code):** Razorpay freight payment-link + webhook, GL CSV, Redis denylist fail-closed in production, CRM mutation audit, FedEx/DHL MVP, portal pay, SMS/WhatsApp outbox, AI doc-extract MVP, load/pen prep docs.
+
+**Still Gap / Local-off:** SOC attestation empty; external pen not filed; first staging load report pending; `billing_enforce_subscriptions` Local-off; QBO/Xero live sync Gap.
 
 ---
 
 ## 1. Executive summary
 
-Logistics CRM has moved beyond a prototype into a credible early-stage SaaS product for managing the commercial freight lifecycle: clients, enquiries, pricing collaboration, quotations, invoices, shipments, customer visibility, documents, email, imports, and management reporting. Its recent multi-tenant architecture, Postgres row-level security, tenant-scoped authentication, hardened cookie sessions, role controls, containerized deployment, and test coverage create a stronger technical foundation than many products at the pilot stage.
+Logistics CRM has moved beyond a prototype into a credible early-stage SaaS product for managing the commercial freight lifecycle: clients, enquiries, pricing collaboration, quotations, invoices, shipments, customer visibility, documents, email, imports, and management reporting. Its multi-tenant architecture, Postgres row-level security, tenant-scoped authentication, hardened cookie sessions, role controls, containerized deployment, and test coverage create a stronger technical foundation than many products at the pilot stage.
 
-The best initial market is not the enterprise freight-management-system category led by CargoWise, Descartes, or Magaya. LCM currently lacks customs, warehouse, carrier messaging, accounting, rate-management, and compliance depth required to replace those suites. Its credible wedge is narrower:
+The best initial market is not the enterprise freight-management-system category led by CargoWise, Descartes, or Magaya. LCM currently lacks customs, warehouse, full carrier messaging, live accounting APIs, rate-management, and compliance attestation required to replace those suites. Its credible wedge is narrower:
 
-> **Replace spreadsheet-, inbox-, and generic-CRM-driven freight sales workflows with one fast, branded system from enquiry through quote, invoice, shipment visibility, and customer portal.**
+> **Replace spreadsheet-, inbox-, and generic-CRM-driven freight sales workflows with one fast, branded system from enquiry through quote, invoice, shipment visibility, and customer portal — now including freight payment collection and GL CSV export when configured.**
 
-That position targets smaller forwarders that find enterprise platforms expensive, slow to implement, difficult to train, or operationally excessive. The product can support paid, operator-provisioned pilots after deployment validation, onboarding material, support processes, legal documents, and observability are completed. It should not be marketed as a production-grade self-service SaaS until subscription billing, entitlements, product audit logs, recovery evidence, customer lifecycle automation, and minimum compliance packaging are implemented.
+That position targets smaller forwarders that find enterprise platforms expensive, slow to implement, difficult to train, or operationally excessive. The product can support paid, operator-provisioned pilots after production-posture deploy. It should not be marketed as production-grade self-service SaaS until subscription billing enforce is flipped for paying tenants, load/pen evidence is filed, and minimum compliance packaging is deal-gated with counsel.
 
 ### Overall readiness
 
-**Weighted market-readiness score: 59/100**
+**Weighted market-readiness score: 74/100** (see HTML for full tables)
 
 | Launch stage | Verdict |
 |---|---|
 | Internal demonstration | Ready |
-| Design-partner pilot | Ready after P0 launch gates |
-| Paid assisted early access | Nearly ready; requires commercial and operational controls |
+| Design-partner pilot | Ready (configure Razorpay / Redis / TLS) |
+| Paid assisted early access | Ready for freight collect; SaaS seat billing enforce Local-off until flipped |
 | Self-service SaaS | Not ready |
 | Broad general availability | Not ready |
 | Regulated enterprise procurement | Not ready |
@@ -36,18 +55,20 @@ That position targets smaller forwarders that find enterprise platforms expensiv
 ### Five strongest assets
 
 1. **Freight-specific workflow:** domain entities and role flows are more relevant than a generic CRM.
-2. **End-to-end commercial lifecycle:** enquiry, pricing, quote, invoice, shipment visibility, and portal are connected.
-3. **Credible SaaS foundation:** subdomain tenancy, tenant-scoped users and settings, JWT tenant claims, and Postgres RLS are implemented.
-4. **Security hardening:** httpOnly cookie authentication, CSRF protection, password policy, token revocation, rate limits, security headers, and deployment secret checks are present.
-5. **Deployment and migration path:** Docker Compose, CI/CD, Alembic migrations, bulk worker, Redis, PgBouncer, and a multi-tenant cutover guide reduce pilot deployment risk.
+2. **End-to-end commercial lifecycle:** enquiry, pricing, quote, invoice, shipment visibility, portal, and freight payment links.
+3. **Credible SaaS foundation:** subdomain tenancy, tenant-scoped users and settings, JWT tenant claims, and Postgres RLS.
+4. **Security hardening:** httpOnly cookie authentication, CSRF, fail-closed denylist in production, rate limits, security headers.
+5. **Integrations MVP:** Razorpay freight, GL CSV, FedEx/DHL, SMS/WhatsApp outbox, API keys + webhooks, AI doc-extract.
 
 ### Five blockers to broad launch
 
-1. **No subscription lifecycle:** no checkout, recurring billing, entitlements, quotas, trial enforcement, invoicing for the SaaS service, or dunning.
-2. **No complete trust package:** no product audit trail, customer-facing security documentation, privacy workflow, data export/deletion, DPA, or tested recovery objectives.
-3. **Limited ecosystem:** no customer API keys, outbound webhooks, SSO, carrier integrations, live tracking feeds, accounting integration, or rate marketplace.
-4. **Thin SaaS operations:** tenant provisioning exists, but the platform console, support tooling, usage visibility, safe impersonation, and lifecycle automation are minimal.
-5. **Weak external go-to-market surface:** no current marketing site, pricing page, proof points, case studies, sales demo script, or accurate top-level product documentation.
+1. **SaaS billing enforce Local-off** until flipped for paying tenants (Stripe code exists).
+2. **No SOC / completed pen evidence** (prep docs and checklists only).
+3. **Accounting depth:** GL CSV only — no QBO/Xero live sync.
+4. **Carrier / EDI depth** beyond FedEx/DHL MVP.
+5. **GTM surface:** marketing site, case studies, and accurate top-level positioning still thin.
+
+*For competitive matrix, security detail, and pathway, open [`market-readiness-report.html`](market-readiness-report.html).*
 
 ---
 
@@ -361,25 +382,19 @@ These are expensive product categories with substantial domain and regulatory re
 
 ## 6. Market-readiness scorecard
 
-Scores use a 1–5 scale:
-
-- **1:** missing or prototype
-- **2:** partial, major work required
-- **3:** usable for controlled pilots
-- **4:** credible production capability
-- **5:** mature and externally validated
+> **Superseded for display:** use HTML dimension scores (Overall **74**). The weighted table below is refreshed to align.
 
 | Category | Weight | Score | Weighted points | Rationale |
 |---|---:|---:|---:|---|
-| Core product workflow | 20% | 4.0 | 16.0 | Coherent freight commercial lifecycle and portal |
-| SaaS tenancy and administration | 15% | 4.0 | 12.0 | Strong isolation foundation; thin operator lifecycle |
-| Security engineering | 15% | 4.0 | 12.0 | Good controls; needs external validation and operating evidence |
-| Reliability and operations | 10% | 3.0 | 6.0 | Containerized and tested; DR/observability proof incomplete |
-| Compliance and customer trust | 10% | 1.5 | 3.0 | Controls exist; product/legal assurance package missing |
-| Integrations and ecosystem | 10% | 1.0 | 2.0 | Email provider exists; partner APIs/webhooks/carriers absent |
-| Go-to-market execution | 10% | 1.0 | 2.0 | No current market surface, pricing, proof, or sales process |
-| Differentiation | 10% | 3.0 | 6.0 | CRM-first simplicity is credible but not yet proven |
-| **Total** | **100%** |  | **59/100** | **Pilot-ready, not GA-ready** |
+| Core product workflow | 20% | 4.25 | 17.0 | Lifecycle + portal pay + freight collect |
+| SaaS tenancy and administration | 15% | 4.0 | 12.0 | Multi-tenant + platform UI; billing enforce Local-off |
+| Security engineering | 15% | 4.0 | 12.0 | Fail-closed denylist + audit depth; pen not filed |
+| Reliability and operations | 10% | 3.25 | 6.5 | k6/RoE prep; first load report pending |
+| Compliance and customer trust | 10% | 1.85 | 3.7 | FAQ/RoE/ASVS; SOC empty |
+| Integrations and ecosystem | 10% | 2.8 | 5.6 | Razorpay, GL CSV, FedEx/DHL, notify, webhooks |
+| Go-to-market execution | 10% | 1.5 | 3.0 | Pilots possible; marketing surface thin |
+| Differentiation | 10% | 3.2 | 6.4 | CRM-first + payments/GL in one stack |
+| **Total** | **100%** |  | **~74/100** | **Pilot-ready with Milestone A code; not GA/RFP** |
 
 ### Readiness gates
 

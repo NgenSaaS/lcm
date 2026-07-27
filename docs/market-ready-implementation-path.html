@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Logistics CRM — Market-Ready Implementation Path</title>
+  <style>
+    :root {
+      --blue: #2563eb;
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-300: #cbd5e1;
+      --slate-500: #64748b;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-800: #1e293b;
+      --slate-900: #0f172a;
+      --green: #16a34a;
+      --green-bg: #f0fdf4;
+      --green-border: #bbf7d0;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+      --info-bg: #eff6ff;
+      --info-border: #bfdbfe;
+      --max-w: 960px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--slate-800);
+      background: var(--slate-100);
+    }
+
+    .page {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    .report-header {
+      background: var(--slate-900);
+      color: #fff;
+      padding: 2.5rem 2rem;
+      margin: -2rem -1.5rem 2rem;
+    }
+    .report-header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+    }
+    .report-header .meta {
+      font-size: 0.875rem;
+      color: var(--slate-300);
+    }
+
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--slate-200);
+    }
+    h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--slate-800);
+      margin: 1.5rem 0 0.75rem;
+    }
+    p { margin: 0.75rem 0; }
+    strong { font-weight: 600; }
+    ol, ul { margin: 0.5rem 0 0.5rem 1.25rem; }
+    li { margin: 0.35rem 0; font-size: 0.9375rem; }
+    code {
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 0.8125rem;
+      background: var(--slate-100);
+      padding: 0.1rem 0.35rem;
+      border-radius: 3px;
+    }
+
+    .callout {
+      padding: 1rem 1.25rem;
+      border-left: 4px solid;
+      margin: 1.25rem 0;
+      background: #fff;
+    }
+    .callout-info { border-color: var(--blue); background: var(--info-bg); }
+    .callout-warning { border-color: var(--amber); background: var(--amber-bg); }
+    .callout-success { border-color: var(--green); background: var(--green-bg); }
+    .callout-danger { border-color: var(--red); background: var(--red-bg); }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      margin: 1.25rem 0;
+    }
+    @media (max-width: 700px) {
+      .score-grid { grid-template-columns: 1fr; }
+    }
+    .score-card {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 1rem;
+      text-align: center;
+    }
+    .score-card .value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .score-card .label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--slate-500);
+      margin-top: 0.35rem;
+    }
+    .score-card .hint {
+      font-size: 0.8125rem;
+      color: var(--slate-600);
+      margin-top: 0.5rem;
+      text-align: left;
+      line-height: 1.4;
+    }
+    .score-overall { background: var(--slate-900); color: #fff; border-color: var(--slate-900); }
+    .score-overall .label, .score-overall .hint { color: var(--slate-300); }
+    .score-good .value { color: var(--green); }
+    .score-warn .value { color: var(--amber); }
+
+    .pill {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .pill-success { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+    .pill-warning { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .pill-danger { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+    .pill-neutral { background: var(--slate-100); color: var(--slate-600); border: 1px solid var(--slate-200); }
+    .pill-info { background: var(--info-bg); color: var(--blue); border: 1px solid var(--info-border); }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1rem 0;
+      border: 1px solid var(--slate-200);
+      background: #fff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    th, td {
+      padding: 0.65rem 0.85rem;
+      text-align: left;
+      border-bottom: 1px solid var(--slate-200);
+      vertical-align: top;
+    }
+    th {
+      background: var(--slate-50);
+      font-weight: 600;
+      color: var(--slate-700);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      margin: 1rem 0;
+    }
+    @media (max-width: 700px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 1.25rem;
+    }
+    .card h3 {
+      margin-top: 0;
+      font-size: 0.875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--slate-500);
+    }
+
+    .pathway-flow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      margin: 1rem 0 1.5rem;
+      font-size: 0.8125rem;
+    }
+    .pathway-step {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 0.5rem 0.75rem;
+      font-weight: 600;
+      color: var(--slate-800);
+    }
+    .pathway-arrow {
+      color: var(--slate-400);
+      font-weight: 700;
+    }
+
+    .roadmap-item {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 1rem;
+      padding: 1rem 0;
+      border-bottom: 1px solid var(--slate-200);
+    }
+    .roadmap-item:last-child { border-bottom: none; }
+    .roadmap-phase {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--blue);
+      padding-top: 0.15rem;
+    }
+
+    .substep {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      padding: 1rem;
+      margin: 0.75rem 0;
+    }
+    .substep h4 {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--slate-900);
+      margin-bottom: 0.35rem;
+    }
+
+    .toc {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 1rem 1.25rem;
+      margin: 1.25rem 0;
+    }
+    .toc ol {
+      margin: 0.5rem 0 0 1.25rem;
+      font-size: 0.875rem;
+    }
+    .toc a { color: var(--blue); text-decoration: none; }
+    .toc a:hover { text-decoration: underline; }
+
+    .exit {
+      margin-top: 0.75rem;
+      font-size: 0.875rem;
+      padding: 0.65rem 0.85rem;
+      background: var(--green-bg);
+      border: 1px solid var(--green-border);
+      color: var(--slate-800);
+    }
+
+    .report-footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--slate-200);
+      font-size: 0.8125rem;
+      color: var(--slate-500);
+    }
+
+    @media print {
+      body { background: #fff; }
+      .report-header { margin: 0 0 1.5rem; }
+      .page { padding: 0; max-width: none; }
+      .card, .table-wrap, .callout, .substep { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <header class="report-header">
+      <h1>Logistics CRM — Market-Ready Implementation Path</h1>
+      <p class="meta">Step-by-step build order · India / SEA defaults · from <strong>74/100</strong> today · synced 27 July 2026 (post-68)</p>
+    </header>
+
+    <div class="callout callout-info">
+      <strong>Do not conflate two finish lines.</strong>
+      Milestone A product Gaps are largely <strong>shipped in code</strong> (Razorpay freight, GL CSV, portal pay, notify MVP) — configure keys for pilots.
+      Milestone B unlocks mid-market RFPs (billing enforce, carriers depth, AI depth, SOC 2 Type I evidence) — still not a CargoWise TMS replacement.
+    </div>
+
+    <div class="score-grid">
+      <div class="score-card score-overall">
+        <div class="value">74%</div>
+        <div class="label">Today</div>
+        <div class="hint">Post-68: freight pay + GL + fail-closed denylist + carriers/portal/AI MVP. SOC/pen evidence and billing enforce still open.</div>
+      </div>
+      <div class="score-card score-good">
+        <div class="value">75–80%</div>
+        <div class="label">Milestone A — SMB</div>
+        <div class="hint">Code landed; run staging load/pen + flip billing enforce to lock the band</div>
+      </div>
+      <div class="score-card score-warn">
+        <div class="value">85%+</div>
+        <div class="label">Milestone B — Competitive</div>
+        <div class="hint">Carrier/ERP depth, AI RFQ, SOC Type I attestation</div>
+      </div>
+    </div>
+
+    <nav class="toc" aria-label="Table of contents">
+      <strong>Contents</strong>
+      <ol>
+        <li><a href="#defaults">Defaults &amp; pathway</a></li>
+        <li><a href="#stage0">Stage 0 — Pilot hygiene</a></li>
+        <li><a href="#stage1">Stage 1 — Commercial close (Phase 1 integrations)</a></li>
+        <li><a href="#stage2">Stage 2 — Carriers &amp; portal pay</a></li>
+        <li><a href="#stage3">Stage 3 — SaaS, AI, enterprise trust</a></li>
+        <li><a href="#build-order">Build-order table</a></li>
+        <li><a href="#gtm">Parallel GTM / ops</a></li>
+        <li><a href="#next">Immediate next</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="defaults">1. Defaults &amp; pathway</h2>
+    <p>
+      Product today is a <strong>multi-tenant</strong> Docker freight CRM (enquiry → quote → invoice → shipment)
+      with subdomain tenancy, Postgres RLS, Razorpay freight pay + GL CSV, and platform control plane.
+      Invoices store <code>paid_amount</code>, <code>payment_status_code</code>, and <code>payment_method</code> only — no payment provider.
+    </p>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>India / SEA defaults</h3>
+        <ul>
+          <li><strong>Payments:</strong> Razorpay first; Stripe adapter later</li>
+          <li><strong>Books:</strong> CSV + Tally-friendly GL first; QBO/Xero later</li>
+          <li><strong>Messaging:</strong> Meta WhatsApp + Twilio SMS</li>
+          <li><strong>Integrations:</strong> Signed outbound webhooks</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Related docs</h3>
+        <ul>
+          <li><code>docs/market-readiness-report.html</code> — scored analysis (74/100)</li>
+          <li><code>docs/soc2-prep-checklist.md</code> — deal-gated SOC prep (not attested)</li>
+          <li><code>README.md</code> — production security checklist</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="pathway-flow" aria-label="Pathway stages">
+      <span class="pathway-step">S0 Pilot hygiene</span>
+      <span class="pathway-arrow">→</span>
+      <span class="pathway-step">S1 Commercial close</span>
+      <span class="pathway-arrow">→</span>
+      <span class="pathway-step">S2 Carriers / portal</span>
+      <span class="pathway-arrow">→</span>
+      <span class="pathway-step">S3 SaaS + AI</span>
+      <span class="pathway-arrow">→</span>
+      <span class="pathway-step">S4 Enterprise trust</span>
+    </div>
+
+    <div class="callout callout-warning">
+      <strong>Sequencing rule:</strong> Do not start customs, ERP, or AI before payments + webhooks ship — those do not close SMB deals.
+    </div>
+
+    <h2 id="stage0">2. Stage 0 — Pilot hygiene (1–2 weeks)</h2>
+    <p>No new product features. Unblock first 3–5 pilots and keep production safe.</p>
+    <ol>
+      <li>Production checklist per VPS: <code>AUTH_ALLOW_EMAIL_ONLY=false</code>, strong <code>JWT_SECRET</code>, <code>OPENAPI_DOCS_ENABLED=false</code>, rotate <code>*@demo.com</code> passwords, TLS, Redis healthy.</li>
+      <li>Enable HSTS on HTTPS nginx; enable OAuth only when the customer has Workspace / Azure AD.</li>
+      <li>Alert if Redis is down (rate limits + token revocation currently fail open).</li>
+      <li>Draft backup/restore and incident-response one-pagers under <code>docs/</code>.</li>
+    </ol>
+    <div class="exit"><strong>Exit:</strong> Signed pilot LOIs; zero P0 security misconfigs on live deploys.</div>
+
+    <h2 id="stage1">3. Stage 1 — Commercial close / Integration Phase 1 (weeks 3–12) → Milestone A</h2>
+    <p>Build an <strong>integrations platform</strong> once, then plug providers.</p>
+
+    <div class="substep">
+      <h4>1.1 Shared foundation <span class="pill pill-info">weeks 3–4</span></h4>
+      <ul>
+        <li>Tables: <code>integration_credentials</code> (encrypted secrets), <code>webhook_endpoints</code>, <code>webhook_deliveries</code>, <code>payment_intents</code>, <code>notification_outbox</code></li>
+        <li>Interfaces: <code>PaymentProvider</code>, <code>NotificationChannel</code>, <code>AccountingExporter</code>, <code>WebhookDispatcher</code></li>
+        <li>Settings UI for keys (mask like Brevo)</li>
+        <li>Extend <code>record_audit</code> to enquiry / quotation / invoice / settings / users</li>
+      </ul>
+    </div>
+
+    <div class="substep">
+      <h4>1.2 Payments — Razorpay (Stripe adapter later) <span class="pill pill-danger">P0 · weeks 4–7</span></h4>
+      <ul>
+        <li><code>POST /api/invoices/{id}/payment-link</code> → create Razorpay order / payment link</li>
+        <li>Signed webhook → update <code>paid_amount</code>, <code>payment_status_code=Paid</code>, store provider payment id</li>
+        <li>Staff UI: “Collect payment” on invoice; send link via Brevo / WhatsApp</li>
+        <li>Idempotent webhook handling + signature verify</li>
+      </ul>
+    </div>
+
+    <div class="substep">
+      <h4>1.3 GL export — CSV first <span class="pill pill-danger">P0 · weeks 6–8</span></h4>
+      <ul>
+        <li><code>GET /api/invoices/export/gl.csv</code> with date range and paid/unpaid filters</li>
+        <li>Columns: date, invoice_id, client, debit/credit, tax, currency</li>
+        <li>Optional Tally-friendly variant; document QBO/Xero import mapping (API sync later)</li>
+      </ul>
+    </div>
+
+    <div class="substep">
+      <h4>1.4 WhatsApp / SMS notifications <span class="pill pill-warning">P1 · weeks 7–9</span></h4>
+      <ul>
+        <li>Meta Cloud API WhatsApp + Twilio SMS adapters</li>
+        <li>Templates: quote ready, invoice due, payment received, shipment status change</li>
+        <li>Outbox worker (reuse Redis / async pattern like bulk import)</li>
+      </ul>
+    </div>
+
+    <div class="substep">
+      <h4>1.5 Outbound webhooks <span class="pill pill-warning">P1 · weeks 8–10</span></h4>
+      <ul>
+        <li>Admin CRUD for endpoints + secret</li>
+        <li>Events: <code>invoice.paid</code>, <code>quotation.accepted</code>, <code>shipment.status_changed</code>, <code>enquiry.created</code></li>
+        <li>HMAC-signed payloads, retries with backoff, delivery log UI</li>
+      </ul>
+    </div>
+
+    <div class="exit">
+      <strong>Exit (Milestone A):</strong> Code path landed (freight pay, GL, notify, webhooks).
+      Re-score after staging load/pen + billing enforce → Overall ~75–80.
+    </div>
+
+    <h2 id="stage2">4. Stage 2 — Integration Phase 2 (months 3–6)</h2>
+    <div class="card">
+      <div class="roadmap-item">
+        <div class="roadmap-phase">Carriers</div>
+        <div>FedEx + DHL first; Maersk ocean second. Map into existing shipments API; poll or inbound carrier webhooks → status + map coords.</div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">Portal pay</div>
+        <div>Client portal “Pay invoice” using the same payment-link flow (read-only portal gains pay action).</div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">Zapier</div>
+        <div>Publish webhook event catalog + sample Zap; OAuth app later if needed.</div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">Global</div>
+        <div>Stripe + QBO/Xero adapters behind the same provider interfaces when SEA/global pilots ask.</div>
+      </div>
+    </div>
+    <div class="exit"><strong>Exit:</strong> Top-carrier tracking without manual status; clients pay from portal.</div>
+
+    <h2 id="stage3">5. Stage 3 — Scale + AI + Integration Phase 3 (months 6–12) → Milestone B</h2>
+    <ol>
+      <li><strong>Multi-tenant SaaS:</strong> <code>tenant_id</code> on rows, tenant-aware JWT, subscription billing, shared hosted deploy.</li>
+      <li><strong>AI Layer 1:</strong> document extraction (BL/AWB → enquiry/invoice fields) + human review queue.</li>
+      <li><strong>Customs partner</strong> (ICEGATE/local) and <strong>carrier rate APIs</strong> — partner-led, not build-from-scratch.</li>
+      <li><strong>ERP connectors</strong> (SAP/Oracle) only after webhook + Zapier demand proves need.</li>
+      <li><strong>SOC 2:</strong> fill evidence checklist; Type I → Type II observation; pen test; Trust Center.</li>
+    </ol>
+    <div class="exit">
+      <strong>Exit (Milestone B):</strong> Mid-market RFP-viable on CRM; still not a CargoWise TMS replacement.
+    </div>
+
+    <h2 id="build-order">6. Build-order table (what to code first)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Step</th>
+            <th>Work</th>
+            <th>Depends on</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>0</td>
+            <td>Pilot hygiene + Redis / HSTS / OAuth ops</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <td>1</td>
+            <td>Integration tables + Settings secrets + audit extension</td>
+            <td>0</td>
+          </tr>
+          <tr>
+            <td>2</td>
+            <td>Webhook dispatcher + delivery log</td>
+            <td>1</td>
+          </tr>
+          <tr>
+            <td>3</td>
+            <td>Razorpay payment link + invoice webhook</td>
+            <td>1, 2</td>
+          </tr>
+          <tr>
+            <td>4</td>
+            <td>CSV GL export</td>
+            <td>1</td>
+          </tr>
+          <tr>
+            <td>5</td>
+            <td>WhatsApp / SMS outbox + templates</td>
+            <td>1, 2</td>
+          </tr>
+          <tr>
+            <td>6</td>
+            <td>Wire notifications to quote / invoice / shipment events</td>
+            <td>3, 5</td>
+          </tr>
+          <tr>
+            <td>7</td>
+            <td>Carrier FedEx / DHL + portal pay</td>
+            <td>3</td>
+          </tr>
+          <tr>
+            <td>8</td>
+            <td>Multi-tenant + AI doc extract + SOC evidence</td>
+            <td>7</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="gtm">7. Parallel non-code work (every stage)</h2>
+    <div class="two-col">
+      <div class="card">
+        <h3>GTM</h3>
+        <ul>
+          <li>3–5 India / SEA pilot LOIs → annual contracts</li>
+          <li>Pricing: VPS license vs hosted SaaS preview</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Trust &amp; docs</h3>
+        <ul>
+          <li>Security FAQ / Trust Center draft by end of Stage 1</li>
+          <li>Refresh <code>market-readiness-report.html</code> after each stage exit</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 id="next">8. Immediate next (highest ROI)</h2>
+    <div class="callout callout-success">
+      <strong>Start Stage 1.1 + 1.2 only:</strong>
+      integration foundation + Razorpay invoice payment links + signed webhook receiver updating invoice payment fields.
+      That is the shortest path to Milestone A revenue collection.
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Integration phase (from readiness report)</th>
+            <th>Maps to</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Phase 1 — Razorpay/Stripe, GL CSV, WhatsApp/SMS, outbound webhooks</td>
+            <td><span class="pill pill-success">Stage 1</span> → Milestone A</td>
+          </tr>
+          <tr>
+            <td>Phase 2 — FedEx/DHL/Maersk, Zapier, portal payment self-service</td>
+            <td><span class="pill pill-warning">Stage 2</span></td>
+          </tr>
+          <tr>
+            <td>Phase 3 — Customs partner, ERP connectors, carrier rate APIs</td>
+            <td><span class="pill pill-neutral">Stage 3</span> (with SaaS + AI + SOC 2)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="report-footer">
+      <p>Logistics CRM Market-Ready Implementation Path — 13 July 2026.</p>
+      <p>Companion analysis: <code>docs/market-readiness-report.html</code> (overall <strong>74/100</strong> · 27 July 2026 post-68).</p>
+    </footer>
+
+  </div>
+</body>
+</html>

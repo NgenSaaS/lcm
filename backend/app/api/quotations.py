@@ -9,6 +9,7 @@ from app.crud import quotation as quotation_crud
 from app.database import get_db
 from app.deps import StaffUser, require_module
 from app.schemas.quotation import QuotationWrite
+from app.services.audit import record_audit
 
 router = APIRouter(dependencies=[Depends(require_module("quotations"))])
 
@@ -46,6 +47,14 @@ def create_quotation(body: QuotationWrite, _user: StaffUser, db: Session = Depen
 
     mark_onboarding(db, first_quote=True)
     db.commit()
+    record_audit(
+        db,
+        action="quotation.create",
+        actor_user_id=_user.id,
+        resource_type="quotation",
+        resource_id=str(out.get("id") or ""),
+        commit=True,
+    )
     return out
 
 
@@ -59,6 +68,14 @@ def update_quotation(
         raise HTTPException(status_code=422, detail=str(e.orig)) from e
     if not out:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    record_audit(
+        db,
+        action="quotation.update",
+        actor_user_id=_user.id,
+        resource_type="quotation",
+        resource_id=quotation_id,
+        commit=True,
+    )
     return out
 
 
@@ -66,4 +83,12 @@ def update_quotation(
 def remove_quotation(quotation_id: str, _user: StaffUser, db: Session = Depends(get_db)):
     if not quotation_crud.delete_quotation(db, quotation_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    record_audit(
+        db,
+        action="quotation.delete",
+        actor_user_id=_user.id,
+        resource_type="quotation",
+        resource_id=quotation_id,
+        commit=True,
+    )
     return None

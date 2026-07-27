@@ -14,6 +14,8 @@ from app.models.enquiry import (
 )
 from app.models.quotation import Quotation, QuotationItem
 from app.models.invoice import Invoice, InvoiceItem
+from app.models.freight_payment import FreightPaymentIntent
+from app.models.notifications import DocExtractJob, NotificationOutbox
 from app.models.shipment import Shipment
 from app.models.email_template import EmailTemplate
 from app.models.bulk_import_job import BulkImportJob
@@ -76,6 +78,9 @@ __all__ = [
     "QuotationItem",
     "Invoice",
     "InvoiceItem",
+    "FreightPaymentIntent",
+    "NotificationOutbox",
+    "DocExtractJob",
     "Shipment",
     "EmailTemplate",
     "BrevoSettings",

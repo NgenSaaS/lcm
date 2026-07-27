@@ -10,6 +10,7 @@ from app.crud import enquiry as enquiry_crud
 from app.database import get_db
 from app.deps import StaffUser, require_module
 from app.schemas.enquiry import EnquiryWrite
+from app.services.audit import record_audit
 
 router = APIRouter(dependencies=[Depends(require_module("enquiries"))])
 
@@ -47,6 +48,14 @@ def create_enquiry(body: EnquiryWrite, _user: StaffUser, db: Session = Depends(g
 
     mark_onboarding(db, first_enquiry=True)
     db.commit()
+    record_audit(
+        db,
+        action="enquiry.create",
+        actor_user_id=_user.id,
+        resource_type="enquiry",
+        resource_id=str(out.get("id") or ""),
+        commit=True,
+    )
     return out
 
 
@@ -60,6 +69,14 @@ def update_enquiry(
         raise HTTPException(status_code=422, detail=str(e.orig)) from e
     if not out:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    record_audit(
+        db,
+        action="enquiry.update",
+        actor_user_id=_user.id,
+        resource_type="enquiry",
+        resource_id=enquiry_id,
+        commit=True,
+    )
     return out
 
 
@@ -67,4 +84,12 @@ def update_enquiry(
 def remove_enquiry(enquiry_id: str, _user: StaffUser, db: Session = Depends(get_db)):
     if not enquiry_crud.delete_enquiry(db, enquiry_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    record_audit(
+        db,
+        action="enquiry.delete",
+        actor_user_id=_user.id,
+        resource_type="enquiry",
+        resource_id=enquiry_id,
+        commit=True,
+    )
     return None

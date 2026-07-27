@@ -159,6 +159,29 @@ export function InvoicesList() {
               quotations={quotations}
               users={users}
             />
+            {isApiMode() ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    const blob = await crmApi.apiExportInvoicesGlCsv({ paid: 'all' })
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.download = 'invoices-gl.csv'
+                    a.click()
+                    URL.revokeObjectURL(url)
+                    toast.success('GL CSV downloaded')
+                  } catch (e) {
+                    const d = e?.response?.data?.detail
+                    toast.error(typeof d === 'string' ? d : e?.message || 'GL export failed')
+                  }
+                }}
+              >
+                Export GL CSV
+              </Button>
+            ) : null}
             <Button to="/invoices/new" variant="primary">
               Create invoice
             </Button>

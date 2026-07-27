@@ -3,6 +3,8 @@
 **Status:** Engineering controls description for pilots and diligence.  
 **This document does not claim SOC 2, ISO 27001, GDPR certification, or any formal audit.**
 
+SOC 2 Type I **preparation** documents (policies, control matrix, evidence tree) live under [`docs/soc2/`](soc2/README.md). Prep ≠ attestation.
+
 Logistics CRM (LCM) implements defense-in-depth for a multi-tenant freight CRM. Controls below are evidenced in the application repository as of the market-readiness assessment.
 
 ## Authentication and sessions

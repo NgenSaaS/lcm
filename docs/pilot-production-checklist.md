@@ -1,0 +1,58 @@
+# Pilot production posture checklist
+
+Use this for **assisted design-partner** deploys scored as production-capable in
+[`market-readiness-report.html`](market-readiness-report.html). Local Vite/Docker
+dev defaults hide many of these controls — that is expected (**Local-off ≠ Gap**).
+
+Companion onboarding steps: [`pilot-provisioning-checklist.md`](pilot-provisioning-checklist.md).
+
+## Environment (required)
+
+- [ ] `ENVIRONMENT=production` (or staging with production-like flags)
+- [ ] `JWT_SECRET` ≥ 32 chars, not a known weak/default value
+- [ ] `AUTH_ALLOW_EMAIL_ONLY=false` (startup rejects `true` in production)
+- [ ] `CORS_ORIGINS` explicit allowlist (no `*`)
+- [ ] `ROOT_DOMAIN` + wildcard DNS + TLS for `{slug}.{ROOT_DOMAIN}`
+- [ ] Redis reachable (`REDIS_URL`); health check passes
+- [ ] `AUTH_DENYLIST_FAIL_CLOSED=true` in production (recommended)
+
+## Secrets / integrations
+
+- [ ] Brevo configured (env or per-tenant Settings)
+- [ ] Stripe keys set **only if** charging SaaS seats; then consider `BILLING_ENFORCE_SUBSCRIPTIONS=true`
+- [ ] Razorpay keys set when enabling freight invoice payment links
+- [ ] Optional: `SENTRY_DSN` for denylist/Redis outage alerts
+
+## Ops hygiene
+
+- [ ] Rotate all `*@demo.com` / seeded passwords
+- [ ] Confirm OpenAPI `/docs` is **off** (production middleware)
+- [ ] Confirm HSTS applied (app when `ENVIRONMENT=production`, and/or nginx edge)
+- [ ] Backup job scheduled ([backup-restore.md](backup-restore.md))
+- [ ] Redis monitoring / alert if down (JWT denylist + rate limits depend on it)
+
+## Redis health smoke
+
+```bash
+# API readiness should include Redis when configured
+curl -sS https://{host}/api/health/ready
+# Or:
+redis-cli -u "$REDIS_URL" PING   # expect PONG
+```
+
+## Sign-off
+
+| Check | Owner | Date |
+|-------|-------|------|
+| Prod posture verified | | |
+| Redis healthy | | |
+| First tenant provisioned | | |
+| No SOC 2 claims in customer materials | | |
+
+## Related
+
+- Trust FAQ: [`security-faq.md`](security-faq.md)
+- Zapier / webhook samples: [`zapier-webhook-samples.json`](zapier-webhook-samples.json)
+- SOC (deal-gated only): [`soc2-prep-checklist.md`](soc2-prep-checklist.md)
+- Load & pen RoE: [`security-roe-load-pen.md`](security-roe-load-pen.md)
+- Go / no-go gate: [`load-pen-go-no-go.md`](load-pen-go-no-go.md)

@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api import (
     admin_demo,
+    ai_doc_extract,
     analytics,
     api_v1,
     app_shell,
@@ -14,9 +15,11 @@ from app.api import (
     crm_settings,
     email_templates,
     enquiries,
+    freight_payments_api,
     growth,
     health,
     inbound,
+    integrations_api,
     invoices,
     onboarding,
     platform,
@@ -46,6 +49,14 @@ api_router.include_router(clients.router, prefix="/clients", tags=["clients"])
 api_router.include_router(enquiries.router, prefix="/enquiries", tags=["enquiries"])
 api_router.include_router(quotations.router, prefix="/quotations", tags=["quotations"])
 api_router.include_router(invoices.router, prefix="/invoices", tags=["invoices"])
+api_router.include_router(
+    freight_payments_api.router, prefix="/invoices", tags=["freight-payments"]
+)
+api_router.include_router(
+    freight_payments_api.webhook_router, prefix="/payments", tags=["freight-payments"]
+)
+api_router.include_router(integrations_api.router)
+api_router.include_router(ai_doc_extract.router)
 api_router.include_router(portal_shipments.router)
 api_router.include_router(portal_crm.router)
 api_router.include_router(shipments.router)

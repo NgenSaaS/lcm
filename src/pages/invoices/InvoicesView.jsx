@@ -93,9 +93,33 @@ export function InvoicesView() {
           <p className="text-sm text-slate-600 dark:text-slate-400">Read-only view — use Edit to change this invoice.</p>
         </div>
         {role && canUseSalesPipeline(role) ? (
-          <Button to={`/invoices/${id}/edit`} variant="primary">
-            Edit invoice
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {isApiMode() && invoice.paymentStatus !== 'Paid' ? (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={async () => {
+                  try {
+                    const link = await crmApi.apiCreateInvoicePaymentLink(id)
+                    if (link?.paymentUrl) {
+                      window.open(link.paymentUrl, '_blank', 'noopener,noreferrer')
+                      toast.success('Payment link opened')
+                    } else {
+                      toast.error('No payment URL returned — check Razorpay config')
+                    }
+                  } catch (e) {
+                    const d = e?.response?.data?.detail
+                    toast.error(typeof d === 'string' ? d : e?.message || 'Payment link failed')
+                  }
+                }}
+              >
+                Collect payment
+              </Button>
+            ) : null}
+            <Button to={`/invoices/${id}/edit`} variant="primary">
+              Edit invoice
+            </Button>
+          </div>
         ) : null}
       </div>
 
