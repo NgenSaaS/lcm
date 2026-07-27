@@ -6,6 +6,8 @@ dev defaults hide many of these controls — that is expected (**Local-off ≠ G
 
 Companion onboarding steps: [`pilot-provisioning-checklist.md`](pilot-provisioning-checklist.md).
 
+Optional local rehearsal of production-style Host tenancy (built images, `ENVIRONMENT=production`, `ROOT_DOMAIN=lcm.local`): [`demo-verification-tenants.md` — Local prod-posture (Windows)](demo-verification-tenants.md#local-prod-posture-windows).
+
 ## Environment (required)
 
 - [ ] `ENVIRONMENT=production` (or staging with production-like flags)

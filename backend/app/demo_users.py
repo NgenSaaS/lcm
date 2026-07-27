@@ -1,6 +1,7 @@
 """Canonical demo staff users — startup lifespan and demo CRM seed both use this."""
 from __future__ import annotations
 
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 from sqlalchemy import select
@@ -18,6 +19,31 @@ MASTER_ADMIN_ID = "u_admin"
 MASTER_ADMIN_EMAIL = "reachpraburaj@gmail.com"
 MASTER_ADMIN_NAME = "Praburaj R"
 MASTER_ADMIN_PASSWORD = "Lcm#Prabu2026!Secure9"
+
+# When seeding a non-default tenant, staff ids/emails are prefixed (e.g. alpha_u_sales).
+_demo_staff_prefix: ContextVar[str] = ContextVar("demo_staff_prefix", default="")
+
+
+def set_demo_staff_prefix(prefix: str) -> None:
+    _demo_staff_prefix.set(prefix or "")
+
+
+def get_demo_staff_prefix() -> str:
+    return _demo_staff_prefix.get() or ""
+
+
+def _sid(base_id: str) -> str:
+    p = get_demo_staff_prefix()
+    if not p or not base_id:
+        return base_id
+    if base_id.startswith(p):
+        return base_id
+    return f"{p}{base_id}"
+
+
+def namespaced_staff_id(base_id: str) -> str:
+    """Public alias for tenant-prefixed demo staff ids."""
+    return _sid(base_id)
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,9 +82,12 @@ DEMO_STAFF_BY_ID: dict[str, dict[str, str]] = {
     u.id: {"name": u.name, "role": u.role} for u in DEMO_ALL_STAFF
 }
 
+# Base ids used when remapping CRM payload references during namespaced seed.
+DEMO_STAFF_BASE_IDS: frozenset[str] = frozenset(u.id for u in DEMO_ALL_STAFF)
+
 
 def demo_staff_ids_for_role(role: str) -> tuple[str, ...]:
-    return tuple(u.id for u in DEMO_ALL_STAFF if u.role == role)
+    return tuple(_sid(u.id) for u in DEMO_ALL_STAFF if u.role == role)
 
 
 def demo_pricing_user_ids() -> tuple[str, ...]:
@@ -71,7 +100,7 @@ def demo_sales_assignee_rotation() -> tuple[str, ...]:
     admin = list(demo_staff_ids_for_role("admin"))
     boss = list(demo_staff_ids_for_role("boss"))
     if not sales and not admin and not boss:
-        return ("u_sales",)
+        return (_sid("u_sales"),)
     rot: list[str] = []
     si = ai = bi = 0
     while len(rot) < max(24, len(DEMO_ALL_STAFF) * 2):
@@ -111,6 +140,47 @@ def demo_pricing_assignment_for_index(index: int, status: str) -> list[str]:
     return list(patterns[index % len(patterns)])
 
 
+def demo_staff_display(base_or_prefixed_id: str) -> dict[str, str]:
+    """Resolve name/role for a staff id (prefixed or base)."""
+    p = get_demo_staff_prefix()
+    base = base_or_prefixed_id
+    if p and base.startswith(p):
+        base = base[len(p) :]
+    info = DEMO_STAFF_BY_ID.get(base) or DEMO_STAFF_BY_ID.get(base_or_prefixed_id)
+    if info:
+        return info
+    return {"name": base_or_prefixed_id, "role": "sales"}
+
+
+def tenant_demo_staff_specs(slug: str) -> tuple[DemoStaffSpec, ...]:
+    """Staff specs for a non-default tenant (no platform master admin)."""
+    safe = "".join(ch for ch in (slug or "").lower() if ch.isalnum()) or "t"
+    out: list[DemoStaffSpec] = []
+    for spec in DEMO_ALL_STAFF:
+        if spec.id == MASTER_ADMIN_ID:
+            out.append(
+                DemoStaffSpec(
+                    id=f"{safe}_u_admin",
+                    email=f"admin.staff@{safe}.demo",
+                    name=f"{safe.title()} Admin",
+                    role="admin",
+                    is_super_user=True,
+                )
+            )
+            continue
+        local_part = spec.email.split("@", 1)[0]
+        out.append(
+            DemoStaffSpec(
+                id=f"{safe}_{spec.id}",
+                email=f"{local_part}@{safe}.demo",
+                name=spec.name,
+                role=spec.role,
+                is_super_user=spec.is_super_user,
+            )
+        )
+    return tuple(out)
+
+
 def ensure_demo_staff_users(db: Session, *, create_only: bool = True) -> int:
     """
     Ensure all demo staff app users exist (default + seed extras).
@@ -126,7 +196,6 @@ def ensure_demo_staff_users(db: Session, *, create_only: bool = True) -> int:
     for spec in DEMO_ALL_STAFF:
         existing = db.get(User, spec.id)
         if existing is not None:
-            # Keep the first-tenant master operator aligned with the control-plane identity.
             if spec.id == MASTER_ADMIN_ID:
                 existing.is_platform_admin = True
                 existing.is_super_user = True
@@ -148,7 +217,6 @@ def ensure_demo_staff_users(db: Session, *, create_only: bool = True) -> int:
             else:
                 continue
 
-        # Migrate legacy admin@demo.com row onto the master id when present.
         if spec.id == MASTER_ADMIN_ID:
             legacy = db.scalars(
                 select(User).where(
@@ -179,8 +247,50 @@ def ensure_demo_staff_users(db: Session, *, create_only: bool = True) -> int:
     return created
 
 
+def ensure_tenant_demo_staff_users(db: Session, *, tenant_id: str, slug: str) -> int:
+    """Create namespaced demo staff for a non-default tenant (not platform admins)."""
+    settings = get_settings()
+    demo_password = None if settings.auth_allow_email_only else hash_password("demo")
+    created = 0
+    for spec in tenant_demo_staff_specs(slug):
+        existing = db.get(User, spec.id)
+        if existing is not None:
+            continue
+        email = spec.email.strip().lower()
+        by_email = db.scalars(
+            select(User).where(User.email == email, User.tenant_id == tenant_id)
+        ).first()
+        if by_email is not None:
+            continue
+        db.add(
+            User(
+                id=spec.id,
+                tenant_id=tenant_id,
+                email=email,
+                name=spec.name,
+                role=spec.role,
+                is_super_user=spec.is_super_user,
+                is_platform_admin=False,
+                hashed_password=demo_password,
+                must_change_password=False,
+                avatar_url=dicebear_user_avatar(f"{email}:{spec.name}"),
+            )
+        )
+        created += 1
+    db.flush()
+    return created
+
+
 def commit_demo_staff_users(db: Session) -> int:
     """Insert missing staff users and commit immediately (safe across other seed rollbacks)."""
-    created = ensure_demo_staff_users(db)
+    prefix = get_demo_staff_prefix()
+    if prefix:
+        from app.tenant_context import get_current_tenant_id
+
+        tid = get_current_tenant_id() or DEFAULT_TENANT_ID
+        slug = prefix.rstrip("_")
+        created = ensure_tenant_demo_staff_users(db, tenant_id=tid, slug=slug)
+    else:
+        created = ensure_demo_staff_users(db)
     db.commit()
     return created

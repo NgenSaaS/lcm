@@ -1,0 +1,23 @@
+# Local prod-posture overlay: TLS on host :8443 (Apache keeps system :443 untouched).
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml \
+#     --env-file .env.prod.local -p lcm-prod up --build -d
+#
+# Place fullchain.pem + privkey.pem under docker/certs/local/ (gitignored).
+# See docs/demo-verification-tenants.md.
+
+services:
+  web:
+    ports:
+      - "80:80"
+      - "${WEB_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./docker/certs/local/fullchain.pem:/etc/nginx/certs/fullchain.pem:ro
+      - ./docker/certs/local/privkey.pem:/etc/nginx/certs/privkey.pem:ro
+      - ./docker/nginx-web-ssl.conf:/etc/nginx/conf.d/default.conf:ro
+
+  api:
+    environment:
+      # Avoid HSTS locking browsers onto Apache :443 for the same Host names.
+      ENABLE_HSTS: ${ENABLE_HSTS:-false}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}

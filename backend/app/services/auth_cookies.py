@@ -17,7 +17,10 @@ REFRESH_COOKIE = "lcm_refresh"
 
 
 def _secure() -> bool:
-    return get_settings().environment == "production"
+    settings = get_settings()
+    if settings.auth_cookie_secure is not None:
+        return bool(settings.auth_cookie_secure)
+    return settings.environment == "production"
 
 
 def _cookie_common() -> dict[str, Any]:
@@ -68,5 +71,6 @@ def set_auth_cookies(
 
 
 def clear_auth_cookies(response: Response | StarletteResponse) -> None:
+    secure = _secure()
     for name in (ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE):
-        response.delete_cookie(name, path="/")
+        response.delete_cookie(name, path="/", secure=secure, samesite="lax")

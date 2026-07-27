@@ -2,10 +2,14 @@
 Demo / sample CRM rows (sample_* ids) — used by CLI script and admin API.
 
 Requires demo users in `users` (API lifespan seed or tests).
+Non-default tenants namespace ids as ``{slug}_sample_*`` / ``{slug}_bulk_*`` so multiple
+tenants can hold full demo datasets without PK collisions.
 """
 from __future__ import annotations
 
 import os
+import re
+from contextvars import ContextVar
 from datetime import date, timedelta
 from typing import Any
 
@@ -21,13 +25,16 @@ from app.business_code import CodeAllocator
 from app.demo_image_urls import dicebear_company_logo
 from app.demo_users import (
     DEMO_SEED_EXTRA_STAFF,
-    DEMO_STAFF_BY_ID,
+    DEMO_STAFF_BASE_IDS,
     DemoStaffSpec,
     commit_demo_staff_users,
     demo_pricing_assignment_for_index,
     demo_pricing_user_ids,
     demo_sales_assignee_rotation,
+    demo_staff_display,
     demo_staff_ids_for_role,
+    namespaced_staff_id,
+    set_demo_staff_prefix,
 )
 from app.models import (
     BrevoSettings,
@@ -59,8 +66,76 @@ def _seed_tid() -> str:
     return get_current_tenant_id() or DEFAULT_TENANT_ID
 
 
+_demo_id_prefix: ContextVar[str] = ContextVar("demo_id_prefix", default="")
+
+
+def _id_prefix() -> str:
+    return _demo_id_prefix.get() or ""
+
+
+def _nid(base_id: str) -> str:
+    p = _id_prefix()
+    if not p or not base_id:
+        return base_id
+    if base_id.startswith(p):
+        return base_id
+    return f"{p}{base_id}"
+
+
+def _needs_demo_nid(s: str) -> bool:
+    """True for demo CRM / child-row ids that must be tenant-prefixed."""
+    if not s:
+        return False
+    if s in DEMO_STAFF_BASE_IDS:
+        return True
+    return s.startswith(("sample_", "bulk_", "cargo_", "li_", "pq_"))
+
+
+def _remap_demo_refs(obj: Any) -> Any:
+    """Prefix sample_*/bulk_*/child-row/u_* references when seeding a non-default tenant."""
+    p = _id_prefix()
+    if not p:
+        return obj
+    if isinstance(obj, dict):
+        out: dict[Any, Any] = {}
+        for k, v in obj.items():
+            nk = _nid(k) if isinstance(k, str) and _needs_demo_nid(k) else k
+            out[nk] = _remap_demo_refs(v)
+        return out
+    if isinstance(obj, list):
+        return [_remap_demo_refs(x) for x in obj]
+    if isinstance(obj, str):
+        if _needs_demo_nid(obj):
+            return _nid(obj)
+        return obj
+    return obj
+
+
+def begin_demo_seed_namespace(db: Session) -> str:
+    """Set id/staff prefix for current tenant. Empty for default tenant."""
+    tid = _seed_tid()
+    if tid == DEFAULT_TENANT_ID:
+        _demo_id_prefix.set("")
+        set_demo_staff_prefix("")
+        return ""
+    from app.models.tenant import Tenant
+
+    t = db.get(Tenant, tid)
+    slug = (t.slug if t else "").strip().lower()
+    safe = re.sub(r"[^a-z0-9]+", "", slug) or re.sub(r"[^a-z0-9]+", "", tid.lower()) or "t"
+    prefix = f"{safe}_"
+    _demo_id_prefix.set(prefix)
+    set_demo_staff_prefix(prefix)
+    return prefix
+
+
+def end_demo_seed_namespace() -> None:
+    _demo_id_prefix.set("")
+    set_demo_staff_prefix("")
+
+
 SAMPLE_TAG = "sampleData"
-VERSION = "v10"
+VERSION = "v11"
 
 # Bulk demo rows (ids bulk_*) — per entity type, plus curated sample_* rows.
 # Override for load tests: DEMO_BULK_COUNT=25000 (~100k CRM rows across clients/enquiries/quotations/invoices).
@@ -70,6 +145,22 @@ BULK_ENQ_PREFIX = "bulk_enq_"
 BULK_Q_PREFIX = "bulk_q_"
 BULK_INV_PREFIX = "bulk_inv_"
 BATCH_FLUSH = 200
+
+
+def _bulk_cli_pfx() -> str:
+    return _nid(BULK_CLI_PREFIX)
+
+
+def _bulk_enq_pfx() -> str:
+    return _nid(BULK_ENQ_PREFIX)
+
+
+def _bulk_q_pfx() -> str:
+    return _nid(BULK_Q_PREFIX)
+
+
+def _bulk_inv_pfx() -> str:
+    return _nid(BULK_INV_PREFIX)
 
 # Rotate tracking status on demo shipments (matches ``lk_shipment_tracking_status``).
 _DEMO_TRACKING_STATUSES = (
@@ -200,12 +291,10 @@ def _enrich_enquiry_demo_payload(data: dict[str, Any]) -> dict[str, Any]:
 LAST_WEEK = (date.today() - timedelta(days=10)).isoformat()
 OVERDUE = (date.today() - timedelta(days=5)).isoformat()
 
-_SALES_USER_ROTATION = demo_sales_assignee_rotation()
-
-
 def _sales_user_for_index(i: int) -> tuple[str, str]:
-    uid = _SALES_USER_ROTATION[i % len(_SALES_USER_ROTATION)]
-    return uid, DEMO_STAFF_BY_ID[uid]["name"]
+    rot = demo_sales_assignee_rotation()
+    uid = rot[i % len(rot)]
+    return uid, demo_staff_display(uid)["name"]
 
 
 def _pricing_users_for_index(i: int, status: str) -> list[str]:
@@ -269,13 +358,13 @@ def _build_pricing_by_user(
     return pbu
 
 
-SAMPLE_CLIENT_IDS = [
+SAMPLE_CLIENT_IDS_BASE = [
     "sample_cli_acme",
     "sample_cli_globex",
     "sample_cli_initech",
     "sample_cli_wayne",
 ]
-SAMPLE_ENQUIRY_IDS = [
+SAMPLE_ENQUIRY_IDS_BASE = [
     "sample_enq_new_air",
     "sample_enq_sea_progress",
     "sample_enq_road_quoted",
@@ -286,7 +375,7 @@ SAMPLE_ENQUIRY_IDS = [
     "sample_enq_pricing2_queue",
     *[f"sample_enq_staff_{u.id}" for u in DEMO_SEED_EXTRA_STAFF],
 ]
-SAMPLE_QUOTE_IDS = [
+SAMPLE_QUOTE_IDS_BASE = [
     "sample_q_draft",
     "sample_q_sent",
     "sample_q_accepted",
@@ -294,7 +383,7 @@ SAMPLE_QUOTE_IDS = [
     "sample_q_no_token",
     "sample_q_multiline",
 ]
-SAMPLE_INV_IDS = [
+SAMPLE_INV_IDS_BASE = [
     "sample_inv_pending",
     "sample_inv_paid",
     "sample_inv_overdue",
@@ -302,12 +391,40 @@ SAMPLE_INV_IDS = [
 ]
 
 # Invoice row id → quotation PK (``invoice.quote_id`` stores the quotation's human ``quoteId``).
-SAMPLE_INVOICE_QUOTE_PK: dict[str, str] = {
+SAMPLE_INVOICE_QUOTE_PK_BASE: dict[str, str] = {
     "sample_inv_pending": "sample_q_sent",
     "sample_inv_paid": "sample_q_accepted",
     "sample_inv_overdue": "sample_q_rejected",
     "sample_inv_partial": "sample_q_multiline",
 }
+
+
+def _sample_client_ids() -> list[str]:
+    return [_nid(x) for x in SAMPLE_CLIENT_IDS_BASE]
+
+
+def _sample_enquiry_ids() -> list[str]:
+    return [_nid(x) for x in SAMPLE_ENQUIRY_IDS_BASE]
+
+
+def _sample_quote_ids() -> list[str]:
+    return [_nid(x) for x in SAMPLE_QUOTE_IDS_BASE]
+
+
+def _sample_inv_ids() -> list[str]:
+    return [_nid(x) for x in SAMPLE_INV_IDS_BASE]
+
+
+def _sample_invoice_quote_pk() -> dict[str, str]:
+    return {_nid(k): _nid(v) for k, v in SAMPLE_INVOICE_QUOTE_PK_BASE.items()}
+
+
+# Back-compat aliases used elsewhere in this module (resolved at call time via functions preferred).
+SAMPLE_CLIENT_IDS = SAMPLE_CLIENT_IDS_BASE
+SAMPLE_ENQUIRY_IDS = SAMPLE_ENQUIRY_IDS_BASE
+SAMPLE_QUOTE_IDS = SAMPLE_QUOTE_IDS_BASE
+SAMPLE_INV_IDS = SAMPLE_INV_IDS_BASE
+SAMPLE_INVOICE_QUOTE_PK = SAMPLE_INVOICE_QUOTE_PK_BASE
 
 
 class _Doc:
@@ -321,7 +438,7 @@ class _Doc:
 
 
 def _row(id: str, data: dict) -> _Doc:
-    return _Doc(id, data)
+    return _Doc(_nid(id), _remap_demo_refs(data))
 
 
 # Factory helpers keep the same call shape as the old JSONB models.
@@ -341,9 +458,10 @@ AppSettingsRow = _AppSet
 
 def _delete_demo_portal_users(db: Session) -> None:
     """Remove portal logins tied to demo clients before client rows are deleted."""
-    if SAMPLE_CLIENT_IDS:
-        db.execute(delete(User).where(User.role == "client_portal", User.client_id.in_(SAMPLE_CLIENT_IDS)))
-    db.execute(delete(User).where(User.role == "client_portal", User.client_id.like(f"{BULK_CLI_PREFIX}%")))
+    sample_ids = _sample_client_ids()
+    if sample_ids:
+        db.execute(delete(User).where(User.role == "client_portal", User.client_id.in_(sample_ids)))
+    db.execute(delete(User).where(User.role == "client_portal", User.client_id.like(f"{_bulk_cli_pfx()}%")))
 
 
 def _commit_demo_staff_users(db: Session) -> int:
@@ -361,8 +479,8 @@ def _ensure_demo_shipments_for_invoices(db: Session) -> int:
     invs = db.scalars(
         select(Invoice).where(
             or_(
-                Invoice.id.in_(SAMPLE_INV_IDS),
-                Invoice.id.like(f"{BULK_INV_PREFIX}%"),
+                Invoice.id.in_(_sample_inv_ids()),
+                Invoice.id.like(f"{_bulk_inv_pfx()}%"),
             )
         )
     ).all()
@@ -399,9 +517,11 @@ def _ensure_demo_shipments_for_invoices(db: Session) -> int:
 def _ensure_portal_users_for_seeded_clients(db: Session) -> int:
     """Backfill client portal users for all demo clients (sample_* and bulk_*)."""
     ensured = 0
+    sample_pfx = _nid("sample_cli_")
+    bulk_pfx = _bulk_cli_pfx()
     for c in client_crud.list_clients(db):
         cid = str(c.get("id") or "")
-        if not (cid.startswith("sample_cli_") or cid.startswith(BULK_CLI_PREFIX)):
+        if not (cid.startswith(sample_pfx) or cid.startswith(bulk_pfx)):
             continue
         email = c.get("email")
         if not email:
@@ -421,39 +541,46 @@ def _ensure_portal_users_for_seeded_clients(db: Session) -> int:
 
 def _delete_samples(db: Session) -> None:
     _delete_demo_portal_users(db)
+    sample_cli = _sample_client_ids()
+    sample_inv = _sample_inv_ids()
+    bulk_cli_pfx = _bulk_cli_pfx()
+    bulk_inv_pfx = _bulk_inv_pfx()
+    bulk_q_pfx = _bulk_q_pfx()
+    bulk_enq_pfx = _bulk_enq_pfx()
     # Tracking rows FK `shipments.client_id` → clients (RESTRICT). Clear demo shipments first so
     # client/invoice deletes never hit FK errors (also safe if invoice CASCADE path differs by backend).
-    db.execute(delete(Shipment).where(Shipment.invoice_id.like(f"{BULK_INV_PREFIX}%")))
-    db.execute(delete(Shipment).where(Shipment.client_id.like(f"{BULK_CLI_PREFIX}%")))
-    if SAMPLE_INV_IDS:
-        db.execute(delete(Shipment).where(Shipment.invoice_id.in_(SAMPLE_INV_IDS)))
-    if SAMPLE_CLIENT_IDS:
-        db.execute(delete(Shipment).where(Shipment.client_id.in_(SAMPLE_CLIENT_IDS)))
+    db.execute(delete(Shipment).where(Shipment.invoice_id.like(f"{bulk_inv_pfx}%")))
+    db.execute(delete(Shipment).where(Shipment.client_id.like(f"{bulk_cli_pfx}%")))
+    if sample_inv:
+        db.execute(delete(Shipment).where(Shipment.invoice_id.in_(sample_inv)))
+    if sample_cli:
+        db.execute(delete(Shipment).where(Shipment.client_id.in_(sample_cli)))
 
     # Remove bulk demo rows — by id prefix and by client_id (UI-created rows may not use bulk_* ids).
-    bulk_cli = Client.id.like(f"{BULK_CLI_PREFIX}%")
+    bulk_cli = Client.id.like(f"{bulk_cli_pfx}%")
     db.execute(
-        delete(Invoice).where(or_(Invoice.id.like(f"{BULK_INV_PREFIX}%"), Invoice.client_id.like(f"{BULK_CLI_PREFIX}%")))
+        delete(Invoice).where(or_(Invoice.id.like(f"{bulk_inv_pfx}%"), Invoice.client_id.like(f"{bulk_cli_pfx}%")))
     )
     db.execute(
         delete(Quotation).where(
-            or_(Quotation.id.like(f"{BULK_Q_PREFIX}%"), Quotation.client_id.like(f"{BULK_CLI_PREFIX}%"))
+            or_(Quotation.id.like(f"{bulk_q_pfx}%"), Quotation.client_id.like(f"{bulk_cli_pfx}%"))
         )
     )
     db.execute(
         delete(Enquiry).where(
-            or_(Enquiry.id.like(f"{BULK_ENQ_PREFIX}%"), Enquiry.client_id.like(f"{BULK_CLI_PREFIX}%"))
+            or_(Enquiry.id.like(f"{bulk_enq_pfx}%"), Enquiry.client_id.like(f"{bulk_cli_pfx}%"))
         )
     )
     db.execute(delete(Client).where(bulk_cli))
 
     # Sample clients: PK deletes via db.get/delete can miss detached rows — use SQL and delete
     # children first (clients RESTRICT on enquiries/invoices/quotations).
-    db.execute(delete(Invoice).where(Invoice.client_id.in_(SAMPLE_CLIENT_IDS)))
-    db.execute(delete(Quotation).where(Quotation.client_id.in_(SAMPLE_CLIENT_IDS)))
-    db.execute(delete(Enquiry).where(Enquiry.client_id.in_(SAMPLE_CLIENT_IDS)))
-    db.execute(delete(Client).where(Client.id.in_(SAMPLE_CLIENT_IDS)))
-    for tid in ["sample_tpl_client_note", "sample_tpl_quote_client"]:
+    if sample_cli:
+        db.execute(delete(Invoice).where(Invoice.client_id.in_(sample_cli)))
+        db.execute(delete(Quotation).where(Quotation.client_id.in_(sample_cli)))
+        db.execute(delete(Enquiry).where(Enquiry.client_id.in_(sample_cli)))
+        db.execute(delete(Client).where(Client.id.in_(sample_cli)))
+    for tid in [_nid("sample_tpl_client_note"), _nid("sample_tpl_quote_client")]:
         r = db.get(EmailTemplate, tid)
         if r:
             db.delete(r)
@@ -530,7 +657,28 @@ def seed_demo_data(
 
     ``enquiryId`` / ``quoteId`` / ``invoiceId`` on seeded CRM rows follow the same rules as the UI document
     numbering settings (optional ``code_conventions`` / ``code_counters`` from the client; otherwise defaults).
+
+    Non-default tenants namespace CRM/staff ids as ``{slug}_…`` so multiple tenants can hold full demos.
     """
+    begin_demo_seed_namespace(db)
+    try:
+        return _seed_demo_data_impl(
+            db,
+            replace=replace,
+            code_conventions=code_conventions,
+            code_counters=code_counters,
+        )
+    finally:
+        end_demo_seed_namespace()
+
+
+def _seed_demo_data_impl(
+    db: Session,
+    *,
+    replace: bool = False,
+    code_conventions: dict[str, Any] | None = None,
+    code_counters: dict[str, Any] | None = None,
+) -> dict:
     marker = db.get(DemoSeedMarker, _seed_tid())
 
     if marker and marker.sample_data_version == VERSION and not replace:
@@ -623,13 +771,17 @@ def seed_demo_data(
 
 def remove_demo_data(db: Session) -> dict:
     """Remove all sample_* CRM rows and the demo marker; does not remove real user data."""
-    _delete_samples(db)
-    m = db.get(DemoSeedMarker, _seed_tid())
-    if m:
-        m.sample_data_version = None
-    db.commit()
-    _invalidate_crm_list_caches()
-    return {"ok": True, "installed": False}
+    begin_demo_seed_namespace(db)
+    try:
+        _delete_samples(db)
+        m = db.get(DemoSeedMarker, _seed_tid())
+        if m:
+            m.sample_data_version = None
+        db.commit()
+        _invalidate_crm_list_caches()
+        return {"ok": True, "installed": False}
+    finally:
+        end_demo_seed_namespace()
 
 
 def _clients():
@@ -748,13 +900,13 @@ def _showcase_enquiry_for_staff(
     """One curated enquiry owned by ``spec`` (sales and/or pricing assignments)."""
     cid, company, contact, contact_email = _SHOWCASE_CLIENTS[idx % len(_SHOWCASE_CLIENTS)]
     pricing_pool = list(demo_pricing_user_ids())
-    sales_pool = list(demo_staff_ids_for_role("sales")) or ["u_sales"]
+    sales_pool = list(demo_staff_ids_for_role("sales")) or [namespaced_staff_id("u_sales")]
 
     if spec.role == "pricing":
-        sales_id = sales_pool[idx % len(sales_pool)] if sales_pool else "u_sales"
-        pricing_ids = [spec.id]
+        sales_id = sales_pool[idx % len(sales_pool)] if sales_pool else namespaced_staff_id("u_sales")
+        pricing_ids = [namespaced_staff_id(spec.id)]
     elif spec.role in ("admin", "boss", "sales"):
-        sales_id = spec.id
+        sales_id = namespaced_staff_id(spec.id)
         pricing_ids = (
             [pricing_pool[idx % len(pricing_pool)]]
             if pricing_pool
@@ -763,10 +915,10 @@ def _showcase_enquiry_for_staff(
         if spec.role == "sales" and len(pricing_pool) > 1:
             pricing_ids = [pricing_pool[idx % len(pricing_pool)], pricing_pool[(idx + 1) % len(pricing_pool)]]
     else:
-        sales_id = "u_sales"
+        sales_id = namespaced_staff_id("u_sales")
         pricing_ids = []
 
-    sales_name = DEMO_STAFF_BY_ID[sales_id]["name"]
+    sales_name = demo_staff_display(sales_id)["name"]
     line_id = f"li_staff_{spec.id}"
     line_items = [
         {
@@ -1817,7 +1969,7 @@ def _invoices(alloc: CodeAllocator, quote_display_by_pk: dict[str, str]) -> list
     ]
     for r in rows:
         r.data["invoiceId"] = alloc.allocate("invoice")
-        qpk = SAMPLE_INVOICE_QUOTE_PK.get(r.id)
+        qpk = _sample_invoice_quote_pk().get(r.id)
         if qpk:
             r.data["quoteId"] = quote_display_by_pk[qpk]
     return rows
@@ -1856,7 +2008,11 @@ _INDUSTRIES = (
 
 
 def _all_demo_client_ids() -> list[str]:
-    return [*SAMPLE_CLIENT_IDS, *[f"{BULK_CLI_PREFIX}{i:03d}" for i in range(1, BULK_COUNT + 1)]]
+    # Base ids — `_row` / `_remap_demo_refs` apply tenant prefix once.
+    return [
+        *SAMPLE_CLIENT_IDS_BASE,
+        *[f"{BULK_CLI_PREFIX}{i:03d}" for i in range(1, BULK_COUNT + 1)],
+    ]
 
 
 def _bulk_clients() -> list[ClientRow]:

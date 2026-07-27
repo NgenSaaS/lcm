@@ -110,6 +110,7 @@ CI/CD: [`.github/DEPLOY.md`](.github/DEPLOY.md). Cutover: [docs/multitenancy.md]
 | [Market readiness](docs/market-readiness-report.md) | Competitive / gap analysis |
 | [Implementation roadmap](docs/implementation-roadmap.md) | P0–P4 build checklist |
 | [Pilot checklist](docs/pilot-provisioning-checklist.md) | Design-partner onboarding |
+| [Demo verification tenants](docs/demo-verification-tenants.md) | Seeded alpha/bravo/charlie isolation checks |
 | [Production posture](docs/pilot-production-checklist.md) | Prod/staging deploy gates (post-68) |
 | [Security FAQ](docs/security-faq.md) | Trust Center draft for diligence |
 | [Load & pen RoE](docs/security-roe-load-pen.md) | Rules of engagement for k6 + pen |

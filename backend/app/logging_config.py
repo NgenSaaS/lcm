@@ -59,10 +59,17 @@ def setup_logging() -> None:
     }
     app_handlers = ["console"]
     if is_prod:
-        _LOG_DIR.mkdir(parents=True, exist_ok=True)
+        try:
+            _LOG_DIR.mkdir(parents=True, exist_ok=True)
+            log_file = _LOG_FILE
+        except OSError:
+            # Non-root images without a pre-created /var/log/lcm (local prod posture).
+            fallback = Path("/app/logs")
+            fallback.mkdir(parents=True, exist_ok=True)
+            log_file = fallback / "api.log"
         handlers["file"] = {
             "class": "logging.handlers.RotatingFileHandler",
-            "filename": str(_LOG_FILE),
+            "filename": str(log_file),
             "maxBytes": 10485760,  # 10MB
             "backupCount": 10,
             "formatter": "json",

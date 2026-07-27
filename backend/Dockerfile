@@ -27,7 +27,8 @@ COPY . .
 
 # Create non-root user for running the application
 RUN useradd -m -u 1000 appuser && \
-    chown -R appuser:appuser /app
+    mkdir -p /var/log/lcm && \
+    chown -R appuser:appuser /app /var/log/lcm
 
 USER appuser
 

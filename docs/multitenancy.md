@@ -40,6 +40,7 @@ Short guide for enabling SaaS tenant isolation (`{slug}.{ROOT_DOMAIN}`) on an ex
 
 - No subdomain: the frontend sends `X-Tenant-Slug` (from `VITE_DEV_TENANT_SLUG` or `localStorage.lcm_dev_tenant_slug`, default `default`).
 - Backend accepts that header only when `ENVIRONMENT` is `development` / `test` (or `TESTING=true`).
+- To rehearse **Host-based** tenancy like staging (HTTPS on `:8443` with your mkcert wildcard; Apache :443 untouched), see [demo-verification-tenants.md — Local prod-posture (Windows)](demo-verification-tenants.md#local-prod-posture-windows).
 
 ## Platform operators
 

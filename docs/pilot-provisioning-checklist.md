@@ -27,6 +27,7 @@ Use this for **assisted design-partner** onboarding (operator provisions via `/a
 - [ ] Two tenants: same email addresses do not cross-read clients/quotations
 - [ ] Suspended tenant returns 403
 - [ ] JWT from tenant A rejected on tenant B host
+- [ ] Optional seeded trio: [demo-verification-tenants.md](demo-verification-tenants.md) (`alpha` / `bravo` / `charlie`)
 
 ## Sign-off
 

@@ -80,6 +80,12 @@ class Settings(BaseSettings):
 
     # Cookie auth (httpOnly access + CSRF double-submit)
     auth_cookie_enabled: bool = True
+    # When None: Secure cookies only if ENVIRONMENT=production.
+    # Set AUTH_COOKIE_SECURE=false for local HTTP prod-posture (http://*.lcm.local).
+    auth_cookie_secure: bool | None = Field(
+        default=None,
+        description="Force Secure flag on auth cookies; None = auto (Secure in production).",
+    )
     csrf_header_name: str = "X-CSRF-Token"
 
     # Multi-tenancy

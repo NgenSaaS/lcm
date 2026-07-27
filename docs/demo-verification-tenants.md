@@ -1,0 +1,118 @@
+# Demo verification tenants
+
+Three workspaces for multi-tenant isolation checks, each with a full CRM demo seed (curated `sample_*` rows plus a modest bulk set).
+
+## Provision + seed (dev compose)
+
+```bash
+# From repo (API container preferred when using Docker Compose)
+docker compose exec api python scripts/provision_and_seed_demo_tenants.py
+
+# Re-seed and reset admin passwords
+docker compose exec api python scripts/provision_and_seed_demo_tenants.py --force
+
+# Local API venv
+python backend/scripts/provision_and_seed_demo_tenants.py
+```
+
+| Env | Purpose | Default |
+|-----|---------|---------|
+| `DEMO_TENANT_ADMIN_PASSWORD` | Shared tenant admin password | `Demo#Verify2026!` |
+| `DEMO_BULK_COUNT` | Bulk rows per entity (clients/enquiries/quotes/invoices) | `75` |
+
+Non-default tenants namespace demo PKs as `{slug}_sample_*` / `{slug}_bulk_*` and staff as `{slug}_u_sales`, etc., so they do not collide with the default workspace.
+
+## Credentials
+
+| Slug | Name | Admin email | Password |
+|------|------|-------------|----------|
+| `alpha` | Alpha Freight Demo | `admin@alpha.demo` | `Demo#Verify2026!` |
+| `bravo` | Bravo Logistics Demo | `admin@bravo.demo` | `Demo#Verify2026!` |
+| `charlie` | Charlie Shipping Demo | `admin@charlie.demo` | `Demo#Verify2026!` |
+
+- Plan: `growth`
+- Per-tenant staff (password `demo` when email-only auth is off): `sales@{slug}.demo`, `pricing@{slug}.demo`, `boss@{slug}.demo`, plus regional extras (`sales.apac@{slug}.demo`, …)
+- Login: Host `https://{slug}.{ROOT_DOMAIN}` (prod) or header `X-Tenant-Slug: {slug}` (dev only)
+
+## Isolation smoke checklist
+
+- [ ] `GET /api/platform/tenants` lists `alpha`, `bravo`, and `charlie` as active
+- [ ] For each slug: login as admin → Clients and Enquiries are non-empty
+- [ ] Token for `alpha` + `X-Tenant-Slug: bravo` (or bravo Host) does **not** return alpha’s clients
+- [ ] `sales@alpha.demo` does not see bravo/charlie CRM rows
+
+## Faster path (dev compose — header tenancy)
+
+With [`docker-compose.yml`](../docker-compose.yml) (`ENVIRONMENT=development`), the SPA sends `X-Tenant-Slug`. After seeding:
+
+```js
+localStorage.setItem('lcm_dev_tenant_slug', 'alpha')  // or bravo / charlie / default
+location.reload()
+```
+
+Open `http://localhost:5173`, log in with that tenant’s admin. This checks CRM isolation but **does not** validate Host-based tenancy used in staging/production.
+
+## Local prod-posture (Windows)
+
+Use [`docker-compose.prod.yml`](../docker-compose.prod.yml) + [`docker-compose.prod.local.yml`](../docker-compose.prod.local.yml) so tenant resolution matches staging (`Host: {slug}.{ROOT_DOMAIN}`) with **TLS on host port 8443**. System Apache on **:443 is left unchanged**.
+
+### 1. Avoid clashing with the dev stack
+
+- Leave Vite/dev on `:5173`; use Compose project `-p lcm-prod` so volumes stay on `pg_data_prod`.
+
+### 2. TLS certificate (do not modify Apache)
+
+Copy your mkcert wildcard into the repo (files are gitignored):
+
+```powershell
+mkdir docker\certs\local -Force
+copy "C:\Bitnami\wampstack-8.1.11-0\apache2\conf\ssl0625\_wildcard.exphosted.com+1.pem" docker\certs\local\fullchain.pem
+copy "C:\Bitnami\wampstack-8.1.11-0\apache2\conf\ssl0625\_wildcard.exphosted.com+1-key.pem" docker\certs\local\privkey.pem
+```
+
+Browser trust comes from the **mkcert CA already installed on this machine** (same cert Apache uses).
+
+### 3. Env file
+
+```powershell
+copy .env.prod.local.example .env.prod.local
+# Edit secrets: POSTGRES_PASSWORD, REDIS_PASSWORD, JWT_SECRET (≥32 chars, not a change-me* value)
+```
+
+Template sets `ROOT_DOMAIN=exphosted.com`, `AUTH_COOKIE_SECURE=true`, `ENABLE_HSTS=false` (so HSTS does not pin Hosts to Apache :443), `WEB_HTTPS_PORT=8443`, and HTTPS `CORS_ORIGINS` with `:8443`.
+
+### 4. Windows hosts (admin)
+
+```text
+127.0.0.1 lcm.exphosted.com default.exphosted.com alpha.exphosted.com bravo.exphosted.com charlie.exphosted.com platform.exphosted.com
+```
+
+### 5. Bring up prod-style stack
+
+```powershell
+docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod up --build -d
+# Open https://alpha.exphosted.com:8443  (not :443 — that remains Apache)
+```
+
+### 6. Seed default + demo tenants
+
+```powershell
+docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod exec api python scripts/seed_sample_data.py --force
+docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod exec api python scripts/provision_and_seed_demo_tenants.py --force
+```
+
+### 7. Browser smoke matrix
+
+| URL | Login | Expect |
+|-----|--------|--------|
+| `https://lcm.exphosted.com:8443` or `https://default.exphosted.com:8443` | default demo (`*@demo.com` / `demo`) | Default CRM demo |
+| `https://alpha.exphosted.com:8443` | `admin@alpha.demo` / `Demo#Verify2026!` | Alpha-only clients |
+| `https://bravo.exphosted.com:8443` | `admin@bravo.demo` / same | Bravo-only |
+| `https://charlie.exphosted.com:8443` | `admin@charlie.demo` / same | Charlie-only |
+| `https://platform.exphosted.com:8443/platform` | platform admin | Tenant list includes all three |
+
+Use a **separate browser profile** (or clear site data) when switching Hosts — cookies are host-scoped. Prefer **HTTPS :8443** so Secure auth cookies are accepted.
+
+Isolation: JWT from alpha against `Host: bravo.exphosted.com` must not return alpha’s clients.
+
+See also [pilot-provisioning-checklist.md](pilot-provisioning-checklist.md) and [pilot-production-checklist.md](pilot-production-checklist.md).
