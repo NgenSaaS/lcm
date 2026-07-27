@@ -66,14 +66,15 @@ export function UsersList() {
   }
 
   useEffect(() => {
-    if (!hydrated) return
-    if (!isApiMode()) {
-      const filtered = (storeUsers || []).filter((u) =>
-        tab === TAB_CLIENT ? isClientPortalUser(u) : !isClientPortalUser(u),
-      )
-      setRows(filtered)
-      return
-    }
+    if (!hydrated || isApiMode()) return
+    const filtered = (storeUsers || []).filter((u) =>
+      tab === TAB_CLIENT ? isClientPortalUser(u) : !isClientPortalUser(u),
+    )
+    setRows(filtered)
+  }, [hydrated, tab, storeUsers])
+
+  useEffect(() => {
+    if (!hydrated || !isApiMode()) return
     const mapUser = (u) => ({
       id: u.id,
       email: u.email,
@@ -109,7 +110,7 @@ export function UsersList() {
     }
 
     fetchPage(0, false)
-  }, [hydrated, tab, storeUsers])
+  }, [hydrated, tab])
 
   const clientLabelById = useMemo(() => {
     const m = new Map()
@@ -230,9 +231,13 @@ export function UsersList() {
     reader.readAsText(file)
   }
 
-  if (!hydrated) {
+  if (!hydrated && !isApiMode()) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-8">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Users</h1>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">Loading users…</p>
+        </div>
         <Skeleton className="h-10 w-48" />
         <Skeleton className="h-96" />
       </div>
@@ -257,8 +262,8 @@ export function UsersList() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Users</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Users</h1>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">
             {tab === TAB_APP
               ? 'Internal staff accounts (admin, sales, pricing, management).'
               : 'Client portal logins — created automatically when you add a CRM client. Email is the username; initial password is the MD5 hash of that email.'}

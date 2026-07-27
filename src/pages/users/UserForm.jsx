@@ -169,7 +169,7 @@ export function UserForm({
               <img
                 src={form.avatar_url.trim()}
                 alt=""
-                className="h-14 w-14 rounded-full border border-slate-200 bg-slate-50 object-cover dark:border-slate-600 dark:bg-slate-800"
+                className="allow-round h-14 w-14 border border-[var(--lcm-border)] bg-[var(--lcm-table-header)] object-cover"
                 loading="lazy"
                 referrerPolicy="no-referrer"
               />

@@ -342,12 +342,12 @@ export function SettingsPage() {
                       if (!out.ok) {
                         toast.info(out.detail || 'Demo data already present')
                         if (out.staffUsersCreated > 0) {
-                          await bootstrapFromApi()
+                          await bootstrapFromApi({ force: true })
                           toast.success(`Created ${out.staffUsersCreated} demo app user(s)`)
                         }
                       } else {
                         toast.success('Demo data added')
-                        await bootstrapFromApi()
+                        await bootstrapFromApi({ force: true })
                       }
                       setDemoStatus(await apiDemoDataStatus())
                     })
@@ -616,7 +616,7 @@ export function SettingsPage() {
                   codeCounters: s.codeCounters,
                 })
                 toast.success('Demo data replaced')
-                await bootstrapFromApi()
+                await bootstrapFromApi({ force: true })
                 setDemoStatus(await apiDemoDataStatus())
               })
             } catch (e) {
@@ -643,7 +643,7 @@ export function SettingsPage() {
               await withRequestLoading(async () => {
                 await apiRemoveDemoData()
                 toast.success('Demo data removed')
-                await bootstrapFromApi()
+                await bootstrapFromApi({ force: true })
                 setDemoStatus(await apiDemoDataStatus())
               })
             } catch (e) {

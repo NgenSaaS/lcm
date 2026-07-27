@@ -1,22 +1,39 @@
 // @ts-check
-import { expect } from '@playwright/test'
 
 const TOUR_STORAGE_KEY = 'logistics-crm-app-tour-completed'
 const TOUR_ROLES = ['admin', 'sales', 'pricing', 'boss', 'client_portal']
 
-/** Reset browser CRM storage so each test starts from demo seed. */
+/** Reset browser CRM storage so each local test starts from demo seed. */
 export async function resetLocalCrmStorage(page) {
+  if (String(process.env.E2E_MODE || 'local').toLowerCase() !== 'local') {
+    await prepareBrowserShell(page)
+    return
+  }
   await page.goto('/login', { waitUntil: 'domcontentloaded' })
   await page.evaluate(
     ({ tourKey, roles }) => {
       localStorage.removeItem('logistics-crm-storage')
       localStorage.removeItem('logistics-crm-users.json')
+      localStorage.removeItem('lcm_dev_tenant_slug')
       const tourMap = Object.fromEntries(roles.map((r) => [r, true]))
       localStorage.setItem(tourKey, JSON.stringify(tourMap))
     },
     { tourKey: TOUR_STORAGE_KEY, roles: TOUR_ROLES },
   )
   await page.reload({ waitUntil: 'domcontentloaded' })
+}
+
+/** Mark tour complete + optional tenant slug without wiping auth (api/staging). */
+export async function prepareBrowserShell(page, { tenant } = {}) {
+  await page.goto('/login', { waitUntil: 'domcontentloaded' })
+  await page.evaluate(
+    ({ tourKey, roles, tenantSlug }) => {
+      const tourMap = Object.fromEntries(roles.map((r) => [r, true]))
+      localStorage.setItem(tourKey, JSON.stringify(tourMap))
+      if (tenantSlug) localStorage.setItem('lcm_dev_tenant_slug', tenantSlug)
+    },
+    { tourKey: TOUR_STORAGE_KEY, roles: TOUR_ROLES, tenantSlug: tenant || '' },
+  )
 }
 
 /** Dismiss guided tour overlay if it is blocking clicks. */
@@ -28,26 +45,5 @@ export async function dismissAppTourIfOpen(page) {
     await skip.click()
     return
   }
-  await page.getByRole('button', { name: 'Close tour' }).click({ timeout: 3000 })
-}
-
-/**
- * @param {import('@playwright/test').Page} page
- * @param {{ email?: string, password?: string }} [opts]
- */
-export async function loginAs(page, opts = {}) {
-  const email = opts.email ?? 'admin@demo.com'
-  const password = opts.password ?? 'demo'
-  await page.goto('/login', { waitUntil: 'domcontentloaded' })
-  await page.getByLabel('Email address').fill(email)
-  await page.getByLabel(/^Password/i).fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page).toHaveURL(/\/dashboard/, { timeout: 20_000 })
-  await dismissAppTourIfOpen(page)
-}
-
-/** Click sidebar link by visible label (i18n English). */
-export async function goToNav(page, label) {
-  await dismissAppTourIfOpen(page)
-  await page.getByRole('link', { name: label, exact: true }).click()
+  await page.getByRole('button', { name: 'Close tour' }).click({ timeout: 3000 }).catch(() => {})
 }

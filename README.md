@@ -118,5 +118,9 @@ CI/CD: [`.github/DEPLOY.md`](.github/DEPLOY.md). Cutover: [docs/multitenancy.md]
 | `npm run dev` | Vite dev server |
 | `npm run build` | Production SPA build |
 | `npm run test` | Vitest |
-| `npm run test:e2e` | Playwright |
+| `npm run test:e2e` | Playwright local CRM suite |
+| `npm run test:e2e:smoke` | Playwright @smoke only |
+| `npm run test:e2e:api` | Playwright against Vite + FastAPI (`@api`) |
+| `npm run test:e2e:staging` | Playwright against `E2E_BASE_URL` |
+| `npm run test:e2e:ui` | Playwright UI mode |
 | `cd backend && pytest` | API tests (needs Postgres) |

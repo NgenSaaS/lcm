@@ -14,6 +14,8 @@ export const apiClient = axios.create({
 
 let getAuthToken = () => null
 let onAuthUnauthorized = () => {}
+/** Prevents 401 → logout → /auth/logout 401 → logout storms that stick the global loader. */
+let handlingUnauthorized = false
 
 /** Call once from `main.jsx` to avoid circular imports with the store. */
 export function bindApiAuth({ getToken, onUnauthorized }) {
@@ -47,6 +49,17 @@ export function getDevTenantSlug() {
     /* private mode / storage disabled */
   }
   return 'default'
+}
+
+/** Auth endpoints that 401 without a session — must not re-enter logout. */
+function isAuthSessionEndpoint(url) {
+  return (
+    url.includes('/api/auth/login') ||
+    url.includes('/api/auth/logout') ||
+    url.includes('/api/auth/refresh') ||
+    // ProtectedRoute restore handles 401; logging out here races the gate.
+    url.includes('/api/auth/me')
+  )
 }
 
 apiClient.interceptors.request.use((config) => {
@@ -85,8 +98,19 @@ apiClient.interceptors.response.use(
     if (err.config?.__trackedLoader) trackRequestEnd()
     const status = err.response?.status
     const url = String(err.config?.url || '')
-    if (status === 401 && !url.includes('/api/auth/login')) {
-      onAuthUnauthorized()
+    if (status === 401 && !isAuthSessionEndpoint(url) && !handlingUnauthorized) {
+      handlingUnauthorized = true
+      try {
+        onAuthUnauthorized()
+      } finally {
+        // Hold the gate briefly so parallel 401s (shell + clients + onboarding)
+        // cannot re-enter logout and so a racing /auth/me cannot win mid-clear.
+        const release = () => {
+          handlingUnauthorized = false
+        }
+        if (typeof window !== 'undefined') window.setTimeout(release, 400)
+        else queueMicrotask(release)
+      }
     }
     return Promise.reject(err)
   },

@@ -31,6 +31,7 @@ import { Select } from '../components/ui/Select'
 import { Skeleton } from '../components/ui/Skeleton'
 import { icons } from '../components/icons/TableActionIcons'
 import { useHydrated } from '../hooks/useHydrated'
+import { isApiMode } from '../services/apiMode'
 import {
   cascadeHint,
   defaultModulesMap,
@@ -169,7 +170,10 @@ export function PlatformPage() {
   const [moduleCatalog, setModuleCatalog] = useState([])
 
   const refresh = useCallback(async () => {
-    if (!isAuthed || !isPlatformAdmin) return
+    if (!isAuthed || !isPlatformAdmin) {
+      setLoading(false)
+      return
+    }
     setError('')
     setLoading(true)
     try {
@@ -187,10 +191,14 @@ export function PlatformPage() {
     }
   }, [isAuthed, isPlatformAdmin])
 
+  const dataReady = isApiMode() || hydrated
+
   useEffect(() => {
-    if (!hydrated) return
+    // API mode must not wait on persist hydration — that left this page on
+    // "Loading tenants…" forever when the hydration event was missed.
+    if (!dataReady) return
     void refresh()
-  }, [hydrated, refresh])
+  }, [dataReady, refresh])
 
   const allModulesOn = useMemo(
     () => defaultModulesMap(moduleCatalog.filter((m) => !m.alwaysOn).map((m) => m.code), true),
@@ -448,26 +456,17 @@ export function PlatformPage() {
   if (!isAuthed) return <Navigate to="/login" replace />
   if (!isPlatformAdmin) return <Navigate to="/dashboard" replace />
 
-  if (!hydrated || loading) {
-    return (
-      <div className="space-y-3">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    )
-  }
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Tenants</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <h1 className="text-2xl font-semibold text-[var(--lcm-text,#0f172a)]">Tenants</h1>
+          <p className="mt-1 text-sm text-[var(--lcm-text-muted,#556174)]">
             Create and manage every customer workspace from the platform control plane.
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="neutral" onClick={() => void refresh()} disabled={busy}>
+          <Button variant="neutral" onClick={() => void refresh()} disabled={busy || loading}>
             Refresh
           </Button>
           <Button
@@ -476,14 +475,31 @@ export function PlatformPage() {
               setCreateForm({ ...EMPTY_TENANT, modules: allModulesOn })
               setCreateOpen(true)
             }}
+            disabled={loading}
           >
-            Create tenant
+            New tenant
           </Button>
         </div>
       </div>
 
       {error ? (
-        <div className="border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>
+        <div
+          className="border border-[var(--lcm-danger)] bg-[var(--lcm-danger-soft)] px-4 py-3 text-sm text-[var(--lcm-danger-ink,#991b1b)]"
+          role="alert"
+        >
+          <p className="font-semibold">{error}</p>
+          <Button type="button" variant="outline" className="mt-3" onClick={() => void refresh()}>
+            Retry
+          </Button>
+        </div>
+      ) : null}
+
+      {loading ? (
+        <div className="space-y-3">
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">Loading tenants…</p>
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-64 w-full" />
+        </div>
       ) : (
         <Card className="overflow-hidden p-0">
           <DataTable

@@ -17,6 +17,8 @@ import { AppBrandMark } from '../components/branding/AppBrandMark'
 import { SidebarCollapseToggle } from '../components/navigation/SidebarCollapseToggle'
 import { selectEnabledModules, selectIsAuthenticated, selectIsPlatformAdmin } from '../utils/authSession'
 import { isModuleEnabled, moduleForPath } from '../utils/tenantModules'
+import { ThemeQuickSwitch } from '../components/theme/ThemeQuickSwitch'
+import { useMotion } from '../theme/useMotion'
 
 const navDef = [
   { to: '/platform', labelKey: 'nav.platform', icon: 'settings', roles: ['admin', 'sales', 'pricing', 'boss'], platformAdminOnly: true },
@@ -114,24 +116,26 @@ function NavItems({ onNavigate, collapsed }) {
     role,
   )
 
-  const linkClass = (itemTo) => {
-    const active = isNavActive(location.pathname, itemTo)
-    return `group flex items-center gap-3 border-l-[3px] px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-      active
-        ? 'border-[var(--color-va-blue)] bg-[var(--color-va-sidebar-active)] text-[var(--color-va-blue)] dark:text-blue-400'
-        : 'border-transparent text-slate-600 hover:bg-[var(--color-va-sidebar-hover)] hover:text-slate-900 dark:text-slate-400 dark:hover:bg-[var(--color-va-sidebar-hover)] dark:hover:text-slate-100'
-    } ${collapsed ? 'justify-center px-2' : ''}`
-  }
+  const navItemBase =
+    'lcm-transition group flex items-center gap-3 border-l-[3px] px-3 text-sm font-medium'
+  const navItemSizing = { minHeight: 'var(--lcm-density-control-h)' }
+  const navItemState = (active) =>
+    active
+      ? 'border-[var(--lcm-primary)] bg-[var(--lcm-sidebar-active)] text-[var(--lcm-sidebar-active-text)]'
+      : 'border-transparent text-[var(--lcm-sidebar-text-muted)] hover:bg-[var(--lcm-sidebar-hover)] hover:text-[var(--lcm-sidebar-text)]'
+
+  const linkClass = (itemTo) =>
+    `${navItemBase} ${navItemState(isNavActive(location.pathname, itemTo))} ${
+      collapsed ? 'justify-center px-2' : ''
+    }`
   const iconClass =
-    'text-slate-400 group-aria-[current=page]:text-[var(--color-va-blue)] dark:group-aria-[current=page]:text-blue-400 dark:text-slate-500'
+    'text-[var(--lcm-sidebar-text-muted)] group-aria-[current=page]:text-[var(--lcm-sidebar-active-text)]'
+  const navHeadingClass =
+    'app-chrome-nav-heading mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--lcm-sidebar-brand)]'
 
   return (
     <nav className={`flex flex-col ${collapsed ? 'items-stretch' : ''}`}>
-      {!collapsed ? (
-        <p className="app-chrome-nav-heading mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-va-blue)] dark:text-blue-400">
-          {t('nav.mainMenu')}
-        </p>
-      ) : null}
+      {!collapsed ? <p className={navHeadingClass}>{t('nav.mainMenu')}</p> : null}
       <div className="flex flex-col gap-0">
         {nav.map((item) => (
           <NavLink
@@ -140,8 +144,10 @@ function NavItems({ onNavigate, collapsed }) {
             end={item.navEnd === true}
             onClick={onNavigate}
             className={linkClass(item.to)}
+            style={navItemSizing}
             title={collapsed ? t(item.labelKey) : undefined}
             data-tour={`nav${item.to.replace(/\//g, '-')}`}
+            data-testid={`nav-${item.to.replace(/^\//, '').replace(/\//g, '-')}`}
           >
             <span className={iconClass}>{navIcons[item.icon]}</span>
             {!collapsed ? <span>{t(item.labelKey)}</span> : null}
@@ -150,22 +156,17 @@ function NavItems({ onNavigate, collapsed }) {
       </div>
 
       {!collapsed ? (
-        <p className="app-chrome-nav-heading mb-2 mt-6 px-3 text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-va-blue)] dark:text-blue-400">
-          {t('nav.account')}
-        </p>
+        <p className={`${navHeadingClass} mt-6`}>{t('nav.account')}</p>
       ) : (
-        <div className="my-3 border-t border-[var(--color-va-sidebar-border)]" />
+        <div className="my-3 border-t border-[var(--lcm-sidebar-border)]" />
       )}
       {!isAuthed ? (
         <NavLink
           to="/login"
           onClick={onNavigate}
+          style={navItemSizing}
           className={({ isActive }) =>
-            `flex items-center gap-3 border-l-[3px] px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-              isActive
-                ? 'border-[var(--color-va-blue)] bg-[var(--color-va-sidebar-active)] text-[var(--color-va-blue)] dark:text-blue-400'
-                : 'border-transparent text-slate-600 hover:bg-[var(--color-va-sidebar-hover)] hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-            } ${collapsed ? 'justify-center' : ''}`
+            `${navItemBase} ${navItemState(isActive)} ${collapsed ? 'justify-center' : ''}`
           }
           title={collapsed ? t('nav.login') : undefined}
         >
@@ -176,8 +177,9 @@ function NavItems({ onNavigate, collapsed }) {
         <Button
           type="button"
           variant="sidebar"
-          className={`justify-start gap-3 !rounded-none !py-2.5 !font-medium ${collapsed ? '!justify-center !px-2' : ''}`}
+          className={`justify-start gap-3 !font-medium ${collapsed ? '!justify-center !px-2' : ''}`}
           title={collapsed ? t('nav.logout') : undefined}
+          data-testid="nav-logout"
           onClick={() => {
             logout()
             toast.success('Logged out')
@@ -185,7 +187,7 @@ function NavItems({ onNavigate, collapsed }) {
             onNavigate?.()
           }}
         >
-          <span className="text-slate-400 dark:text-slate-500">{navIcons.logout}</span>
+          <span className="text-[var(--lcm-sidebar-text-muted)]">{navIcons.logout}</span>
           {!collapsed ? <span>{t('nav.logout')}</span> : null}
         </Button>
       )}
@@ -200,36 +202,32 @@ export function MainLayout() {
   const effectiveRole = useEffectiveRole()
   const isAuthed = useAppStore(selectIsAuthenticated)
   const bootstrapFromApi = useAppStore((s) => s.bootstrapFromApi)
-  const chromeTheme = useAppStore((s) => s.chromeTheme)
+  const crmShellReady = useAppStore((s) => s.crmShellReady)
+  const motionCfg = useMotion()
   const { t } = useI18n()
 
   useEffect(() => {
-    if (!isApiMode() || !isAuthed) return
-    const { clients, invoices, enquiries, quotations } = useAppStore.getState()
-    if (
-      clients.length > 0 &&
-      invoices.length > 0 &&
-      enquiries.length > 0 &&
-      quotations.length > 0
-    ) {
-      return
-    }
+    if (!isApiMode() || !isAuthed || crmShellReady) return
     void bootstrapFromApi().catch((e) => {
       console.error(e)
+      if (e?.response?.status === 401) {
+        useAppStore.getState().logout()
+        return
+      }
       toast.error('Could not load data from the server.')
     })
-  }, [isAuthed, bootstrapFromApi])
+  }, [isAuthed, bootstrapFromApi, crmShellReady])
 
   return (
     <div className="app-shell flex">
       <aside
-        className={`relative sticky top-0 hidden h-svh min-h-0 shrink-0 flex-col border-r border-[var(--color-va-sidebar-border)] bg-[var(--color-va-sidebar)] text-slate-800 shadow-[1px_0_0_rgba(15,23,42,0.06)] dark:text-slate-100 md:flex ${
+        className={`app-chrome-sidebar lcm-elev-sm relative sticky top-0 hidden h-svh min-h-0 shrink-0 flex-col border-r border-[var(--lcm-sidebar-border)] bg-[var(--lcm-sidebar)] text-[var(--lcm-sidebar-text)] md:flex ${
           collapsed ? 'w-[76px]' : 'w-[260px]'
         }`}
       >
         <SidebarCollapseToggle collapsed={collapsed} onClick={() => setCollapsed((c) => !c)} />
         <div
-          className={`border-b border-[var(--color-va-sidebar-border)] px-4 py-5 ${
+          className={`border-b border-[var(--lcm-sidebar-border)] px-4 py-5 ${
             collapsed ? 'flex items-center justify-center' : ''
           }`}
         >
@@ -254,7 +252,7 @@ export function MainLayout() {
           >
             <button
               type="button"
-              className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+              className="absolute inset-0 bg-[var(--lcm-overlay)] backdrop-blur-sm"
               aria-label="Close menu"
               onClick={() => setMobileOpen(false)}
             />
@@ -262,15 +260,15 @@ export function MainLayout() {
               initial={{ x: -280 }}
               animate={{ x: 0 }}
               exit={{ x: -280 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-              className="absolute left-0 top-0 flex h-full w-[280px] flex-col border-r border-[var(--color-va-sidebar-border)] bg-[var(--color-va-sidebar)] p-4 shadow-xl dark:text-slate-100"
+              transition={{ duration: motionCfg.medium, ease: motionCfg.ease }}
+              className="app-chrome-sidebar lcm-elev-lg absolute left-0 top-0 flex h-full w-[280px] flex-col border-r border-[var(--lcm-sidebar-border)] bg-[var(--lcm-sidebar)] p-4 text-[var(--lcm-sidebar-text)]"
             >
-              <div className="mb-4 flex items-center justify-between border-b border-[var(--color-va-sidebar-border)] pb-4">
+              <div className="mb-4 flex items-center justify-between border-b border-[var(--lcm-sidebar-border)] pb-4">
                 <div className="flex items-center gap-2">
-                  <div className="flex h-9 w-9 items-center justify-center border border-[var(--color-va-sidebar-border)] bg-[var(--color-va-blue)] text-sm font-bold text-white">
+                  <div className="flex h-9 w-9 items-center justify-center border border-[var(--lcm-sidebar-border)] bg-[var(--lcm-primary)] text-sm font-bold text-[var(--lcm-primary-contrast)]">
                     L
                   </div>
-                  <span className="app-chrome-nav-heading text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-va-blue)] dark:text-blue-400">
+                  <span className="app-chrome-nav-heading text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--lcm-sidebar-brand)]">
                     Menu
                   </span>
                 </div>
@@ -285,7 +283,7 @@ export function MainLayout() {
       </AnimatePresence>
 
       <div className="app-shell-main flex min-w-0 flex-1 flex-col">
-        <header className="app-chrome-header z-30 flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3.5 shadow-sm dark:border-slate-800 dark:bg-[#1e2130]">
+        <header className="app-chrome-header lcm-elev-sm z-30 flex shrink-0 items-center justify-between gap-3 border-b border-[var(--lcm-border)] bg-[var(--lcm-header)] px-4 py-3.5 text-[var(--lcm-header-text)]">
           <div className="flex items-center gap-3">
             <Button
               type="button"
@@ -297,21 +295,21 @@ export function MainLayout() {
               ☰
             </Button>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-va-blue)] dark:text-blue-400">
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--lcm-primary)]">
                 {t('layout.overview')}
               </p>
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{t('layout.console')}</p>
+              <p className="text-sm font-semibold text-[var(--lcm-header-text)]">{t('layout.console')}</p>
               {sessionUser ? (
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-[var(--lcm-header-text-muted)]">
                   {sessionUser.name} ·{' '}
                   <span className="font-medium capitalize">{effectiveRole ?? sessionUser.role ?? '—'}</span>
                 </p>
               ) : null}
             </div>
           </div>
-          <div className="text-xs text-slate-400">
+          <div className="flex items-center gap-2 text-xs text-[var(--lcm-header-text-muted)]">
             {import.meta.env.VITE_APP_VERSION || import.meta.env.VITE_GIT_SHA ? (
-              <span className="mr-2 hidden font-mono text-[10px] sm:inline">
+              <span className="hidden font-mono text-[10px] sm:inline">
                 v{import.meta.env.VITE_APP_VERSION || 'dev'}
                 {import.meta.env.VITE_GIT_SHA
                   ? ` · ${String(import.meta.env.VITE_GIT_SHA).slice(0, 7)}`
@@ -319,10 +317,11 @@ export function MainLayout() {
               </span>
             ) : null}
             {import.meta.env.VITE_API_BASE_URL ? (
-              <span className="hidden border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[10px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 sm:inline">
+              <span className="hidden border border-[var(--lcm-border)] bg-[var(--lcm-table-header)] px-2 py-1 font-mono text-[10px] text-[var(--lcm-text-muted)] lg:inline">
                 {import.meta.env.VITE_API_BASE_URL}
               </span>
             ) : null}
+            <ThemeQuickSwitch />
           </div>
         </header>
         <main className="va-canvas min-w-0 flex-1 p-3 sm:p-4 md:p-6 lg:p-8">

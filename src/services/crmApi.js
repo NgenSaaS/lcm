@@ -14,7 +14,7 @@ export async function apiLogin(email, password, { mfaCode, mfaToken } = {}) {
 
 export async function apiLogout() {
   try {
-    await apiClient.post('/api/auth/logout')
+    await apiClient.post('/api/auth/logout', null, { skipGlobalLoader: true })
   } catch {
     /* ignore — clear client session anyway */
   }
@@ -25,8 +25,13 @@ export async function apiRefreshSession() {
   return data
 }
 
-export async function apiFetchMe() {
-  const { data } = await apiClient.get('/api/auth/me')
+export async function apiFetchMe({ signal, headers, timeout = 10_000 } = {}) {
+  const { data } = await apiClient.get('/api/auth/me', {
+    skipGlobalLoader: true,
+    signal,
+    timeout,
+    ...(headers ? { headers } : {}),
+  })
   return data
 }
 
@@ -50,7 +55,7 @@ export async function apiListUsers(
 }
 
 export async function apiGetDashboardSummary() {
-  const { data } = await apiClient.get('/api/analytics/dashboard')
+  const { data } = await apiClient.get('/api/analytics/dashboard', { skipGlobalLoader: true })
   return data
 }
 
@@ -100,33 +105,57 @@ function listParams({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor, catego
   return params
 }
 
-export async function apiListClients({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor } = {}) {
-  const { data } = await apiClient.get('/api/clients', { params: listParams({ limit, offset, cursor }) })
+export async function apiListClients({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor, signal } = {}) {
+  const { data } = await apiClient.get('/api/clients', {
+    params: listParams({ limit, offset, cursor }),
+    signal,
+    skipGlobalLoader: true,
+  })
   return unwrapListPage(data)
 }
 
-export async function apiListEnquiries({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor, clientId } = {}) {
+export async function apiListEnquiries({
+  limit = DEFAULT_LIST_PAGE_SIZE,
+  offset = 0,
+  cursor,
+  clientId,
+  signal,
+} = {}) {
   const { data } = await apiClient.get('/api/enquiries', {
     params: listParams({ limit, offset, cursor, clientId }),
+    signal,
+    skipGlobalLoader: true,
   })
   return unwrapListPage(data)
 }
 
-export async function apiListQuotations({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor, clientId } = {}) {
+export async function apiListQuotations({
+  limit = DEFAULT_LIST_PAGE_SIZE,
+  offset = 0,
+  cursor,
+  clientId,
+  signal,
+} = {}) {
   const { data } = await apiClient.get('/api/quotations', {
     params: listParams({ limit, offset, cursor, clientId }),
+    signal,
+    skipGlobalLoader: true,
   })
   return unwrapListPage(data)
 }
 
-export async function apiListInvoices({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor } = {}) {
-  const { data } = await apiClient.get('/api/invoices', { params: listParams({ limit, offset, cursor }) })
+export async function apiListInvoices({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, cursor, signal } = {}) {
+  const { data } = await apiClient.get('/api/invoices', {
+    params: listParams({ limit, offset, cursor }),
+    signal,
+    skipGlobalLoader: true,
+  })
   return unwrapListPage(data)
 }
 
 /** Shell only — counts, settings, staff users (no bulk CRM list payloads). */
 export async function apiBootstrapLight() {
-  const { data: shell } = await apiClient.get('/api/app/shell')
+  const { data: shell } = await apiClient.get('/api/app/shell', { skipGlobalLoader: true })
   return {
     users: shell?.users || [],
     brevoSettings: shell?.brevoSettings || {},
@@ -153,18 +182,18 @@ export async function apiBootstrap() {
 }
 
 export async function apiGetPublicBranding() {
-  const { data } = await apiClient.get('/api/public/branding')
+  const { data } = await apiClient.get('/api/public/branding', { skipGlobalLoader: true })
   return data
 }
 
 /** Platform control-plane — list SaaS tenants (requires isPlatformAdmin). */
 export async function apiListPlatformTenants() {
-  const { data } = await apiClient.get('/api/platform/tenants')
+  const { data } = await apiClient.get('/api/platform/tenants', { skipGlobalLoader: true })
   return data
 }
 
 export async function apiListPlatformModules() {
-  const { data } = await apiClient.get('/api/platform/modules')
+  const { data } = await apiClient.get('/api/platform/modules', { skipGlobalLoader: true })
   return data
 }
 
@@ -207,7 +236,7 @@ export async function apiListAuditEvents({ limit = 50, offset = 0 } = {}) {
 }
 
 export async function apiGetOnboarding() {
-  const { data } = await apiClient.get('/api/app/onboarding')
+  const { data } = await apiClient.get('/api/app/onboarding', { skipGlobalLoader: true })
   return data
 }
 

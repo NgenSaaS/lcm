@@ -19,6 +19,7 @@ import { Badge } from '../../components/ui/Badge'
 import { IconButton } from '../../components/ui/IconButton'
 import { icons } from '../../components/icons/TableActionIcons'
 import { useHydrated } from '../../hooks/useHydrated'
+import { ListPageBody } from '../../components/tables/ListPageBody'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { EnquiryDetailView } from '../../components/detailViews/ReadableEntityDetails'
 import { EntityShareToolbar } from '../../components/share/EntityShareToolbar'
@@ -61,8 +62,11 @@ export function EnquiriesList() {
     loadingMore,
     hasMore,
     loadMore,
+    reload: reloadEnquiries,
+    error: listError,
   } = useCrmPaginatedList(fetchEnquiries, { enabled: isApiMode() })
   const enquiries = isApiMode() ? apiEnquiries : storeEnquiries
+  const pageLoading = isApiMode() ? listLoading : !hydrated
   const deleteEnquiry = useAppStore((s) => s.deleteEnquiry)
   const setEnquiryPricingAssignees = useAppStore((s) => s.setEnquiryPricingAssignees)
 
@@ -183,15 +187,8 @@ export function EnquiriesList() {
     [navigate, openAssign, resolveClientName, role, userId],
   )
 
-  if (!hydrated || (isApiMode() && listLoading)) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-10 w-48" />
-        <Skeleton className="h-96" />
-      </div>
-    )
-  }
-
+  // Page chrome always mounts — loading/error live inside the card so the
+  // module never looks like an empty white pane under the banners.
   function toggleAssign(uid) {
     setAssignSelected((prev) => (prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]))
   }
@@ -214,8 +211,8 @@ export function EnquiriesList() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Enquiries</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Enquiries</h1>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">
             {role === 'pricing' ? 'Only enquiries assigned to you are listed.' : 'Pipeline — create from the button on the right.'}
           </p>
         </div>
@@ -244,14 +241,21 @@ export function EnquiriesList() {
         }
         accent="from-green-500 to-yellow-400"
       >
-        <DataTable columns={columns} data={visibleEnquiries} pageSize={8} />
-        {isApiMode() && hasMore ? (
-          <div className="mt-4 flex justify-center">
-            <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
-              {loadingMore ? 'Loading…' : `Load more (${visibleEnquiries.length} / ${crmCounts?.enquiries ?? '…'})`}
-            </Button>
-          </div>
-        ) : null}
+        <ListPageBody
+          loading={pageLoading}
+          error={isApiMode() ? listError : null}
+          onRetry={reloadEnquiries}
+          loadingSubtitle="Loading pipeline…"
+        >
+          <DataTable columns={columns} data={visibleEnquiries} pageSize={8} />
+          {isApiMode() && hasMore ? (
+            <div className="mt-4 flex justify-center">
+              <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
+                {loadingMore ? 'Loading…' : `Load more (${visibleEnquiries.length} / ${crmCounts?.enquiries ?? '…'})`}
+              </Button>
+            </div>
+          ) : null}
+        </ListPageBody>
       </Card>
 
       <Modal open={!!viewRow} title="Enquiry details" onClose={() => setViewRow(null)} wide>

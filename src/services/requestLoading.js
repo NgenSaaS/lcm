@@ -116,6 +116,17 @@ export function trackRequestEnd() {
   else notify()
 }
 
+/** Force-clear the overlay (e.g. on logout) when a request storm left `pending` > 0. */
+export function resetRequestLoading() {
+  clearShowTimer()
+  clearHideTimer()
+  pending = 0
+  visible = false
+  shownAt = 0
+  cachedSnapshot = REQUEST_LOADING_IDLE_SNAPSHOT
+  listeners.forEach((fn) => fn(cachedSnapshot))
+}
+
 /** @param {import('axios').InternalAxiosRequestConfig} [config] */
 export function shouldTrackAxiosRequest(config) {
   return config?.skipGlobalLoader !== true

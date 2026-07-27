@@ -39,7 +39,7 @@ export function LoginPage() {
     ? `${fromLoc.pathname || '/'}${fromLoc.search || ''}${fromLoc.hash || ''}`
     : '/dashboard'
 
-  if (isAuthed) {
+  if (isAuthed && !submitting) {
     const deep =
       fromLoc &&
       typeof fromLoc.pathname === 'string' &&

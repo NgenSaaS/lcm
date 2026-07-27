@@ -5,14 +5,24 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Tailwind theme tokens. Runtime chrome (FreightDesk vs Vuestic) overrides --font-sans, canvas, sidebar via html[data-chrome].
- * Vuestic reference: https://admin-demo.vuestic.dev/dashboard
+ * Tailwind theme tokens.
+ *
+ * The theme engine (src/theme/*) writes the full `--lcm-*` set plus the legacy
+ * `--color-va-*` aliases onto <html> at runtime; the values below are the
+ * no-JS / pre-hydration fallbacks. Never hardcode chrome colours in components
+ * — read var(--lcm-*) so a preset swap propagates for free.
+ * See docs/theme/THEME_ENGINE.md.
  */
 @theme {
+  --radius-none: 0px;
+  --radius-xs: 0px;
   --radius-sm: 0px;
   --radius-md: 0px;
   --radius-lg: 0px;
   --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-full: 0px;
   --font-sans:
     'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans',
     'Liberation Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
@@ -34,6 +44,103 @@
   --color-va-brand-word-2: #dc2626;
 }
 
+/*
+ * Semantic token fallbacks (FreightDesk light). Runtime writes override these
+ * as inline custom properties on <html>.
+ */
+:root {
+  --lcm-primary: #2563eb;
+  --lcm-primary-hover: #1d4ed8;
+  --lcm-primary-soft: #eff6ff;
+  --lcm-primary-contrast: #ffffff;
+  --lcm-primary-ink: #1e50bc;
+  --lcm-secondary: #475569;
+  --lcm-secondary-soft: #f1f5f9;
+  --lcm-secondary-contrast: #ffffff;
+  --lcm-accent: #0f766e;
+  --lcm-accent-soft: #eefbf8;
+  --lcm-accent-contrast: #ffffff;
+  --lcm-accent-ink: #0c5f58;
+
+  --lcm-success: #15803d;
+  --lcm-success-soft: #edfaf1;
+  --lcm-success-contrast: #ffffff;
+  --lcm-success-ink: #116632;
+  --lcm-warning: #b45309;
+  --lcm-warning-soft: #fdf6ec;
+  --lcm-warning-contrast: #ffffff;
+  --lcm-warning-ink: #904207;
+  --lcm-danger: #dc2626;
+  --lcm-danger-hover: #b91c1c;
+  --lcm-danger-soft: #fdeeee;
+  --lcm-danger-contrast: #ffffff;
+  --lcm-danger-ink: #a51d1d;
+  --lcm-info: #0369a1;
+  --lcm-info-soft: #eef6fb;
+  --lcm-info-contrast: #ffffff;
+  --lcm-info-ink: #025481;
+
+  --lcm-bg: #eef1f6;
+  --lcm-surface: #ffffff;
+  --lcm-surface-elevated: #ffffff;
+  --lcm-card: #ffffff;
+  --lcm-header: #ffffff;
+  --lcm-header-text: #0f172a;
+  --lcm-header-text-muted: #64748b;
+  --lcm-sidebar: #f1f5f9;
+  --lcm-sidebar-hover: #e2e8f0;
+  --lcm-sidebar-active: #dbe6fb;
+  --lcm-sidebar-active-text: #2563eb;
+  --lcm-sidebar-text: #0f172a;
+  --lcm-sidebar-text-muted: #556174;
+  --lcm-sidebar-border: #e2e8f0;
+  --lcm-sidebar-brand: #2563eb;
+  --lcm-sidebar-brand-alt: #dc2626;
+  --lcm-border: #e2e8f0;
+  --lcm-border-strong: #cbd5e1;
+
+  --lcm-table-header: #f8f9fb;
+  --lcm-table-hover: #eff6ff;
+  --lcm-table-stripe: #f8fafc;
+
+  --lcm-text: #0f172a;
+  --lcm-text-muted: #556174;
+  --lcm-text-inverse: #ffffff;
+  --lcm-link: #2563eb;
+  --lcm-icon: #64748b;
+
+  --lcm-focus-ring: rgb(37 99 235 / 0.35);
+  --lcm-ring: rgb(37 99 235 / 0.2);
+  --lcm-overlay: rgb(15 23 42 / 0.55);
+  --lcm-scrim: rgb(15 23 42 / 0.2);
+  --lcm-shadow-sm: 0 1px 2px rgb(15 23 42 / 0.056);
+  --lcm-shadow-md: 0 4px 12px rgb(15 23 42 / 0.072);
+  --lcm-shadow-lg: 0 18px 40px rgb(15 23 42 / 0.112);
+  --lcm-hover-intensity: 1;
+  --lcm-shadow-intensity: 0.8;
+
+  --lcm-canvas-glow-primary: rgb(37 99 235 / 0.055);
+  --lcm-canvas-glow-accent: rgb(15 118 110 / 0.04);
+
+  /* Density: control/row sizing only — never the spacing or type scale. */
+  --lcm-density-control-h: 2.5rem;
+  --lcm-density-row-h: 3rem;
+  --lcm-density-gap: 0.75rem;
+  --lcm-density-pad-x: 0.875rem;
+  --lcm-density-pad-y: 0.625rem;
+  --lcm-density-cell-pad-y: 0.75rem;
+
+  /* Motion: ease-out only, clamped to the 150–300ms house range. */
+  --lcm-motion-fast: 150ms;
+  --lcm-motion-medium: 220ms;
+  --lcm-motion-slow: 300ms;
+  --lcm-motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --lcm-motion-scale: 1;
+
+  --lcm-font-sans: var(--font-sans);
+  --lcm-font-mono: var(--font-chrome-mono);
+}
+
 @layer base {
   html {
     @apply antialiased;
@@ -41,13 +148,20 @@
   }
 
   body {
-    @apply m-0 min-h-svh text-slate-800;
-    background-color: var(--color-va-canvas);
+    @apply m-0 min-h-svh;
+    color: var(--lcm-text);
+    background-color: var(--lcm-bg);
   }
 
-  .dark body {
-    @apply text-slate-100;
-    background-color: var(--color-va-canvas-dark);
+  /*
+   * Zero-radius law. Sharp edges are a product identity rule, not a default:
+   * a preset, a utility class or a third-party stylesheet must not soften them.
+   * True circles opt out via `.allow-round` (see allowlist below).
+   */
+  *,
+  *::before,
+  *::after {
+    border-radius: 0 !important;
   }
 
   #root {
@@ -59,6 +173,136 @@
   #root {
     width: 100%;
     max-width: none;
+  }
+
+  /* Focus is always visible and always uses the live primary. */
+  :focus-visible {
+    outline: 2px solid var(--lcm-primary);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--lcm-primary);
+    color: var(--lcm-primary-contrast);
+  }
+}
+
+/*
+ * Circle allowlist — the only elements allowed to break the zero-radius law.
+ * Unlayered so it outranks the `@layer base` reset above.
+ */
+.allow-round,
+.allow-round::before,
+.allow-round::after,
+.app-request-loader__logo-ring::after,
+.qeb-fab,
+.qeb-fab-ring {
+  border-radius: 9999px !important;
+}
+
+/*
+ * Theme component classes live in `@layer components` so per-call-site Tailwind
+ * utilities (`text-xs`, `w-20`, …) still win, unlike unlayered CSS which would
+ * silently outrank them.
+ */
+@layer components {
+  /* ---- Density: control heights and table row rhythm ---- */
+  .lcm-control {
+    min-height: var(--lcm-density-control-h);
+    padding-inline: var(--lcm-density-pad-x);
+    padding-block: var(--lcm-density-pad-y);
+  }
+
+  .crm-data-table thead th,
+  .crm-data-table tbody tr:not(.crm-data-table__spacer) td {
+    padding-block: var(--lcm-density-cell-pad-y);
+  }
+
+  .crm-data-table tbody tr:not(.crm-data-table__spacer) {
+    height: var(--lcm-density-row-h);
+  }
+
+  /* Virtual scroll padding must be exact, so it inherits no density metrics. */
+  .crm-data-table__spacer td {
+    padding: 0;
+  }
+
+  /*
+   * Elevation. Named classes rather than `shadow-[var(--lcm-shadow-sm)]` because
+   * Tailwind cannot infer whether a bare `var()` is a shadow or a colour.
+   */
+  .lcm-elev-sm {
+    box-shadow: var(--lcm-shadow-sm);
+  }
+
+  .lcm-elev-md {
+    box-shadow: var(--lcm-shadow-md);
+  }
+
+  .lcm-elev-lg {
+    box-shadow: var(--lcm-shadow-lg);
+  }
+
+  /*
+   * Form control chrome — one definition shared by Input, Select and Textarea so
+   * focus, hover, error and density behaviour cannot drift between them.
+   * Error state is driven by `aria-invalid`, which screen readers need anyway.
+   */
+  .lcm-field {
+    width: 100%;
+    min-height: var(--lcm-density-control-h);
+    padding-inline: var(--lcm-density-pad-x);
+    padding-block: var(--lcm-density-pad-y);
+    border: 1px solid var(--lcm-border);
+    background: var(--lcm-surface);
+    color: var(--lcm-text);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    box-shadow: var(--lcm-shadow-sm);
+    transition:
+      border-color var(--lcm-motion-fast) var(--lcm-motion-ease),
+      box-shadow var(--lcm-motion-fast) var(--lcm-motion-ease);
+  }
+
+  .lcm-field::placeholder {
+    color: var(--lcm-text-muted);
+  }
+
+  .lcm-field:hover:not(:disabled) {
+    border-color: var(--lcm-primary);
+  }
+
+  .lcm-field:focus {
+    outline: none;
+    border-color: var(--lcm-primary);
+    box-shadow: 0 0 0 2px var(--lcm-ring);
+  }
+
+  .lcm-field:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .lcm-field[aria-invalid='true'] {
+    border-color: var(--lcm-danger);
+  }
+
+  .lcm-field[aria-invalid='true']:focus {
+    box-shadow: 0 0 0 2px var(--lcm-danger-soft);
+  }
+
+  /* ---- Motion: one easing, timing from the animation-speed setting ---- */
+  .lcm-transition {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--lcm-motion-fast);
+    transition-timing-function: var(--lcm-motion-ease);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lcm-field,
+    .lcm-transition {
+      transition-duration: 1ms;
+    }
   }
 }
 
@@ -84,6 +328,7 @@
   width: 100%;
   max-width: none;
   min-height: min-content;
+  color: var(--lcm-text, #0f172a);
 }
 
 /* Module pages (create/edit forms) — full width of main column */
@@ -136,102 +381,53 @@
   padding-top: 1.25rem;
 }
 
-/* ---- Chrome: Vuestic (system fonts, original surfaces) ---- */
-html[data-chrome='vuestic'] {
-  --font-sans:
-    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', 'Liberation Sans', Arial,
-    sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
-  --font-chrome-mono: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, monospace;
-  --color-va-sidebar-active: #eff6ff;
-  --color-va-canvas: #f5f7fb;
-  --color-va-canvas-dark: #1a1d2e;
-}
-
-/* .dark lives on <html>, so use html.dark — not .dark html */
-html.dark[data-chrome='vuestic'] {
-  --color-va-sidebar: #ffffff;
-  --color-va-sidebar-border: #e2e8f0;
-  --color-va-sidebar-hover: #f1f5f9;
-}
-
-html.dark {
-  --color-va-brand-word-1: #60a5fa;
-  --color-va-brand-word-2: #f87171;
-}
-
-/* Login: theme blue + red brand text (hero + form), not dark-mode tints or overlay pastels */
+/* Login brand wordmark tracks the active primary in both modes */
 .login-freight-hero-brand,
 .login-brand-colors {
-  --color-va-brand-word-1: var(--color-va-blue);
-  --color-va-brand-word-2: #dc2626;
+  --color-va-brand-word-1: var(--lcm-primary);
+  --color-va-brand-word-2: var(--lcm-danger);
 }
 
-/* ---- Chrome: FreightDesk — IBM Plex app-wide; sidebar follows light/dark ---- */
-html[data-chrome='freightDesk'] {
-  --font-sans:
-    'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans',
-    'Liberation Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-    'Noto Color Emoji';
-  --font-chrome-mono: 'IBM Plex Mono', ui-monospace, monospace;
+/*
+ * Some presets run a dark navigation rail in light mode, so brand ink inside the
+ * sidebar resolves against the panel rather than the page.
+ */
+.app-chrome-sidebar {
+  --color-va-brand-word-1: var(--lcm-sidebar-brand);
+  --color-va-brand-word-2: var(--lcm-sidebar-brand-alt);
 }
 
-html[data-chrome='freightDesk'] {
+/*
+ * Typography families come from the active preset. `data-chrome` survives only
+ * as the typography-personality hook: the FreightDesk family renders form
+ * labels and section titles as monospace micro-caps.
+ */
+html,
+body,
+#root {
   font-family: var(--font-sans);
 }
 
-html[data-chrome='freightDesk'] body {
-  font-family: var(--font-sans);
-}
-
-/* Inherit Plex everywhere (incl. portals mounted on body, e.g. Sonner) */
-html[data-chrome='freightDesk'] body *,
-html[data-chrome='freightDesk'] body *::before,
-html[data-chrome='freightDesk'] body *::after {
+/* Inherit the preset face everywhere, incl. portals mounted on body (Sonner) */
+body *,
+body *::before,
+body *::after {
   font-family: inherit;
 }
 
-html[data-chrome='freightDesk'] #root {
-  font-family: var(--font-sans);
-}
-
-html[data-chrome='freightDesk'] aside,
-html[data-chrome='freightDesk'] header.sticky {
-  font-family: var(--font-sans);
-}
-
-html[data-chrome='freightDesk'] .font-mono,
-html[data-chrome='freightDesk'] code,
-html[data-chrome='freightDesk'] kbd,
-html[data-chrome='freightDesk'] pre,
-html[data-chrome='freightDesk'] .app-form-label,
-html[data-chrome='freightDesk'] .app-chrome-nav-heading,
-html[data-chrome='freightDesk'] .app-chrome-brand-meta {
+.font-mono,
+code,
+kbd,
+pre,
+.app-form-label,
+.app-chrome-nav-heading,
+.app-chrome-brand-meta {
   font-family: var(--font-chrome-mono), ui-monospace, monospace;
 }
 
-/* FreightDesk light: light sidebar panel */
-html[data-chrome='freightDesk']:not(.dark) {
-  --color-va-sidebar: #f1f5f9;
-  --color-va-sidebar-border: #e2e8f0;
-  --color-va-sidebar-hover: #e2e8f0;
-  --color-va-sidebar-active: rgba(37, 99, 235, 0.12);
-}
-
-/* FreightDesk dark: dark sidebar panel */
-html.dark[data-chrome='freightDesk'] {
-  --color-va-sidebar: #14161c;
-  --color-va-sidebar-border: #2a2f3d;
-  --color-va-sidebar-hover: #1c202b;
-  --color-va-sidebar-active: rgba(59, 130, 246, 0.14);
-}
-
-/* Form field labels — theme blue across all modules */
+/* Form field labels — track the active primary across all modules */
 .app-form-label {
-  color: var(--color-va-blue);
-}
-
-.dark .app-form-label {
-  color: #60a5fa;
+  color: var(--lcm-primary);
 }
 
 /* Form labels: monospace micro-caps in FreightDesk only */
@@ -246,43 +442,25 @@ html[data-chrome='vuestic'] .app-form-label {
   letter-spacing: 0.05em;
 }
 
-/* Main content canvas */
+/* Main content canvas — atmosphere from the live primary/accent, never flat */
 .va-canvas {
-  background-color: var(--color-va-canvas);
+  color: var(--lcm-text, #0f172a);
+  background-color: var(--lcm-bg, #eef1f6);
   background-image:
-    radial-gradient(ellipse 120% 80% at 100% -20%, rgba(37, 99, 235, 0.06), transparent 50%),
-    radial-gradient(ellipse 80% 60% at 0% 100%, rgba(37, 99, 235, 0.04), transparent 45%);
+    radial-gradient(ellipse 110% 75% at 100% -10%, var(--lcm-canvas-glow-primary), transparent 55%),
+    radial-gradient(ellipse 85% 55% at 0% 100%, var(--lcm-canvas-glow-accent), transparent 50%);
 }
 
-.dark .va-canvas {
-  background-color: var(--color-va-canvas-dark);
-  background-image:
-    radial-gradient(ellipse 120% 80% at 100% -20%, rgba(37, 99, 235, 0.1), transparent 50%),
-    radial-gradient(ellipse 80% 60% at 0% 100%, rgba(37, 99, 235, 0.06), transparent 45%);
-}
-
-html[data-chrome='freightDesk'] .va-canvas {
-  background-image:
-    radial-gradient(ellipse 100% 70% at 100% 0%, rgba(37, 99, 235, 0.045), transparent 55%),
-    radial-gradient(ellipse 90% 50% at 0% 100%, rgba(15, 23, 42, 0.03), transparent 50%);
-}
-
-html.dark[data-chrome='freightDesk'] .va-canvas {
-  background-image:
-    radial-gradient(ellipse 100% 70% at 100% 0%, rgba(96, 165, 250, 0.07), transparent 55%),
-    radial-gradient(ellipse 90% 50% at 0% 100%, rgba(15, 23, 42, 0.25), transparent 50%);
-}
-
-/* FreightDesk: tables & selects use same Plex stack and body text size */
-html[data-chrome='freightDesk'] .crm-data-table,
-html[data-chrome='freightDesk'] .crm-data-table table {
+/* Tables, selects and toasts share the preset face and body text size */
+.crm-data-table,
+.crm-data-table table {
   font-family: var(--font-sans);
   font-size: 0.875rem;
   line-height: 1.5;
 }
 
-html[data-chrome='freightDesk'] select,
-html[data-chrome='freightDesk'] textarea {
+select,
+textarea {
   font-family: inherit;
 }
 
@@ -292,9 +470,9 @@ html[data-chrome='freightDesk'] .app-detail-section-title {
   letter-spacing: 0.12em;
 }
 
-html[data-chrome='freightDesk'] [data-sonner-toaster],
-html[data-chrome='freightDesk'] [data-sonner-toast],
-html[data-chrome='freightDesk'] [data-sonner-toast] * {
+[data-sonner-toaster],
+[data-sonner-toast],
+[data-sonner-toast] * {
   font-family: var(--font-sans) !important;
 }
 
@@ -459,16 +637,16 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   opacity: 0;
   transform: scaleX(0.08);
   transform-origin: left center;
-  /* Theme: red (brand word 2) through 50%, then blue (primary) */
+  /* Theme: danger through 50%, then primary */
   background: linear-gradient(
     90deg,
-    var(--color-va-brand-word-2) 0%,
-    var(--color-va-brand-word-2) 48%,
-    var(--color-va-blue) 52%,
-    var(--color-va-blue) 100%
+    var(--lcm-danger) 0%,
+    var(--lcm-danger) 48%,
+    var(--lcm-primary) 52%,
+    var(--lcm-primary) 100%
   );
-  box-shadow: 0 1px 8px rgba(37, 99, 235, 0.35);
-  transition: opacity 0.15s ease;
+  box-shadow: 0 1px 8px var(--lcm-focus-ring);
+  transition: opacity var(--lcm-motion-fast) var(--lcm-motion-ease);
 }
 
 .app-request-loader__bar.is-visible {
@@ -500,14 +678,10 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   gap: 1rem;
   padding: 1.5rem;
   pointer-events: none;
-  background: rgba(15, 23, 42, 0.18);
+  background: var(--lcm-scrim);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
-  animation: app-request-loader-fade-in 0.25s ease-out;
-}
-
-.dark .app-request-loader__overlay {
-  background: rgba(2, 6, 23, 0.42);
+  animation: app-request-loader-fade-in var(--lcm-motion-slow) var(--lcm-motion-ease);
 }
 
 .app-request-loader__brand {
@@ -531,8 +705,8 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   content: '';
   position: absolute;
   inset: 0;
-  border: 2px solid rgba(37, 99, 235, 0.25);
-  border-top-color: var(--color-va-blue);
+  border: 2px solid var(--lcm-ring);
+  border-top-color: var(--lcm-primary);
   animation: app-request-loader-spin 1s linear infinite;
 }
 
@@ -540,8 +714,7 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   content: '';
   position: absolute;
   inset: 6px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 30% 25%, rgba(37, 99, 235, 0.14), transparent 65%);
+  background: radial-gradient(circle at 30% 25%, var(--lcm-focus-ring), transparent 65%);
   animation: app-request-loader-pulse 1.6s ease-in-out infinite;
 }
 
@@ -563,12 +736,12 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   justify-content: center;
   width: 3.25rem;
   height: 3.25rem;
-  border: 1px solid var(--color-va-sidebar-border);
-  background: var(--color-va-blue);
-  color: #fff;
+  border: 1px solid var(--lcm-border);
+  background: var(--lcm-primary);
+  color: var(--lcm-primary-contrast);
   font-size: 1.35rem;
   font-weight: 700;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+  box-shadow: var(--lcm-shadow-md);
 }
 
 .app-request-loader__favicon {
@@ -609,27 +782,21 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #64748b;
-}
-
-.dark .app-request-loader__status {
-  color: #94a3b8;
+  color: var(--lcm-text-muted);
 }
 
 .app-request-loader__status-text {
-  background: linear-gradient(90deg, #64748b 0%, #334155 45%, #64748b 90%);
+  background: linear-gradient(
+    90deg,
+    var(--lcm-text-muted) 0%,
+    var(--lcm-text) 45%,
+    var(--lcm-text-muted) 90%
+  );
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   animation: app-request-loader-shimmer 2s linear infinite;
-}
-
-.dark .app-request-loader__status-text {
-  background: linear-gradient(90deg, #94a3b8 0%, #e2e8f0 45%, #94a3b8 90%);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
 }
 
 .app-request-loader__dots span {

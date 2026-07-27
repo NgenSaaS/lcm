@@ -126,7 +126,11 @@ export function ShipmentsAdminList() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-8">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Shipments</h1>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">Loading shipments…</p>
+        </div>
         <Skeleton className="h-10 w-48" />
         <Skeleton className="h-96" />
       </div>
@@ -137,8 +141,8 @@ export function ShipmentsAdminList() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Shipments</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Shipments</h1>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">
             Tracking rows appear when an invoiced invoice is posted with a client and payment status. Update status and location for
             client visibility on the portal.
           </p>

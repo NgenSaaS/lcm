@@ -51,23 +51,13 @@ import { PortalChangePasswordRedirect } from './components/PortalChangePasswordR
 import { ShipmentsAdminList } from './pages/shipments/ShipmentsAdminList'
 import { BulkImportPage } from './pages/import/BulkImportPage'
 import { ImportJobsPage } from './pages/import/ImportJobsPage'
-import { applyChromeThemeToDocument } from './theme/chromeThemes'
+import { ThemeProvider } from './theme/ThemeProvider'
 import { BrandingHead } from './components/branding/BrandingHead'
 import { PublicBrandingBootstrap } from './components/branding/PublicBrandingBootstrap'
 import { AppRequestLoader } from './components/loading/AppRequestLoader'
 import { HelpPage } from './pages/help/HelpPage'
 import { AppTourHost } from './components/appTour/AppTourHost'
 import { QuickEnquiryFab } from './components/quickEnquiry/QuickEnquiryFab'
-
-function ThemeBootstrap() {
-  const uiTheme = useAppStore((s) => s.uiTheme)
-  const chromeTheme = useAppStore((s) => s.chromeTheme)
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', uiTheme === 'dark')
-    applyChromeThemeToDocument(chromeTheme)
-  }, [uiTheme, chromeTheme])
-  return null
-}
 
 /** Restore role on old persisted sessions missing `role`. */
 function UsersJsonHydrate() {
@@ -80,7 +70,7 @@ function UsersJsonHydrate() {
 export default function App() {
   return (
     <>
-      <ThemeBootstrap />
+      <ThemeProvider />
       <BrandingHead />
       <PublicBrandingBootstrap />
       <AppRequestLoader />

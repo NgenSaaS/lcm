@@ -23,6 +23,7 @@ import { Select } from '../../components/ui/Select'
 import { useHydrated } from '../../hooks/useHydrated'
 import { useAppBranding } from '../../hooks/useAppBranding'
 import { Skeleton } from '../../components/ui/Skeleton'
+import { isApiMode } from '../../services/apiMode'
 import { SendBrevoEmailModal } from '../../components/email/SendBrevoEmailModal'
 import { ReportsExportModal } from '../../components/export/ReportsExportModal'
 import { buildReportEmailContext, buildInternalReportEmailContext } from '../../services/emailPlaceholders'
@@ -196,9 +197,13 @@ export function ReportsPage() {
     window.print()
   }
 
-  if (!hydrated) {
+  if (!hydrated && !isApiMode()) {
     return (
       <div className="space-y-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Reports</h1>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">Loading reports…</p>
+        </div>
         <Skeleton className="h-10 w-96" />
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-72 w-full" />

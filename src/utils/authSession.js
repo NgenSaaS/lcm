@@ -1,6 +1,7 @@
-/** True when a session user is present (cookie auth) or legacy in-memory JWT (local mode). */
+/** True when a session user is present. Token alone is not enough (login used to
+ * set Bearer before `/me`, which made Login redirect into “Checking session…”). */
 export function selectIsAuthenticated(state) {
-  return Boolean(state?.auth?.user || state?.auth?.token)
+  return Boolean(state?.auth?.user)
 }
 
 /** SaaS tenant id from `/me` (null for platform operators). */
@@ -24,8 +25,10 @@ export function selectIsPrimaryPlatformAdmin(state) {
   return Boolean(user?.isPlatformAdmin && user?.id === 'u_admin')
 }
 
+const EMPTY_MODULES = Object.freeze([])
+
 /** Enabled CRM module codes from `/me` (`enabledModules`). */
 export function selectEnabledModules(state) {
   const list = state?.auth?.user?.enabledModules
-  return Array.isArray(list) ? list : []
+  return Array.isArray(list) ? list : EMPTY_MODULES
 }

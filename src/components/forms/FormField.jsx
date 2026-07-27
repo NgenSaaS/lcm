@@ -4,17 +4,19 @@ export function FormField({ label, htmlFor, error, hint, children, required }) {
       {label ? (
         <label
           htmlFor={htmlFor}
-          className="app-form-label block text-xs font-semibold uppercase tracking-wide text-[var(--color-va-blue)]"
+          className="app-form-label block text-xs font-semibold uppercase tracking-wide"
         >
           {label}
-          {required ? <span className="text-red-500"> *</span> : null}
+          {required ? <span className="text-[var(--lcm-danger)]"> *</span> : null}
         </label>
       ) : null}
       {children}
       {hint && !error ? (
-        <p className="text-xs text-slate-500 dark:text-slate-500">{hint}</p>
+        <p className="text-xs text-[var(--lcm-text-muted)]">{hint}</p>
       ) : null}
-      {error ? <p className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p> : null}
+      {error ? (
+        <p className="text-xs font-medium text-[var(--lcm-danger)]">{error}</p>
+      ) : null}
     </div>
   )
 }

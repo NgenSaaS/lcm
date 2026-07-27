@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { useAppStore } from '../../store/useAppStore'
+import { selectIsAuthenticated } from '../../utils/authSession'
 import {
   LAST_ACTIVITY_STORAGE_KEY,
   clearLastActivityAt,
@@ -25,7 +26,7 @@ const MOUSEMOVE_THROTTLE_MS = 1_000
  * Syncs last activity across browser tabs via localStorage.
  */
 export function IdleSessionGuard() {
-  const isAuthed = useAppStore((s) => Boolean(s.auth.user || s.auth.token))
+  const isAuthed = useAppStore(selectIsAuthenticated)
   const logout = useAppStore((s) => s.logout)
   const navigate = useNavigate()
 

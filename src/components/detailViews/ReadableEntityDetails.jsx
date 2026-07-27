@@ -417,7 +417,7 @@ export function UserDetailView({ user }) {
           <img
             src={av}
             alt=""
-            className="h-16 w-16 shrink-0 rounded-full border border-slate-200 bg-slate-50 object-cover shadow-sm dark:border-slate-600 dark:bg-slate-800"
+            className="allow-round lcm-elev-sm h-16 w-16 shrink-0 border border-[var(--lcm-border)] bg-[var(--lcm-table-header)] object-cover"
             loading="lazy"
             referrerPolicy="no-referrer"
           />

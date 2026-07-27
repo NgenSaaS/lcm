@@ -134,9 +134,14 @@ export function DashboardPage() {
   )
   const trend = useApi && apiSummary.revenueTrend?.length ? apiSummary.revenueTrend : revenueTrend(invoices)
 
-  if (!hydrated || summaryLoading) {
+  // API mode: do not wait on persist hydration — ProtectedRoute already validated the session.
+  if (isApiMode() ? summaryLoading : !hydrated || summaryLoading) {
     return (
       <div className="space-y-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Dashboard</h1>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">Loading overview…</p>
+        </div>
         <Skeleton className="h-10 w-64" />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
@@ -151,8 +156,8 @@ export function DashboardPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white md:text-3xl">Dashboard</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--lcm-text,#0f172a)] md:text-3xl">Dashboard</h1>
+        <p className="mt-1 text-sm text-[var(--lcm-text-muted,#556174)]">
           KPIs and charts{useApi ? ' from server aggregates' : ' from your local CRM data'}.
         </p>
       </div>

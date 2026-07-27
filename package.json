@@ -10,9 +10,14 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui",
-    "test:report": "node scripts/generate-test-reports.mjs"
+    "test:e2e": "node e2e/run.mjs local",
+    "test:e2e:smoke": "node e2e/run.mjs local --grep @smoke",
+    "test:e2e:api": "node e2e/run.mjs api",
+    "test:e2e:staging": "node e2e/run.mjs staging",
+    "test:e2e:ui": "node e2e/run.mjs local --ui",
+    "test:e2e:report": "npx playwright show-report playwright-report",
+    "test:report": "node scripts/generate-test-reports.mjs",
+    "theme:audit": "node scripts/theme-audit.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.100.11",
