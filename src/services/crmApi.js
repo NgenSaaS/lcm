@@ -230,9 +230,17 @@ export async function apiExportPlatformTenant(tenantId) {
   return data
 }
 
-export async function apiListAuditEvents({ limit = 50, offset = 0 } = {}) {
-  const { data } = await apiClient.get('/api/settings/audit-events', { params: { limit, offset } })
-  return data
+export async function apiListAuditEvents({
+  limit = DEFAULT_LIST_PAGE_SIZE,
+  offset = 0,
+  signal,
+} = {}) {
+  const { data } = await apiClient.get('/api/settings/audit-events', {
+    params: listParams({ limit, offset }),
+    signal,
+    skipGlobalLoader: true,
+  })
+  return unwrapListPage(data)
 }
 
 export async function apiGetOnboarding() {

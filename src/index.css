@@ -196,7 +196,9 @@
 .allow-round::after,
 .app-request-loader__logo-ring::after,
 .qeb-fab,
-.qeb-fab-ring {
+.qeb-fab-wrap,
+.qeb-fab-ring,
+.qeb-fab-img {
   border-radius: 9999px !important;
 }
 

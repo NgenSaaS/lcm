@@ -123,8 +123,8 @@ export function QuickEnquiryFab() {
     <>
       {!open ? (
         <div className="qeb-fab-anchor no-print" style={{ right: pos.right, bottom: pos.bottom }}>
-          <div className="qeb-fab-wrap">
-            <span className="qeb-fab-ring" aria-hidden />
+          <div className="qeb-fab-wrap allow-round">
+            <span className="qeb-fab-ring allow-round" aria-hidden />
             <button
               type="button"
               onPointerDown={onPointerDown}
@@ -133,14 +133,14 @@ export function QuickEnquiryFab() {
               onPointerCancel={onPointerUp}
               title="Quick enquiry — drag to move"
               aria-label="Quick enquiry — drag to move, click to open"
-              className={`qeb-fab touch-none select-none ${isDragging ? 'qeb-fab--dragging' : ''}`}
+              className={`qeb-fab allow-round touch-none select-none ${isDragging ? 'qeb-fab--dragging' : ''}`}
             >
               <img
                 src={FAB_BOT_SRC}
                 alt=""
                 width={FAB_SIZE}
                 height={FAB_SIZE}
-                className="qeb-fab-img"
+                className="qeb-fab-img allow-round"
                 draggable={false}
               />
             </button>

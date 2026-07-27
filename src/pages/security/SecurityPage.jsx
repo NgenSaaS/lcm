@@ -3,20 +3,19 @@ import { createColumnHelper } from '@tanstack/react-table'
 import { apiClient } from '../../services/apiClient'
 import { isApiMode } from '../../services/apiMode'
 import { DataTable } from '../../components/tables/DataTable'
+import { ListPageBody } from '../../components/tables/ListPageBody'
 import { ACTION_COLUMN_META, ROW_ACTIONS_CLASS } from '../../components/tables/tableActionColumn'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { IconButton } from '../../components/ui/IconButton'
 import { icons } from '../../components/icons/TableActionIcons'
-import { Skeleton } from '../../components/ui/Skeleton'
 import { useIsSuperUser } from '../../hooks/useIsSuperUser'
 import { useEffectiveRole } from '../../hooks/useEffectiveRole'
 import { canEditSettings } from '../../utils/permissions'
 import { toast } from 'sonner'
 
 const columnHelper = createColumnHelper()
-const PAGE_SIZE = 10
 
 export function SecurityPage() {
   const role = useEffectiveRole()
@@ -26,24 +25,28 @@ export function SecurityPage() {
   const [mfaEnabled, setMfaEnabled] = useState(false)
   const [enroll, setEnroll] = useState(null)
   const [code, setCode] = useState('')
-  const [sessions, setSessions] = useState(null)
-  const [error, setError] = useState('')
+  const [sessions, setSessions] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
   const refresh = useCallback(async () => {
     if (!isApiMode()) {
       setSessions([])
+      setLoading(false)
       return
     }
+    setLoading(true)
+    setError(null)
     try {
       const { data: st } = await apiClient.get('/api/auth/mfa/status')
       setMfaEnabled(Boolean(st?.enabled))
       const { data: sess } = await apiClient.get('/api/auth/sessions')
       setSessions(Array.isArray(sess?.items) ? sess.items : [])
-      setError('')
     } catch (e) {
-      const d = e?.response?.data?.detail
-      setError(typeof d === 'string' ? d : e?.message || 'Could not load security data')
+      setError(e)
       setSessions([])
+    } finally {
+      setLoading(false)
     }
   }, [])
 
@@ -130,8 +133,6 @@ export function SecurityPage() {
         </p>
       </div>
 
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
-
       <Card title="Multi-factor authentication" subtitle="Protect your login with a TOTP authenticator" accent="from-slate-700 to-slate-900">
         <div className="space-y-4 text-sm">
           <p>
@@ -210,15 +211,14 @@ export function SecurityPage() {
         </div>
       </Card>
 
-      <Card title="Active sessions" subtitle="Revoke devices you no longer recognize" accent="from-slate-600 to-slate-800">
-        {sessions == null ? (
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
-          </div>
-        ) : (
-          <DataTable columns={columns} data={sessions} pageSize={PAGE_SIZE} />
-        )}
+      <Card
+        title="Active sessions"
+        subtitle={sessions.length ? `${sessions.length} session${sessions.length === 1 ? '' : 's'}` : 'Revoke devices you no longer recognize'}
+        accent="from-slate-600 to-slate-800"
+      >
+        <ListPageBody loading={loading} error={error} onRetry={refresh} loadingSubtitle="Loading sessions…">
+          <DataTable columns={columns} data={sessions} pageSize={8} />
+        </ListPageBody>
       </Card>
     </div>
   )
