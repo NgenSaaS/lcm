@@ -155,6 +155,17 @@ def apply_payment_paid(
             "paymentStatus": inv.payment_status_code,
         },
     )
+    try:
+        from app.services import accounting_sync as acct
+
+        acct.maybe_enqueue_invoice(
+            db,
+            inv,
+            trigger="paid",
+            extra={"amount": amount, "currency": intent.currency},
+        )
+    except Exception:
+        _log.debug("accounting sync enqueue skipped", exc_info=True)
     client_id = inv.client_id
     invoice_label = inv.invoice_id or inv.id
     db.commit()

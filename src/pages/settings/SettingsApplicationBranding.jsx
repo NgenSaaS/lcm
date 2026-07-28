@@ -181,14 +181,14 @@ export function SettingsApplicationBranding() {
           {field(
             'doc-header',
             'Company header block',
-            'Legal name, address, tax IDs — shown on bill of lading and related PDFs.',
+            'Legal name, address, GSTIN — used on tax invoices and BL. Optional: add a line BANK: then account / IFSC / UPI for the invoice bank block.',
             <Textarea
               id="doc-header"
               rows={5}
               value={form.documentHeader}
               disabled={!canEdit}
               onChange={(e) => setForm((f) => ({ ...f, documentHeader: e.target.value }))}
-              placeholder="Company legal name&#10;Address line…"
+              placeholder={"Company legal name\nAddress\nGSTIN: 27AAAAA0000A1Z5\nBANK:\nA/c … IFSC …"}
             />,
           )}
           {canEdit && !loading ? (

@@ -97,7 +97,8 @@ def download_portal_invoice_document(
     if variant is not None and variant not in pdf_documents.INVOICE_FILES:
         raise HTTPException(
             status_code=422,
-            detail="variant must be one of: air_export, sea_export, air_import, sea_import",
+            detail="variant must be one of: "
+            + ", ".join(sorted(pdf_documents.INVOICE_FILES.keys())),
         )
     try:
         pdf_bytes = pdf_documents.build_invoice_pdf_bytes(db, invoice_id, variant=variant)
@@ -135,7 +136,7 @@ def download_portal_bl_document(
     if not portal_crud.get_invoice_portal(db, user, invoice_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
     try:
-        pdf_bytes = pdf_documents.build_bl_pdf_bytes(db, invoice_id)
+        pdf_bytes = pdf_documents.build_bl_pdf_bytes(db, invoice_id)  # kind from linked enquiry
     except (FileNotFoundError, ValueError) as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
     except Exception as e:

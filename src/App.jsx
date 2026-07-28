@@ -37,6 +37,7 @@ import { AuditLogsPage } from './pages/audit/AuditLogsPage'
 import { CustomsJobsList } from './pages/customs/CustomsJobsList'
 import { CustomsJobDetail } from './pages/customs/CustomsJobDetail'
 import { CustomsPartnerSettingsPage } from './pages/customs/CustomsPartnerSettingsPage'
+import { AccountingSyncSettingsPage } from './pages/accounting/AccountingSyncSettingsPage'
 import { ComplianceHub } from './pages/compliance/ComplianceHub'
 import { ReportsPage } from './pages/reports/ReportsPage'
 import { EmailTemplatesPage } from './pages/templates/EmailTemplatesPage'
@@ -136,6 +137,9 @@ export default function App() {
                 <Route path="invoices/new" element={<InvoicesCreate />} />
                 <Route path="invoices/:id/edit" element={<InvoicesEdit />} />
                 <Route path="invoices/:id" element={<InvoicesView />} />
+              </Route>
+              <Route element={<ModuleRoute module="accounting_sync" />}>
+                <Route path="accounting/settings" element={<AccountingSyncSettingsPage />} />
               </Route>
             </Route>
 

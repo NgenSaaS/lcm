@@ -212,6 +212,7 @@ def list_shipments_page(
             s.client_id,
             s.invoice_id,
             s.status_code,
+            s.service_type_code,
             s.location_label,
             s.latitude,
             s.longitude,

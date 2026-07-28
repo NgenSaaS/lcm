@@ -303,6 +303,57 @@ export async function apiPutCustomsPartnerSettings(body) {
   return data
 }
 
+export async function apiGetAccountingSettings() {
+  const { data } = await apiClient.get('/api/integrations/accounting/settings')
+  return data
+}
+
+export async function apiPutAccountingSettings(body) {
+  const { data } = await apiClient.put('/api/integrations/accounting/settings', body)
+  return data
+}
+
+export async function apiGetAccountingHealth() {
+  const { data } = await apiClient.get('/api/integrations/accounting/health')
+  return data
+}
+
+export async function apiGetAccountingOutbox({ limit = 50, status } = {}) {
+  const { data } = await apiClient.get('/api/integrations/accounting/outbox', {
+    params: { limit, ...(status ? { status } : {}) },
+  })
+  return data
+}
+
+export async function apiRetryAccountingOutbox(jobId) {
+  const { data } = await apiClient.post(
+    `/api/integrations/accounting/outbox/${encodeURIComponent(jobId)}/retry`,
+  )
+  return data
+}
+
+export async function apiStartQuickBooksOAuth() {
+  const { data } = await apiClient.get('/api/integrations/accounting/oauth/quickbooks/start')
+  return data
+}
+
+export async function apiDisconnectQuickBooks() {
+  const { data } = await apiClient.post('/api/integrations/accounting/oauth/quickbooks/disconnect')
+  return data
+}
+
+export async function apiStartZohoOAuth(dataCenter = 'in') {
+  const { data } = await apiClient.get('/api/integrations/accounting/oauth/zoho/start', {
+    params: { dataCenter },
+  })
+  return data
+}
+
+export async function apiDisconnectZoho() {
+  const { data } = await apiClient.post('/api/integrations/accounting/oauth/zoho/disconnect')
+  return data
+}
+
 export async function apiValidateComplianceIds(body) {
   const { data } = await apiClient.post('/api/compliance/validate', body)
   return data
@@ -412,7 +463,7 @@ async function messageFromAxiosError(err) {
   return err?.message || 'Request failed'
 }
 
-/** @param {'invoice' | 'bl'} kind */
+/** @param {'invoice' | 'bl' | 'awb' | 'cmr'} kind */
 export async function fetchInvoiceDocumentBlob(invoiceId, kind, format = 'pdf', variant) {
   const params = { format }
   if (variant) params.variant = variant
@@ -436,7 +487,7 @@ export async function fetchInvoiceDocumentBlob(invoiceId, kind, format = 'pdf', 
   return { blob: res.data, filename: name }
 }
 
-/** @param {'invoice' | 'bl'} kind */
+/** @param {'invoice' | 'bl' | 'awb' | 'cmr'} kind */
 export async function downloadInvoiceDocument(invoiceId, kind, format = 'pdf', variant) {
   try {
     const { blob, filename } = await fetchInvoiceDocumentBlob(invoiceId, kind, format, variant)

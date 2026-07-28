@@ -76,6 +76,12 @@ MODULE_CATALOG: tuple[ModuleDef, ...] = (
         depends_on=("enquiries",),
         description="GSTIN/IEC validators, HS helper, doc readiness, DG prompts, compliance pack PDF",
     ),
+    ModuleDef(
+        "accounting_sync",
+        "Accounting sync",
+        depends_on=("invoices",),
+        description="Push invoices/payments to QuickBooks, Zoho Books, or TallyPrime (outbox + adapters)",
+    ),
 )
 
 _BY_CODE: dict[str, ModuleDef] = {m.code: m for m in MODULE_CATALOG}

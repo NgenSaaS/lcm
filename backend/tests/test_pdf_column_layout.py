@@ -1,53 +1,30 @@
-"""Layout checks on freight invoice / BL PDFs (PyMuPDF table detection)."""
+"""Layout checks on freight invoice / BL PDFs (PyMuPDF print layout)."""
 from __future__ import annotations
 
-from pathlib import Path
+import os
 
 import fitz
 import pytest
 
+os.environ["PDF_ENGINE"] = "auto"
+
 from app.config import Settings
 from app.services import pdf_documents
-from app.services.pdf_html_engine import (
-    _html_to_pdf_pymupdf,
-    html_to_pdf,
-    render_bl_html,
-    render_invoice_html,
-)
+from app.services.pdf_print_layout import build_invoice_pdf, build_transport_pdf
 
-_STORY_BASE_URL = str(Path(__file__).resolve().parent.parent / "app" / "document_templates" / "html")
+pytestmark = pytest.mark.nodb
 
 
-def _max_horizontal_rule_width_in_y_band(page: fitz.Page, y0: float, y1: float) -> float:
-    best = 0.0
-    for item in page.get_drawings():
-        r = item.get("rect")
-        if r is None or r.height > 2.5:
-            continue
-        if y0 <= float(r.y0) <= y1:
-            best = max(best, float(r.width))
-    return best
-
-
-def _header_row_word_span(page: fitz.Page, anchor: str) -> float:
-    """Horizontal span of words on the same row as ``anchor`` (Story vs WeasyPrint safe-ish check)."""
-    words = page.get_text("words")
-    y0 = next((w[1] for w in words if w[4] == anchor), None)
-    if y0 is None:
-        return 0.0
-    band = [w for w in words if abs(w[1] - y0) < 10.0]
-    if not band:
-        return 0.0
-    return float(max(w[2] for w in band) - min(w[0] for w in band))
-
-
-def _minimal_invoice_ctx():
-    return {
+def _minimal_invoice_ctx(**overrides):
+    ctx = {
         "invoice_no": "INV-T",
         "variant_label": "Air",
+        "header_text": "Test Co\nGSTIN: 27AAAAA0000A1Z5",
         "reverse_charge": "No",
         "e_invoice_ref": "—",
-        "bill_to": "Bill\nLine",
+        "tax_mode": "cgst_sgst",
+        "tax_regime_label": "CGST + SGST",
+        "bill_to": "Bill\nLine\nGSTIN: 27BBBBB1111B1Z1",
         "shipper": "Ship",
         "consignee": "Cons",
         "invoice_date": "2026-01-01",
@@ -77,109 +54,155 @@ def _minimal_invoice_ctx():
                 "tax_pct": "0",
                 "cgst": "0",
                 "sgst": "0",
+                "igst": "0",
                 "amount": "100",
             },
         ],
         "subtotal": "100",
         "half_tax": "0",
+        "igst_tax": "0",
         "total": "100",
-        "amount_words": "one",
+        "amount_words": "one hundred",
         "bank_details": "Bank",
+        "signatory_line": "Test Co",
         "footer_note": "F",
         "logo_data_uri": None,
     }
+    ctx.update(overrides)
+    return ctx
 
 
-def test_invoice_pdf_has_eleven_column_line_table():
-    pdf = html_to_pdf(render_invoice_html(_minimal_invoice_ctx()))
-    doc = fitz.open(stream=pdf, filetype="pdf")
-    try:
-        tables = doc[0].find_tables().tables
-        wide = [t for t in tables if getattr(t, "col_count", 0) >= 11]
-        assert wide, f"expected an 11-col line-items table, got {[t.col_count for t in tables]}"
-        t = max(wide, key=lambda x: x.bbox[2] - x.bbox[0])
-        assert t.col_count == 11
-        assert (t.bbox[2] - t.bbox[0]) > 200
-        last = t.extract()[-1]
-        assert len(last) == 11, last
-        lab = str(last[5] or "").strip()
-        assert lab == "Total", f"totals label cell should be Total, got {last!r}"
-    finally:
-        doc.close()
-
-
-def test_bl_pdf_has_three_column_routing_tables():
-    bl = {
+def _minimal_bl_ctx():
+    return {
         "copy_labels": ("ORIGINAL",),
         "logo_data_uri": None,
-        "bl_no": "BL-1",
-        "shipper": "s",
-        "consignee": "c",
-        "notify": "n",
-        "place_of_receipt": "r",
-        "place_of_delivery": "d2",
-        "pol": "p",
-        "pod": "d",
-        "mode": "m",
-        "carrier": "v",
-        "goods": "g",
+        "bl_no": "MTD-1",
+        "shipper": "Shipper Co",
+        "consignee": "Consignee Co",
+        "notify": "Notify Co",
+        "place_of_receipt": "BOM",
+        "place_of_delivery": "FRA",
+        "pol": "BOM",
+        "pod": "FRA",
+        "mode": "Air",
+        "carrier": "LH",
+        "goods": "Goods description",
         "legalese": pdf_documents.BL_LEGALESE,
-        "signatory_line": "sig",
+        "signatory_line": "For Test Co",
+        "issue_place": "Mumbai",
+        "doc_title": "MULTIMODAL TRANSPORT DOCUMENT / BILL OF LADING",
+        "doc_no_label": "MTD / BL NO",
+        "conveyance_label": "VESSEL / VOYAGE",
+        "pol_label": "PORT OF LOADING",
+        "pod_label": "PORT OF DISCHARGE",
     }
-    pdf = html_to_pdf(render_bl_html(bl))
+
+
+def test_invoice_has_standard_sections_and_low_stroke_count():
+    pdf = build_invoice_pdf(_minimal_invoice_ctx())
     doc = fitz.open(stream=pdf, filetype="pdf")
     try:
-        tables = doc[0].find_tables().tables
-        triples = [t for t in tables if getattr(t, "col_count", 0) == 3]
-        assert len(triples) >= 2, f"expected >=2 three-column BL grids, got {[t.col_count for t in tables]}"
+        text = doc[0].get_text()
+        assert "TAX INVOICE" in text
+        assert "Test Co" in text
+        assert "BILL TO" in text
+        assert "SHIPPER" in text
+        assert "CONSIGNEE" in text
+        assert "Authorised signatory" in text
+        assert "Total" in text
+        # Continuous frame + row guides; still far below old HTML box-soup (~300+)
+        assert len(doc[0].get_drawings()) < 150
+        dy = max(dr["rect"].y1 for dr in doc[0].get_drawings() if dr.get("rect"))
+        assert dy >= 0.88 * 842.0, f"short invoice should fill page, drawBottom={dy}"
+        tall = [
+            dr
+            for dr in doc[0].get_drawings()
+            if dr.get("rect") and dr["rect"].width > 400 and dr["rect"].height > 200
+        ]
+        assert tall, "expected a tall continuous line-table frame"
     finally:
         doc.close()
 
 
-def test_invoice_pymupdf_story_line_grid_not_collapsed():
-    """PyMuPDF Story does not honor full pt width like WeasyPrint; keep a floor on 11-col + header span."""
-    pdf = _html_to_pdf_pymupdf(render_invoice_html(_minimal_invoice_ctx()), base_url=_STORY_BASE_URL)
+def test_invoice_multipage_and_igst_header():
+    rows = []
+    for i in range(1, 40):
+        rows.append(
+            {
+                "no": str(i),
+                "name": f"Line {i} freight documentation handling charge",
+                "sac": "9965",
+                "qty": "1",
+                "curr": "USD",
+                "rate": "50",
+                "taxable": "50",
+                "tax_pct": "18",
+                "cgst": "4.5",
+                "sgst": "4.5",
+                "igst": "9",
+                "amount": "59",
+            }
+        )
+    pdf = build_invoice_pdf(
+        _minimal_invoice_ctx(
+            tax_mode="igst",
+            tax_regime_label="IGST",
+            invoice_no="INV-MULTI",
+            line_rows=rows,
+        )
+    )
     doc = fitz.open(stream=pdf, filetype="pdf")
     try:
-        page = doc[0]
-        elevens = [t for t in page.find_tables().tables if getattr(t, "col_count", 0) == 11]
-        assert elevens, "expected an 11-col line-items table in Story output"
-        tw = max(t.bbox[2] - t.bbox[0] for t in elevens)
-        span = _header_row_word_span(page, "S.No")
-        assert tw >= 300.0, f"find_tables line grid width {tw}"
-        assert span >= 350.0, f"header word span {span}"
+        assert doc.page_count >= 2, f"expected multipage invoice, got {doc.page_count}"
+        page0 = doc[0].get_text()
+        assert "IGST" in page0
+        assert "TAX INVOICE" in page0
+        assert "Page 1 of" in page0
+        dy0 = max(dr["rect"].y1 for dr in doc[0].get_drawings() if dr.get("rect"))
+        assert dy0 >= 0.90 * 842.0, f"continuation page should fill, drawBottom={dy0}"
+        assert "continued" in doc[1].get_text().lower()
+        dy1 = max(dr["rect"].y1 for dr in doc[1].get_drawings() if dr.get("rect"))
+        assert dy1 >= 0.88 * 842.0, f"last page should fill, drawBottom={dy1}"
     finally:
         doc.close()
 
 
-def test_bl_pymupdf_story_routing_tables_detectable():
-    bl = {
-        "copy_labels": ("ORIGINAL",),
-        "logo_data_uri": None,
-        "bl_no": "BL-1",
-        "shipper": "s",
-        "consignee": "c",
-        "notify": "n",
-        "place_of_receipt": "r",
-        "place_of_delivery": "d2",
-        "pol": "p",
-        "pod": "d",
-        "mode": "m",
-        "carrier": "v",
-        "goods": "g",
-        "legalese": pdf_documents.BL_LEGALESE,
-        "signatory_line": "sig",
-    }
-    pdf = _html_to_pdf_pymupdf(render_bl_html(bl), base_url=_STORY_BASE_URL)
+def test_tax_mode_helpers():
+    from app.services import pdf_freight_context as fc
+
+    assert fc.resolve_tax_mode(seller_gstin="27AAAAA0000A1Z5", buyer_gstin="29BBBBB1111B1Z1") == "igst"
+    assert fc.resolve_tax_mode(seller_gstin="27AAAAA0000A1Z5", buyer_gstin="27CCCCC2222C1Z5") == "cgst_sgst"
+    letter, bank = fc.split_document_header("Co\nGSTIN: 27AAAAA0000A1Z5\nBANK:\nIFSC: X")
+    assert "Co" in letter and "IFSC" in bank
+
+
+def test_bl_has_mtd_form_structure():
+    pdf = build_transport_pdf(_minimal_bl_ctx(), kind="bl")
     doc = fitz.open(stream=pdf, filetype="pdf")
     try:
-        page = doc[0]
-        triples = [t for t in page.find_tables().tables if getattr(t, "col_count", 0) == 3]
-        assert len(triples) >= 2, f"expected >=2 three-column BL grids, got {[t.col_count for t in page.find_tables().tables]}"
-        min_w = min(t.bbox[2] - t.bbox[0] for t in triples)
-        assert min_w >= 150.0, f"narrowest routing table bbox {min_w}"
-        span = _header_row_word_span(page, "RECEIPT")
-        assert span >= 200.0, f"routing header word span {span}"
+        text = doc[0].get_text()
+        assert "MTD / BL NO" in text
+        assert "ORIGINAL" in text
+        assert "SHIPPER:" in text
+        assert "CONSIGNEE:" in text
+        assert "NOTIFY PARTY:" in text
+        assert "AUTHORISED SIGNATORY" in text
+        assert len(doc[0].get_drawings()) < 80
+    finally:
+        doc.close()
+
+
+def test_awb_title_swap():
+    ctx = _minimal_bl_ctx()
+    ctx["doc_title"] = "AIR WAYBILL (AWB)"
+    ctx["doc_no_label"] = "AWB NO"
+    ctx["bl_no"] = "176-123"
+    pdf = build_transport_pdf(ctx, kind="awb")
+    doc = fitz.open(stream=pdf, filetype="pdf")
+    try:
+        text = doc[0].get_text()
+        assert "AIR WAYBILL" in text
+        assert "AWB NO" in text
     finally:
         doc.close()
 
@@ -191,53 +214,21 @@ def test_settings_pdf_engine_normalized():
         Settings(pdf_engine="invalid")
 
 
-def test_html_to_pdf_uses_weasyprint_http_service_when_configured(monkeypatch):
-    import httpx
-
-    monkeypatch.setenv("WEASYPRINT_SERVICE_URL", "http://weasyprint:8080")
-    monkeypatch.setenv("PDF_ENGINE", "weasyprint")
-
+def test_default_builder_uses_print_layout(monkeypatch):
+    monkeypatch.setenv("PDF_ENGINE", "auto")
     from app.config import get_settings
 
     get_settings.cache_clear()
-
-    calls: list[tuple[str, dict]] = []
-
-    def fake_post(url: str, **kwargs):
-        calls.append((url, kwargs))
-
-        class R:
-            content = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
-
-            def raise_for_status(self) -> None:
-                pass
-
-        return R()
-
-    monkeypatch.setattr(httpx, "post", fake_post)
-
-    from app.services.pdf_html_engine import html_to_pdf
-
     try:
-        out = html_to_pdf("<!DOCTYPE html><html><body>a</body></html>", base_url="/tmp")
-        assert out.startswith(b"%PDF")
-        assert calls and calls[0][0] == "http://weasyprint:8080/render"
-        body = calls[0][1].get("json") or {}
-        assert "html" in body and "base_url" in body
+        from app.services.pdf_documents import _render_invoice_bytes
+
+        pdf = _render_invoice_bytes(_minimal_invoice_ctx())
+        assert pdf.startswith(b"%PDF")
+        doc = fitz.open(stream=pdf, filetype="pdf")
+        try:
+            assert "TAX INVOICE" in doc[0].get_text()
+            assert len(doc[0].get_drawings()) < 120
+        finally:
+            doc.close()
     finally:
         get_settings.cache_clear()
-
-
-def test_story_invoice_gst_horizontal_rules_narrower_than_line_grid():
-    """PyMuPDF Story: GST band border strokes are visibly narrower than the line-items grid (vector check)."""
-    pdf = _html_to_pdf_pymupdf(render_invoice_html(_minimal_invoice_ctx()), base_url=_STORY_BASE_URL)
-    doc = fitz.open(stream=pdf, filetype="pdf")
-    try:
-        page = doc[0]
-        gst_w = _max_horizontal_rule_width_in_y_band(page, 60.0, 150.0)
-        line_w = _max_horizontal_rule_width_in_y_band(page, 360.0, 520.0)
-        assert gst_w > 200.0, f"no GST-width strokes in band: {gst_w}"
-        assert line_w > 350.0, f"no line-grid strokes in band: {line_w}"
-        assert gst_w < line_w * 0.85, f"expected Story GST ({gst_w}) narrower than line grid ({line_w})"
-    finally:
-        doc.close()

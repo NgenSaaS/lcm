@@ -63,7 +63,7 @@ def download_invoice_document(
     doc_format: Literal["pdf", "doc"] = Query("pdf", alias="format"),
     variant: str | None = Query(
         None,
-        description="air_export, sea_export, air_import, sea_import — default from linked enquiry",
+        description="air|sea|road|multimodal × import|export — default from linked enquiry",
     ),
 ):
     inv = invoice_crud.get_invoice(db, invoice_id)
@@ -72,7 +72,8 @@ def download_invoice_document(
     if variant is not None and variant not in pdf_documents.INVOICE_FILES:
         raise HTTPException(
             status_code=422,
-            detail="variant must be one of: air_export, sea_export, air_import, sea_import",
+            detail="variant must be one of: "
+            + ", ".join(sorted(pdf_documents.INVOICE_FILES.keys())),
         )
     try:
         pdf_bytes = pdf_documents.build_invoice_pdf_bytes(db, invoice_id, variant=variant)
@@ -111,11 +112,41 @@ def download_bl_document(
     db: Session = Depends(get_db),
     doc_format: Literal["pdf", "doc"] = Query("pdf", alias="format"),
 ):
+    return _download_transport_doc(invoice_id, db, doc_format=doc_format, kind="bl")
+
+
+@router.get("/{invoice_id}/documents/awb")
+def download_awb_document(
+    invoice_id: str,
+    _user: StaffUser,
+    db: Session = Depends(get_db),
+    doc_format: Literal["pdf", "doc"] = Query("pdf", alias="format"),
+):
+    return _download_transport_doc(invoice_id, db, doc_format=doc_format, kind="awb")
+
+
+@router.get("/{invoice_id}/documents/cmr")
+def download_cmr_document(
+    invoice_id: str,
+    _user: StaffUser,
+    db: Session = Depends(get_db),
+    doc_format: Literal["pdf", "doc"] = Query("pdf", alias="format"),
+):
+    return _download_transport_doc(invoice_id, db, doc_format=doc_format, kind="cmr")
+
+
+def _download_transport_doc(
+    invoice_id: str,
+    db: Session,
+    *,
+    doc_format: Literal["pdf", "doc"],
+    kind: str,
+):
     inv = invoice_crud.get_invoice(db, invoice_id)
     if not inv:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     try:
-        pdf_bytes = pdf_documents.build_bl_pdf_bytes(db, invoice_id)
+        pdf_bytes = pdf_documents.build_bl_pdf_bytes(db, invoice_id, kind=kind)
     except FileNotFoundError as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
     except ValueError as e:
@@ -123,20 +154,21 @@ def download_bl_document(
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=f"Could not build BL PDF: {e!s}",
+            detail=f"Could not build {kind.upper()} PDF: {e!s}",
         ) from e
+    prefix = pdf_documents.transport_doc_filename_prefix(kind)
     if doc_format == "doc":
         try:
             body = pdf_documents.pdf_bytes_to_docx_bytes(pdf_bytes)
         except RuntimeError as e:
             raise HTTPException(status_code=501, detail=str(e)) from e
-        name = f"bl-{inv.get('invoiceId') or invoice_id}.docx"
+        name = f"{prefix}-{inv.get('invoiceId') or invoice_id}.docx"
         return Response(
             content=body,
             media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             headers={"Content-Disposition": f'attachment; filename="{name}"'},
         )
-    name = f"bl-{inv.get('invoiceId') or invoice_id}.pdf"
+    name = f"{prefix}-{inv.get('invoiceId') or invoice_id}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

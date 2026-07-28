@@ -21,7 +21,7 @@ Release or design-partner scale-up gate. Complete after load campaign + (interna
 | Criterion | Met? | Evidence |
 |-----------|------|----------|
 | Internal checklist ≥ critical items 1–12, 16–20 | | [security-pentest.md](security-pentest.md) |
-| ZAP baseline filed (no untriaged High+) | | [security-zap-reports/](security-zap-reports/) |
+| ZAP baseline **and** full filed (no untriaged High+) | | [security-zap-reports/](security-zap-reports/) / [soc2/evidence/vuln-scans/](soc2/evidence/vuln-scans/) / `pentest_reports/` |
 | External engagement complete **or** deferred with written risk accept | | [security-pen-engagement-package.md](security-pen-engagement-package.md) |
 | **Zero open Critical** | | Findings log |
 | **Zero open High** (or waived with exec sign-off) | | |

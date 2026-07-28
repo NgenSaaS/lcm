@@ -1,31 +1,31 @@
 # Logistics CRM — Market Readiness, Competitive and Gap Analysis
 
-**Assessment date:** 27 July 2026 (post-74 refresh)  
+**Assessment date:** 28 July 2026 (post-75 refresh)  
 **Product:** Logistics CRM (LCM)  
-**Source of truth (scores):** [`market-readiness-report.html`](market-readiness-report.html) — **Overall 75/100**  
+**Source of truth (scores):** [`market-readiness-report.html`](market-readiness-report.html) — **Overall 76/100**  
 **Recommended market position:** Cloud freight sales CRM for small and regional freight forwarders and light 3PLs  
 **Primary buyer:** Owners, sales leaders, pricing teams, and operations managers in firms with approximately 5–50 software seats  
-**Readiness verdict:** **Ready for assisted design-partner pilots (incl. freight collect + GL); not ready for self-service GA or enterprise RFPs**
+**Readiness verdict:** **Ready for assisted design-partner pilots (incl. freight collect + GL + Partial customs/compliance VAS); not ready for self-service GA or enterprise RFPs**
 
 > HTML is authoritative for scores and Local-off vs Gap classification. This Markdown keeps a short headline sync so it does not contradict the HTML.
 
-### Headline scores (27 Jul 2026)
+### Headline scores (28 Jul 2026)
 
 | Dimension | Score |
 |-----------|------:|
-| Overall | **75** |
+| Overall | **76** |
 | Core CRM | 85 |
 | Security | 80 |
 | Enterprise SaaS | 65 |
-| Integrations | 56 |
-| Compliance | 37 |
+| Integrations | 58 |
+| Compliance | 40 |
 | AI / Automation | 34 |
 
-**Deltas vs prior HTML 74/100:** Overall +1 · Enterprise SaaS +3 (verified multi-tenant isolation seed + Host prod-posture rehearsal). Other dimensions unchanged.
+**Deltas vs prior HTML 75/100:** Overall +1 · Integrations +2 · Compliance +3 (customs partner handoff + compliance toolkit VAS). Other dimensions unchanged.
 
-**Verified since 74:** Namespaced demo tenants (alpha/bravo/charlie), local HTTPS Host tenancy (`docs/demo-verification-tenants.md`), Secure-cookie override — evidence only; does not close QBO/Xero, customs/EDI, or SOC Gaps.
+**Verified since 75:** Partner-led customs jobs + handoff/status webhooks (`docs/integrations/customs-partner.md`); compliance toolkit validators, HS helper, doc readiness, DG prompts, pack PDF (`docs/integrations/compliance-toolkit.md`) — Partial product surface only; does not equal native ICEGATE filing, duty assessment, or SOC attestation.
 
-**Still Gap / Local-off:** SOC attestation empty; external pen not filed; first staging load report pending; `billing_enforce_subscriptions` Local-off; QBO/Xero live sync Gap; CORVI-class native customs/EDI Gap (partner-led ICEGATE handoff is Partial — see `docs/integrations/customs-partner.md`; Compliance toolkit validators + readiness is Partial VAS — see `docs/integrations/compliance-toolkit.md`).
+**Still Gap / Local-off:** SOC attestation empty; external pen not filed; first staging load report pending; `billing_enforce_subscriptions` Local-off; QBO/Xero live sync Gap; CORVI-class native customs/EDI filing Gap (partner handoff + toolkit remain Partial).
 
 ---
 
@@ -41,7 +41,7 @@ That position targets smaller forwarders that find enterprise platforms expensiv
 
 ### Overall readiness
 
-**Weighted market-readiness score: 75/100** (see HTML for full tables)
+**Weighted market-readiness score: 76/100** (see HTML for full tables)
 
 | Launch stage | Verdict |
 |---|---|
@@ -58,7 +58,7 @@ That position targets smaller forwarders that find enterprise platforms expensiv
 2. **End-to-end commercial lifecycle:** enquiry, pricing, quote, invoice, shipment visibility, portal, and freight payment links.
 3. **Credible SaaS foundation:** subdomain tenancy, tenant-scoped users and settings, JWT tenant claims, and Postgres RLS.
 4. **Security hardening:** httpOnly cookie authentication, CSRF, fail-closed denylist in production, rate limits, security headers.
-5. **Integrations MVP:** Razorpay freight, GL CSV, FedEx/DHL, SMS/WhatsApp outbox, API keys + webhooks, AI doc-extract.
+5. **Integrations MVP:** Razorpay freight, GL CSV, FedEx/DHL, SMS/WhatsApp outbox, API keys + webhooks, AI doc-extract, customs partner handoff, compliance toolkit VAS.
 
 ### Five blockers to broad launch
 
@@ -107,7 +107,7 @@ The initial buyer is likely experiencing several of these conditions:
 
 - Independent freight forwarders and light 3PLs
 - Approximately 5–50 users
-- Air, sea, road, or multimodal commercial workflows
+- Air, sea, road, or multimodal **commercial** workflows (enquiry fields + docs). This is **not** a multi-leg multimodal TMS / job-order ops centre — see competitive matrix vs CORVI.
 - Spreadsheet-, email-, or generic-CRM-heavy sales process
 - Need for a branded customer portal and faster quote turnaround
 - Limited internal IT capability
@@ -115,7 +115,9 @@ The initial buyer is likely experiencing several of these conditions:
 
 **Initial geographic focus**
 
-Choose one operationally supportable region rather than launching globally. India and APAC are a plausible starting point because the product already contains GST-related customer fields, multi-currency freight concepts, and partial Hindi and Chinese UI resources. This is not yet enough to claim regional compliance. The launch region must determine tax, document, privacy, hosting, messaging, and support requirements.
+Choose one operationally supportable region rather than launching globally. **India and Southeast Asia (APAC)** are a plausible starting point because the product already contains GST-related customer fields, multi-currency freight concepts, and partial Hindi and Chinese UI resources. This is not yet enough to claim regional compliance. The launch region must determine tax, document, privacy, hosting, messaging, and support requirements.
+
+See also: [transport-modes-vs-sea-friendly.md](transport-modes-vs-sea-friendly.md) (clarifies that “SEA-friendly” in GTM copy means Southeast Asia, not sea-freight-only).
 
 **Non-target customers for the first release**
 
@@ -235,7 +237,7 @@ The top-level [`README.md`](../README.md) materially understates and misrepresen
 
 - Strengths (public claims): SaaS freight-forwarding command centre — sales/CRM & targets, multimodal booking/jobs/milestones, BL/AWB documentation, finance + SAP/Navision/Tally connectors, customs filing, carrier/agent EDI, customer portal, deep MIS/BI.
 - Trade-off: ops/customs depth implies heavier implementation and training than a CRM-first wedge; broader Kale airport/community products are out of this peer set.
-- Implication for LCM: **closest regional mid-market FFMS foil**. Compete on modern multi-tenant SaaS, enquiry→quote→invoice→portal-pay speed, and India/SEA Razorpay+GL path — not on customs, EDI, warehouse jobs, or ERP-grade finance. Full HTML comparison: [`market-readiness-report.html` §3b](market-readiness-report.html#kale-corvi).
+- Implication for LCM: **closest regional mid-market FFMS foil**. Compete on modern multi-tenant SaaS, enquiry→quote→invoice→portal-pay speed, and India / Southeast Asia Razorpay+GL path — not on customs, EDI, warehouse jobs, or ERP-grade finance. Full HTML comparison: [`market-readiness-report.html` §3b](market-readiness-report.html#kale-corvi).
 
 **Softlink Logi-Sys and Riege Scope**
 
@@ -388,7 +390,7 @@ These are expensive product categories with substantial domain and regulatory re
 
 ## 6. Market-readiness scorecard
 
-> **Superseded for display:** use HTML dimension scores (Overall **75**). The weighted table below is refreshed to align.
+> **Superseded for display:** use HTML dimension scores (Overall **76**). The weighted table below is refreshed to align.
 
 | Category | Weight | Score | Weighted points | Rationale |
 |---|---:|---:|---:|---|
@@ -396,11 +398,11 @@ These are expensive product categories with substantial domain and regulatory re
 | SaaS tenancy and administration | 15% | 4.2 | 12.6 | Multi-tenant + RLS isolation verified; billing enforce Local-off |
 | Security engineering | 15% | 4.0 | 12.0 | Fail-closed denylist + audit depth; pen not filed |
 | Reliability and operations | 10% | 3.25 | 6.5 | k6/RoE prep; first load report pending |
-| Compliance and customer trust | 10% | 1.85 | 3.7 | FAQ/RoE/ASVS; SOC empty |
-| Integrations and ecosystem | 10% | 2.8 | 5.6 | Razorpay, GL CSV, FedEx/DHL, notify, webhooks |
+| Compliance and customer trust | 10% | 2.0 | 4.0 | Toolkit VAS Partial; FAQ/RoE/ASVS; SOC empty |
+| Integrations and ecosystem | 10% | 2.9 | 5.8 | Razorpay, GL, carriers, customs partner, notify, webhooks |
 | Go-to-market execution | 10% | 1.6 | 3.2 | Demo tenants + Host rehearsal; marketing surface thin |
 | Differentiation | 10% | 3.2 | 6.4 | CRM-first + payments/GL; not CORVI ops parity |
-| **Total** | **100%** |  | **~75/100** | **Pilot-ready with verified tenancy; not GA/RFP / not CORVI displace** |
+| **Total** | **100%** |  | **~76/100** | **Pilot-ready with Partial customs/compliance VAS; not GA/RFP / not CORVI displace** |
 
 ### Readiness gates
 

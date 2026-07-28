@@ -1,0 +1,86 @@
+# OWASP ZAP + k6 evidence pipeline against the local prod-posture stack.
+# Attach to the same bridge as `docker compose -p lcm-prod …`.
+#
+# Prerequisite: SaaS stack (or at least network lcm-prod_default) already up.
+#
+# Interactive ZAP UI:
+#   docker compose -f docker-compose.security.yml up -d
+#   → http://localhost:8080/zap
+#
+# Automated ZAP full scan (prep evidence — not a CREST pen / not SOC 2 attestation):
+#   docker compose -f docker-compose.security.yml --profile scan run --rm zap-full
+#   or: ./scripts/zap-full-scan.sh
+#
+# k6 smoke (set LOAD_EMAIL / LOAD_PASSWORD; optional K6_SCRIPT):
+#   docker compose -f docker-compose.security.yml --profile load run --rm k6
+#
+# Internal targets: http://web  https://web  (optional: http://api:8000)
+
+services:
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    user: zap
+    command: zap-webswing.sh
+    ports:
+      - "127.0.0.1:8080:8080" # WebSwing UI
+      - "127.0.0.1:8090:8090" # ZAP proxy/API (WebSwing)
+    volumes:
+      - ./pentest_reports:/zap/wrk:rw
+    networks:
+      - lcm_prod
+    restart: unless-stopped
+
+  # Deeper active scan — one-shot via --profile scan
+  zap-full:
+    profiles: ["scan"]
+    image: ghcr.io/zaproxy/zaproxy:stable
+    user: zap
+    environment:
+      ZAP_TARGET: ${ZAP_TARGET:-http://web}
+    volumes:
+      - ./pentest_reports:/zap/wrk:rw
+    networks:
+      - lcm_prod
+    # -I: do not fail the container solely on WARN/FAIL alerts (triage in report)
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        STAMP=$$(date -u +%Y%m%dT%H%M%SZ)
+        REPORT="zap-full-$${STAMP}.html"
+        echo "ZAP full scan → $${ZAP_TARGET} → /zap/wrk/$${REPORT}"
+        zap-full-scan.py -t "$${ZAP_TARGET}" -r "$${REPORT}" -I || true
+        echo "Report: /zap/wrk/$${REPORT}"
+
+  # Industry-standard load — one-shot via --profile load
+  k6:
+    profiles: ["load"]
+    image: grafana/k6:latest
+    environment:
+      BASE_URL: ${BASE_URL:-http://web}
+      LOAD_EMAIL: ${LOAD_EMAIL:-}
+      LOAD_PASSWORD: ${LOAD_PASSWORD:-}
+      TENANT_SLUG: ${TENANT_SLUG:-}
+      K6_SCRIPT: ${K6_SCRIPT:-k6/smoke.js}
+    volumes:
+      - ./loadtest:/scripts:ro
+      - ./load-test-reports:/reports
+    networks:
+      - lcm_prod
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        SCRIPT="$${K6_SCRIPT:-k6/smoke.js}"
+        STAMP=$$(date -u +%Y%m%dT%H%M%SZ)
+        BASE_NAME=$$(basename "$${SCRIPT}" .js)
+        OUT="/reports/k6-$${BASE_NAME}-$${STAMP}.json"
+        echo "k6 → BASE_URL=$${BASE_URL} script=$${SCRIPT} → $${OUT}"
+        k6 run -e BASE_URL="$${BASE_URL}" -e LOAD_EMAIL="$${LOAD_EMAIL}" \
+          -e LOAD_PASSWORD="$${LOAD_PASSWORD}" -e TENANT_SLUG="$${TENANT_SLUG}" \
+          --summary-export="$${OUT}" "/scripts/$${SCRIPT}"
+
+networks:
+  lcm_prod:
+    external: true
+    name: lcm-prod_default

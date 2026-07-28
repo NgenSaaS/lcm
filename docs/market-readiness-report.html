@@ -334,14 +334,14 @@
 
     <header class="report-header">
       <h1>Logistics CRM — Market Readiness Report</h1>
-      <p class="meta">Post-74 refresh · branch <code style="background:#1e293b;color:#cbd5e1">security/production-hardening</code> · 27 July 2026</p>
+      <p class="meta">Post-75 refresh · branch <code style="background:#1e293b;color:#cbd5e1">security/production-hardening</code> · 28 July 2026</p>
     </header>
 
     <div class="callout callout-info">
-      <strong>Overall readiness score: 75/100</strong> — Assisted design-partner / VPS <strong>pilot-ready</strong> with Milestone A product gaps closed in code
-      and <strong>verified multi-tenant isolation</strong> (seeded alpha/bravo/charlie + Host-based local HTTPS prod-posture).
-      Since the prior 74/100 snapshot: namespaced demo seed for three verification tenants, local TLS compose overlay (<code>*.exphosted.com:8443</code>),
-      Secure-cookie override, and prod API log-dir fix. Product Gaps vs peers (QBO/Xero, broad carriers, SOC attestation, completed load/pen) are <em>unchanged</em>.
+      <strong>Overall readiness score: 76/100</strong> — Assisted design-partner / VPS <strong>pilot-ready</strong> with Milestone A product gaps closed in code,
+      verified multi-tenant isolation, and <strong>Partial customs/compliance VAS</strong> (partner ICEGATE handoff + compliance toolkit).
+      Since the prior 75/100 snapshot: <code>customs_partner</code> jobs/handoff/webhooks and <code>compliance_toolkit</code>
+      (GSTIN/IEC validators, HS helper, doc readiness, DG prompts, pack PDF). Native ICEGATE filing, QBO/Xero, and SOC Gaps are <em>unchanged</em>.
       Still blocked for self-serve GA and regulated enterprise: subscription billing enforce not flipped for paying tenants, SOC/pen <em>evidence</em> empty,
       QBO/Xero live sync, and completed staging load/pen campaigns.
     </div>
@@ -356,7 +356,7 @@
 
     <div class="score-grid">
       <div class="score-card score-overall">
-        <div class="value">75%</div>
+        <div class="value">76%</div>
         <div class="label">Overall <span class="delta">+1</span></div>
       </div>
       <div class="score-card score-good">
@@ -369,15 +369,15 @@
       </div>
       <div class="score-card score-warn">
         <div class="value">65%</div>
-        <div class="label">Enterprise SaaS <span class="delta">+3</span></div>
+        <div class="label">Enterprise SaaS</div>
       </div>
       <div class="score-card score-warn">
-        <div class="value">56%</div>
-        <div class="label">Integrations</div>
+        <div class="value">58%</div>
+        <div class="label">Integrations <span class="delta">+2</span></div>
       </div>
       <div class="score-card score-warn">
-        <div class="value">37%</div>
-        <div class="label">Compliance</div>
+        <div class="value">40%</div>
+        <div class="label">Compliance <span class="delta">+3</span></div>
       </div>
       <div class="score-card score-warn">
         <div class="value">34%</div>
@@ -412,16 +412,16 @@
       Deployable as multi-tenant SaaS (<code>{slug}.{ROOT_DOMAIN}</code> with Postgres RLS) or assisted VPS pilots.
     </p>
     <p>
-      <strong>What verified since 74/100:</strong>
-      Tenant-namespaced demo CRM seed + <code>provision_and_seed_demo_tenants.py</code> (alpha / bravo / charlie);
-      local HTTPS prod-posture compose overlay (Host <code>{slug}.exphosted.com:8443</code>, Secure cookies, CSP Google Fonts);
-      <code>AUTH_COOKIE_SECURE</code> override; prod API writable <code>/var/log/lcm</code>.
-      These raise <strong>Enterprise SaaS</strong> confidence (isolation rehearsal) — they do <em>not</em> close carrier, QBO/Xero, or SOC Gaps.
+      <strong>What verified since 75/100:</strong>
+      Partner-led customs jobs + handoff/status webhooks (<code>docs/integrations/customs-partner.md</code>, module <code>customs_partner</code>);
+      compliance toolkit VAS — GSTIN/IEC validators, local HS helper, doc readiness matrix, DG prompts, compliance pack PDF
+      (<code>docs/integrations/compliance-toolkit.md</code>, module <code>compliance_toolkit</code>).
+      These raise <strong>Integrations</strong> and <strong>Compliance</strong> Partial scores — they do <em>not</em> equal native ICEGATE filing, duty assessment, or SOC attestation.
     </p>
     <p>
-      <strong>Already counted at 74 (post-68 product Gaps):</strong>
-      Razorpay freight pay + GL CSV; Redis denylist fail-closed; CRM audit depth; FedEx/DHL MVP; portal pay; SMS/WhatsApp outbox;
-      AI doc-extract MVP; load/pen prep; multi-tenant + RLS; Stripe SaaS billing code; platform UI.
+      <strong>Already counted at 75 (post-74 tenancy verification):</strong>
+      Namespaced demo tenants + Host HTTPS prod-posture; Razorpay freight pay + GL CSV; Redis denylist fail-closed; CRM audit depth;
+      FedEx/DHL MVP; portal pay; SMS/WhatsApp outbox; AI doc-extract MVP; load/pen prep; multi-tenant + RLS; Stripe SaaS billing code; platform UI.
     </p>
 
     <h3>Readiness by category</h3>
@@ -443,13 +443,13 @@
       </div>
       <div class="bar-row">
         <span class="bar-label">Integrations</span>
-        <div class="bar-track"><div class="bar-fill warn" style="width:56%"></div></div>
-        <span class="bar-value">56</span>
+        <div class="bar-track"><div class="bar-fill warn" style="width:58%"></div></div>
+        <span class="bar-value">58</span>
       </div>
       <div class="bar-row">
         <span class="bar-label">Compliance</span>
-        <div class="bar-track"><div class="bar-fill warn" style="width:37%"></div></div>
-        <span class="bar-value">37</span>
+        <div class="bar-track"><div class="bar-fill warn" style="width:40%"></div></div>
+        <span class="bar-value">40</span>
       </div>
       <div class="bar-row">
         <span class="bar-label">AI / Automation</span>
@@ -792,7 +792,8 @@
 
     <div class="callout callout-info">
       <strong>Positioning in one line:</strong>
-      LCM = modern <em>CRM-first SaaS wedge</em> for India/SEA SME forwarders (enquiry → quote → invoice → portal pay).
+      LCM = modern <em>CRM-first SaaS wedge</em> for India / Southeast Asia SME forwarders (enquiry → quote → invoice → portal pay).
+      Commercial modes: <strong>Air, Sea, Road, Multimodal</strong> on enquiries — not a multi-leg multimodal ops centre (see CORVI gaps below).
       CORVI = <em>ops command centre FFMS</em> for mid-market forwarders that need jobs, customs, carrier/agent messaging, and ERP-grade finance links.
     </div>
 
@@ -871,7 +872,7 @@
         <ul class="checklist">
           <li>Modern multi-tenant SaaS with Postgres RLS and Host isolation</li>
           <li>Fast CRM loop: enquiry → collaborative quote → invoice → portal pay</li>
-          <li>India/SEA-friendly freight collect (Razorpay) + GL CSV in one stack</li>
+          <li>India / Southeast Asia–friendly freight collect (Razorpay) + GL CSV in one stack</li>
           <li>Stripe seat billing + platform control plane for assisted SaaS</li>
           <li>Lightweight deploy for design partners; verified demo tenants for diligence</li>
           <li>Design-partner UX without FFMS training burden</li>
@@ -1129,6 +1130,16 @@
             <td><span class="pill pill-success">Shipped</span></td>
           </tr>
           <tr>
+            <td>Customs partner</td>
+            <td>Partner ICEGATE handoff jobs + status webhooks (not native filing)</td>
+            <td><span class="pill pill-warning">Shipped / Partial</span></td>
+          </tr>
+          <tr>
+            <td>Compliance toolkit</td>
+            <td>GSTIN/IEC validators, HS helper, doc readiness, DG prompts, pack PDF</td>
+            <td><span class="pill pill-warning">Shipped / Partial VAS</span></td>
+          </tr>
+          <tr>
             <td>FedEx / DHL</td>
             <td>Carrier track → shipment status</td>
             <td><span class="pill pill-warning">MVP / Local-off</span></td>
@@ -1179,9 +1190,9 @@
             <td>Maersk stub; deepen FedEx/DHL events</td>
           </tr>
           <tr>
-            <td>Customs / ERP</td>
+            <td>Native customs filing / EDI / ERP</td>
             <td><span class="pill pill-neutral">P2–P3</span></td>
-            <td>Partner-led after webhook demand</td>
+            <td>Partner handoff + toolkit VAS shipped; ICEGATE filing / line EDI / QBO still Gap</td>
           </tr>
         </tbody>
       </table>
@@ -1202,7 +1213,7 @@
     <h2 id="pathway">8. Go-to-Market Pathway (remaining)</h2>
 
     <div class="pathway-flow" aria-label="Pathway">
-      <span class="pathway-step">Today 75 — verified tenancy</span>
+      <span class="pathway-step">Today 76 — Partial customs/compliance VAS</span>
       <span class="pathway-arrow">→</span>
       <span class="pathway-step">Enforce + run load/pen</span>
       <span class="pathway-arrow">→</span>
@@ -1305,7 +1316,7 @@
           </tr>
           <tr>
             <td>Score trajectory</td>
-            <td>58 → 65/66 → 68 → 74 → <strong>75/100</strong> (post-74 tenancy verification + Kale CORVI comparison)</td>
+            <td>58 → 65/66 → 68 → 74 → 75 → <strong>76/100</strong> (post-75 customs partner + compliance toolkit VAS)</td>
           </tr>
         </tbody>
       </table>
@@ -1321,10 +1332,10 @@
     </div>
 
     <footer class="report-footer">
-      <p>Logistics CRM Market Readiness Report — post-74 refresh 27 July 2026 (overall <strong>75/100</strong>) · branch security/production-hardening.</p>
+      <p>Logistics CRM Market Readiness Report — post-75 refresh 28 July 2026 (overall <strong>76/100</strong>) · branch security/production-hardening.</p>
       <p>Scores = production-capable codebase posture. Local/dev “disabled” controls are documented in §2 and are not treated as missing code.</p>
-      <p>Prior snapshot: 74/100 (post-68 product Gaps). Companion path HTML synced to Today=75. Kale peer = CORVI freight FFMS only.</p>
-      <p>Related: <code>docs/soc2-prep-checklist.md</code> · <code>docs/security-roe-load-pen.md</code> · <code>docs/market-ready-implementation-path.html</code> · <code>docs/demo-verification-tenants.md</code> · <code>loadtest/README.md</code> · <code>README.md</code></p>
+      <p>Prior snapshot: 75/100 (post-74 tenancy verification). Companion path HTML synced to Today=76. Kale peer = CORVI freight FFMS only.</p>
+      <p>Related: <code>docs/soc2-prep-checklist.md</code> · <code>docs/security-roe-load-pen.md</code> · <code>docs/market-ready-implementation-path.html</code> · <code>docs/demo-verification-tenants.md</code> · <code>docs/integrations/customs-partner.md</code> · <code>docs/integrations/compliance-toolkit.md</code> · <code>loadtest/README.md</code> · <code>README.md</code></p>
     </footer>
 
   </div>

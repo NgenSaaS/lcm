@@ -284,7 +284,8 @@ export function modeOptionsForService(serviceType) {
   if (serviceType === 'sea') return SEA_MODE_TYPES
   if (serviceType === 'road') return ROAD_MODE_TYPES
   if (serviceType === 'air') return AIR_MODE_TYPES
-  return [...SEA_MODE_TYPES, ...ROAD_MODE_TYPES]
+  // Multimodal: combined commercial details — include all mode/load types
+  return [...SEA_MODE_TYPES, ...AIR_MODE_TYPES, ...ROAD_MODE_TYPES]
 }
 
 /** HTML datetime-local value ↔ stored ISO (for enquiry workflow fields). */

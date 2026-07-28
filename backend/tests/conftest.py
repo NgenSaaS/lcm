@@ -43,18 +43,58 @@ from app import redis_cache  # noqa: E402
 from app.services.tenant_provision import ensure_default_tenant  # noqa: E402
 from app.tenant_context import DEFAULT_TENANT_ID  # noqa: E402
 
+# Cached PG reachability — unit tests marked ``nodb`` run without Postgres.
+_DB_AVAILABLE: bool | None = None
+_DB_SKIP_REASON = ""
 
-@pytest.fixture(scope="session")
-def check_db():
+
+def _probe_db() -> bool:
+    global _DB_AVAILABLE, _DB_SKIP_REASON
+    if _DB_AVAILABLE is not None:
+        return _DB_AVAILABLE
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
+        _DB_AVAILABLE = True
     except Exception as e:
-        pytest.skip(f"PostgreSQL not reachable ({e}). Set DATABASE_URL or start Docker postgres.")
+        _DB_AVAILABLE = False
+        _DB_SKIP_REASON = f"PostgreSQL not reachable ({e}). Set DATABASE_URL or start Docker postgres."
+    return _DB_AVAILABLE
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "nodb: pure unit test; does not require PostgreSQL")
+
+
+def pytest_collection_modifyitems(config, items):
+    global _DB_AVAILABLE
+    need_db = [i for i in items if not any(m.name == "nodb" for m in i.iter_markers())]
+    if not need_db:
+        # Unit-only session: skip Postgres probe (avoids long connect timeouts).
+        _DB_AVAILABLE = False
+        return
+    if _probe_db():
+        return
+    skip = pytest.mark.skip(reason=_DB_SKIP_REASON or "PostgreSQL not reachable")
+    for item in need_db:
+        item.add_marker(skip)
+
+
+@pytest.fixture(scope="session")
+def check_db():
+    """True when Postgres is up; False when the whole session is nodb-only."""
+    if _DB_AVAILABLE is False:
+        return False
+    if _probe_db():
+        return True
+    pytest.skip(_DB_SKIP_REASON or "PostgreSQL not reachable")
 
 
 @pytest.fixture(scope="session", autouse=True)
 def prepare_schema(check_db):
+    if not check_db:
+        yield
+        return
     with engine.begin() as conn:
         try:
             drop_views(conn)
@@ -87,8 +127,11 @@ def prepare_schema(check_db):
 
 
 @pytest.fixture(autouse=True)
-def ensure_staff_seed_users(prepare_schema):
+def ensure_staff_seed_users(prepare_schema, check_db):
     """Re-merge staff users before every test — per-test TRUNCATE can remove rows via FK/CASCADE."""
+    if not check_db:
+        yield
+        return
     with SessionLocal() as db:
         db.execute(text("DELETE FROM users WHERE id IN ('u_test_admin', 'u_test_sales')"))
         db.commit()
@@ -116,11 +159,14 @@ def ensure_staff_seed_users(prepare_schema):
             )
         )
         db.commit()
+    yield
 
 
 @pytest.fixture(autouse=True)
-def clean_entity_tables(ensure_staff_seed_users):
+def clean_entity_tables(ensure_staff_seed_users, check_db):
     yield
+    if not check_db:
+        return
     with SessionLocal() as db:
         # ``users.client_id`` references ``clients``; clear before truncating CRM parents.
         db.execute(text("UPDATE users SET client_id = NULL"))

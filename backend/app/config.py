@@ -191,6 +191,15 @@ class Settings(BaseSettings):
     fedex_client_secret: str = ""
     dhl_api_key: str = ""
 
+    # Accounting sync OAuth apps (tenant tokens stored encrypted in DB)
+    quickbooks_client_id: str = ""
+    quickbooks_client_secret: str = ""
+    quickbooks_redirect_uri: str = ""
+    quickbooks_sandbox: bool = True
+    zoho_client_id: str = ""
+    zoho_client_secret: str = ""
+    zoho_redirect_uri: str = ""
+
     # AI document extraction (optional LLM proxy)
     ai_doc_extract_enabled: bool = False
     ai_doc_extract_api_url: str = ""

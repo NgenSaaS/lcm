@@ -31,6 +31,9 @@ class Shipment(Base):
         nullable=False,
     )
 
+    #: Denormalized from enquiry for reporting (air/sea/road/multimodal); optional.
+    service_type_code: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+
     location_label: Mapped[str | None] = mapped_column(Text, nullable=True)
     latitude: Mapped[float | None] = mapped_column(Numeric(11, 7), nullable=True)
     longitude: Mapped[float | None] = mapped_column(Numeric(11, 7), nullable=True)

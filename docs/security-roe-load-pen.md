@@ -34,6 +34,7 @@ Fill before each engagement:
 - Grey-box use of provided credentials (staff, portal, platform, API key)
 - OWASP ZAP baseline / nuclei against staging
 - Invalid webhook signature probes (staging secrets only)
+- Accounting OAuth callbacks (Intuit/Zoho) and books APIs **on staging sandboxes only** — never against customer production QBO/Zoho/Tally companies unless explicitly listed in the in-scope table
 
 ## 3. Out of scope (unless written approval)
 
@@ -42,6 +43,7 @@ Fill before each engagement:
 - Physical access, phishing of real customers/employees, social engineering without a separate RoE
 - Destructive DB wipes, ransomware simulation, disk/firmware attacks
 - Payment processor live systems (Stripe/Razorpay production); use staging keys / mocks only
+- Customer production QuickBooks / Zoho / Tally companies (use Intuit/Zoho sandboxes and local Tally test companies)
 - Sustained DoS that risks shared hosting neighbors beyond agreed stress tests
 - Attempts to pivot into CI secrets, Docker Hub, or cloud consoles outside the staging project
 

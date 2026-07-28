@@ -31,6 +31,7 @@ const navDef = [
   { to: '/enquiries', labelKey: 'nav.enquiries', icon: 'enquiries', roles: ['admin', 'sales', 'pricing', 'boss'], module: 'enquiries' },
   { to: '/quotations', labelKey: 'nav.quotations', icon: 'quotations', roles: ['admin', 'sales', 'boss'], module: 'quotations' },
   { to: '/invoices', labelKey: 'nav.invoices', icon: 'invoices', roles: ['admin', 'sales', 'boss'], module: 'invoices' },
+  { to: '/accounting/settings', labelKey: 'nav.accounting', icon: 'invoices', roles: ['admin', 'boss'], module: 'accounting_sync' },
   { to: '/import/upload', labelKey: 'nav.importUpload', icon: 'clients', roles: ['admin'], module: 'bulk_import' },
   { to: '/import/jobs', labelKey: 'nav.importJobs', icon: 'reports', roles: ['admin'], module: 'bulk_import' },
   { to: '/users', labelKey: 'nav.users', icon: 'users', roles: ['admin', 'boss'] },

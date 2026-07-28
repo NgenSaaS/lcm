@@ -54,6 +54,10 @@ k6 run -e BASE_URL="$BASE_URL" -e LOAD_EMAIL="$LOAD_EMAIL" -e LOAD_PASSWORD="$LO
 # Docker equivalent:
 docker run --rm -v "${PWD}:/scripts" -e BASE_URL -e LOAD_EMAIL -e LOAD_PASSWORD \
   grafana/k6 run /scripts/k6/smoke.js
+
+# Same network as local prod-posture (lcm-prod_default):
+LOAD_EMAIL=... LOAD_PASSWORD=... ./scripts/k6-security-load.sh
+# K6_SCRIPT=k6/average.js or k6/login_429.js
 ```
 
 Orchestrated campaign (writes dated stub report):

@@ -58,3 +58,12 @@ docker/certs/exphosted-tmp/
 /blob-report/
 /playwright/.cache/
 /e2e/fixtures/.auth/
+
+# OWASP ZAP WebSwing reports / sessions (docker-compose.security.yml)
+pentest_reports/*
+!pentest_reports/.gitkeep
+
+# k6 summary exports (docker-compose.security.yml --profile load)
+load-test-reports/*
+!load-test-reports/.gitkeep
+

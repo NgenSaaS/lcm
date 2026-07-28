@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import re
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -15,7 +16,18 @@ from app.models import Client, Enquiry, Quotation
 SERVICE_LABEL = {"air": "AIR", "sea": "SEA", "road": "ROAD", "multimodal": "MULTIMODAL"}
 SHIP_LABEL = {"import": "IMPORT", "export": "EXPORT", "domestic": "DOMESTIC"}
 
-INVOICE_VARIANT_KEYS = frozenset({"air_export", "sea_export", "air_import", "sea_import"})
+INVOICE_VARIANT_KEYS = frozenset(
+    {
+        "air_export",
+        "sea_export",
+        "air_import",
+        "sea_import",
+        "road_export",
+        "road_import",
+        "multimodal_export",
+        "multimodal_import",
+    }
+)
 
 
 @dataclass
@@ -88,6 +100,115 @@ def invoice_line_rollups(item: dict[str, Any]) -> tuple[float, float, float, flo
     return line, tax, half, half
 
 
+_GSTIN_FIND_RE = re.compile(
+    r"\b([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])\b",
+    re.IGNORECASE,
+)
+
+
+def extract_gstin(text: str | None) -> str | None:
+    """Return first GSTIN-shaped token from free text (uppercase), or None."""
+    if not text:
+        return None
+    m = _GSTIN_FIND_RE.search(text.upper())
+    return m.group(1).upper() if m else None
+
+
+def gstin_state_code(gstin: str | None) -> str | None:
+    g = (gstin or "").strip().upper()
+    if len(g) >= 2 and g[:2].isdigit():
+        return g[:2]
+    return None
+
+
+def resolve_tax_mode(*, seller_gstin: str | None, buyer_gstin: str | None) -> str:
+    """Return ``igst`` when seller/buyer state codes differ; else ``cgst_sgst``."""
+    ss = gstin_state_code(seller_gstin)
+    bs = gstin_state_code(buyer_gstin)
+    if ss and bs and ss != bs:
+        return "igst"
+    return "cgst_sgst"
+
+
+def split_document_header(header: str | None) -> tuple[str, str]:
+    """Split Settings documentHeader into letterhead vs bank block.
+
+    Lines after a ``BANK:`` marker (case-insensitive, alone or prefix) become bank details.
+    """
+    raw = (header or "").strip()
+    if not raw:
+        return "", ""
+    lines = raw.splitlines()
+    bank_idx = None
+    for i, line in enumerate(lines):
+        s = line.strip()
+        if s.upper() == "BANK:" or s.upper().startswith("BANK:"):
+            bank_idx = i
+            break
+    if bank_idx is None:
+        return raw, ""
+    letter = "\n".join(lines[:bank_idx]).strip()
+    bank_lines = lines[bank_idx:]
+    if bank_lines:
+        first = bank_lines[0].strip()
+        if first.upper().startswith("BANK:"):
+            rest = first[5:].strip()
+            bank_lines = ([rest] if rest else []) + bank_lines[1:]
+    bank = "\n".join(x for x in bank_lines if str(x).strip()).strip()
+    return letter, bank
+
+
+def letterhead_company_name(header_text: str | None) -> str:
+    letter, _ = split_document_header(header_text)
+    for line in (letter or "").splitlines():
+        t = line.strip()
+        if t and not t.upper().startswith("GSTIN"):
+            return t
+    return "Authorised signatory"
+
+
+def shipper_lines_for_documents(
+    enquiry: Enquiry | None, client: Client | None, inv: dict[str, Any]
+) -> list[str]:
+    """Cargo interest / shipper (client), not the forwarder letterhead."""
+    lines: list[str] = []
+    if client:
+        name = (client.company_name or client.client_name or "").strip()
+        if name:
+            lines.append(name)
+        addr = (client.address or "").strip()
+        if addr:
+            lines.extend([x.strip() for x in addr.splitlines() if x.strip()][:4])
+        gst = (client.gst_tax_id or "").strip()
+        if gst:
+            lines.append(f"GSTIN: {gst}")
+    if not lines and enquiry:
+        cc = (enquiry.customer_company_name or "").strip()
+        if cc:
+            lines.append(cc)
+    if not lines:
+        bill = str(inv.get("billingAddress") or "").strip()
+        if bill:
+            lines.extend([x.strip() for x in bill.splitlines() if x.strip()][:5])
+    return lines or ["—"]
+
+
+def bill_to_lines_for_documents(client: Client | None, inv: dict[str, Any]) -> list[str]:
+    bill_lines = [x.strip() for x in str(inv.get("billingAddress") or "").splitlines() if x.strip()]
+    if not bill_lines and client:
+        name = (client.company_name or client.client_name or "").strip()
+        if name:
+            bill_lines.append(name)
+        addr = (client.address or "").strip()
+        if addr:
+            bill_lines.extend([x.strip() for x in addr.splitlines() if x.strip()][:4])
+    gst = (client.gst_tax_id if client else None) or ""
+    gst = str(gst).strip()
+    if gst and not any("GSTIN" in x.upper() for x in bill_lines):
+        bill_lines.append(f"GSTIN: {gst}")
+    return bill_lines or ["—"]
+
+
 def amount_in_words(amount: float, currency: str) -> str:
     cur = (currency or "USD").strip().upper()
     try:
@@ -108,10 +229,29 @@ def resolve_invoice_variant(enquiry: Enquiry | None) -> str:
     if svc not in ("air", "sea", "road", "multimodal"):
         svc = "air"
     st = (enquiry.shipment_type_code or "export").lower()
+    if st not in ("import", "export", "domestic"):
+        st = "export"
+    # Domestic invoices use export-layout labels
+    if st == "domestic":
+        st = "export"
     key = f"{svc}_{st}"
     if key not in INVOICE_VARIANT_KEYS:
         return "air_export"
     return key
+
+
+def resolve_transport_doc_kind(enquiry: Enquiry | None) -> str:
+    """Default transport document kind for downloads (bl / awb / cmr)."""
+    if enquiry is None:
+        return "bl"
+    svc = (enquiry.service_type_code or "sea").lower()
+    if svc == "air":
+        return "awb"
+    if svc == "road":
+        return "cmr"
+    if svc == "multimodal":
+        return "bl"  # multimodal transport document / MTD
+    return "bl"
 
 
 def shipment_mode_label(variant_key: str) -> str:

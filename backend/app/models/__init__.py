@@ -2,6 +2,11 @@
 from app.models.tenant import Tenant
 from app.models.tenant_module import TenantModule
 from app.models.customs_job import CustomsJob, CustomsPartnerSettings
+from app.models.accounting_sync import (
+    AccountingRemoteId,
+    AccountingSyncOutbox,
+    AccountingSyncSettings,
+)
 from app.models.user import User
 from app.models.client import Client
 from app.models.enquiry import (
@@ -70,6 +75,9 @@ __all__ = [
     "Client",
     "CustomsJob",
     "CustomsPartnerSettings",
+    "AccountingSyncSettings",
+    "AccountingSyncOutbox",
+    "AccountingRemoteId",
     "Enquiry",
     "EnquiryCargoLine",
     "EnquiryLineItem",

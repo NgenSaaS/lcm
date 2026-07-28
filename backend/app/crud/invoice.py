@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
@@ -150,6 +151,12 @@ def create_invoice(db: Session, p: InvoiceWrite) -> dict[str, Any]:
     _replace_items(db, iid, p.items, tenant_id=tid)
     db.flush()
     ensure_shipment_for_invoice(db, inv)
+    try:
+        from app.services import accounting_sync as acct
+
+        acct.maybe_enqueue_invoice(db, inv, trigger="issued")
+    except Exception:
+        pass
     db.commit()
     db.refresh(inv)
     invalidate_list_cache(*_list_keys())
@@ -162,6 +169,23 @@ def replace_invoice(db: Session, invoice_id: str, p: InvoiceWrite) -> dict[str, 
     inv = _owned_invoice(db, invoice_id)
     if not inv:
         return None
+    try:
+        from app.services import accounting_sync as acct
+
+        settings = acct.get_settings_row(db)
+        if (
+            settings.enabled
+            and getattr(settings, "block_synced_edits", True)
+            and acct.invoice_is_synced(db, invoice_id)
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Invoice already synced to books — void/reissue instead of edit (amendment policy)",
+            )
+    except HTTPException:
+        raise
+    except Exception:
+        pass
     _apply_parent(inv, p)
     _replace_items(db, invoice_id, p.items, tenant_id=inv.tenant_id)
     db.flush()

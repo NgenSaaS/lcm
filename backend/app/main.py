@@ -132,12 +132,24 @@ async def lifespan(app: FastAPI):
         )
         wh_thread.start()
         app.state.webhook_stop = wh_stop
+
+        from app.services.accounting_sync import accounting_worker_loop
+
+        acct_stop = threading.Event()
+        acct_thread = threading.Thread(
+            target=accounting_worker_loop, args=(acct_stop,), name="accounting-worker", daemon=True
+        )
+        acct_thread.start()
+        app.state.accounting_stop = acct_stop
     try:
         yield
     finally:
         stop = getattr(app.state, "webhook_stop", None)
         if stop is not None:
             stop.set()
+        acct_stop = getattr(app.state, "accounting_stop", None)
+        if acct_stop is not None:
+            acct_stop.set()
         if worker_task:
             worker_task.cancel()
             try:

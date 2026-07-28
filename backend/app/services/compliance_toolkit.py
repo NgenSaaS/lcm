@@ -116,7 +116,7 @@ def _matrix_key(direction: str, mode: str) -> tuple[str, str]:
     if d not in ("import", "export"):
         d = "import"
     m = (mode or "sea").lower()
-    if m not in ("air", "sea", "road"):
+    if m not in ("air", "sea", "road", "multimodal"):
         m = "sea"
     return d, m
 
@@ -155,6 +155,32 @@ def _build_matrix() -> None:
                     {"code": "shipping_bill_support", "label": "SB supporting docs", "level": "recommended"}
                 )
             _DOC_MATRIX[(direction, mode)] = docs
+
+        # Multimodal: combined commercial checklist (not coerced to sea-only)
+        multi = [dict(x) for x in base]
+        multi.extend(
+            [
+                {"code": "bill_of_lading", "label": "Bill of lading / MTD (sea leg)", "level": "recommended"},
+                {"code": "awb", "label": "Air waybill (air leg)", "level": "recommended"},
+                {"code": "cmr_eway", "label": "CMR / e-way (road leg)", "level": "recommended"},
+                {
+                    "code": "certificate_of_origin",
+                    "label": "Certificate of origin",
+                    "level": "recommended" if direction == "import" else "required",
+                },
+                {"code": "insurance", "label": "Insurance certificate", "level": "recommended"},
+                {"code": "msds", "label": "MSDS (if DG)", "level": "conditional_dg"},
+            ]
+        )
+        if direction == "import":
+            multi.append(
+                {"code": "bill_of_entry_support", "label": "BE supporting docs", "level": "recommended"}
+            )
+        else:
+            multi.append(
+                {"code": "shipping_bill_support", "label": "SB supporting docs", "level": "recommended"}
+            )
+        _DOC_MATRIX[(direction, "multimodal")] = multi
 
 
 def readiness_matrix(

@@ -241,12 +241,18 @@ export function QuickEnquiryWizard({ open, onClose }) {
 
         {stepId === 'mode' ? (
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <QebTile active={state.serviceType === 'air'} icon="✈️" label="Air" onClick={() => patch({ serviceType: 'air' })} />
               <QebTile active={state.serviceType === 'sea'} icon="🚢" label="Sea" onClick={() => patch({ serviceType: 'sea' })} />
               <QebTile active={state.serviceType === 'road'} icon="🚛" label="Road" onClick={() => patch({ serviceType: 'road' })} />
+              <QebTile
+                active={state.serviceType === 'multimodal'}
+                icon="🔀"
+                label="Multimodal"
+                onClick={() => patch({ serviceType: 'multimodal' })}
+              />
             </div>
-            {state.serviceType === 'sea' ? (
+            {state.serviceType === 'sea' || state.serviceType === 'multimodal' ? (
               <div className="flex flex-wrap gap-2">
                 {['FCL', 'LCL', 'Break-bulk'].map((v) => (
                   <QebChip key={v} active={state.seaMode === v} onClick={() => patch({ seaMode: v })}>
@@ -255,7 +261,16 @@ export function QuickEnquiryWizard({ open, onClose }) {
                 ))}
               </div>
             ) : null}
-            {state.serviceType === 'road' ? (
+            {state.serviceType === 'air' ? (
+              <div className="flex flex-wrap gap-2">
+                {['Standard', 'Express', 'Charter'].map((v) => (
+                  <QebChip key={v} active={(state.airMode || 'Standard') === v} onClick={() => patch({ airMode: v })}>
+                    {v}
+                  </QebChip>
+                ))}
+              </div>
+            ) : null}
+            {state.serviceType === 'road' || state.serviceType === 'multimodal' ? (
               <div className="flex flex-wrap gap-2">
                 <QebChip active={state.roadMode === 'FTL'} onClick={() => patch({ roadMode: 'FTL' })}>
                   Full truck
@@ -346,7 +361,7 @@ export function QuickEnquiryWizard({ open, onClose }) {
 
         {stepId === 'cargoSize' ? (
           <div className="space-y-4">
-            {state.serviceType === 'sea' && state.seaMode === 'FCL' ? (
+            {(state.serviceType === 'sea' || state.serviceType === 'multimodal') && state.seaMode === 'FCL' ? (
               <>
                 <Input
                   type="number"
