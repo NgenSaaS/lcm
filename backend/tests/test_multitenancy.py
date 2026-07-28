@@ -224,7 +224,7 @@ def test_platform_provisions_and_manages_tenants(client, tenants):
     # It shows up in the list and by id.
     listing = client.get("/api/platform/tenants", headers=auth)
     assert listing.status_code == 200
-    slugs = {t["slug"] for t in listing.json()}
+    slugs = {t["slug"] for t in listing.json()["items"]}
     assert {"newco", "acme", "globex"}.issubset(slugs)
 
     got = client.get(f"/api/platform/tenants/{new_id}", headers=auth)

@@ -36,14 +36,29 @@ def record_session(
     return row
 
 
-def list_sessions(db: Session, user_id: str) -> list[UserSession]:
+def list_sessions(db: Session, user_id: str, *, limit: int = 50, offset: int = 0) -> list[UserSession]:
+    """Return active sessions for the user (newest first), optionally paged."""
     return list(
         db.scalars(
             select(UserSession)
             .where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
             .order_by(UserSession.created_at.desc())
-            .limit(50)
+            .offset(max(0, offset))
+            .limit(max(1, limit))
         ).all()
+    )
+
+
+def count_sessions(db: Session, user_id: str) -> int:
+    from sqlalchemy import func
+
+    return (
+        db.scalar(
+            select(func.count()).select_from(UserSession).where(
+                UserSession.user_id == user_id, UserSession.revoked_at.is_(None)
+            )
+        )
+        or 0
     )
 
 

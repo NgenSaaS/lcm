@@ -67,6 +67,8 @@ export function DataTable({
   columns,
   data,
   pageSize = 10,
+  /** Client-side First/Prev/Next/Last. Set false when the page uses server Load more instead. */
+  paginate = true,
   enableRowSelection = false,
   globalFilter: controlledGlobal,
   onGlobalFilterChange,
@@ -86,6 +88,7 @@ export function DataTable({
 
   const useVirtual =
     isLg && (virtualize ?? (Array.isArray(data) && data.length >= VIRTUALIZE_MIN_ROWS))
+  const useClientPages = paginate && !useVirtual
 
   const table = useReactTable({
     data,
@@ -100,12 +103,12 @@ export function DataTable({
     getCoreRowModel: getCoreRowModelStable,
     getSortedRowModel: getSortedRowModelStable,
     getFilteredRowModel: getFilteredRowModelStable,
-    ...(useVirtual
-      ? {}
-      : {
+    ...(useClientPages
+      ? {
           getPaginationRowModel: getPaginationRowModelStable,
           initialState: { pagination: { pageSize } },
-        }),
+        }
+      : {}),
   })
 
   const { rows } = table.getRowModel()
@@ -203,7 +206,7 @@ export function DataTable({
       ) : (
         <div
           ref={useVirtual ? parentRef : undefined}
-          className={`crm-table-scroll crm-data-table__scroll crm-data-table lcm-elev-sm border border-[var(--lcm-border)] bg-[var(--lcm-card)] ${
+          className={`lcm-scrollbar crm-table-scroll crm-data-table__scroll crm-data-table lcm-elev-sm border border-[var(--lcm-border)] bg-[var(--lcm-card)] ${
             useVirtual ? 'max-h-[min(70vh,640px)] overflow-auto' : ''
           }`}
         >
@@ -303,7 +306,7 @@ export function DataTable({
         </div>
       )}
 
-      {!useVirtual ? (
+      {useClientPages ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-[var(--lcm-text-muted)]">
             Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount() || 1}

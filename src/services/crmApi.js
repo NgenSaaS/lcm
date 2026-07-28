@@ -187,9 +187,30 @@ export async function apiGetPublicBranding() {
 }
 
 /** Platform control-plane — list SaaS tenants (requires isPlatformAdmin). */
-export async function apiListPlatformTenants() {
-  const { data } = await apiClient.get('/api/platform/tenants', { skipGlobalLoader: true })
-  return data
+export async function apiListPlatformTenants({
+  limit = DEFAULT_LIST_PAGE_SIZE,
+  offset = 0,
+  signal,
+} = {}) {
+  const { data } = await apiClient.get('/api/platform/tenants', {
+    params: listParams({ limit, offset }),
+    signal,
+    skipGlobalLoader: true,
+  })
+  return unwrapListPage(data)
+}
+
+export async function apiListAuthSessions({
+  limit = DEFAULT_LIST_PAGE_SIZE,
+  offset = 0,
+  signal,
+} = {}) {
+  const { data } = await apiClient.get('/api/auth/sessions', {
+    params: listParams({ limit, offset }),
+    signal,
+    skipGlobalLoader: true,
+  })
+  return unwrapListPage(data)
 }
 
 export async function apiListPlatformModules() {

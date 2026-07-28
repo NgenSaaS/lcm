@@ -18,6 +18,7 @@ from pydantic.alias_generators import to_camel
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.api.list_params import list_pagination_params
 from app.crud.ids import new_id
 from app.database import get_db
 from app.deps import PlatformAdmin
@@ -286,11 +287,27 @@ def create_tenant(
     )
 
 
-@router.get("/tenants", response_model=list[TenantOut])
-def list_tenants(_admin: PlatformAdmin, db: Session = Depends(get_db)):
+@router.get("/tenants")
+def list_tenants(
+    _admin: PlatformAdmin,
+    db: Session = Depends(get_db),
+    pagination: tuple[int, int, str | None] = Depends(list_pagination_params),
+):
     _unrestrict_rls(db)
-    rows = db.scalars(select(Tenant).order_by(Tenant.created_at.desc())).all()
-    return [_tenant_out(db, r, with_count=True) for r in rows]
+    limit, offset, _cursor = pagination
+    total = db.scalar(select(func.count()).select_from(Tenant)) or 0
+    rows = db.scalars(
+        select(Tenant).order_by(Tenant.created_at.desc()).offset(offset).limit(limit)
+    ).all()
+    items = [_tenant_out(db, r, with_count=True) for r in rows]
+    return {
+        "items": items,
+        "total": int(total),
+        "limit": limit,
+        "offset": offset,
+        "hasMore": offset + len(items) < int(total),
+        "nextCursor": None,
+    }
 
 
 @router.get("/tenants/{tenant_id}", response_model=TenantOut)

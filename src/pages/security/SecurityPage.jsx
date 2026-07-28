@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createColumnHelper } from '@tanstack/react-table'
 import { apiClient } from '../../services/apiClient'
+import { apiListAuthSessions } from '../../services/crmApi'
 import { isApiMode } from '../../services/apiMode'
+import { useCrmPaginatedList } from '../../hooks/useCrmPaginatedList'
 import { DataTable } from '../../components/tables/DataTable'
 import { ListPageBody } from '../../components/tables/ListPageBody'
 import { ACTION_COLUMN_META, ROW_ACTIONS_CLASS } from '../../components/tables/tableActionColumn'
@@ -25,34 +27,35 @@ export function SecurityPage() {
   const [mfaEnabled, setMfaEnabled] = useState(false)
   const [enroll, setEnroll] = useState(null)
   const [code, setCode] = useState('')
-  const [sessions, setSessions] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
 
-  const refresh = useCallback(async () => {
+  const fetchSessions = useCallback((opts) => apiListAuthSessions(opts), [])
+  const {
+    items: sessions,
+    total: sessionsTotal,
+    loading,
+    loadingMore,
+    hasMore,
+    loadMore,
+    reload: reloadSessions,
+    error,
+  } = useCrmPaginatedList(fetchSessions, { enabled: isApiMode() })
+
+  const refreshMfa = useCallback(async () => {
     if (!isApiMode()) {
-      setSessions([])
-      setLoading(false)
+      setMfaEnabled(false)
       return
     }
-    setLoading(true)
-    setError(null)
     try {
       const { data: st } = await apiClient.get('/api/auth/mfa/status')
       setMfaEnabled(Boolean(st?.enabled))
-      const { data: sess } = await apiClient.get('/api/auth/sessions')
-      setSessions(Array.isArray(sess?.items) ? sess.items : [])
-    } catch (e) {
-      setError(e)
-      setSessions([])
-    } finally {
-      setLoading(false)
+    } catch {
+      setMfaEnabled(false)
     }
   }, [])
 
   useEffect(() => {
-    void refresh()
-  }, [refresh])
+    void refreshMfa()
+  }, [refreshMfa])
 
   const columns = useMemo(
     () => [
@@ -97,7 +100,7 @@ export function SecurityPage() {
                     try {
                       await apiClient.delete(`/api/auth/sessions/${row.original.id}`)
                       toast.success('Session revoked')
-                      await refresh()
+                      await reloadSessions()
                     } catch (e) {
                       toast.error(e?.response?.data?.detail || 'Revoke failed')
                     }
@@ -112,7 +115,7 @@ export function SecurityPage() {
           ),
       }),
     ],
-    [canEdit, refresh],
+    [canEdit, reloadSessions],
   )
 
   if (!isApiMode()) {
@@ -125,10 +128,10 @@ export function SecurityPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
-        <h1 className="text-xl font-bold text-slate-900 dark:text-white">Security</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Security</h1>
+        <p className="text-sm text-[var(--lcm-text-muted,#556174)]">
           MFA for your account and active sessions in this workspace.
         </p>
       </div>
@@ -172,7 +175,7 @@ export function SecurityPage() {
                           toast.success('MFA enabled')
                           setEnroll(null)
                           setCode('')
-                          await refresh()
+                          await refreshMfa()
                         } catch (e) {
                           toast.error(e?.response?.data?.detail || 'Confirm failed')
                         }
@@ -197,7 +200,7 @@ export function SecurityPage() {
                       await apiClient.post('/api/auth/mfa/disable', { code })
                       toast.success('MFA disabled')
                       setCode('')
-                      await refresh()
+                      await refreshMfa()
                     } catch (e) {
                       toast.error(e?.response?.data?.detail || 'Disable failed')
                     }
@@ -213,11 +216,27 @@ export function SecurityPage() {
 
       <Card
         title="Active sessions"
-        subtitle={sessions.length ? `${sessions.length} session${sessions.length === 1 ? '' : 's'}` : 'Revoke devices you no longer recognize'}
+        subtitle={
+          hasMore || sessionsTotal > sessions.length
+            ? `Showing ${sessions.length} of ${sessionsTotal} (newest first)`
+            : 'Sort, search, filter, paginate'
+        }
         accent="from-slate-600 to-slate-800"
       >
-        <ListPageBody loading={loading} error={error} onRetry={refresh} loadingSubtitle="Loading sessions…">
-          <DataTable columns={columns} data={sessions} pageSize={8} />
+        <ListPageBody
+          loading={loading}
+          error={error}
+          onRetry={reloadSessions}
+          loadingSubtitle="Loading sessions…"
+        >
+          <DataTable columns={columns} data={sessions} paginate={false} />
+          {hasMore ? (
+            <div className="mt-4 flex justify-center">
+              <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
+                {loadingMore ? 'Loading…' : `Load more (${sessions.length} / ${sessionsTotal})`}
+              </Button>
+            </div>
+          ) : null}
         </ListPageBody>
       </Card>
     </div>

@@ -333,6 +333,65 @@
   color: var(--lcm-text, #0f172a);
 }
 
+/*
+ * Theme-aligned scrollbars — sharp (radius 0), primary-blue thumb, quiet track.
+ * Document scroll + DataTable wrappers + any .lcm-scrollbar pane.
+ * Chrome on Windows often ignores viewport (html) scrollbar styling; overflow
+ * panes must carry these rules directly (sidebar + DataTable).
+ */
+html,
+body,
+.lcm-scrollbar,
+.crm-table-scroll,
+.crm-data-table__scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--lcm-primary) var(--lcm-border);
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.lcm-scrollbar::-webkit-scrollbar,
+.crm-table-scroll::-webkit-scrollbar,
+.crm-data-table__scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track,
+.lcm-scrollbar::-webkit-scrollbar-track,
+.crm-table-scroll::-webkit-scrollbar-track,
+.crm-data-table__scroll::-webkit-scrollbar-track {
+  background: var(--lcm-border);
+  border-radius: 0;
+}
+
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb,
+.lcm-scrollbar::-webkit-scrollbar-thumb,
+.crm-table-scroll::-webkit-scrollbar-thumb,
+.crm-data-table__scroll::-webkit-scrollbar-thumb {
+  background: var(--lcm-primary);
+  border-radius: 0;
+  border: 1px solid var(--lcm-card);
+}
+
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover,
+.lcm-scrollbar::-webkit-scrollbar-thumb:hover,
+.crm-table-scroll::-webkit-scrollbar-thumb:hover,
+.crm-data-table__scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--lcm-primary-hover, var(--lcm-primary));
+}
+
+html::-webkit-scrollbar-corner,
+body::-webkit-scrollbar-corner,
+.lcm-scrollbar::-webkit-scrollbar-corner,
+.crm-table-scroll::-webkit-scrollbar-corner,
+.crm-data-table__scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 /* Module pages (create/edit forms) — full width of main column */
 .app-page {
   width: 100%;
@@ -347,6 +406,7 @@
   max-width: 100%;
   min-width: 0;
   overflow-x: auto;
+  overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
 }

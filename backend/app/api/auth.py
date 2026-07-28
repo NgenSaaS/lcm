@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.deps import CurrentUser
+from app.api.list_params import list_pagination_params
 from app.models import User
 from app.schemas.auth import ChangePasswordRequest, LoginRequest, TokenResponse, UserOut
 from app.security import (
@@ -403,20 +404,32 @@ def mfa_status(user: CurrentUser, db: Session = Depends(get_db)):
 
 
 @router.get("/sessions")
-def auth_sessions(user: CurrentUser, db: Session = Depends(get_db)):
-    from app.services.sessions import list_sessions
+def auth_sessions(
+    user: CurrentUser,
+    db: Session = Depends(get_db),
+    pagination: tuple[int, int, str | None] = Depends(list_pagination_params),
+):
+    from app.services.sessions import count_sessions, list_sessions
 
-    rows = list_sessions(db, user.id)
+    limit, offset, _cursor = pagination
+    total = count_sessions(db, user.id)
+    rows = list_sessions(db, user.id, limit=limit, offset=offset)
+    items = [
+        {
+            "id": r.id,
+            "ip": r.ip,
+            "userAgent": r.user_agent,
+            "createdAt": r.created_at,
+        }
+        for r in rows
+    ]
     return {
-        "items": [
-            {
-                "id": r.id,
-                "ip": r.ip,
-                "userAgent": r.user_agent,
-                "createdAt": r.created_at,
-            }
-            for r in rows
-        ]
+        "items": items,
+        "total": int(total),
+        "limit": limit,
+        "offset": offset,
+        "hasMore": offset + len(items) < int(total),
+        "nextCursor": None,
     }
 
 

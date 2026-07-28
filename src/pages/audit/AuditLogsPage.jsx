@@ -74,27 +74,25 @@ export function AuditLogsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
-        <h1 className="text-xl font-bold text-slate-900 dark:text-white">Audit logs</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Audit logs</h1>
+        <p className="text-sm text-[var(--lcm-text-muted,#556174)]">
           Security-sensitive actions in this workspace.
         </p>
       </div>
 
       <Card
-        title="Events"
+        title="Audit events"
         subtitle={
-          total > items.length || hasMore
-            ? `Showing ${items.length} of ${total}`
-            : total
-              ? `${total} total`
-              : undefined
+          hasMore || total > items.length
+            ? `Showing ${items.length} of ${total} (newest first)`
+            : 'Sort, search, filter, paginate'
         }
         accent="from-slate-600 to-slate-900"
       >
         <ListPageBody loading={loading} error={error} onRetry={reload} loadingSubtitle="Loading audit events…">
-          <DataTable columns={columns} data={items} pageSize={8} />
+          <DataTable columns={columns} data={items} paginate={false} />
           {hasMore ? (
             <div className="mt-4 flex justify-center">
               <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>

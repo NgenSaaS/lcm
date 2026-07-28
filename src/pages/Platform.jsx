@@ -20,6 +20,7 @@ import {
   apiUpdatePlatformTenant,
 } from '../services/crmApi'
 import { DataTable } from '../components/tables/DataTable'
+import { ListPageBody } from '../components/tables/ListPageBody'
 import { ACTION_COLUMN_META, ROW_ACTIONS_CLASS } from '../components/tables/tableActionColumn'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
@@ -31,6 +32,7 @@ import { Select } from '../components/ui/Select'
 import { Skeleton } from '../components/ui/Skeleton'
 import { icons } from '../components/icons/TableActionIcons'
 import { useHydrated } from '../hooks/useHydrated'
+import { useCrmPaginatedList } from '../hooks/useCrmPaginatedList'
 import { isApiMode } from '../services/apiMode'
 import {
   cascadeHint,
@@ -155,9 +157,18 @@ export function PlatformPage() {
   const isAuthed = useAppStore(selectIsAuthenticated)
   const isPlatformAdmin = useAppStore(selectIsPlatformAdmin)
   const isPrimaryPlatformAdmin = useAppStore(selectIsPrimaryPlatformAdmin)
-  const [tenants, setTenants] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const listEnabled = Boolean(isAuthed && isPlatformAdmin && (isApiMode() || hydrated))
+  const fetchTenants = useCallback((opts) => apiListPlatformTenants(opts), [])
+  const {
+    items: tenants,
+    total: tenantsTotal,
+    loading,
+    loadingMore,
+    hasMore,
+    loadMore,
+    reload: reloadTenants,
+    error: listError,
+  } = useCrmPaginatedList(fetchTenants, { enabled: listEnabled })
   const [busy, setBusy] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [createForm, setCreateForm] = useState(EMPTY_TENANT)
@@ -169,36 +180,24 @@ export function PlatformPage() {
   const [viewTenant, setViewTenant] = useState(null)
   const [moduleCatalog, setModuleCatalog] = useState([])
 
-  const refresh = useCallback(async () => {
-    if (!isAuthed || !isPlatformAdmin) {
-      setLoading(false)
-      return
-    }
-    setError('')
-    setLoading(true)
+  const refreshModules = useCallback(async () => {
+    if (!isAuthed || !isPlatformAdmin) return
     try {
-      const [rows, catalog] = await Promise.all([
-        apiListPlatformTenants(),
-        apiListPlatformModules().catch(() => ({ modules: [] })),
-      ])
-      setTenants(Array.isArray(rows) ? rows : [])
+      const catalog = await apiListPlatformModules()
       setModuleCatalog(Array.isArray(catalog?.modules) ? catalog.modules : [])
-    } catch (e) {
-      setError(errorMessage(e, 'Failed to load tenants'))
-      setTenants([])
-    } finally {
-      setLoading(false)
+    } catch {
+      setModuleCatalog([])
     }
   }, [isAuthed, isPlatformAdmin])
 
-  const dataReady = isApiMode() || hydrated
+  const refresh = useCallback(async () => {
+    await Promise.all([reloadTenants(), refreshModules()])
+  }, [reloadTenants, refreshModules])
 
   useEffect(() => {
-    // API mode must not wait on persist hydration — that left this page on
-    // "Loading tenants…" forever when the hydration event was missed.
-    if (!dataReady) return
-    void refresh()
-  }, [dataReady, refresh])
+    if (!listEnabled) return
+    void refreshModules()
+  }, [listEnabled, refreshModules])
 
   const allModulesOn = useMemo(
     () => defaultModulesMap(moduleCatalog.filter((m) => !m.alwaysOn).map((m) => m.code), true),
@@ -457,11 +456,11 @@ export function PlatformPage() {
   if (!isPlatformAdmin) return <Navigate to="/dashboard" replace />
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[var(--lcm-text,#0f172a)]">Tenants</h1>
-          <p className="mt-1 text-sm text-[var(--lcm-text-muted,#556174)]">
+          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Tenants</h1>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">
             Create and manage every customer workspace from the platform control plane.
           </p>
         </div>
@@ -482,38 +481,31 @@ export function PlatformPage() {
         </div>
       </div>
 
-      {error ? (
-        <div
-          className="border border-[var(--lcm-danger)] bg-[var(--lcm-danger-soft)] px-4 py-3 text-sm text-[var(--lcm-danger-ink,#991b1b)]"
-          role="alert"
+      <Card
+        title="Workspaces"
+        subtitle={
+          hasMore || tenantsTotal > tenants.length
+            ? `Showing ${tenants.length} of ${tenantsTotal} (newest first)`
+            : 'Sort, search, filter, paginate'
+        }
+        accent="from-slate-600 to-slate-900"
+      >
+        <ListPageBody
+          loading={loading}
+          error={listError}
+          onRetry={refresh}
+          loadingSubtitle="Loading tenants…"
         >
-          <p className="font-semibold">{error}</p>
-          <Button type="button" variant="outline" className="mt-3" onClick={() => void refresh()}>
-            Retry
-          </Button>
-        </div>
-      ) : null}
-
-      {loading ? (
-        <div className="space-y-3">
-          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">Loading tenants…</p>
-          <Skeleton className="h-10 w-64" />
-          <Skeleton className="h-64 w-full" />
-        </div>
-      ) : (
-        <Card className="overflow-hidden p-0">
-          <DataTable
-            columns={columns}
-            data={tenants}
-            pageSize={10}
-            toolbar={
-              <span className="text-xs text-slate-500">
-                {tenants.length} workspace{tenants.length === 1 ? '' : 's'}
-              </span>
-            }
-          />
-        </Card>
-      )}
+          <DataTable columns={columns} data={tenants} paginate={false} />
+          {hasMore ? (
+            <div className="mt-4 flex justify-center">
+              <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
+                {loadingMore ? 'Loading…' : `Load more (${tenants.length} / ${tenantsTotal})`}
+              </Button>
+            </div>
+          ) : null}
+        </ListPageBody>
+      </Card>
 
       <Modal open={createOpen} title="Create customer tenant" onClose={() => setCreateOpen(false)} wide>
         <form className="space-y-4" onSubmit={createTenant}>

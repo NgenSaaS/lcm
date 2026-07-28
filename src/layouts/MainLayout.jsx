@@ -251,7 +251,7 @@ export function MainLayout() {
             <AppBrandMark size="compact" className="mx-auto" />
           )}
         </div>
-        <div className="flex-1 overflow-y-auto px-2 py-4">
+        <div className="lcm-scrollbar flex-1 overflow-y-auto px-2 py-4">
           <NavItems collapsed={collapsed} />
         </div>
       </aside>
@@ -277,7 +277,7 @@ export function MainLayout() {
               transition={{ duration: motionCfg.medium, ease: motionCfg.ease }}
               className="app-chrome-sidebar lcm-elev-lg absolute left-0 top-0 flex h-full w-[280px] flex-col border-r border-[var(--lcm-sidebar-border)] bg-[var(--lcm-sidebar)] p-4 text-[var(--lcm-sidebar-text)]"
             >
-              <div className="mb-4 flex items-center justify-between border-b border-[var(--lcm-sidebar-border)] pb-4">
+              <div className="mb-4 flex shrink-0 items-center justify-between border-b border-[var(--lcm-sidebar-border)] pb-4">
                 <div className="flex items-center gap-2">
                   <div className="flex h-9 w-9 items-center justify-center border border-[var(--lcm-sidebar-border)] bg-[var(--lcm-primary)] text-sm font-bold text-[var(--lcm-primary-contrast)]">
                     L
@@ -290,7 +290,9 @@ export function MainLayout() {
                   ✕
                 </Button>
               </div>
-              <NavItems onNavigate={() => setMobileOpen(false)} collapsed={false} />
+              <div className="lcm-scrollbar min-h-0 flex-1 overflow-y-auto">
+                <NavItems onNavigate={() => setMobileOpen(false)} collapsed={false} />
+              </div>
             </motion.aside>
           </motion.div>
         ) : null}
