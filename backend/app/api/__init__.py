@@ -12,7 +12,9 @@ from app.api import (
     brevo,
     bulk_import,
     clients,
+    compliance_api,
     crm_settings,
+    customs_api,
     email_templates,
     enquiries,
     freight_payments_api,
@@ -56,6 +58,9 @@ api_router.include_router(
     freight_payments_api.webhook_router, prefix="/payments", tags=["freight-payments"]
 )
 api_router.include_router(integrations_api.router)
+api_router.include_router(customs_api.router)
+api_router.include_router(customs_api.webhook_router)
+api_router.include_router(compliance_api.router)
 api_router.include_router(ai_doc_extract.router)
 api_router.include_router(portal_shipments.router)
 api_router.include_router(portal_crm.router)

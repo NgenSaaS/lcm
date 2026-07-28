@@ -7,6 +7,13 @@ const SECTION = {
   platform: { list: '/platform', listKey: 'breadcrumb.platform' },
   reports: { list: '/reports', listKey: 'breadcrumb.reports' },
   shipments: { list: '/shipments', listKey: 'breadcrumb.shipments' },
+  customs: {
+    list: '/customs',
+    listKey: 'breadcrumb.customs',
+    viewKey: 'breadcrumb.viewCustomsJob',
+    settingsKey: 'breadcrumb.customsSettings',
+  },
+  compliance: { list: '/compliance', listKey: 'breadcrumb.compliance' },
   clients: {
     list: '/clients',
     listKey: 'breadcrumb.clients',
@@ -107,6 +114,11 @@ function crumbsForPath(pathname) {
 
   if (sectionKey === 'enquiries' && parts[2] === 'pricing') {
     out.push({ labelKey: cfg.pricingKey ?? 'breadcrumb.linePricing' })
+    return out
+  }
+
+  if (sectionKey === 'customs' && parts[1] === 'settings') {
+    out.push({ labelKey: cfg.settingsKey ?? 'breadcrumb.customsSettings' })
     return out
   }
 

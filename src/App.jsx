@@ -34,6 +34,10 @@ import { UsersEdit } from './pages/users/UsersEdit'
 import { SettingsPage } from './pages/Settings'
 import { SecurityPage } from './pages/security/SecurityPage'
 import { AuditLogsPage } from './pages/audit/AuditLogsPage'
+import { CustomsJobsList } from './pages/customs/CustomsJobsList'
+import { CustomsJobDetail } from './pages/customs/CustomsJobDetail'
+import { CustomsPartnerSettingsPage } from './pages/customs/CustomsPartnerSettingsPage'
+import { ComplianceHub } from './pages/compliance/ComplianceHub'
 import { ReportsPage } from './pages/reports/ReportsPage'
 import { EmailTemplatesPage } from './pages/templates/EmailTemplatesPage'
 import { QuoteRespondPage } from './pages/public/QuoteRespondPage'
@@ -96,6 +100,17 @@ export default function App() {
               </Route>
               <Route element={<ModuleRoute module="shipments" />}>
                 <Route path="shipments" element={<ShipmentsAdminList />} />
+              </Route>
+            </Route>
+
+            <Route element={<RoleRoute roles={['admin', 'sales', 'boss']} />}>
+              <Route element={<ModuleRoute module="customs_partner" />}>
+                <Route path="customs" element={<CustomsJobsList />} />
+                <Route path="customs/settings" element={<CustomsPartnerSettingsPage />} />
+                <Route path="customs/:id" element={<CustomsJobDetail />} />
+              </Route>
+              <Route element={<ModuleRoute module="compliance_toolkit" />}>
+                <Route path="compliance" element={<ComplianceHub />} />
               </Route>
             </Route>
 

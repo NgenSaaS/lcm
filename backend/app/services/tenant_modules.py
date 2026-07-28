@@ -64,6 +64,18 @@ MODULE_CATALOG: tuple[ModuleDef, ...] = (
     ModuleDef("reports", "Reports", description="Analytics reports"),
     ModuleDef("bulk_import", "Bulk Import", description="CSV / spreadsheet import"),
     ModuleDef("email_templates", "Email Templates", description="Outbound email templates"),
+    ModuleDef(
+        "customs_partner",
+        "Customs (partner)",
+        depends_on=("enquiries",),
+        description="Partner-led ICEGATE/CHA customs jobs — references and handoff, not native filing",
+    ),
+    ModuleDef(
+        "compliance_toolkit",
+        "Compliance toolkit",
+        depends_on=("enquiries",),
+        description="GSTIN/IEC validators, HS helper, doc readiness, DG prompts, compliance pack PDF",
+    ),
 )
 
 _BY_CODE: dict[str, ModuleDef] = {m.code: m for m in MODULE_CATALOG}

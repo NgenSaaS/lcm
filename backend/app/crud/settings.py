@@ -152,6 +152,7 @@ def get_ui_settings(db: Session, tenant_id: str | None = None) -> dict[str, Any]
             "bulkImportSyncLimit": 50,
             "bulkImportMaxRows": 10000,
             "bulkImportWorkerBatchSize": 20,
+            "strictComplianceValidation": False,
         }
     return {
         "sidebarCollapsed": row.sidebar_collapsed,
@@ -161,6 +162,7 @@ def get_ui_settings(db: Session, tenant_id: str | None = None) -> dict[str, Any]
         "bulkImportSyncLimit": get_bulk_import_sync_limit(db, tid),
         "bulkImportMaxRows": get_bulk_import_max_rows(db, tid),
         "bulkImportWorkerBatchSize": get_bulk_import_worker_batch_size(db, tid),
+        "strictComplianceValidation": bool(getattr(row, "strict_compliance_validation", False)),
     }
 
 
@@ -249,6 +251,8 @@ def put_ui_settings(db: Session, p: UiSettingsWrite, tenant_id: str | None = Non
         row.bulk_import_max_rows = max(1, int(p.bulk_import_max_rows))
     if p.bulk_import_worker_batch_size is not None:
         row.bulk_import_worker_batch_size = max(1, int(p.bulk_import_worker_batch_size))
+    if p.strict_compliance_validation is not None:
+        row.strict_compliance_validation = bool(p.strict_compliance_validation)
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
@@ -261,4 +265,5 @@ def put_ui_settings(db: Session, p: UiSettingsWrite, tenant_id: str | None = Non
         "bulkImportSyncLimit": get_bulk_import_sync_limit(db, tid),
         "bulkImportMaxRows": get_bulk_import_max_rows(db, tid),
         "bulkImportWorkerBatchSize": get_bulk_import_worker_batch_size(db, tid),
+        "strictComplianceValidation": bool(getattr(row, "strict_compliance_validation", False)),
     }

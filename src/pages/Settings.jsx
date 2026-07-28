@@ -25,6 +25,7 @@ import { SettingsCodeConventions } from './settings/SettingsCodeConventions.jsx'
 import { SettingsAppearance } from './settings/SettingsAppearance.jsx'
 import { SettingsAppTour } from './settings/SettingsAppTour.jsx'
 import { SettingsQuickEnquiryBot } from './settings/SettingsQuickEnquiryBot.jsx'
+import { SettingsCompliance } from './settings/SettingsCompliance.jsx'
 import { SettingsBulkImport } from './settings/SettingsBulkImport.jsx'
 import { SettingsApplicationBranding } from './settings/SettingsApplicationBranding.jsx'
 import { SettingsEnquiryDrafts } from './settings/SettingsEnquiryDrafts.jsx'
@@ -502,6 +503,7 @@ export function SettingsPage() {
       <SettingsAppearance readOnly={settingsReadOnly} />
       <SettingsQuickEnquiryBot readOnly={settingsReadOnly} />
       <SettingsAppTour readOnly={settingsReadOnly} />
+      <SettingsCompliance readOnly={settingsReadOnly} />
       {showBulkImportSettings ? <SettingsBulkImport readOnly={settingsReadOnly} /> : null}
 
       <SettingsApplicationBranding />

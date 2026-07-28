@@ -26,6 +26,7 @@ class ClientWrite(StrictCamelModel):
     state: OptStr = None
     country: OptStr = None
     gst_tax_id: OptStr = None
+    iec_code: OptStr = None
     industry: OptStr = None
     contact_person_name: OptStr = None
     contact_person_role: OptStr = None

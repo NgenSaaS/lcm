@@ -22,6 +22,7 @@ class UiSettingsWrite(StrictCamelModel):
     bulk_import_sync_limit: int | None = None
     bulk_import_max_rows: int | None = None
     bulk_import_worker_batch_size: int | None = None
+    strict_compliance_validation: bool | None = None
 
 
 class CrmBrandingSettingsWrite(StrictCamelModel):

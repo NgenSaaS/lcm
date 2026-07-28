@@ -14,6 +14,7 @@ test.describe('admin navigation @smoke', () => {
     { nav: 'Dashboard', heading: /Dashboard/i, path: '/dashboard' },
     { nav: 'Reports', heading: /Management reports|Reports/i, path: '/reports' },
     { nav: 'Shipments', heading: /Shipments/i, path: '/shipments' },
+    { nav: 'Customs', heading: /Customs jobs|Customs/i, path: '/customs' },
     { nav: 'Clients', heading: /Clients/i, path: '/clients' },
     { nav: 'Enquiries', heading: /Enquiries/i, path: '/enquiries' },
     { nav: 'Quotations', heading: /Quotations/i, path: '/quotations' },

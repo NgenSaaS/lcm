@@ -110,6 +110,7 @@ def _apply_write(row: Client, p: ClientWrite) -> None:
     row.state = p.state
     row.country_code = p.country
     row.gst_tax_id = p.gst_tax_id
+    row.iec_code = p.iec_code
     row.industry = p.industry
     row.contact_person_name = p.contact_person_name
     row.contact_person_role = p.contact_person_role

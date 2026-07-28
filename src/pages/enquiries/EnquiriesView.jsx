@@ -7,6 +7,7 @@ import { Skeleton } from '../../components/ui/Skeleton'
 import { toast } from 'sonner'
 import { EnquiryDetailView } from '../../components/detailViews/ReadableEntityDetails'
 import { EntityShareToolbar } from '../../components/share/EntityShareToolbar'
+import { EnquiryComplianceCard } from '../../components/compliance/EnquiryComplianceCard'
 import { Button } from '../../components/ui/Button'
 import { canEditEnquiryCore, canSeeEnquiry } from '../../utils/permissions'
 
@@ -119,13 +120,35 @@ export function EnquiriesView() {
           <p className="text-sm text-slate-600 dark:text-slate-400">Read-only view — open Edit to change this enquiry.</p>
         </div>
         {role && canEditEnquiryCore(role) ? (
-          <Button to={`/enquiries/${id}/edit`} variant="primary">
-            Edit enquiry
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {(enquiry.customsClearanceOrigin || enquiry.customsClearanceDestination) && isApiMode() ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void (async () => {
+                    try {
+                      const job = await crmApi.apiCreateCustomsJob({ enquiryId: id })
+                      toast.success('Customs job created')
+                      navigate(`/customs/${job.id}`)
+                    } catch (e) {
+                      toast.error(e?.response?.data?.detail || 'Could not create customs job')
+                    }
+                  })()
+                }}
+              >
+                Create customs job
+              </Button>
+            ) : null}
+            <Button to={`/enquiries/${id}/edit`} variant="primary">
+              Edit enquiry
+            </Button>
+          </div>
         ) : null}
       </div>
 
       <EntityShareToolbar kind="enquiry" record={enquiry} client={client} printRootRef={printDetailRef} />
+      <EnquiryComplianceCard enquiryId={id} />
       <div ref={printDetailRef} className="crm-print-root" data-crm-print-root>
         <h2 className="mb-3 hidden text-base font-bold text-slate-900 print:block dark:text-white">
           Enquiry {enquiry.enquiryId || enquiry.id}

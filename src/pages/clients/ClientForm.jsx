@@ -19,6 +19,13 @@ import {
   getMergedStatesForCountry,
 } from '../../services/locationRegistry'
 import { validateClient, cloneForm } from './clientShared'
+import { validateGstin, validateIec } from '../../utils/complianceIds'
+import { apiValidateComplianceIds } from '../../services/crmApi'
+import { isApiMode } from '../../services/apiMode'
+import { useAppStore } from '../../store/useAppStore'
+import { selectEnabledModules } from '../../utils/authSession'
+import { isModuleEnabled } from '../../utils/tenantModules'
+import { toast } from 'sonner'
 
 export function ClientForm({
   defaultValues,
@@ -30,11 +37,15 @@ export function ClientForm({
   listPath = '/clients',
 }) {
   const navigate = useNavigate()
+  const enabledModules = useAppStore(selectEnabledModules)
+  const toolkitOn = isModuleEnabled(enabledModules, 'compliance_toolkit')
   const snapshotRef = useRef(cloneForm(defaultValues))
   const [form, setForm] = useState(() => cloneForm(defaultValues))
   const [errors, setErrors] = useState({})
   const { refresh, version } = useLocationRegistry()
   const countries = useMemo(() => getMergedCountries(), [version])
+  const gstHint = toolkitOn ? validateGstin(form.gstTaxId) : null
+  const iecHint = toolkitOn ? validateIec(form.iecCode) : null
   const countryOptions = useMemo(() => {
     const base = countries.map((c) => ({ value: c.code, label: `${c.name} (${c.code})` }))
     if (form.country && !base.some((o) => o.value === form.country)) {
@@ -62,11 +73,24 @@ export function ClientForm({
     })
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
     const v = validateClient(form)
     setErrors(v)
     if (Object.keys(v).length) return
+    if (toolkitOn && isApiMode()) {
+      try {
+        const res = await apiValidateComplianceIds({ gstin: form.gstTaxId, iec: form.iecCode })
+        if (res?.blocksSave) {
+          toast.error(res.gstin?.message || res.iec?.message || 'Fix GSTIN/IEC before saving')
+          return
+        }
+        if (!res?.gstin?.ok && form.gstTaxId) toast.warning(res.gstin?.message || 'GSTIN looks invalid')
+        else if (!res?.iec?.ok && form.iecCode) toast.warning(res.iec?.message || 'IEC looks invalid')
+      } catch {
+        /* soft path — local hints still show */
+      }
+    }
     onSubmitRecord(form)
   }
 
@@ -191,6 +215,20 @@ export function ClientForm({
         />
         <FormField label="GST / Tax ID" htmlFor="gstTaxId">
           <Input id="gstTaxId" value={form.gstTaxId} onChange={(e) => setField('gstTaxId', e.target.value)} />
+          {gstHint && !gstHint.ok ? (
+            <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{gstHint.message}</p>
+          ) : null}
+        </FormField>
+        <FormField label="IEC code" htmlFor="iecCode">
+          <Input
+            id="iecCode"
+            value={form.iecCode}
+            onChange={(e) => setField('iecCode', e.target.value)}
+            placeholder="Importer-Exporter Code"
+          />
+          {iecHint && !iecHint.ok ? (
+            <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{iecHint.message}</p>
+          ) : null}
         </FormField>
         <FormField label="Industry" htmlFor="industry">
           <Input id="industry" value={form.industry} onChange={(e) => setField('industry', e.target.value)} />

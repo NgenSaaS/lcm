@@ -37,6 +37,12 @@ import {
 } from './enquiryTemplateConfig'
 import { EnquiryCargoDetailsCard } from './EnquiryCargoDetailsCard'
 import { FreightPricingLineItemsSection, FreightPricingTeamSection } from './FreightPricingSections'
+import { validateGstin } from '../../utils/complianceIds'
+import { apiValidateComplianceIds } from '../../services/crmApi'
+import { isApiMode } from '../../services/apiMode'
+import { selectEnabledModules } from '../../utils/authSession'
+import { isModuleEnabled } from '../../utils/tenantModules'
+import { toast } from 'sonner'
 
 export function EnquiryForm({
   defaultValues,
@@ -74,6 +80,19 @@ export function EnquiryForm({
   const form = isControlled ? controlledForm : internalForm
   const setForm = isControlled ? controlledSetForm : setInternalForm
   const [errors, setErrors] = useState({})
+  const enabledModules = useAppStore(selectEnabledModules)
+  const toolkitOn = isModuleEnabled(enabledModules, 'compliance_toolkit')
+  const gstHint = toolkitOn ? validateGstin(form.gstTaxId) : null
+  const dgActive = toolkitOn && form.dangerousGoods === 'yes'
+  const dgWarnings = dgActive
+    ? [
+        !String(form.unNumber || '').trim() ? 'UN number is recommended when dangerous goods are declared' : null,
+        !String(form.imoClass || '').trim()
+          ? 'IMO / IATA class is recommended when dangerous goods are declared'
+          : null,
+        'Attach MSDS before handoff to customs partner',
+      ].filter(Boolean)
+    : []
 
   useEffect(() => {
     if (!isControlled) snapshotRef.current = cloneForm(defaultValues)
@@ -222,7 +241,7 @@ export function EnquiryForm({
     }))
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
     const syncedForm = syncFormPricingLines(isCreate ? { ...form, status: 'New' } : form)
     if (isControlled) {
@@ -233,6 +252,23 @@ export function EnquiryForm({
     const v = validateEnquiry(syncedForm)
     setErrors(v)
     if (Object.keys(v).length) return
+    if (toolkitOn && isApiMode() && syncedForm.gstTaxId) {
+      try {
+        const res = await apiValidateComplianceIds({ gstin: syncedForm.gstTaxId })
+        if (res?.blocksSave) {
+          toast.error(res.gstin?.message || 'Fix GSTIN before saving')
+          return
+        }
+        if (!res?.gstin?.ok) toast.warning(res.gstin?.message || 'GSTIN looks invalid')
+      } catch {
+        /* soft */
+      }
+    }
+    if (toolkitOn && syncedForm.dangerousGoods === 'yes') {
+      if (!String(syncedForm.unNumber || '').trim() || !String(syncedForm.imoClass || '').trim()) {
+        toast.warning('Dangerous goods: add UN number and IMO/IATA class when possible; attach MSDS')
+      }
+    }
     onSubmitRecord(buildEnquiryPayload(syncedForm))
   }
 
@@ -411,6 +447,9 @@ export function EnquiryForm({
                 </FormField>
                 <FormField label="GST / Tax ID" htmlFor="gstTaxId">
                   <Input id="gstTaxId" value={form.gstTaxId} onChange={(e) => setField('gstTaxId', e.target.value)} />
+                  {gstHint && !gstHint.ok ? (
+                    <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{gstHint.message}</p>
+                  ) : null}
                 </FormField>
               </>
             ) : null}
@@ -450,7 +489,7 @@ export function EnquiryForm({
             <FormField label="UN number" htmlFor="unNumber">
               <Input id="unNumber" value={form.unNumber} onChange={(e) => setField('unNumber', e.target.value)} />
             </FormField>
-            <FormField label="IMO class" htmlFor="imoClass">
+            <FormField label="IMO / IATA class" htmlFor="imoClass">
               <Input id="imoClass" value={form.imoClass} onChange={(e) => setField('imoClass', e.target.value)} />
             </FormField>
             <FormField label="Temperature control" htmlFor="tempControlRequired">
@@ -472,6 +511,13 @@ export function EnquiryForm({
               </FormField>
             </div>
           </div>
+          {dgWarnings.length ? (
+            <ul className="mt-3 list-disc space-y-1 border border-amber-200 bg-amber-50/80 p-3 pl-8 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+              {dgWarnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          ) : null}
         </Card>
 
         {(showAir || showSea || showRoad) && (

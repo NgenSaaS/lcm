@@ -10,6 +10,8 @@ export const PATH_MODULE_MAP = [
   { prefix: '/quotations', module: 'quotations' },
   { prefix: '/invoices', module: 'invoices' },
   { prefix: '/shipments', module: 'shipments' },
+  { prefix: '/customs', module: 'customs_partner' },
+  { prefix: '/compliance', module: 'compliance_toolkit' },
   { prefix: '/reports', module: 'reports' },
   { prefix: '/import', module: 'bulk_import' },
   { prefix: '/email-templates', module: 'email_templates' },

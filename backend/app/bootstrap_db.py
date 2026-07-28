@@ -97,6 +97,7 @@ SELECT
         'state', c.state,
         'country', c.country_code,
         'gstTaxId', c.gst_tax_id,
+        'iecCode', c.iec_code,
         'industry', c.industry,
         'contactPersonName', c.contact_person_name,
         'contactPersonRole', c.contact_person_role,

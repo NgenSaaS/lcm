@@ -9,13 +9,14 @@
 // Explicit extensions keep this module runnable under plain node, which the
 // theme contrast audit (scripts/theme-audit.mjs) relies on.
 import { freightDesk } from './freightDesk.js'
+import { freightOps } from './freightOps.js'
 import { metronic } from './metronic.js'
 import { tailAdmin } from './tailAdmin.js'
 import { apex } from './apex.js'
 import { vuexy } from './vuexy.js'
 import { phoenix } from './phoenix.js'
 
-export const THEME_PRESETS = [freightDesk, metronic, tailAdmin, apex, vuexy, phoenix]
+export const THEME_PRESETS = [freightDesk, freightOps, metronic, tailAdmin, apex, vuexy, phoenix]
 
 export const DEFAULT_THEME_ID = freightDesk.id
 

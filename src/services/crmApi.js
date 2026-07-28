@@ -243,6 +243,92 @@ export async function apiListAuditEvents({
   return unwrapListPage(data)
 }
 
+export async function apiListCustomsJobs({ limit = DEFAULT_LIST_PAGE_SIZE, offset = 0, signal } = {}) {
+  const { data } = await apiClient.get('/api/integrations/customs/jobs', {
+    params: listParams({ limit, offset }),
+    signal,
+    skipGlobalLoader: true,
+  })
+  return unwrapListPage(data)
+}
+
+export async function apiGetCustomsJob(jobId) {
+  const { data } = await apiClient.get(`/api/integrations/customs/jobs/${jobId}`)
+  return data
+}
+
+export async function apiCreateCustomsJob(body) {
+  const { data } = await apiClient.post('/api/integrations/customs/jobs', body)
+  return data
+}
+
+export async function apiPatchCustomsJob(jobId, body) {
+  const { data } = await apiClient.patch(`/api/integrations/customs/jobs/${jobId}`, body)
+  return data
+}
+
+export async function apiHandoffCustomsJob(jobId) {
+  const { data } = await apiClient.post(`/api/integrations/customs/jobs/${jobId}/handoff`)
+  return data
+}
+
+export async function apiGetCustomsPartnerSettings() {
+  const { data } = await apiClient.get('/api/integrations/customs/settings')
+  return data
+}
+
+export async function apiPutCustomsPartnerSettings(body) {
+  const { data } = await apiClient.put('/api/integrations/customs/settings', body)
+  return data
+}
+
+export async function apiValidateComplianceIds(body) {
+  const { data } = await apiClient.post('/api/compliance/validate', body)
+  return data
+}
+
+export async function apiSearchHsCodes(q = '') {
+  const { data } = await apiClient.get('/api/compliance/hs-codes', {
+    params: { q: q || undefined, limit: 20 },
+    skipGlobalLoader: true,
+  })
+  return Array.isArray(data?.items) ? data.items : []
+}
+
+export async function apiGetComplianceReadiness({ direction = 'import', mode = 'sea', dangerousGoods = false } = {}) {
+  const { data } = await apiClient.get('/api/compliance/readiness', {
+    params: { direction, mode, dangerousGoods },
+    skipGlobalLoader: true,
+  })
+  return data
+}
+
+export async function apiEnquiryComplianceReadiness(enquiryId) {
+  const { data } = await apiClient.get(`/api/compliance/enquiries/${enquiryId}/readiness`, {
+    skipGlobalLoader: true,
+  })
+  return data
+}
+
+export async function apiApplyComplianceChecklist(enquiryId, body) {
+  const { data } = await apiClient.post(`/api/compliance/enquiries/${enquiryId}/apply-checklist`, body)
+  return data
+}
+
+export async function apiDownloadCompliancePack(enquiryId) {
+  const { data } = await apiClient.get(`/api/compliance/enquiries/${enquiryId}/pack.pdf`, {
+    responseType: 'blob',
+  })
+  const url = window.URL.createObjectURL(data)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `compliance-pack-${enquiryId}.pdf`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.URL.revokeObjectURL(url)
+}
+
 export async function apiGetOnboarding() {
   const { data } = await apiClient.get('/api/app/onboarding', { skipGlobalLoader: true })
   return data
@@ -524,6 +610,11 @@ export async function apiPutBrevoSettings(body) {
 
 export async function apiPutUiSettings(body) {
   const { data } = await apiClient.put('/api/settings/ui', body)
+  return data
+}
+
+export async function apiGetUiSettings() {
+  const { data } = await apiClient.get('/api/settings/ui', { skipGlobalLoader: true })
   return data
 }
 

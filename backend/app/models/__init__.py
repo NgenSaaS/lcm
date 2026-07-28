@@ -1,6 +1,7 @@
 """SQLAlchemy ORM models — split per entity / topic."""
 from app.models.tenant import Tenant
 from app.models.tenant_module import TenantModule
+from app.models.customs_job import CustomsJob, CustomsPartnerSettings
 from app.models.user import User
 from app.models.client import Client
 from app.models.enquiry import (
@@ -67,6 +68,8 @@ __all__ = [
     "TenantModule",
     "User",
     "Client",
+    "CustomsJob",
+    "CustomsPartnerSettings",
     "Enquiry",
     "EnquiryCargoLine",
     "EnquiryLineItem",

@@ -3,6 +3,7 @@ import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { Textarea } from '../../components/ui/Textarea'
 import { FormField } from '../../components/forms/FormField'
+import { HsCodeField } from '../../components/compliance/HsCodeField'
 import { CARGO_CATEGORIES } from './enquiryShared'
 import {
   FreightModeSection,
@@ -55,9 +56,7 @@ export function EnquiryCargoDetailsCard({
         <FreightServicesAndValiditySection form={form} setForm={setForm} />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <FormField label="HS code" htmlFor="hsCode">
-          <Input id="hsCode" value={form.hsCode} onChange={(e) => setField('hsCode', e.target.value)} />
-        </FormField>
+        <HsCodeField value={form.hsCode} onChange={(v) => setField('hsCode', v)} />
         <FormField label="Cargo type" htmlFor="cargoCategory">
           <Select id="cargoCategory" value={form.cargoCategory} onChange={(e) => setField('cargoCategory', e.target.value)}>
             {CARGO_CATEGORIES.map((o) => (

@@ -35,6 +35,7 @@ class Client(Base):
     )
 
     gst_tax_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    iec_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
     industry: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     contact_person_name: Mapped[str | None] = mapped_column(Text, nullable=True)

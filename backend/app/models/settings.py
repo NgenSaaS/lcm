@@ -38,6 +38,7 @@ class UiSettings(Base):
     bulk_import_sync_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
     bulk_import_max_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=10000)
     bulk_import_worker_batch_size: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
+    strict_compliance_validation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )

@@ -25,7 +25,7 @@
 
 **Verified since 74:** Namespaced demo tenants (alpha/bravo/charlie), local HTTPS Host tenancy (`docs/demo-verification-tenants.md`), Secure-cookie override — evidence only; does not close QBO/Xero, customs/EDI, or SOC Gaps.
 
-**Still Gap / Local-off:** SOC attestation empty; external pen not filed; first staging load report pending; `billing_enforce_subscriptions` Local-off; QBO/Xero live sync Gap; CORVI-class ops/customs Gap.
+**Still Gap / Local-off:** SOC attestation empty; external pen not filed; first staging load report pending; `billing_enforce_subscriptions` Local-off; QBO/Xero live sync Gap; CORVI-class native customs/EDI Gap (partner-led ICEGATE handoff is Partial — see `docs/integrations/customs-partner.md`; Compliance toolkit validators + readiness is Partial VAS — see `docs/integrations/compliance-toolkit.md`).
 
 ---
 
@@ -284,7 +284,7 @@ Legend: **Strong** = commonly positioned as a core strength; **Partial** = prese
 | Invoice documents | Strong | Strong | Strong | Strong | Usually present | Requires extension |
 | Live carrier tracking | Partial/manual | Strong | Strong | Strong | Varies | Integration-dependent |
 | Rate procurement/management | Absent | Strong | Strong | Strong | Varies | Absent |
-| Customs/compliance | Absent | Strong | Strong | Partial | Regional/varies | Absent |
+| Customs/compliance | Partial (partner handoff + toolkit VAS) | Strong | Strong | Partial | Regional/varies | Absent |
 | Warehouse management | Absent | Strong | Strong | Partial | Varies | Absent |
 | Native freight accounting | Absent | Strong | Strong | Strong/market-dependent | Varies | Absent |
 | External API/webhooks | Absent as a product | Strong | Strong | Strong | Varies | Strong |

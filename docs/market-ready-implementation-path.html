@@ -470,7 +470,7 @@
     <ol>
       <li><strong>Multi-tenant SaaS:</strong> <code>tenant_id</code> on rows, tenant-aware JWT, subscription billing, shared hosted deploy.</li>
       <li><strong>AI Layer 1:</strong> document extraction (BL/AWB → enquiry/invoice fields) + human review queue.</li>
-      <li><strong>Customs partner</strong> (ICEGATE/local) and <strong>carrier rate APIs</strong> — partner-led, not build-from-scratch.</li>
+      <li><strong>Customs partner</strong> (ICEGATE/local) — partner-led handoff + status webhooks shipped (`docs/integrations/customs-partner.md`); not native filing. <strong>Compliance toolkit</strong> — Partial VAS (validators, readiness, pack PDF; `docs/integrations/compliance-toolkit.md`). <strong>Carrier rate APIs</strong> — still partner-led, not build-from-scratch.</li>
       <li><strong>ERP connectors</strong> (SAP/Oracle) only after webhook + Zapier demand proves need.</li>
       <li><strong>SOC 2:</strong> fill evidence checklist; Type I → Type II observation; pen test; Trust Center.</li>
     </ol>
