@@ -10,6 +10,7 @@ from app.database import get_db
 from app.deps import StaffUser, require_module
 from app.schemas.quotation import QuotationWrite
 from app.services.audit import record_audit
+from app.services.entitlements import assert_tenant_writable
 
 router = APIRouter(dependencies=[Depends(require_module("quotations"))])
 
@@ -39,6 +40,7 @@ def get_quotation(quotation_id: str, _user: StaffUser, db: Session = Depends(get
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_quotation(body: QuotationWrite, _user: StaffUser, db: Session = Depends(get_db)):
+    assert_tenant_writable(db)
     try:
         out = quotation_crud.create_quotation(db, body)
     except IntegrityError as e:
@@ -62,6 +64,7 @@ def create_quotation(body: QuotationWrite, _user: StaffUser, db: Session = Depen
 def update_quotation(
     quotation_id: str, body: QuotationWrite, _user: StaffUser, db: Session = Depends(get_db)
 ):
+    assert_tenant_writable(db)
     try:
         out = quotation_crud.replace_quotation(db, quotation_id, body)
     except IntegrityError as e:
@@ -81,6 +84,7 @@ def update_quotation(
 
 @router.delete("/{quotation_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_quotation(quotation_id: str, _user: StaffUser, db: Session = Depends(get_db)):
+    assert_tenant_writable(db)
     if not quotation_crud.delete_quotation(db, quotation_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     record_audit(

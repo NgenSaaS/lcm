@@ -19,6 +19,7 @@ from app.schemas.invoice import InvoiceWrite
 from app.services import pdf_documents
 from app.services.audit import record_audit
 from app.services.brevo_send import brevo_sender_from_settings, send_brevo_payload
+from app.services.entitlements import assert_tenant_writable
 from app.services.gl_export import export_invoices_gl_csv
 
 log = logging.getLogger(__name__)
@@ -287,6 +288,7 @@ def get_invoice(invoice_id: str, _user: StaffUser, db: Session = Depends(get_db)
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_invoice(body: InvoiceWrite, _user: StaffUser, db: Session = Depends(get_db)):
+    assert_tenant_writable(db)
     try:
         out = invoice_crud.create_invoice(db, body)
     except IntegrityError as e:
@@ -306,6 +308,7 @@ def create_invoice(body: InvoiceWrite, _user: StaffUser, db: Session = Depends(g
 def update_invoice(
     invoice_id: str, body: InvoiceWrite, _user: StaffUser, db: Session = Depends(get_db)
 ):
+    assert_tenant_writable(db)
     try:
         out = invoice_crud.replace_invoice(db, invoice_id, body)
     except IntegrityError as e:
@@ -325,6 +328,7 @@ def update_invoice(
 
 @router.delete("/{invoice_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_invoice(invoice_id: str, _user: StaffUser, db: Session = Depends(get_db)):
+    assert_tenant_writable(db)
     if not invoice_crud.delete_invoice(db, invoice_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     record_audit(

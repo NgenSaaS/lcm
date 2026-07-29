@@ -18,6 +18,7 @@ import { SidebarCollapseToggle } from '../components/navigation/SidebarCollapseT
 import { selectEnabledModules, selectIsAuthenticated, selectIsPlatformAdmin } from '../utils/authSession'
 import { isModuleEnabled, moduleForPath } from '../utils/tenantModules'
 import { ThemeQuickSwitch } from '../components/theme/ThemeQuickSwitch'
+import { TrialTimer } from '../components/billing/TrialTimer'
 import { useMotion } from '../theme/useMotion'
 
 const navDef = [
@@ -338,6 +339,7 @@ export function MainLayout() {
                 {import.meta.env.VITE_API_BASE_URL}
               </span>
             ) : null}
+            <TrialTimer />
             <ThemeQuickSwitch />
           </div>
         </header>

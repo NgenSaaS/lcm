@@ -6,6 +6,9 @@ import { RoleRoute, SalesPipelineRoute, SettingsRoute, BulkImportRoute, StaffOnl
 import { ModuleRoute, PortalModuleGate } from './components/ModuleRoute'
 import { MainLayout } from './layouts/MainLayout'
 import { RootRedirect } from './pages/RootRedirect'
+import { RegisterPage } from './pages/marketing/RegisterPage'
+import { VerifyEmailPage } from './pages/marketing/VerifyEmailPage'
+import { RequestAuditPage } from './pages/marketing/RequestAuditPage'
 import { LoginPage } from './pages/Login'
 import { WorkspaceNotFoundPage } from './pages/WorkspaceNotFound'
 import { ActivatePage } from './pages/Activate'
@@ -87,6 +90,9 @@ export default function App() {
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/request-audit" element={<RequestAuditPage />} />
         <Route path="/activate" element={<ActivatePage />} />
         <Route path="/workspace-not-found" element={<WorkspaceNotFoundPage />} />
         <Route path="/respond/quotation/:id" element={<QuoteRespondPage />} />

@@ -18,6 +18,9 @@ import {
   apiListPlatformTenants,
   apiSetPlatformAdminAccess,
   apiUpdatePlatformTenant,
+  apiListAuditRequests,
+  apiApproveAuditRequest,
+  apiRejectAuditRequest,
 } from '../services/crmApi'
 import { DataTable } from '../components/tables/DataTable'
 import { ListPageBody } from '../components/tables/ListPageBody'
@@ -49,6 +52,8 @@ const EMPTY_TENANT = {
   adminName: '',
   adminPassword: '',
   plan: 'growth',
+  mode: 'production',
+  trialDays: '',
   modules: null,
 }
 
@@ -179,6 +184,7 @@ export function PlatformPage() {
   const [admins, setAdmins] = useState(null)
   const [viewTenant, setViewTenant] = useState(null)
   const [moduleCatalog, setModuleCatalog] = useState([])
+  const [auditRequests, setAuditRequests] = useState([])
 
   const refreshModules = useCallback(async () => {
     if (!isAuthed || !isPlatformAdmin) return
@@ -190,14 +196,25 @@ export function PlatformPage() {
     }
   }, [isAuthed, isPlatformAdmin])
 
+  const refreshAuditRequests = useCallback(async () => {
+    if (!isAuthed || !isPlatformAdmin) return
+    try {
+      const rows = await apiListAuditRequests()
+      setAuditRequests(Array.isArray(rows) ? rows : [])
+    } catch {
+      setAuditRequests([])
+    }
+  }, [isAuthed, isPlatformAdmin])
+
   const refresh = useCallback(async () => {
-    await Promise.all([reloadTenants(), refreshModules()])
-  }, [reloadTenants, refreshModules])
+    await Promise.all([reloadTenants(), refreshModules(), refreshAuditRequests()])
+  }, [reloadTenants, refreshModules, refreshAuditRequests])
 
   useEffect(() => {
     if (!listEnabled) return
     void refreshModules()
-  }, [listEnabled, refreshModules])
+    void refreshAuditRequests()
+  }, [listEnabled, refreshModules, refreshAuditRequests])
 
   const allModulesOn = useMemo(
     () => defaultModulesMap(moduleCatalog.filter((m) => !m.alwaysOn).map((m) => m.code), true),
@@ -212,6 +229,7 @@ export function PlatformPage() {
       const result = await apiCreatePlatformTenant({
         ...createForm,
         adminPassword: createForm.adminPassword || undefined,
+        trialDays: createForm.trialDays ? Number(createForm.trialDays) : undefined,
         modules,
       })
       setCredentials(result)
@@ -457,6 +475,74 @@ export function PlatformPage() {
 
   return (
     <div className="space-y-8">
+      {auditRequests.some((r) => r.status === 'pending') ? (
+        <Card className="p-4">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+            Pending audit box requests
+          </h2>
+          <ul className="mt-3 space-y-2">
+            {auditRequests
+              .filter((r) => r.status === 'pending')
+              .map((r) => (
+                <li
+                  key={r.id}
+                  className="flex flex-wrap items-center justify-between gap-2 border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <div>
+                    <div className="font-semibold">{r.companyName || r.company_name}</div>
+                    <div className="text-xs text-slate-500">
+                      {r.contactName || r.contact_name} · {r.contactEmail || r.contact_email}
+                      {(r.rfpDeadline || r.rfp_deadline)
+                        ? ` · RFP ${r.rfpDeadline || r.rfp_deadline}`
+                        : ''}
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true)
+                        try {
+                          const result = await apiApproveAuditRequest(r.id)
+                          setCredentials(result)
+                          toast.success('Audit box provisioned')
+                          await refresh()
+                        } catch (e) {
+                          toast.error(errorMessage(e, 'Approve failed'))
+                        } finally {
+                          setBusy(false)
+                        }
+                      }}
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true)
+                        try {
+                          await apiRejectAuditRequest(r.id, 'Not eligible')
+                          toast.success('Request rejected')
+                          await refresh()
+                        } catch (e) {
+                          toast.error(errorMessage(e, 'Reject failed'))
+                        } finally {
+                          setBusy(false)
+                        }
+                      }}
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                </li>
+              ))}
+          </ul>
+        </Card>
+      ) : null}
+
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Tenants</h1>
@@ -548,6 +634,25 @@ export function PlatformPage() {
                 <option value="growth">Growth</option>
                 <option value="business">Business</option>
               </Select>
+            </Field>
+            <Field label="Mode" hint="Sandbox/audit set a TTL and show the header timer">
+              <Select
+                value={createForm.mode}
+                onChange={(e) => setCreateForm({ ...createForm, mode: e.target.value })}
+              >
+                <option value="production">Production</option>
+                <option value="sandbox">Sandbox trial</option>
+                <option value="audit">Audit box</option>
+              </Select>
+            </Field>
+            <Field label="Trial days" hint="Optional override when mode is sandbox/audit">
+              <Input
+                type="number"
+                min={1}
+                max={365}
+                value={createForm.trialDays}
+                onChange={(e) => setCreateForm({ ...createForm, trialDays: e.target.value })}
+              />
             </Field>
             <Field label="Temporary password" hint="Leave blank to generate securely">
               <Input

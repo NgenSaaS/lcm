@@ -44,6 +44,7 @@ from app.models.privacy_growth import (
     NpsResponse,
     PrivacyJob,
 )
+from app.models.self_serve import AuditRequest, PendingSignup
 from app.models.lookups import (
     LkAirAwbType,
     LkCargoCategory,
@@ -117,6 +118,8 @@ __all__ = [
     "EnquiryDraft",
     "AnalyticsEvent",
     "NpsResponse",
+    "PendingSignup",
+    "AuditRequest",
     "LkAirAwbType",
     "LkCargoCategory",
     "LkCountry",

@@ -29,6 +29,7 @@ from app.api import (
     portal_crm,
     portal_shipments,
     public,
+    public_signup,
     quotations,
     shipments,
     trust_settings,
@@ -79,3 +80,4 @@ api_router.include_router(api_v1.router, prefix="/v1", tags=["api-v1"])
 
 public_router = APIRouter()
 public_router.include_router(public.router, tags=["public"])
+public_router.include_router(public_signup.router, tags=["public-signup"])

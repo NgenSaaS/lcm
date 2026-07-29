@@ -1,14 +1,14 @@
-"""Plan entitlements and subscription gate."""
+"""Plan entitlements and subscription / tenant TTL gate."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import User
+from app.models import Tenant, User
 from app.models.billing import Plan, TenantSubscription
 from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id
 
@@ -43,18 +43,61 @@ def subscription_is_usable(sub: TenantSubscription | None) -> bool:
     return False
 
 
+def tenant_ttl_state(db: Session, tenant_id: str | None = None) -> str:
+    """
+    Return ``ok`` | ``grace`` | ``expired`` based on ``Tenant.expires_at``.
+    ``grace`` = past expiry but within ``tenant_ttl_grace_hours`` (read-only).
+    """
+    tid = tenant_id or get_current_tenant_id()
+    if not tid:
+        return "ok"
+    tenant = db.get(Tenant, tid)
+    if not tenant or not getattr(tenant, "expires_at", None):
+        return "ok"
+    expires = tenant.expires_at
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    now = _now()
+    if now < expires:
+        return "ok"
+    grace_h = max(0, int(get_settings().tenant_ttl_grace_hours or 0))
+    if now < expires + timedelta(hours=grace_h):
+        return "grace"
+    return "expired"
+
+
 def assert_subscription_active(db: Session, tenant_id: str | None = None) -> None:
     if not get_settings().billing_enforce_subscriptions:
         return
     tid = tenant_id or get_current_tenant_id()
     if not tid:
         return
+    ttl = tenant_ttl_state(db, tid)
+    if ttl == "expired":
+        tenant = db.get(Tenant, tid)
+        if tenant and tenant.status == "active":
+            tenant.status = "suspended"
+            db.flush()
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail="subscription_inactive",
+        )
+    if ttl == "grace":
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail="trial_readonly",
+        )
     sub = get_subscription(db, tid)
     if not subscription_is_usable(sub):
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail="subscription_inactive",
         )
+
+
+def assert_tenant_writable(db: Session, tenant_id: str | None = None) -> None:
+    """Alias used by CRM mutation routes — same as subscription gate when enforce on."""
+    assert_subscription_active(db, tenant_id)
 
 
 def feature_enabled(db: Session, feature: str, tenant_id: str | None = None) -> bool:

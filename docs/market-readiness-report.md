@@ -1,31 +1,31 @@
 # Logistics CRM — Market Readiness, Competitive and Gap Analysis
 
-**Assessment date:** 28 July 2026 (post-75 refresh)  
+**Assessment date:** 29 July 2026 (post-76 refresh)  
 **Product:** Logistics CRM (LCM)  
-**Source of truth (scores):** [`market-readiness-report.html`](market-readiness-report.html) — **Overall 76/100**  
+**Source of truth (scores):** [`market-readiness-report.html`](market-readiness-report.html) — **Overall 78/100**  
 **Recommended market position:** Cloud freight sales CRM for small and regional freight forwarders and light 3PLs  
 **Primary buyer:** Owners, sales leaders, pricing teams, and operations managers in firms with approximately 5–50 software seats  
-**Readiness verdict:** **Ready for assisted design-partner pilots (incl. freight collect + GL + Partial customs/compliance VAS); not ready for self-service GA or enterprise RFPs**
+**Readiness verdict:** **Ready for assisted design-partner pilots (incl. freight collect + Partial books connectors + Partial customs/compliance VAS); not ready for self-service GA or enterprise RFPs**
 
 > HTML is authoritative for scores and Local-off vs Gap classification. This Markdown keeps a short headline sync so it does not contradict the HTML.
 
-### Headline scores (28 Jul 2026)
+### Headline scores (29 Jul 2026)
 
 | Dimension | Score |
 |-----------|------:|
-| Overall | **76** |
-| Core CRM | 85 |
-| Security | 80 |
+| Overall | **78** |
+| Core CRM | 86 |
+| Security | 81 |
 | Enterprise SaaS | 65 |
-| Integrations | 58 |
-| Compliance | 40 |
+| Integrations | 62 |
+| Compliance | 41 |
 | AI / Automation | 34 |
 
-**Deltas vs prior HTML 75/100:** Overall +1 · Integrations +2 · Compliance +3 (customs partner handoff + compliance toolkit VAS). Other dimensions unchanged.
+**Deltas vs prior HTML 76/100:** Overall +2 · Core CRM +1 · Security +1 · Integrations +4 · Compliance +1 (accounting Partial + print-grade PDFs + internal ZAP/k6 evidence). Enterprise SaaS and AI unchanged.
 
-**Verified since 75:** Partner-led customs jobs + handoff/status webhooks (`docs/integrations/customs-partner.md`); compliance toolkit validators, HS helper, doc readiness, DG prompts, pack PDF (`docs/integrations/compliance-toolkit.md`) — Partial product surface only; does not equal native ICEGATE filing, duty assessment, or SOC attestation.
+**Verified since 76:** Accounting connector sync — QBO + Zoho Books OAuth outbox, TallyPrime XML/zip + agent (`docs/integrations/accounting-sync.md`); print-grade freight PDFs via PyMuPDF (`docs/integrations/freight-pdf-print-qa.md`); internal ZAP/k6 under `docs/soc2/evidence/vuln-scans/`. Does not equal Xero, marketplace soak, SOC attestation, or an external pen engagement.
 
-**Still Gap / Local-off:** SOC attestation empty; external pen not filed; first staging load report pending; `billing_enforce_subscriptions` Local-off; QBO/Xero live sync Gap; CORVI-class native customs/EDI filing Gap (partner handoff + toolkit remain Partial).
+**Still Gap / Local-off:** SOC attestation empty; external pen not filed; signed staging load campaign pending; `billing_enforce_subscriptions` Local-off; Xero Gap; accounting soak/marketplace open; CORVI-class native customs/EDI filing Gap (partner handoff + toolkit remain Partial).
 
 ---
 
@@ -33,21 +33,21 @@
 
 Logistics CRM has moved beyond a prototype into a credible early-stage SaaS product for managing the commercial freight lifecycle: clients, enquiries, pricing collaboration, quotations, invoices, shipments, customer visibility, documents, email, imports, and management reporting. Its multi-tenant architecture, Postgres row-level security, tenant-scoped authentication, hardened cookie sessions, role controls, containerized deployment, and test coverage create a stronger technical foundation than many products at the pilot stage.
 
-The best initial market is not the enterprise freight-management-system category led by CargoWise, Descartes, or Magaya. LCM currently lacks customs, warehouse, full carrier messaging, live accounting APIs, rate-management, and compliance attestation required to replace those suites. Its credible wedge is narrower:
+The best initial market is not the enterprise freight-management-system category led by CargoWise, Descartes, or Magaya. LCM currently lacks native customs filing, warehouse, full carrier messaging, Xero, rate-management, and compliance attestation required to replace those suites. Its credible wedge is narrower:
 
-> **Replace spreadsheet-, inbox-, and generic-CRM-driven freight sales workflows with one fast, branded system from enquiry through quote, invoice, shipment visibility, and customer portal — now including freight payment collection and GL CSV export when configured.**
+> **Replace spreadsheet-, inbox-, and generic-CRM-driven freight sales workflows with one fast, branded system from enquiry through quote, invoice, shipment visibility, and customer portal — now including freight payment collection and Partial books connectors (QBO/Zoho/Tally) when configured.**
 
-That position targets smaller forwarders that find enterprise platforms expensive, slow to implement, difficult to train, or operationally excessive. The product can support paid, operator-provisioned pilots after production-posture deploy. It should not be marketed as production-grade self-service SaaS until subscription billing enforce is flipped for paying tenants, load/pen evidence is filed, and minimum compliance packaging is deal-gated with counsel.
+That position targets smaller forwarders that find enterprise platforms expensive, slow to implement, difficult to train, or operationally excessive. The product can support paid, operator-provisioned pilots after production-posture deploy. It should not be marketed as production-grade self-service SaaS until subscription billing enforce is flipped for paying tenants, accounting soak is complete, load/external-pen evidence is filed, and minimum compliance packaging is deal-gated with counsel.
 
 ### Overall readiness
 
-**Weighted market-readiness score: 76/100** (see HTML for full tables)
+**Weighted market-readiness score: 78/100** (see HTML for full tables)
 
 | Launch stage | Verdict |
 |---|---|
 | Internal demonstration | Ready |
-| Design-partner pilot | Ready (configure Razorpay / Redis / TLS) |
-| Paid assisted early access | Ready for freight collect; SaaS seat billing enforce Local-off until flipped |
+| Design-partner pilot | Ready (configure Razorpay / Redis / TLS / accounting OAuth) |
+| Paid assisted early access | Ready for freight collect + Partial books push; SaaS seat billing enforce Local-off until flipped |
 | Self-service SaaS | Not ready |
 | Broad general availability | Not ready |
 | Regulated enterprise procurement | Not ready |
@@ -57,14 +57,14 @@ That position targets smaller forwarders that find enterprise platforms expensiv
 1. **Freight-specific workflow:** domain entities and role flows are more relevant than a generic CRM.
 2. **End-to-end commercial lifecycle:** enquiry, pricing, quote, invoice, shipment visibility, portal, and freight payment links.
 3. **Credible SaaS foundation:** subdomain tenancy, tenant-scoped users and settings, JWT tenant claims, and Postgres RLS.
-4. **Security hardening:** httpOnly cookie authentication, CSRF, fail-closed denylist in production, rate limits, security headers.
-5. **Integrations MVP:** Razorpay freight, GL CSV, FedEx/DHL, SMS/WhatsApp outbox, API keys + webhooks, AI doc-extract, customs partner handoff, compliance toolkit VAS.
+4. **Security hardening:** httpOnly cookie authentication, CSRF, fail-closed denylist in production, rate limits, security headers; internal ZAP/k6 evidence filed.
+5. **Integrations MVP:** Razorpay freight, GL CSV rollback, QBO/Zoho/Tally Partial, FedEx/DHL, SMS/WhatsApp outbox, API keys + webhooks, AI doc-extract, customs partner handoff, compliance toolkit VAS, print-grade PDFs.
 
 ### Five blockers to broad launch
 
 1. **SaaS billing enforce Local-off** until flipped for paying tenants (Stripe code exists).
-2. **No SOC / completed pen evidence** (prep docs and checklists only).
-3. **Accounting depth:** GL CSV only — no QBO/Xero live sync.
+2. **No SOC / completed external pen evidence** (prep docs + internal ZAP/k6 only).
+3. **Accounting depth:** QBO/Zoho/Tally Partial — Xero Gap; soak/marketplace open.
 4. **Carrier / EDI depth** beyond FedEx/DHL MVP.
 5. **GTM surface:** marketing site, case studies, and accurate top-level positioning still thin.
 
@@ -288,12 +288,12 @@ Legend: **Strong** = commonly positioned as a core strength; **Partial** = prese
 | Rate procurement/management | Absent | Strong | Strong | Strong | Varies | Absent |
 | Customs/compliance | Partial (partner handoff + toolkit VAS) | Strong | Strong | Partial | Regional/varies | Absent |
 | Warehouse management | Absent | Strong | Strong | Partial | Varies | Absent |
-| Native freight accounting | Absent | Strong | Strong | Strong/market-dependent | Varies | Absent |
-| External API/webhooks | Absent as a product | Strong | Strong | Strong | Varies | Strong |
-| SSO | Absent | Strong | Strong | Expected in higher tiers | Varies | Strong |
+| Native freight accounting | Absent (connectors Partial: QBO/Zoho/Tally; Xero Gap) | Strong | Strong | Strong/market-dependent | Varies | Absent |
+| External API/webhooks | Partial MVP | Strong | Strong | Strong | Varies | Strong |
+| SSO | Partial (OIDC shipped; Local-off until IdP) | Strong | Strong | Expected in higher tiers | Varies | Strong |
 | Multi-tenant SaaS isolation | Strong foundation | Strong | Strong | Strong | Varies | Strong |
-| Self-service subscription | Absent | Sales-led | Sales-led | Sales-led | Varies | Strong |
-| AI/email automation | Absent | Growing | Growing | Strong positioning | Growing | Strong ecosystem |
+| Self-service subscription | Code-ready / enforce Local-off | Sales-led | Sales-led | Sales-led | Varies | Strong |
+| AI/email automation | Partial (doc-extract MVP) | Growing | Growing | Strong positioning | Growing | Strong ecosystem |
 | Implementation simplicity | Potential strength | Weak for SMEs | Medium | Strong | Strong | Medium |
 | Transparent public pricing | Not available | Limited | Limited | Limited | Some vendors | Common |
 
@@ -390,19 +390,19 @@ These are expensive product categories with substantial domain and regulatory re
 
 ## 6. Market-readiness scorecard
 
-> **Superseded for display:** use HTML dimension scores (Overall **76**). The weighted table below is refreshed to align.
+> **Superseded for display:** use HTML dimension scores (Overall **78**). The weighted table below is refreshed to align.
 
 | Category | Weight | Score | Weighted points | Rationale |
 |---|---:|---:|---:|---|
-| Core product workflow | 20% | 4.25 | 17.0 | Lifecycle + portal pay + freight collect |
+| Core product workflow | 20% | 4.3 | 17.2 | Lifecycle + portal pay + freight collect + print-grade PDFs |
 | SaaS tenancy and administration | 15% | 4.2 | 12.6 | Multi-tenant + RLS isolation verified; billing enforce Local-off |
-| Security engineering | 15% | 4.0 | 12.0 | Fail-closed denylist + audit depth; pen not filed |
-| Reliability and operations | 10% | 3.25 | 6.5 | k6/RoE prep; first load report pending |
-| Compliance and customer trust | 10% | 2.0 | 4.0 | Toolkit VAS Partial; FAQ/RoE/ASVS; SOC empty |
-| Integrations and ecosystem | 10% | 2.9 | 5.8 | Razorpay, GL, carriers, customs partner, notify, webhooks |
+| Security engineering | 15% | 4.05 | 12.15 | Fail-closed denylist + audit depth + internal ZAP/k6; external pen not filed |
+| Reliability and operations | 10% | 3.3 | 6.6 | Internal k6 smoke filed; signed staging load campaign pending |
+| Compliance and customer trust | 10% | 2.05 | 4.1 | Toolkit VAS Partial; vuln-scan evidence tree; FAQ/RoE/ASVS; SOC empty |
+| Integrations and ecosystem | 10% | 3.1 | 6.2 | Razorpay, GL rollback, QBO/Zoho/Tally Partial, carriers, customs partner, notify, webhooks |
 | Go-to-market execution | 10% | 1.6 | 3.2 | Demo tenants + Host rehearsal; marketing surface thin |
-| Differentiation | 10% | 3.2 | 6.4 | CRM-first + payments/GL; not CORVI ops parity |
-| **Total** | **100%** |  | **~76/100** | **Pilot-ready with Partial customs/compliance VAS; not GA/RFP / not CORVI displace** |
+| Differentiation | 10% | 3.2 | 6.4 | CRM-first + payments/Partial books; not CORVI ops parity |
+| **Total** | **100%** |  | **~78/100** | **Pilot-ready with Partial books + customs/compliance VAS; not GA/RFP / not CORVI displace** |
 
 ### Readiness gates
 

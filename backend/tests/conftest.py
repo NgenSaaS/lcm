@@ -39,6 +39,7 @@ from app.bootstrap_db import bootstrap, drop_views  # noqa: E402
 from app.main import app  # noqa: E402
 from app.demo_image_urls import dicebear_user_avatar  # noqa: E402
 from app.models import User  # noqa: E402
+from app.models import PendingSignup, AuditRequest  # noqa: E402 — register metadata
 from app import redis_cache  # noqa: E402
 from app.services.tenant_provision import ensure_default_tenant  # noqa: E402
 from app.tenant_context import DEFAULT_TENANT_ID  # noqa: E402

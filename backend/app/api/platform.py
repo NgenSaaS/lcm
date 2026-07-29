@@ -66,6 +66,9 @@ class TenantOut(BaseModel):
     name: str
     status: str
     plan: str | None = None
+    mode: str = "production"
+    expires_at: datetime | None = None
+    created_via: str = "platform"
     trial_ends_at: datetime | None = None
     created_at: datetime | None = None
     user_count: int | None = None
@@ -90,6 +93,8 @@ class TenantCreate(BaseModel):
     admin_name: str = Field(default="", max_length=255)
     admin_password: str | None = Field(default=None, max_length=512)
     plan: str | None = Field(default=None, max_length=64)
+    mode: str = Field(default="production", max_length=32)
+    trial_days: int | None = Field(default=None, ge=1, le=365, alias="trialDays")
     modules: dict[str, bool] | None = None
 
     model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
@@ -209,6 +214,9 @@ def _tenant_out(db: Session, row: Tenant, *, with_count: bool = False) -> Tenant
         name=row.name,
         status=row.status,
         plan=row.plan,
+        mode=getattr(row, "mode", None) or "production",
+        expires_at=getattr(row, "expires_at", None),
+        created_via=getattr(row, "created_via", None) or "platform",
         trial_ends_at=row.trial_ends_at,
         created_at=row.created_at,
         user_count=user_count,
@@ -253,6 +261,9 @@ def create_tenant(
             admin_name=body.admin_name,
             admin_password=body.admin_password,
             plan=body.plan,
+            mode=body.mode or "production",
+            created_via="platform",
+            trial_days=body.trial_days,
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e)) from e
@@ -551,3 +562,137 @@ def platform_funnel(
         q = q.where(AnalyticsEvent.tenant_id == tenant_id)
     rows = db.execute(q).all()
     return {"events": {str(e): int(c) for e, c in rows}}
+
+
+# ---------------------------------------------------------------------------
+# Audit box requests (self-serve GA P2)
+# ---------------------------------------------------------------------------
+
+
+class AuditRequestOut(BaseModel):
+    id: str
+    company_name: str
+    contact_name: str
+    contact_email: str
+    nda_accepted: bool
+    rfp_deadline: str | None = None
+    scope_note: str | None = None
+    status: str
+    tenant_id: str | None = None
+    reject_reason: str | None = None
+    created_at: datetime | None = None
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
+
+
+class AuditRejectBody(BaseModel):
+    reason: str = Field(default="", max_length=2000)
+
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
+
+
+@router.get("/audit-requests", response_model=list[AuditRequestOut])
+def list_audit_requests(
+    _admin: PlatformAdmin,
+    db: Session = Depends(get_db),
+    status_filter: str | None = None,
+):
+    from app.models.self_serve import AuditRequest
+
+    _unrestrict_rls(db)
+    q = select(AuditRequest).order_by(AuditRequest.created_at.desc())
+    if status_filter:
+        q = q.where(AuditRequest.status == status_filter)
+    rows = db.scalars(q.limit(200)).all()
+    return [AuditRequestOut.model_validate(r) for r in rows]
+
+
+@router.post("/audit-requests/{request_id}/approve", response_model=ProvisionResult)
+def approve_audit_request(
+    request_id: str,
+    request: Request,
+    _admin: PlatformAdmin,
+    db: Session = Depends(get_db),
+):
+    from app.models.self_serve import AuditRequest
+    from app.config import get_settings
+
+    _unrestrict_rls(db)
+    row = db.get(AuditRequest, request_id)
+    if not row or row.status != "pending":
+        raise HTTPException(status_code=404, detail="Pending audit request not found")
+
+    base_slug = "".join(ch if ch.isalnum() else "-" for ch in row.company_name.lower())
+    base_slug = "-".join(p for p in base_slug.split("-") if p)[:40] or "audit"
+    slug = f"{base_slug}-audit"
+    n = 1
+    while db.scalar(select(Tenant.id).where(Tenant.slug == slug)):
+        n += 1
+        slug = f"{base_slug}-audit{n}"
+
+    try:
+        tenant, admin, password = provision_tenant(
+            db,
+            slug=slug,
+            name=f"{row.company_name} (Audit)",
+            admin_email=row.contact_email,
+            admin_name=row.contact_name,
+            plan="growth",
+            mode="audit",
+            created_via="platform",
+            trial_days=get_settings().audit_default_days,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+
+    row.status = "approved"
+    row.tenant_id = tenant.id
+    row.reviewed_at = datetime.now(timezone.utc)
+    row.reviewed_by = _admin.id
+    audit_from_request(
+        db,
+        request,
+        action="platform.audit_request.approved",
+        actor_user_id=_admin.id,
+        tenant_id=tenant.id,
+        resource_type="audit_request",
+        resource_id=row.id,
+        metadata={"slug": tenant.slug},
+        commit=True,
+    )
+    return ProvisionResult(
+        tenant=_tenant_out(db, tenant, with_count=True),
+        admin_email=admin.email,
+        admin_password=password,
+    )
+
+
+@router.post("/audit-requests/{request_id}/reject")
+def reject_audit_request(
+    request_id: str,
+    body: AuditRejectBody,
+    request: Request,
+    _admin: PlatformAdmin,
+    db: Session = Depends(get_db),
+):
+    from app.models.self_serve import AuditRequest
+
+    _unrestrict_rls(db)
+    row = db.get(AuditRequest, request_id)
+    if not row or row.status != "pending":
+        raise HTTPException(status_code=404, detail="Pending audit request not found")
+    row.status = "rejected"
+    row.reject_reason = (body.reason or "").strip() or None
+    row.reviewed_at = datetime.now(timezone.utc)
+    row.reviewed_by = _admin.id
+    audit_from_request(
+        db,
+        request,
+        action="platform.audit_request.rejected",
+        actor_user_id=_admin.id,
+        resource_type="audit_request",
+        resource_id=row.id,
+        metadata={"reason": row.reject_reason},
+        commit=True,
+    )
+    return {"ok": True, "id": row.id, "status": "rejected"}

@@ -82,6 +82,8 @@ def ensure_tenant_billing(
     *,
     plan_code: str | None = None,
     status: str = "trialing",
+    trial_days: int | None = None,
+    trial_ends_at: datetime | None = None,
 ) -> TenantSubscription:
     ensure_plans(db)
     code = (plan_code or "growth").strip().lower()
@@ -89,15 +91,23 @@ def ensure_tenant_billing(
         code = "growth"
     sub = db.scalar(select(TenantSubscription).where(TenantSubscription.tenant_id == tenant_id))
     if sub is None:
-        trial_end = datetime.now(timezone.utc) + timedelta(days=30)
+        if trial_ends_at is None and status == "trialing":
+            days = 30 if trial_days is None else max(1, int(trial_days))
+            trial_ends_at = datetime.now(timezone.utc) + timedelta(days=days)
         sub = TenantSubscription(
             id=new_id(),
             tenant_id=tenant_id,
             plan_code=code,
             status=status,
-            trial_ends_at=trial_end if status == "trialing" else None,
+            trial_ends_at=trial_ends_at if status == "trialing" else None,
         )
         db.add(sub)
+    elif status == "trialing" and trial_ends_at is not None:
+        sub.trial_ends_at = trial_ends_at
+        if sub.status == "trialing":
+            pass
+        else:
+            sub.status = status
     if db.get(TenantOnboarding, tenant_id) is None:
         db.add(TenantOnboarding(tenant_id=tenant_id))
     db.flush()

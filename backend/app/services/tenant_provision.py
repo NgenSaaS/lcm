@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.models import (
     BrevoSettings,
     CrmBrandingSettings,
@@ -20,6 +21,9 @@ from app.models import (
 from app.security import hash_password
 from app.services.tenant_resolve import is_valid_tenant_slug
 from app.tenant_context import DEFAULT_TENANT_ID
+
+_ALLOWED_MODES = frozenset({"sandbox", "audit", "production"})
+_ALLOWED_CREATED_VIA = frozenset({"self_serve", "platform", "convert"})
 
 
 def _new_id(prefix: str) -> str:
@@ -124,6 +128,10 @@ def provision_tenant(
     admin_name: str = "",
     admin_password: str | None = None,
     plan: str | None = None,
+    mode: str = "production",
+    created_via: str = "platform",
+    expires_at: datetime | None = None,
+    trial_days: int | None = None,
 ) -> tuple[Tenant, User, str]:
     """
     Create tenant + settings + first admin.
@@ -135,14 +143,44 @@ def provision_tenant(
     if db.scalar(select(Tenant.id).where(Tenant.slug == slug_n)):
         raise ValueError("Tenant slug already exists")
 
+    mode_n = (mode or "production").strip().lower()
+    if mode_n not in _ALLOWED_MODES:
+        raise ValueError("Invalid tenant mode")
+    via_n = (created_via or "platform").strip().lower()
+    if via_n not in _ALLOWED_CREATED_VIA:
+        raise ValueError("Invalid created_via")
+
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    ttl = expires_at
+    if ttl is None and mode_n in ("sandbox", "audit"):
+        days = trial_days
+        if days is None:
+            days = (
+                settings.sandbox_default_days
+                if mode_n == "sandbox"
+                else settings.audit_default_days
+            )
+        ttl = now + timedelta(days=max(1, int(days)))
+
+    billing_status = "trialing" if mode_n in ("sandbox", "audit") or ttl else "trialing"
+    if mode_n == "production" and ttl is None:
+        billing_status = "active"
+
+    plan_code = plan or ("starter" if mode_n == "sandbox" else "growth")
+
     tenant_id = _new_id("t")
     tenant = Tenant(
         id=tenant_id,
         slug=slug_n,
         name=(name or slug_n).strip(),
         status="provisioning",
-        plan=plan,
-        created_at=datetime.now(timezone.utc),
+        plan=plan_code,
+        mode=mode_n,
+        created_via=via_n,
+        expires_at=ttl,
+        trial_ends_at=ttl,
+        created_at=now,
     )
     db.add(tenant)
     db.flush()
@@ -165,7 +203,13 @@ def provision_tenant(
     db.add(admin)
     from app.services.billing_seed import ensure_tenant_billing
 
-    ensure_tenant_billing(db, tenant_id, plan_code=plan or "growth", status="trialing")
+    ensure_tenant_billing(
+        db,
+        tenant_id,
+        plan_code=plan_code,
+        status=billing_status,
+        trial_ends_at=ttl if billing_status == "trialing" else None,
+    )
     from app.services.tenant_modules import ensure_tenant_modules
 
     ensure_tenant_modules(db, tenant_id)

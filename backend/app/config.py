@@ -170,6 +170,13 @@ class Settings(BaseSettings):
     stripe_price_business: str = ""
     billing_enforce_subscriptions: bool = False  # off until Stripe configured / pilots need it
     root_url: str = ""  # e.g. https://crm.example.com — for invite/checkout URLs
+    # Self-serve GA (public signup / audit box) — see docs/self-serve-ga-audit-pathway.html
+    self_serve_signup_enabled: bool = False
+    sandbox_default_days: int = 14
+    audit_default_days: int = 30
+    tenant_ttl_grace_hours: int = 24
+    rate_limit_signup: str = "10/hour"
+    rate_limit_audit_request: str = "5/hour"
 
     # When Redis is unavailable: True = treat tokens as denied (fail-closed). Recommended in production.
     auth_denylist_fail_closed: bool = False

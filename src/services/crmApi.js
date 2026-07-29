@@ -251,6 +251,26 @@ export async function apiExportPlatformTenant(tenantId) {
   return data
 }
 
+export async function apiListAuditRequests(statusFilter) {
+  const { data } = await apiClient.get('/api/platform/audit-requests', {
+    params: statusFilter ? { status_filter: statusFilter } : undefined,
+    skipGlobalLoader: true,
+  })
+  return data
+}
+
+export async function apiApproveAuditRequest(requestId) {
+  const { data } = await apiClient.post(`/api/platform/audit-requests/${requestId}/approve`)
+  return data
+}
+
+export async function apiRejectAuditRequest(requestId, reason = '') {
+  const { data } = await apiClient.post(`/api/platform/audit-requests/${requestId}/reject`, {
+    reason,
+  })
+  return data
+}
+
 export async function apiListAuditEvents({
   limit = DEFAULT_LIST_PAGE_SIZE,
   offset = 0,

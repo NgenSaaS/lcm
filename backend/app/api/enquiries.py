@@ -11,6 +11,7 @@ from app.database import get_db
 from app.deps import StaffUser, require_module
 from app.schemas.enquiry import EnquiryWrite
 from app.services.audit import record_audit
+from app.services.entitlements import assert_tenant_writable
 
 router = APIRouter(dependencies=[Depends(require_module("enquiries"))])
 
@@ -40,6 +41,7 @@ def get_enquiry(enquiry_id: str, _user: StaffUser, db: Session = Depends(get_db)
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_enquiry(body: EnquiryWrite, _user: StaffUser, db: Session = Depends(get_db)):
+    assert_tenant_writable(db)
     try:
         out = enquiry_crud.create_enquiry(db, body)
     except IntegrityError as e:
@@ -63,6 +65,7 @@ def create_enquiry(body: EnquiryWrite, _user: StaffUser, db: Session = Depends(g
 def update_enquiry(
     enquiry_id: str, body: EnquiryWrite, _user: StaffUser, db: Session = Depends(get_db)
 ):
+    assert_tenant_writable(db)
     try:
         out = enquiry_crud.replace_enquiry(db, enquiry_id, body)
     except IntegrityError as e:
@@ -82,6 +85,7 @@ def update_enquiry(
 
 @router.delete("/{enquiry_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_enquiry(enquiry_id: str, _user: StaffUser, db: Session = Depends(get_db)):
+    assert_tenant_writable(db)
     if not enquiry_crud.delete_enquiry(db, enquiry_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     record_audit(

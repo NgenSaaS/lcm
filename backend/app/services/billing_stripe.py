@@ -41,7 +41,13 @@ def ensure_subscription_row(db: Session, tenant_id: str, plan_code: str = "start
     return row
 
 
-def create_checkout_session(db: Session, tenant: Tenant, plan_code: str) -> str:
+def create_checkout_session(
+    db: Session,
+    tenant: Tenant,
+    plan_code: str,
+    *,
+    for_tenant_app: bool = False,
+) -> str:
     """Return Stripe Checkout Session URL."""
     stripe = _stripe()
     settings = get_settings()
@@ -72,9 +78,16 @@ def create_checkout_session(db: Session, tenant: Tenant, plan_code: str) -> str:
         sub.stripe_customer_id = customer_id
         db.flush()
 
-    root = (settings.root_url or "").rstrip("/") or f"https://{tenant.slug}.localhost"
-    success = f"{root}/platform?checkout=success"
-    cancel = f"{root}/platform?checkout=cancel"
+    root = (settings.root_url or "").rstrip("/")
+    if not root:
+        domain = (settings.root_domain or "localhost").lstrip(".")
+        root = f"https://{tenant.slug}.{domain}"
+    if for_tenant_app:
+        success = f"{root}/dashboard?checkout=success"
+        cancel = f"{root}/dashboard?checkout=cancel"
+    else:
+        success = f"{root}/platform?checkout=success"
+        cancel = f"{root}/platform?checkout=cancel"
     session = stripe.checkout.Session.create(
         mode="subscription",
         customer=customer_id,
@@ -86,6 +99,21 @@ def create_checkout_session(db: Session, tenant: Tenant, plan_code: str) -> str:
     )
     db.commit()
     return session["url"]
+
+
+def _promote_tenant_to_production(db: Session, tenant_id: str | None) -> None:
+    if not tenant_id:
+        return
+    tenant = db.get(Tenant, tenant_id)
+    if not tenant:
+        return
+    tenant.mode = "production"
+    tenant.expires_at = None
+    tenant.trial_ends_at = None
+    if tenant.created_via in ("self_serve", "platform", "convert"):
+        tenant.created_via = "convert"
+    if tenant.status == "suspended":
+        tenant.status = "active"
 
 
 def process_stripe_event(db: Session, event: dict) -> None:
@@ -129,6 +157,9 @@ def process_stripe_event(db: Session, event: dict) -> None:
                 )
             if st == "past_due":
                 row.grace_until = datetime.now(timezone.utc) + timedelta(days=7)
+            if st == "active":
+                row.trial_ends_at = None
+                _promote_tenant_to_production(db, row.tenant_id)
             plan_code = (data.get("metadata") or {}).get("plan_code")
             if plan_code and db.get(Plan, plan_code):
                 row.plan_code = plan_code
@@ -141,10 +172,12 @@ def process_stripe_event(db: Session, event: dict) -> None:
             row = ensure_subscription_row(db, tenant_id, plan_code)
             row.status = "active"
             row.plan_code = plan_code if db.get(Plan, plan_code) else row.plan_code
+            row.trial_ends_at = None
             if data.get("subscription"):
                 row.stripe_subscription_id = str(data["subscription"])
             if data.get("customer"):
                 row.stripe_customer_id = str(data["customer"])
+            _promote_tenant_to_production(db, tenant_id)
 
     db.add(
         StripeWebhookEvent(
