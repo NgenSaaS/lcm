@@ -12,6 +12,7 @@ import { useSystemPrefersDark } from './useSystemColorScheme'
 
 export function ThemeProvider({ children = null }) {
   const themeId = useAppStore((s) => s.themeId)
+  const fontPairId = useAppStore((s) => s.fontPairId)
   const colorMode = useAppStore((s) => s.colorMode)
   const density = useAppStore((s) => s.density)
   const animationSpeed = useAppStore((s) => s.animationSpeed)
@@ -21,13 +22,14 @@ export function ThemeProvider({ children = null }) {
   useEffect(() => {
     applyThemeToDocument({
       themeId,
+      fontPairId,
       colorMode,
       density,
       animationSpeed,
       overrides: themeOverrides,
       prefersDark,
     })
-  }, [themeId, colorMode, density, animationSpeed, themeOverrides, prefersDark])
+  }, [themeId, fontPairId, colorMode, density, animationSpeed, themeOverrides, prefersDark])
 
   return children
 }

@@ -20,6 +20,7 @@ import {
   normalizeHex,
 } from './tokens.js'
 import { DEFAULT_THEME_ID, getPreset, normalizeThemeId } from './presets/index.js'
+import { DEFAULT_FONT_PAIR_ID, normalizeFontPairId, resolveFontPair } from './fontPairs.js'
 
 export const COLOR_MODES = ['light', 'dark', 'system']
 export const DEFAULT_COLOR_MODE = 'light'
@@ -79,6 +80,7 @@ export function resolveThemeVars({
   animationSpeed = DEFAULT_ANIMATION_SPEED,
   overrides = null,
   prefersDark,
+  fontPairId = DEFAULT_FONT_PAIR_ID,
 } = {}) {
   const preset = getPreset(themeId)
   const mode = resolveMode(colorMode, prefersDark ?? systemPrefersDark())
@@ -97,8 +99,13 @@ export function resolveThemeVars({
     DENSITY_OPTIONS.find((d) => d.value === normalizeDensity(density)) || DENSITY_OPTIONS[0]
   const motion = motionVars(animationSpeed, preset.motionMultiplier ?? 1)
 
-  const sans = `${preset.fonts?.sans ? `${preset.fonts.sans}, ` : ''}${FALLBACK_SANS}`
-  const mono = `${preset.fonts?.mono ? `${preset.fonts.mono}, ` : ''}${FALLBACK_MONO}`
+  // User font pair wins; preset fonts are fallback if catalog entry is incomplete.
+  const pair = resolveFontPair(fontPairId)
+  const sansFace = pair.sans || preset.fonts?.sans
+  const monoFace = pair.mono || preset.fonts?.mono
+  const sans = `${sansFace ? `${sansFace}, ` : ''}${FALLBACK_SANS}`
+  const mono = `${monoFace ? `${monoFace}, ` : ''}${FALLBACK_MONO}`
+  const googleFonts = pair.googleFonts || preset.fonts?.googleFonts || ''
 
   const vars = {}
   for (const [key, value] of Object.entries({
@@ -141,18 +148,44 @@ export function resolveThemeVars({
     animationSpeed: normalizeAnimationSpeed(animationSpeed),
     tokens,
     vars,
+    fontPairId: normalizeFontPairId(fontPairId),
+    fontPair: pair,
+    googleFonts,
   }
 }
 
 /* --------------------------------------------------------- font loading */
 
 const loadedFontHrefs = new Set()
+let fontPreconnectDone = false
 
-/** Preset webfonts load on demand so the default theme ships one font request. */
-export function ensurePresetFonts(preset) {
+function ensureFontPreconnect() {
+  if (typeof document === 'undefined' || fontPreconnectDone) return
+  fontPreconnectDone = true
+  const origins = [
+    ['https://fonts.googleapis.com', false],
+    ['https://fonts.gstatic.com', true],
+  ]
+  for (const [href, crossOrigin] of origins) {
+    if (document.querySelector(`link[data-lcm-font-preconnect][href="${href}"]`)) continue
+    const link = document.createElement('link')
+    link.rel = 'preconnect'
+    link.href = href
+    if (crossOrigin) link.crossOrigin = 'anonymous'
+    link.setAttribute('data-lcm-font-preconnect', '1')
+    document.head.appendChild(link)
+  }
+}
+
+/**
+ * Load a single Google Fonts CSS URL non-blocking (`display=swap`).
+ * Dedupes by href so switching themes never re-downloads the same pair.
+ */
+export function ensureThemeFonts({ googleFonts, id } = {}) {
   if (typeof document === 'undefined') return
-  const query = preset?.fonts?.googleFonts
+  const query = (googleFonts || '').trim()
   if (!query) return
+  ensureFontPreconnect()
   const href = `https://fonts.googleapis.com/css2?${query}&display=swap`
   if (loadedFontHrefs.has(href)) return
   loadedFontHrefs.add(href)
@@ -160,8 +193,13 @@ export function ensurePresetFonts(preset) {
   const link = document.createElement('link')
   link.rel = 'stylesheet'
   link.href = href
-  link.setAttribute('data-lcm-font', preset.id)
+  link.setAttribute('data-lcm-font', id || 'theme')
   document.head.appendChild(link)
+}
+
+/** @deprecated Prefer `ensureThemeFonts` with the resolved font pair. */
+export function ensurePresetFonts(preset) {
+  ensureThemeFonts({ googleFonts: preset?.fonts?.googleFonts, id: preset?.id })
 }
 
 /* ------------------------------------------------------------- DOM write */
@@ -181,10 +219,19 @@ export function applyThemeToDocument(appearance) {
   const animationSpeed = appearance?.animationSpeed
   const prefersDark = appearance?.prefersDark
   const overrides = appearance?.overrides ?? null
-  const inputSignature = `${themeId}|${colorMode}|${density}|${animationSpeed}|${prefersDark ? 1 : 0}|${JSON.stringify(overrides)}`
+  const fontPairId = appearance?.fontPairId ?? DEFAULT_FONT_PAIR_ID
+  const inputSignature = `${themeId}|${colorMode}|${density}|${animationSpeed}|${prefersDark ? 1 : 0}|${normalizeFontPairId(fontPairId)}|${JSON.stringify(overrides)}`
   if (inputSignature === lastInputSignature && lastResolved) return lastResolved
 
-  const resolved = resolveThemeVars(appearance)
+  const resolved = resolveThemeVars({
+    themeId,
+    colorMode,
+    density,
+    animationSpeed,
+    overrides,
+    prefersDark,
+    fontPairId,
+  })
   lastInputSignature = inputSignature
   lastResolved = resolved
   const root = document.documentElement
@@ -193,6 +240,7 @@ export function applyThemeToDocument(appearance) {
   root.setAttribute('data-mode', resolved.mode)
   root.setAttribute('data-density', resolved.density)
   root.setAttribute('data-motion', resolved.animationSpeed)
+  root.setAttribute('data-font', resolved.fontPairId)
   // Legacy typography hook (mono micro-cap labels in the FreightDesk family).
   root.setAttribute('data-chrome', resolved.preset.chromeFamily || 'vuestic')
   root.classList.toggle('dark', resolved.mode === 'dark')
@@ -202,7 +250,7 @@ export function applyThemeToDocument(appearance) {
     root.style.setProperty(name, value)
   }
 
-  ensurePresetFonts(resolved.preset)
+  ensureThemeFonts({ googleFonts: resolved.googleFonts, id: resolved.fontPairId })
   return resolved
 }
 
@@ -223,6 +271,7 @@ export function bootstrapThemeFromPersistedState(state) {
     density: normalizeDensity(state?.density),
     animationSpeed: normalizeAnimationSpeed(state?.animationSpeed),
     overrides: state?.themeOverrides ?? null,
+    fontPairId: normalizeFontPairId(state?.fontPairId),
   })
 }
 

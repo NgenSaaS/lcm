@@ -52,6 +52,7 @@ flowchart LR
 | `src/theme/tokens.js` | Token contract, colour maths, derivation, density and motion tables |
 | `src/theme/presets/*.js` | The six design languages (light + dark colour maps) |
 | `src/theme/primaryPalettes.js` | Named brand colours for the Theme Manager |
+| `src/theme/fontPairs.js` | Selectable Google Font pairs (IBM Plex default) |
 | `src/theme/applyTheme.js` | Resolution, DOM write, font lazy-loading, FOUC bootstrap |
 | `src/theme/ThemeProvider.jsx` | Store → DOM sync |
 | `src/theme/useSystemColorScheme.js` | Live `prefers-color-scheme` for `system` mode |
@@ -70,6 +71,20 @@ Overrides are stored per mode, so tuning the light palette never disturbs dark.
 Derived values (`primaryHover`, `primarySoft`, `primaryContrast`, `primaryInk`,
 `focusRing`, `sidebarBrand`, shadows) are always recomputed from the final
 colours — you never set them by hand.
+
+## Fonts
+
+Appearance stores `fontPairId` (default `ibmPlex` = IBM Plex Sans + Mono).
+Catalog: `src/theme/fontPairs.js`. Resolution order for typefaces:
+
+```
+fontPairId catalog → preset.fonts fallback → system-ui / ui-monospace
+```
+
+`ensureThemeFonts` injects one Google Fonts stylesheet with `display=swap`,
+dedupes by URL, and preconnects to `fonts.googleapis.com` / `fonts.gstatic.com`.
+There is no blocking `@import` in `index.css` for webfonts — first paint uses
+system fallbacks until the active pair arrives.
 
 ## Token reference
 
@@ -113,7 +128,10 @@ the alias block in `applyTheme.js` is deleted once the last one is gone.
 1. Copy `src/theme/presets/tailAdmin.js` to `src/theme/presets/<id>.js`.
 2. Set `id`, `label`, `description`, `chromeFamily` (`freightDesk` for mono
    micro-cap labels, otherwise `vuestic`), and `fonts` — including
-   `googleFonts`, which is lazy-loaded only when the preset is selected.
+   `googleFonts` as a preset baseline. **User-selected typefaces** come from
+   Theme Manager `fontPairId` (`src/theme/fontPairs.js`); the active pair is
+   lazy-loaded with `display=swap` via `ensureThemeFonts`. Preset `fonts` are
+   only used if a pair entry is incomplete.
 3. Fill the `light` and `dark` colour maps. Roughly 20 colours is enough;
    anything omitted is derived.
 4. Optionally tune `hoverIntensity`, `shadowIntensity`, `motionMultiplier`.
@@ -171,6 +189,8 @@ Manual pass:
 - Set colour mode to Auto, flip the OS theme — the app follows.
 - Change the brand palette — buttons, links, sidebar active, badges, focus
   rings and form labels all move together.
+- Switch font pairs — chrome typeface updates; Network shows only the active
+  Google Fonts CSS (display=swap); no blank FOIT flash.
 - Switch density — control and table row heights change, no layout breaks
   (check a virtualized list of 200+ rows for scroll drift).
 - Override a token, reload — it persists; Reset restores the preset value.

@@ -47,6 +47,7 @@ import {
   normalizeHex,
 } from '../theme/tokens'
 import { primaryPaletteColor } from '../theme/primaryPalettes'
+import { DEFAULT_FONT_PAIR_ID, normalizeFontPairId } from '../theme/fontPairs'
 import { defaultAppBranding, normalizeAppBranding } from '../services/appBranding'
 import { canEditSettings } from '../utils/permissions'
 import { resolveIsSuperUser } from '../hooks/useIsSuperUser'
@@ -240,6 +241,8 @@ export const useAppStore = create(
       crmShellReady: false,
       /** Active theme preset id — see `src/theme/presets`. */
       themeId: DEFAULT_THEME_ID,
+      /** Google Font pair id — see `src/theme/fontPairs` (default IBM Plex). */
+      fontPairId: DEFAULT_FONT_PAIR_ID,
       /** `light` | `dark` | `system` (system follows `prefers-color-scheme`). */
       colorMode: DEFAULT_COLOR_MODE,
       /** `comfortable` | `compact` | `dense` — control/row sizing only. */
@@ -309,6 +312,10 @@ export const useAppStore = create(
 
       setThemeId: (themeId) => {
         set({ themeId: normalizeThemeId(themeId), chromeTheme: normalizeThemeId(themeId) })
+      },
+
+      setFontPairId: (fontPairId) => {
+        set({ fontPairId: normalizeFontPairId(fontPairId) })
       },
 
       setColorMode: (colorMode) => {
@@ -386,6 +393,7 @@ export const useAppStore = create(
         set({
           themeId: DEFAULT_THEME_ID,
           chromeTheme: DEFAULT_THEME_ID,
+          fontPairId: DEFAULT_FONT_PAIR_ID,
           colorMode: DEFAULT_COLOR_MODE,
           density: DEFAULT_DENSITY,
           animationSpeed: DEFAULT_ANIMATION_SPEED,
@@ -1247,7 +1255,7 @@ export const useAppStore = create(
     }),
     {
       name: STORAGE_KEY,
-      version: 14,
+      version: 15,
       partialize: (state) => {
         const api = isApiMode()
         // Never persist JWT — cookie session + user profile only
@@ -1258,6 +1266,7 @@ export const useAppStore = create(
         const base = {
           auth: authSafe,
           themeId: state.themeId,
+          fontPairId: state.fontPairId,
           colorMode: state.colorMode,
           density: state.density,
           animationSpeed: state.animationSpeed,
@@ -1356,6 +1365,9 @@ export const useAppStore = create(
           next.animationSpeed = normalizeAnimationSpeed(next.animationSpeed)
           next.themeOverrides = sanitizeOverrides(next.themeOverrides)
         }
+        if (version < 15) {
+          next.fontPairId = normalizeFontPairId(next.fontPairId)
+        }
         return next
       },
       onRehydrateStorage: () => (state) => {
@@ -1364,9 +1376,11 @@ export const useAppStore = create(
         // not reach subscribers) and push it to the DOM immediately.
         const themeId = normalizeThemeId(state?.themeId ?? state?.chromeTheme)
         const colorMode = normalizeColorMode(state?.colorMode ?? state?.uiTheme)
+        const fontPairId = normalizeFontPairId(state?.fontPairId)
         const appearance = {
           themeId,
           chromeTheme: themeId,
+          fontPairId,
           colorMode,
           uiTheme: resolveMode(colorMode),
           density: normalizeDensity(state?.density),

@@ -6,7 +6,7 @@ import { ThemePreview } from '../../components/theme/ThemePreview'
 import { TokenColorField } from '../../components/theme/TokenColorField'
 import { useAppStore } from '../../store/useAppStore'
 import { THEME_PRESETS } from '../../theme/presets'
-import { resolveMode, resolveThemeVars } from '../../theme/applyTheme'
+import { resolveMode, resolveThemeVars, ensureThemeFonts } from '../../theme/applyTheme'
 import { useSystemPrefersDark } from '../../theme/useSystemColorScheme'
 import {
   ANIMATION_SPEED_OPTIONS,
@@ -15,6 +15,7 @@ import {
   TOKEN_GROUPS,
 } from '../../theme/tokens'
 import { PRIMARY_PALETTES, matchPrimaryPalette } from '../../theme/primaryPalettes'
+import { FONT_PAIRS } from '../../theme/fontPairs'
 
 const COLOR_MODE_OPTIONS = [
   { value: 'light', label: 'Light', description: 'Always light' },
@@ -56,11 +57,13 @@ function Section({ title, hint, action, children, first = false }) {
  */
 export function SettingsAppearance({ readOnly = false }) {
   const themeId = useAppStore((s) => s.themeId)
+  const fontPairId = useAppStore((s) => s.fontPairId)
   const colorMode = useAppStore((s) => s.colorMode)
   const density = useAppStore((s) => s.density)
   const animationSpeed = useAppStore((s) => s.animationSpeed)
   const themeOverrides = useAppStore((s) => s.themeOverrides)
   const setThemeId = useAppStore((s) => s.setThemeId)
+  const setFontPairId = useAppStore((s) => s.setFontPairId)
   const setColorMode = useAppStore((s) => s.setColorMode)
   const setDensity = useAppStore((s) => s.setDensity)
   const setAnimationSpeed = useAppStore((s) => s.setAnimationSpeed)
@@ -151,7 +154,12 @@ export function SettingsAppearance({ readOnly = false }) {
                     outline: active ? '1px solid var(--lcm-primary)' : 'none',
                   }}
                 >
-                  <ThemePreview tokens={tokens} fontFamily={preset.fonts?.sans} />
+                  <ThemePreview
+                    tokens={tokens}
+                    fontFamily={
+                      FONT_PAIRS.find((p) => p.id === fontPairId)?.sans || preset.fonts?.sans
+                    }
+                  />
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <span
                       className="truncate text-sm font-semibold"
@@ -218,6 +226,77 @@ export function SettingsAppearance({ readOnly = false }) {
                 >
                   <span className="h-4 w-4 shrink-0" style={{ background: swatch }} aria-hidden />
                   {palette.label}
+                </button>
+              )
+            })}
+          </div>
+        </Section>
+
+        <Section
+          title="Fonts"
+          hint="Google Fonts load with font-display: swap — system fonts show until the webfont arrives. Only the active pair is downloaded."
+        >
+          <div
+            className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+            role="radiogroup"
+            aria-label="Font pair"
+          >
+            {FONT_PAIRS.map((pair) => {
+              const active = fontPairId === pair.id
+              return (
+                <button
+                  key={pair.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  disabled={readOnly}
+                  onMouseEnter={() => ensureThemeFonts({ googleFonts: pair.googleFonts, id: pair.id })}
+                  onFocus={() => ensureThemeFonts({ googleFonts: pair.googleFonts, id: pair.id })}
+                  onClick={() => setFontPairId(pair.id)}
+                  className="lcm-transition border p-3 text-left disabled:pointer-events-none disabled:opacity-45"
+                  style={{
+                    borderColor: active ? 'var(--lcm-primary)' : 'var(--lcm-border)',
+                    boxShadow: active ? 'var(--lcm-shadow-md)' : 'none',
+                    background: 'var(--lcm-surface)',
+                    outline: active ? '1px solid var(--lcm-primary)' : 'none',
+                  }}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span
+                      className="text-2xl font-semibold leading-none"
+                      style={{ fontFamily: `${pair.sans}, system-ui, sans-serif`, color: 'var(--lcm-text)' }}
+                    >
+                      Aa
+                    </span>
+                    <span
+                      className="text-xs"
+                      style={{
+                        fontFamily: `${pair.mono}, ui-monospace, monospace`,
+                        color: 'var(--lcm-text-muted)',
+                      }}
+                    >
+                      123 ID
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold" style={{ color: 'var(--lcm-text)' }}>
+                      {pair.label}
+                    </span>
+                    {active ? (
+                      <span
+                        className="shrink-0 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                        style={{
+                          background: 'var(--lcm-primary)',
+                          color: 'var(--lcm-primary-contrast)',
+                        }}
+                      >
+                        Active
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 text-xs" style={{ color: 'var(--lcm-text-muted)' }}>
+                    {pair.description}
+                  </p>
                 </button>
               )
             })}
