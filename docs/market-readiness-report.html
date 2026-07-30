@@ -587,16 +587,16 @@
             <td><code>GET /api/invoices/export/gl.csv</code> — offline/rollback path</td>
           </tr>
           <tr>
-            <td>Accounting sync (QBO / Zoho / Tally)</td>
-            <td><span class="pill pill-warning">Partial</span> — OAuth outbox + Tally XML/agent</td>
+            <td>Accounting sync (QBO / Zoho / Tally / Xero)</td>
+            <td><span class="pill pill-warning">Partial</span> — OAuth outbox + Tally XML/agent + Xero</td>
             <td><span class="pill pill-neutral">Local-off</span> without client secrets / sandbox</td>
             <td><span class="pill pill-info">Prod-on</span> when configured; soak/marketplace open (<code>docs/integrations/accounting-sync.md</code>)</td>
           </tr>
           <tr>
             <td>Xero accounting</td>
-            <td><span class="pill pill-danger">Gap</span></td>
-            <td>Not in provider registry</td>
-            <td>Not built</td>
+            <td><span class="pill pill-warning">Partial</span> — OAuth adapter + webhooks</td>
+            <td><span class="pill pill-neutral">Local-off</span> without <code>XERO_*</code> keys</td>
+            <td>Soak + marketplace checklist remaining</td>
           </tr>
           <tr>
             <td>FedEx / DHL tracking</td>
@@ -755,7 +755,7 @@
           </tr>
           <tr>
             <td>Accounting sync</td>
-            <td><span class="pill pill-warning">QBO+Zoho+Tally Partial; Xero Gap; GL CSV rollback</span></td>
+            <td><span class="pill pill-warning">QBO+Zoho+Tally+Xero Partial; GL CSV rollback</span></td>
             <td><span class="pill pill-success">SAP / Nav / Tally APIs</span></td>
             <td><span class="pill pill-success">QuickBooks</span></td>
             <td><span class="pill pill-success">Integrated</span></td>
@@ -880,7 +880,7 @@
           </tr>
           <tr>
             <td>Integrations</td>
-            <td>Brevo, Razorpay, FedEx/DHL MVP, webhooks, QBO/Zoho/Tally Partial; Xero Gap</td>
+            <td>Brevo, Razorpay, FedEx/DHL MVP, webhooks, QBO/Zoho/Tally/Xero Partial</td>
             <td>Customs filing, shipping lines / airlines / agents, ERP connectors</td>
           </tr>
           <tr>
@@ -1234,13 +1234,13 @@
         <tbody>
           <tr>
             <td>Xero accounting</td>
-            <td><span class="pill pill-danger">P1 Gap</span></td>
-            <td>Not in provider registry; QBO/Zoho/Tally already Partial</td>
+            <td><span class="pill pill-warning">P1 Partial</span></td>
+            <td>Adapter/OAuth/webhooks shipped; Demo Company soak + marketplace remaining</td>
           </tr>
           <tr>
             <td>Accounting soak / marketplace</td>
             <td><span class="pill pill-warning">P1</span></td>
-            <td>Sandbox default; production soak + Intuit/Zoho checklist open</td>
+            <td>Sandbox default; production soak + Intuit/Zoho/Xero checklist open</td>
           </tr>
           <tr>
             <td>Broader carriers / EDI / rates</td>

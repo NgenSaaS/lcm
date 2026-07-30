@@ -8,8 +8,10 @@ import {
   apiRetryAccountingOutbox,
   apiStartQuickBooksOAuth,
   apiStartZohoOAuth,
+  apiStartXeroOAuth,
   apiDisconnectQuickBooks,
   apiDisconnectZoho,
+  apiDisconnectXero,
   apiExportInvoicesGlCsv,
 } from '../../services/crmApi'
 import { isApiMode } from '../../services/apiMode'
@@ -37,6 +39,7 @@ export function AccountingSyncSettingsPage() {
     salesAccount: 'Sales',
     arAccount: 'Accounts Receivable',
     bankAccount: 'Undeposited Funds',
+    defaultTaxType: '',
     blockSyncedEdits: true,
     accessTokenConfigured: false,
     refreshTokenConfigured: false,
@@ -60,6 +63,7 @@ export function AccountingSyncSettingsPage() {
       salesAccount: data.accountMappings?.salesAccount || 'Sales',
       arAccount: data.accountMappings?.arAccount || 'Accounts Receivable',
       bankAccount: data.accountMappings?.bankAccount || 'Undeposited Funds',
+      defaultTaxType: data.accountMappings?.defaultTaxType || '',
       blockSyncedEdits: data.blockSyncedEdits !== false,
       accessTokenConfigured: Boolean(data.accessTokenConfigured),
       refreshTokenConfigured: Boolean(data.refreshTokenConfigured),
@@ -128,6 +132,7 @@ export function AccountingSyncSettingsPage() {
           salesAccount: form.salesAccount,
           arAccount: form.arAccount,
           bankAccount: form.bankAccount,
+          defaultTaxType: form.defaultTaxType || undefined,
         },
       })
       toast.success('Accounting settings saved')
@@ -149,7 +154,7 @@ export function AccountingSyncSettingsPage() {
         </p>
         <h1 className="mt-1 text-xl font-bold text-slate-900 dark:text-white">Accounting sync</h1>
         <p className="mt-1 text-sm text-slate-500">
-          QuickBooks, Zoho Books, or TallyPrime. GL CSV remains the offline / rollback path.
+          QuickBooks, Zoho Books, Xero, or TallyPrime. GL CSV remains the offline / rollback path.
         </p>
       </div>
 
@@ -169,7 +174,7 @@ export function AccountingSyncSettingsPage() {
               value={form.provider}
               onChange={(e) => setForm((f) => ({ ...f, provider: e.target.value }))}
             >
-              {(form.providers.length ? form.providers : ['none', 'fake', 'quickbooks', 'zoho_books', 'tally_prime']).map(
+              {(form.providers.length ? form.providers : ['none', 'fake', 'quickbooks', 'zoho_books', 'xero', 'tally_prime']).map(
                 (p) => (
                   <option key={p} value={p}>
                     {p}
@@ -265,7 +270,7 @@ export function AccountingSyncSettingsPage() {
         </div>
       </Card>
 
-      <Card title="Cloud OAuth" subtitle="QuickBooks / Zoho" accent="from-blue-800 to-slate-800">
+      <Card title="Cloud OAuth" subtitle="QuickBooks / Zoho / Xero" accent="from-blue-800 to-slate-800">
         <div className="flex flex-wrap gap-2 text-sm">
           <Button
             type="button"
@@ -334,6 +339,34 @@ export function AccountingSyncSettingsPage() {
           >
             Disconnect Zoho
           </Button>
+          <Button
+            type="button"
+            onClick={async () => {
+              try {
+                const data = await apiStartXeroOAuth()
+                if (data?.url) window.location.href = data.url
+              } catch (e) {
+                toast.error(e?.response?.data?.detail || 'Xero OAuth not configured')
+              }
+            }}
+          >
+            Connect Xero
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={async () => {
+              try {
+                await apiDisconnectXero()
+                toast.success('Xero disconnected')
+                await reload()
+              } catch (e) {
+                toast.error(e?.response?.data?.detail || 'Disconnect failed')
+              }
+            }}
+          >
+            Disconnect Xero
+          </Button>
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <label className="block text-xs">
@@ -344,7 +377,7 @@ export function AccountingSyncSettingsPage() {
             />
           </label>
           <label className="block text-xs">
-            Zoho orgId
+            Zoho / Xero orgId (Xero tenantId)
             <Input
               value={form.orgId}
               onChange={(e) => setForm((f) => ({ ...f, orgId: e.target.value }))}
@@ -353,14 +386,15 @@ export function AccountingSyncSettingsPage() {
         </div>
       </Card>
 
-      <Card title="Ledger mappings" subtitle="Used by Tally XML and cloud tax/income refs">
-        <div className="grid gap-2 sm:grid-cols-3 text-sm">
-          {['salesAccount', 'arAccount', 'bankAccount'].map((key) => (
+      <Card title="Ledger mappings" subtitle="Tally XML + Xero Account Codes / TaxType">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+          {['salesAccount', 'arAccount', 'bankAccount', 'defaultTaxType'].map((key) => (
             <label key={key} className="block text-xs">
               {key}
               <Input
                 value={form[key]}
                 onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
+                placeholder={key === 'defaultTaxType' ? 'e.g. OUTPUT2 / NONE' : undefined}
               />
             </label>
           ))}

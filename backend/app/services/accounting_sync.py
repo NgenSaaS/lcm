@@ -140,7 +140,12 @@ def touch_last_sync(
     db.flush()
 
 
-def adapter_for_settings(row: AccountingSyncSettings, db: Session | None = None):
+def adapter_for_settings(
+    row: AccountingSyncSettings,
+    db: Session | None = None,
+    *,
+    idempotency_key: str | None = None,
+):
     def _persist(access: str, refresh: str) -> None:
         if db is None:
             return
@@ -158,6 +163,7 @@ def adapter_for_settings(row: AccountingSyncSettings, db: Session | None = None)
         data_center=row.data_center,
         mappings=row.account_mappings or {},
         on_tokens_refreshed=_persist if db is not None else None,
+        idempotency_key=idempotency_key,
     )
 
 
@@ -283,7 +289,13 @@ def maybe_enqueue_invoice(
             select(Invoice).options(selectinload(Invoice.items)).where(Invoice.id == inv.id)
         ).first() or inv
     payload = invoice_payload(db, inv, extra=extra)
-    return enqueue_sync(db, tid, event, "invoice", inv.id, payload)
+    suffix = "v1"
+    if trigger == "paid" and extra:
+        intent_id = extra.get("paymentIntentId") or extra.get("payment_intent_id")
+        if intent_id:
+            suffix = str(intent_id)
+            payload["paymentIntentId"] = str(intent_id)
+    return enqueue_sync(db, tid, event, "invoice", inv.id, payload, idempotency_suffix=suffix)
 
 
 def get_remote_id(
@@ -344,7 +356,9 @@ def process_outbox_job(db: Session, job_id: str) -> None:
             job.last_error = "accounting sync disabled"
             db.commit()
             return
-        adapter = adapter_for_settings(settings, db=db)
+        adapter = adapter_for_settings(
+            settings, db=db, idempotency_key=job.idempotency_key
+        )
         job.status = "processing"
         job.attempts = int(job.attempts or 0) + 1
         job.provider = settings.provider
@@ -400,8 +414,11 @@ def process_outbox_job(db: Session, job_id: str) -> None:
                 )
             job.remote_id = res.remote_id
         elif job.event == "payment.create":
+            payment_local_id = str(
+                payload.get("paymentIntentId") or payload.get("payment_intent_id") or job.entity_id
+            )
             prev_pay = get_remote_id(
-                db, job.tenant_id, settings.provider, "payment", job.entity_id
+                db, job.tenant_id, settings.provider, "payment", payment_local_id
             )
             cust = None
             if payload.get("clientId"):
@@ -414,6 +431,28 @@ def process_outbox_job(db: Session, job_id: str) -> None:
             if not prev_inv and settings.provider not in ("fake", "tally_prime"):
                 if cust:
                     payload["remoteCustomerId"] = cust.remote_id
+                else:
+                    client_id = payload.get("clientId")
+                    if client_id:
+                        cres = adapter.upsert_customer(
+                            {
+                                "id": client_id,
+                                "clientName": payload.get("clientName"),
+                                "companyName": payload.get("companyName"),
+                                "gstTaxId": payload.get("gstTaxId"),
+                            },
+                            remote_id=None,
+                        )
+                        upsert_remote_id(
+                            db,
+                            tenant_id=job.tenant_id,
+                            provider=settings.provider,
+                            entity_type="customer",
+                            local_id=str(client_id),
+                            remote_id=cres.remote_id,
+                            meta=cres.meta,
+                        )
+                        payload["remoteCustomerId"] = cres.remote_id
                 ires = adapter.upsert_invoice(payload, remote_id=None)
                 upsert_remote_id(
                     db,
@@ -439,7 +478,7 @@ def process_outbox_job(db: Session, job_id: str) -> None:
                 tenant_id=job.tenant_id,
                 provider=settings.provider,
                 entity_type="payment",
-                local_id=job.entity_id,
+                local_id=payment_local_id,
                 remote_id=res.remote_id,
                 meta=res.meta,
             )
@@ -459,12 +498,33 @@ def process_outbox_job(db: Session, job_id: str) -> None:
             return
         job.last_error = str(exc)[:2000]
         job.updated_at = datetime.now(timezone.utc)
+        try:
+            from app.services.audit import record_audit
+
+            record_audit(
+                db,
+                action="accounting.sync_failed",
+                tenant_id=job.tenant_id,
+                resource_type="accounting_sync_outbox",
+                resource_id=job.id,
+                metadata={"event": job.event, "error": str(exc)[:500]},
+            )
+        except Exception:
+            pass
         if int(job.attempts or 0) >= MAX_ATTEMPTS:
             job.status = "dead"
             touch_last_sync(db, job.tenant_id, status="dead", error=str(exc))
         else:
             job.status = "pending"
             delay = min(3600, 2 ** int(job.attempts or 1))
+            # Honour Retry-After-style hints from Xero rate limits when present
+            err_l = str(exc).lower()
+            if "retry-after=" in err_l:
+                try:
+                    after = int(str(exc).split("Retry-After=", 1)[1].split(")", 1)[0].split(":", 1)[0])
+                    delay = max(delay, min(3600, after))
+                except Exception:
+                    pass
             job.next_retry_at = datetime.now(timezone.utc) + timedelta(seconds=delay)
             touch_last_sync(db, job.tenant_id, status="retry", error=str(exc))
             try:
@@ -606,3 +666,88 @@ def accounting_worker_loop(stop_event) -> None:
         except Exception:
             _log.warning("accounting worker tick failed", exc_info=True)
             time.sleep(2)
+
+
+def verify_xero_webhook_signature(body: bytes, signature: str | None, key: str) -> bool:
+    import base64
+    import hashlib
+    import hmac
+
+    if not key or not signature:
+        return False
+    digest = hmac.new(key.encode("utf-8"), body, hashlib.sha256).digest()
+    expected = base64.b64encode(digest).decode("ascii")
+    return hmac.compare_digest(expected, signature.strip())
+
+
+def apply_xero_webhook(db: Session, event: dict[str, Any]) -> dict[str, Any]:
+    """Status-only enrichment from Xero webhooks (never overwrite line amounts)."""
+    from app.tenant_context import apply_rls_session, set_tenant_context
+
+    # Intent-to-receive handshake: empty or no events
+    events = event.get("events") or []
+    if not events and event.get("intentToReceive") is not None:
+        return {"ok": True, "intent": True}
+    if not events:
+        return {"ok": True, "processed": 0}
+
+    processed = 0
+    for ev in events:
+        if not isinstance(ev, dict):
+            continue
+        xero_tenant = str(ev.get("tenantId") or ev.get("tenant_id") or "").strip()
+        resource_id = str(ev.get("resourceId") or ev.get("resource_id") or "").strip()
+        etype = str(ev.get("eventType") or ev.get("eventCategory") or "").upper()
+        if not xero_tenant or not resource_id:
+            continue
+
+        set_tenant_context(platform=True)
+        apply_rls_session(db, platform=True)
+        settings_row = db.scalars(
+            select(AccountingSyncSettings).where(
+                AccountingSyncSettings.provider == "xero",
+                AccountingSyncSettings.org_id == xero_tenant,
+            )
+        ).first()
+        if not settings_row:
+            continue
+
+        set_tenant_context(tenant_id=settings_row.tenant_id)
+        apply_rls_session(db, settings_row.tenant_id)
+
+        # Map remote invoice → local invoice
+        remote = db.scalars(
+            select(AccountingRemoteId).where(
+                AccountingRemoteId.tenant_id == settings_row.tenant_id,
+                AccountingRemoteId.provider == "xero",
+                AccountingRemoteId.entity_type == "invoice",
+                AccountingRemoteId.remote_id == resource_id,
+            )
+        ).first()
+        if not remote:
+            processed += 1
+            continue
+        inv = db.get(Invoice, remote.local_id)
+        if not inv:
+            continue
+
+        # Status enrichment only — paid / void hints from event category
+        if "PAYMENT" in etype or "PAID" in etype or etype.endswith(".UPDATE"):
+            if (inv.payment_status_code or "").lower() != "paid":
+                inv.payment_status_code = "paid"
+                total = float(inv.total_amount or 0)
+                if float(inv.paid_amount or 0) < total:
+                    inv.paid_amount = total
+                    inv.due_amount = 0
+        elif "VOID" in etype or "DELETED" in etype:
+            # Note only — do not wipe CRM amounts
+            touch_last_sync(
+                db,
+                settings_row.tenant_id,
+                status="webhook",
+                error=f"Xero {etype} for invoice {inv.invoice_id or inv.id}",
+            )
+        processed += 1
+
+    db.commit()
+    return {"ok": True, "processed": processed}

@@ -25,7 +25,7 @@
 
 **Verified since 78:** Self-serve signup/verify/audit-request + Stripe sandbox→production promote + trial TTL gates when enforce on (`docs/self-serve-ga-audit-pathway.html`, migrations 030/031); Boss Console Expo (`apps/mobile/`); appearance API Alembic `032`; Bearer JWT `tenant_id`/`tenant_slug` resolution. Does not equal self-serve GA Ready while ops flags stay Flag-off (`SELF_SERVE_SIGNUP_ENABLED`, `BILLING_ENFORCE_SUBSCRIPTIONS`), nor Xero, SOC attestation, or an external pen engagement.
 
-**Still Gap:** SOC attestation empty; external pen not filed; signed staging load campaign pending; Xero Gap; accounting soak/marketplace open; CORVI-class native customs/EDI filing Gap (partner handoff + toolkit remain Partial).
+**Still Gap:** SOC attestation empty; external pen not filed; signed staging load campaign pending; accounting soak/marketplace open; CORVI-class native customs/EDI filing Gap (partner handoff + toolkit remain Partial). **Xero:** adapter/OAuth/webhooks shipped — Partial until Demo Company soak + marketplace checklist.
 
 **Shipped / Flag-off until flipped (not Gaps; not auto-on in production):** `billing_enforce_subscriptions` and `SELF_SERVE_SIGNUP_ENABLED` default `false` in all environments — including prod-posture — until you set the env vars deliberately on the GA edge.
 ---
@@ -65,7 +65,7 @@ That position targets smaller forwarders that find enterprise platforms expensiv
 
 1. **SaaS billing enforce Flag-off** until flipped for paying tenants (Shipped code; not a Gap; not auto-on in production); self-serve signup kill-switch same.
 2. **No SOC / completed external pen evidence** (prep docs + internal ZAP/k6 only).
-3. **Accounting depth:** QBO/Zoho/Tally Partial — Xero Gap; soak/marketplace open.
+3. **Accounting depth:** QBO/Zoho/Tally/Xero Partial — soak/marketplace open.
 4. **Carrier / EDI depth** beyond FedEx/DHL MVP.
 5. **GTM surface:** marketing site, case studies, and accurate top-level positioning still thin relative to peers.
 
@@ -289,7 +289,7 @@ Legend: **Strong** = commonly positioned as a core strength; **Partial** = prese
 | Rate procurement/management | Absent | Strong | Strong | Strong | Varies | Absent |
 | Customs/compliance | Partial (partner handoff + toolkit VAS) | Strong | Strong | Partial | Regional/varies | Absent |
 | Warehouse management | Absent | Strong | Strong | Partial | Varies | Absent |
-| Native freight accounting | Absent (connectors Partial: QBO/Zoho/Tally; Xero Gap) | Strong | Strong | Strong/market-dependent | Varies | Absent |
+| Native freight accounting | Absent (connectors Partial: QBO/Zoho/Tally/Xero) | Strong | Strong | Strong/market-dependent | Varies | Absent |
 | External API/webhooks | Partial MVP | Strong | Strong | Strong | Varies | Strong |
 | SSO | Partial (OIDC shipped; Local-off until IdP) | Strong | Strong | Expected in higher tiers | Varies | Strong |
 | Multi-tenant SaaS isolation | Strong foundation | Strong | Strong | Strong | Varies | Strong |

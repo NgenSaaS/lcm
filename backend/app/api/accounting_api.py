@@ -2,16 +2,19 @@
 from __future__ import annotations
 
 import io
+import json
+import logging
 import zipfile
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.config import get_settings
 from app.deps import StaffUser, get_db, require_module
 from app.models.invoice import Invoice
 from app.services import accounting_oauth as oauth
@@ -19,6 +22,8 @@ from app.services import accounting_sync as acct
 from app.services.accounting_providers.tally_prime import build_sales_voucher_xml
 from app.services.audit import record_audit
 from app.tenant_context import get_current_tenant_id, DEFAULT_TENANT_ID
+
+_log = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/integrations/accounting",
@@ -177,6 +182,15 @@ def zoho_oauth_start(
     return data
 
 
+@router.get("/oauth/xero/start")
+def xero_oauth_start(_user: StaffUser, _db: Session = Depends(get_db)):
+    tid = get_current_tenant_id() or DEFAULT_TENANT_ID
+    try:
+        return oauth.xero_authorize_url(tid)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @oauth_callback_router.get("/oauth/quickbooks/callback")
 def qbo_oauth_callback(
     db: Session = Depends(get_db),
@@ -269,6 +283,54 @@ def zoho_oauth_callback(
     return RedirectResponse(url="/accounting/settings?connected=zoho_books", status_code=302)
 
 
+@oauth_callback_router.get("/oauth/xero/callback")
+def xero_oauth_callback(
+    db: Session = Depends(get_db),
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
+    if error:
+        raise HTTPException(status_code=400, detail=error)
+    if not code or not state:
+        raise HTTPException(status_code=400, detail="Missing code/state")
+    try:
+        tenant_id, provider, _ = oauth.parse_state(state)
+        if provider != "xero":
+            raise ValueError("State provider mismatch")
+        tokens = oauth.xero_exchange_code(code)
+        access = tokens.get("access_token")
+        xero_tenant = oauth.xero_fetch_tenant_id(access or "")
+        if not xero_tenant:
+            raise ValueError("No Xero organisation connection found — authorize an org")
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    from app.tenant_context import clear_tenant_context, set_tenant_context
+
+    set_tenant_context(tenant_id=tenant_id)
+    try:
+        acct.update_settings(
+            db,
+            provider="xero",
+            enabled=True,
+            org_id=xero_tenant,
+            access_token=access,
+            refresh_token=tokens.get("refresh_token"),
+        )
+        record_audit(
+            db,
+            action="accounting.oauth_connected",
+            tenant_id=tenant_id,
+            resource_type="accounting_sync",
+            resource_id=tenant_id,
+            metadata={"provider": "xero", "orgId": xero_tenant},
+        )
+        db.commit()
+    finally:
+        clear_tenant_context()
+    return RedirectResponse(url="/accounting/settings?connected=xero", status_code=302)
+
+
 @router.post("/oauth/quickbooks/disconnect")
 def qbo_disconnect(_user: StaffUser, db: Session = Depends(get_db)):
     row = acct.update_settings(db, clear_tokens=True)
@@ -292,6 +354,27 @@ def zoho_disconnect(_user: StaffUser, db: Session = Depends(get_db)):
         resource_type="accounting_sync",
         resource_id=row.tenant_id,
         metadata={"provider": "zoho_books"},
+    )
+    db.commit()
+    return acct.settings_to_api(row)
+
+
+@router.post("/oauth/xero/disconnect")
+def xero_disconnect(_user: StaffUser, db: Session = Depends(get_db)):
+    row = acct.get_settings_row(db)
+    try:
+        adapter = acct.adapter_for_settings(row, db=db)
+        if hasattr(adapter, "revoke_tokens"):
+            adapter.revoke_tokens()
+    except Exception:
+        pass
+    row = acct.update_settings(db, clear_tokens=True, provider="none", enabled=False)
+    record_audit(
+        db,
+        action="accounting.oauth_disconnected",
+        resource_type="accounting_sync",
+        resource_id=row.tenant_id,
+        metadata={"provider": "xero"},
     )
     db.commit()
     return acct.settings_to_api(row)
@@ -405,3 +488,34 @@ def _load_invoice(db: Session, invoice_id: str) -> Invoice:
     if not inv:
         raise HTTPException(status_code=404, detail="Invoice not found")
     return inv
+
+
+@oauth_callback_router.post("/webhooks/xero")
+async def xero_webhook(request: Request, db: Session = Depends(get_db)):
+    """Inbound Xero webhooks (CSRF-exempt) — status enrichment only."""
+    body = await request.body()
+    settings = get_settings()
+    key = (settings.xero_webhook_key or "").strip()
+    is_prod = (settings.environment or "").lower() == "production"
+    sig = request.headers.get("x-xero-signature") or request.headers.get("X-Xero-Signature")
+    if key or is_prod:
+        if not key:
+            raise HTTPException(status_code=503, detail="XERO_WEBHOOK_KEY not configured")
+        if not acct.verify_xero_webhook_signature(body, sig, key):
+            raise HTTPException(status_code=401, detail="Invalid Xero signature")
+
+    try:
+        event = json.loads(body.decode("utf-8") or "{}")
+    except json.JSONDecodeError as e:
+        raise HTTPException(status_code=400, detail="Invalid JSON") from e
+
+    # Intent-to-receive: Xero may POST with empty events during app certification
+    if not (event.get("events") or []) and not event.get("resourceId"):
+        return {"ok": True, "intent": True}
+
+    try:
+        result = acct.apply_xero_webhook(db, event)
+    except Exception as exc:
+        _log.warning("xero webhook apply failed: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail="Webhook apply failed") from exc
+    return result

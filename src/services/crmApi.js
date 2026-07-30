@@ -375,6 +375,16 @@ export async function apiDisconnectZoho() {
   return data
 }
 
+export async function apiStartXeroOAuth() {
+  const { data } = await apiClient.get('/api/integrations/accounting/oauth/xero/start')
+  return data
+}
+
+export async function apiDisconnectXero() {
+  const { data } = await apiClient.post('/api/integrations/accounting/oauth/xero/disconnect')
+  return data
+}
+
 export async function apiValidateComplianceIds(body) {
   const { data } = await apiClient.post('/api/compliance/validate', body)
   return data

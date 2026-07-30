@@ -109,6 +109,12 @@ class CSRFProtectionMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
         if request.url.path.startswith("/api/integrations/webhooks/"):
             return await call_next(request)
+        if request.url.path.startswith("/api/integrations/accounting/webhooks/"):
+            return await call_next(request)
+        if request.url.path.startswith("/api/integrations/accounting/oauth/") and request.url.path.endswith(
+            "/callback"
+        ):
+            return await call_next(request)
         if request.url.path.startswith("/api/auth/oidc/"):
             return await call_next(request)
         if request.url.path.startswith("/api/app/inbound/"):

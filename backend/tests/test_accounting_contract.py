@@ -188,3 +188,98 @@ def test_zoho_contact_invoice_gst_in_dc():
         remote_id=None,
     )
     assert pay.remote_id == "ZP1"
+
+
+def test_xero_health_without_tokens():
+    x = get_adapter("xero", access_token=None, org_id=None)
+    assert x.healthcheck()["ok"] is False
+
+
+@respx.mock
+def test_xero_contact_invoice_payment_and_401_refresh():
+    from app.services.accounting_providers.xero import XeroAdapter
+
+    adapter = XeroAdapter(
+        access_token="old",
+        refresh_token="rt",
+        org_id="tenant-1",
+        mappings={"salesAccount": "200", "bankAccount": "090", "defaultTaxType": "NONE"},
+        client_id="cid",
+        client_secret="csec",
+        idempotency_key="idem-1",
+    )
+    api = "https://api.xero.com/api.xro/2.0"
+    respx.post("https://identity.xero.com/connect/token").mock(
+        return_value=Response(200, json={"access_token": "new", "refresh_token": "rt2"})
+    )
+    route_cust = respx.post(f"{api}/Contacts").mock(
+        side_effect=[
+            Response(401, text="expired"),
+            Response(200, json={"Contacts": [{"ContactID": "XC1", "Name": "Acme"}]}),
+        ]
+    )
+    c = adapter.upsert_customer({"id": "c1", "clientName": "Acme"}, remote_id=None)
+    assert c.remote_id == "XC1"
+    assert adapter.access_token == "new"
+    assert route_cust.call_count == 2
+
+    respx.post(f"{api}/Invoices").mock(
+        return_value=Response(
+            200, json={"Invoices": [{"InvoiceID": "XI1", "InvoiceNumber": "INV-1", "Status": "AUTHORISED"}]}
+        )
+    )
+    inv = adapter.upsert_invoice(
+        {
+            "id": "i1",
+            "invoiceId": "INV-1",
+            "currency": "USD",
+            "remoteCustomerId": "XC1",
+            "totalAmount": 50,
+            "lines": [{"description": "Freight", "quantity": 1, "price": 50, "taxPercent": 0}],
+        },
+        remote_id=None,
+    )
+    assert inv.remote_id == "XI1"
+
+    respx.post(f"{api}/Payments").mock(
+        return_value=Response(200, json={"Payments": [{"PaymentID": "XP1", "Status": "AUTHORISED"}]})
+    )
+    pay = adapter.record_payment(
+        {"amount": 50, "remoteInvoiceId": "XI1", "currency": "USD"},
+        remote_id=None,
+    )
+    assert pay.remote_id == "XP1"
+    again = adapter.record_payment(
+        {"amount": 50, "remoteInvoiceId": "XI1"},
+        remote_id="XP1",
+    )
+    assert again.meta.get("skipped") == "already_synced"
+
+
+def test_xero_rejects_bad_currency():
+    from app.services.accounting_providers.xero import XeroAdapter
+
+    adapter = XeroAdapter(
+        access_token="tok",
+        org_id="t1",
+        mappings={"salesAccount": "200"},
+    )
+    with pytest.raises(RuntimeError, match="currency"):
+        adapter.upsert_invoice(
+            {"remoteCustomerId": "c", "currency": "US", "lines": []},
+            remote_id=None,
+        )
+
+
+def test_xero_webhook_signature():
+    import base64
+    import hashlib
+    import hmac
+
+    from app.services.accounting_sync import verify_xero_webhook_signature
+
+    body = b'{"events":[]}'
+    key = "whsec"
+    sig = base64.b64encode(hmac.new(key.encode(), body, hashlib.sha256).digest()).decode()
+    assert verify_xero_webhook_signature(body, sig, key) is True
+    assert verify_xero_webhook_signature(body, "bad", key) is False

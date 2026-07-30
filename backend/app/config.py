@@ -227,6 +227,10 @@ class Settings(BaseSettings):
     zoho_client_id: str = ""
     zoho_client_secret: str = ""
     zoho_redirect_uri: str = ""
+    xero_client_id: str = ""
+    xero_client_secret: str = ""
+    xero_redirect_uri: str = ""
+    xero_webhook_key: str = ""
 
     # AI document extraction (optional LLM proxy)
     ai_doc_extract_enabled: bool = False

@@ -162,7 +162,11 @@ def apply_payment_paid(
             db,
             inv,
             trigger="paid",
-            extra={"amount": amount, "currency": intent.currency},
+            extra={
+                "amount": amount,
+                "currency": intent.currency,
+                "paymentIntentId": intent.id,
+            },
         )
     except Exception:
         _log.debug("accounting sync enqueue skipped", exc_info=True)
