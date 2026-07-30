@@ -115,4 +115,15 @@ Use a **separate browser profile** (or clear site data) when switching Hosts —
 
 Isolation: JWT from alpha against `Host: bravo.exphosted.com` must not return alpha’s clients.
 
+## Stakeholder Playwright demo video seed checklist
+
+Before `npm run test:e2e:demo` (see [e2e/README.md](../e2e/README.md)):
+
+- [ ] Default (or `E2E_TENANT_SLUG`) tenant has clients, enquiries, quotations, invoices (run `seed_sample_data.py` if empty)
+- [ ] Pricing user can open at least one enquiry (assigned / visible)
+- [ ] Boss can open Reports, Settings, Audit logs
+- [ ] Platform admin can open `/platform` and edit a tenant’s module checklist
+- [ ] Optional portal chapter: create a `client_portal` user and set `E2E_PORTAL_EMAIL` / `E2E_PORTAL_PASSWORD`
+- [ ] Vite proxies to the API (`VITE_PROXY_API` if not `127.0.0.1:8000`)
+
 See also [pilot-provisioning-checklist.md](pilot-provisioning-checklist.md) and [pilot-production-checklist.md](pilot-production-checklist.md).

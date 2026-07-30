@@ -56,6 +56,12 @@ MODULE_CATALOG: tuple[ModuleDef, ...] = (
         description="Shipment tracking",
     ),
     ModuleDef(
+        "carrier_intel",
+        "Carrier intel",
+        depends_on=("shipments",),
+        description="Multi-provider rates assist + ocean/air visibility (SeaRates, Vizion, AIS, CargoAi)",
+    ),
+    ModuleDef(
         "client_portal",
         "Client Portal",
         depends_on=("clients",),

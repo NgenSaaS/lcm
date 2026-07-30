@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { apiClient } from '../../services/apiClient'
+import { isDemoMode } from '../../utils/demoMode'
 
 function formatRemaining(ms) {
   if (ms <= 0) return 'Ended'
@@ -14,6 +15,7 @@ function formatRemaining(ms) {
 }
 
 export function TrialTimer() {
+  const demo = isDemoMode()
   const { data } = useQuery({
     queryKey: ['billing', 'subscription'],
     queryFn: async () => {
@@ -21,7 +23,7 @@ export function TrialTimer() {
       return body?.subscription ?? null
     },
     staleTime: 60_000,
-    refetchInterval: 60_000,
+    refetchInterval: demo ? false : 60_000,
     retry: false,
   })
 
@@ -54,6 +56,21 @@ export function TrialTimer() {
 
   const label =
     mode === 'audit' ? 'Audit ends' : mode === 'sandbox' ? 'Trial ends' : 'Trial ends'
+
+  // Stakeholder recording: compact chip only — no Upgrade CTA steal focus.
+  if (demo) {
+    return (
+      <div
+        className={`border bg-[var(--lcm-table-header)] px-2 py-0.5 ${tone}`}
+        aria-live="polite"
+        title={`${label} ${formatRemaining(ms)}`}
+      >
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-wide">
+          {label} {formatRemaining(ms)}
+        </span>
+      </div>
+    )
+  }
 
   return (
     <div

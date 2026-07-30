@@ -4,3 +4,17 @@ export { goToNav } from './nav.js'
 export { loginAs, logout } from './auth.js'
 export { pingApiHealth } from './api.js'
 export { createClientNamed } from './crm.js'
+export {
+  prepareDemoShell,
+  demoPause,
+  demoHighlight,
+  demoScrollIntoView,
+  dismissToasts,
+  dismissModals,
+  loginAsDemo,
+  logoutDemo,
+  openFirstListRow,
+  dwellOnHeading,
+  waitForDemoReady,
+  dwellOnTable,
+} from './demo.js'

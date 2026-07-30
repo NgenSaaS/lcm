@@ -334,18 +334,20 @@
 
     <header class="report-header">
       <h1>Logistics CRM — Market Readiness Report</h1>
-      <p class="meta">Post-76 refresh · branch <code style="background:#1e293b;color:#cbd5e1">security/production-hardening</code> · 29 July 2026</p>
+      <p class="meta">Post-78 refresh · branch <code style="background:#1e293b;color:#cbd5e1">security/production-hardening</code> · 30 July 2026</p>
     </header>
 
     <div class="callout callout-info">
-      <strong>Overall readiness score: 78/100</strong> — Assisted design-partner / VPS <strong>pilot-ready</strong> with Milestone A product gaps closed in code,
-      verified multi-tenant isolation, <strong>Partial customs/compliance VAS</strong>, and <strong>Partial accounting connectors</strong>
-      (QuickBooks Online + Zoho Books OAuth outbox; TallyPrime XML/zip + agent; GL CSV rollback).
-      Since the prior 76/100 snapshot: accounting sync (<code>docs/integrations/accounting-sync.md</code>), print-grade freight PDFs
-      (PyMuPDF invoice/BL/AWB/CMR), and internal ZAP/k6 evidence under <code>docs/soc2/evidence/vuln-scans/</code>.
+      <strong>Overall readiness score: 82/100</strong> — Assisted design-partner / VPS <strong>pilot-ready</strong> with Milestone A product gaps closed in code,
+      verified multi-tenant isolation, <strong>Partial customs/compliance VAS</strong>, <strong>Partial accounting connectors</strong>,
+      and a <strong>Partial self-serve GA pathway</strong> in code (signup / verify / audit-request / Stripe promote / trial TTL gates)
+      plus a <strong>Boss Console</strong> Expo mobile app (Bearer JWT tenant claims + appearance sync).
+      Since the prior 78/100 snapshot: self-serve GA pathway (<code>docs/self-serve-ga-audit-pathway.html</code>, migrations 030/031),
+      Boss Console under <code>apps/mobile/</code>, appearance settings API (Alembic <code>032</code>), and JWT <code>tenant_id</code>/<code>tenant_slug</code> resolution for native clients.
       Native ICEGATE filing, <strong>Xero</strong>, SOC attestation, and <em>external</em> pen remain Gaps.
-      Still blocked for self-serve GA and regulated enterprise: subscription billing enforce not flipped for paying tenants,
-      accounting marketplace soak, SOC attestation empty, and external pen not filed.
+      Self-serve GA is still <strong>not Ready</strong> until ops deliberately sets <code>SELF_SERVE_SIGNUP_ENABLED=true</code> and
+      <code>BILLING_ENFORCE_SUBSCRIPTIONS=true</code> (Shipped code; Flag-off by default in every environment — not Gaps, not auto-on with <code>ENVIRONMENT=production</code>),
+      accounting soak completes, and external pen / signed staging load evidence is filed.
     </div>
 
     <div class="callout callout-warning">
@@ -358,28 +360,28 @@
 
     <div class="score-grid">
       <div class="score-card score-overall">
-        <div class="value">78%</div>
-        <div class="label">Overall <span class="delta">+2</span></div>
+        <div class="value">82%</div>
+        <div class="label">Overall <span class="delta">+4</span></div>
       </div>
       <div class="score-card score-good">
-        <div class="value">86%</div>
-        <div class="label">Core CRM <span class="delta">+1</span></div>
+        <div class="value">88%</div>
+        <div class="label">Core CRM <span class="delta">+2</span></div>
       </div>
       <div class="score-card score-good">
-        <div class="value">81%</div>
+        <div class="value">82%</div>
         <div class="label">Security <span class="delta">+1</span></div>
       </div>
       <div class="score-card score-warn">
-        <div class="value">65%</div>
-        <div class="label">Enterprise SaaS</div>
+        <div class="value">73%</div>
+        <div class="label">Enterprise SaaS <span class="delta">+8</span></div>
       </div>
       <div class="score-card score-warn">
         <div class="value">62%</div>
-        <div class="label">Integrations <span class="delta">+4</span></div>
+        <div class="label">Integrations</div>
       </div>
       <div class="score-card score-warn">
         <div class="value">41%</div>
-        <div class="label">Compliance <span class="delta">+1</span></div>
+        <div class="label">Compliance</div>
       </div>
       <div class="score-card score-warn">
         <div class="value">34%</div>
@@ -414,17 +416,17 @@
       Deployable as multi-tenant SaaS (<code>{slug}.{ROOT_DOMAIN}</code> with Postgres RLS) or assisted VPS pilots.
     </p>
     <p>
-      <strong>What verified since 76/100:</strong>
-      Accounting connector sync — QBO + Zoho Books OAuth outbox, TallyPrime XML/zip + optional agent
-      (<code>docs/integrations/accounting-sync.md</code>); print-grade freight PDFs via PyMuPDF
-      (<code>docs/integrations/freight-pdf-print-qa.md</code>); internal ZAP full + k6 smoke evidence
-      under <code>docs/soc2/evidence/vuln-scans/</code>.
-      These raise <strong>Integrations</strong>, thin <strong>Core CRM</strong> / <strong>Security</strong> / <strong>Compliance</strong> —
-      they do <em>not</em> equal Xero, marketplace soak, SOC attestation, or an external pen engagement.
+      <strong>What verified since 78/100:</strong>
+      Self-serve GA pathway in code — public signup + email verify + audit-request queue + sandbox provision
+      (<code>created_via=self_serve</code>) + Stripe checkout promote + trial TTL write gates when enforce is on
+      (<code>docs/self-serve-ga-audit-pathway.html</code>); Boss Console Expo app (<code>apps/mobile/</code>) with Bearer JWT
+      <code>tenant_id</code>/<code>tenant_slug</code> resolution and <code>GET/PUT /api/settings/appearance</code> (Alembic <code>032</code>).
+      These raise <strong>Enterprise SaaS</strong> and thin <strong>Core CRM</strong> / <strong>Security</strong> —
+      they do <em>not</em> flip self-serve GA to Ready while those ops flags stay Flag-off, nor Xero / SOC / external pen.
     </p>
     <p>
-      <strong>Already counted at 76 (post-75 customs/compliance VAS):</strong>
-      Partner-led customs jobs + handoff/status webhooks; compliance toolkit VAS; namespaced demo tenants + Host HTTPS prod-posture;
+      <strong>Already counted at 78 (post-76 accounting / PDF / ZAP):</strong>
+      QBO/Zoho/Tally Partial; print-grade PDFs; internal ZAP/k6 evidence; partner customs + compliance toolkit VAS;
       Razorpay freight pay + GL CSV; Redis denylist fail-closed; CRM audit depth; FedEx/DHL MVP; portal pay; SMS/WhatsApp outbox;
       AI doc-extract MVP; multi-tenant + RLS; Stripe SaaS billing code; platform UI.
     </p>
@@ -433,18 +435,18 @@
     <div class="bar-chart">
       <div class="bar-row">
         <span class="bar-label">Core CRM</span>
-        <div class="bar-track"><div class="bar-fill good" style="width:86%"></div></div>
-        <span class="bar-value">86</span>
+        <div class="bar-track"><div class="bar-fill good" style="width:88%"></div></div>
+        <span class="bar-value">88</span>
       </div>
       <div class="bar-row">
         <span class="bar-label">Security</span>
-        <div class="bar-track"><div class="bar-fill good" style="width:81%"></div></div>
-        <span class="bar-value">81</span>
+        <div class="bar-track"><div class="bar-fill good" style="width:82%"></div></div>
+        <span class="bar-value">82</span>
       </div>
       <div class="bar-row">
         <span class="bar-label">Enterprise SaaS</span>
-        <div class="bar-track"><div class="bar-fill warn" style="width:65%"></div></div>
-        <span class="bar-value">65</span>
+        <div class="bar-track"><div class="bar-fill warn" style="width:73%"></div></div>
+        <span class="bar-value">73</span>
       </div>
       <div class="bar-row">
         <span class="bar-label">Integrations</span>
@@ -466,8 +468,8 @@
     <div class="callout callout-success">
       <strong>Verdict:</strong> Ready for <strong>assisted SMB / design-partner pilots</strong> that need to collect freight money and push books
       (production-capable codebase; configure Razorpay/Redis/TLS + accounting OAuth where required).
-      Not ready for unattended self-serve GA or enterprise RFPs until billing enforce is on for paying SaaS tenants,
-      accounting soak/marketplace is done, external pen is filed, and SOC remains deal-gated with a named buyer.
+      Self-serve GA pathway is <strong>Partial</strong> in code (enable kill-switch + flip billing enforce + soak before claiming Ready).
+      Not ready for enterprise RFPs until external pen is filed and SOC remains deal-gated with a named buyer.
     </div>
 
     <h2 id="local-vs-prod">2. Codebase vs local runtime</h2>
@@ -480,8 +482,8 @@
     <p style="margin: 1rem 0 0.5rem; font-size: 0.875rem;">
       <strong>Legend:</strong>
       <span class="pill pill-success">Shipped</span> in codebase and usable when configured ·
-      <span class="pill pill-neutral">Local-off</span> default disabled / different in development (expected) ·
-      <span class="pill pill-info">Prod-on</span> activates with <code>ENVIRONMENT=production</code> + secrets/flags ·
+      <span class="pill pill-neutral">Local-off</span> different in development; typically auto <span class="pill pill-info">Prod-on</span> when <code>ENVIRONMENT=production</code> and/or secrets are set ·
+      <span class="pill pill-warning">Flag-off</span> deliberate ops switch — stays off in production until you set the env var (not a Gap; not auto-on) ·
       <span class="pill pill-danger">Gap</span> not built (true product gap)
     </p>
 
@@ -528,9 +530,25 @@
           </tr>
           <tr>
             <td>Billing enforce subscriptions</td>
-            <td><span class="pill pill-success">Shipped</span> (flag)</td>
-            <td><span class="pill pill-neutral">Local-off</span> — <code>billing_enforce_subscriptions=false</code></td>
-            <td><span class="pill pill-info">Prod-on</span> when you flip flag for paying tenants</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td colspan="2"><span class="pill pill-warning">Flag-off (default)</span> — stays <code>false</code> in every environment (including local prod-posture and cloud) until you set <code>BILLING_ENFORCE_SUBSCRIPTIONS=true</code>. Not auto-on with <code>ENVIRONMENT=production</code>. Not a Gap.</td>
+          </tr>
+          <tr>
+            <td>Self-serve signup / verify / audit-request</td>
+            <td><span class="pill pill-success">Shipped</span> (030/031)</td>
+            <td colspan="2"><span class="pill pill-warning">Flag-off (default)</span> — public edge stays off until <code>SELF_SERVE_SIGNUP_ENABLED=true</code> (+ mail). Not auto-on with <code>ENVIRONMENT=production</code>. Not a Gap.</td>
+          </tr>
+          <tr>
+            <td>Boss Console (Expo mobile)</td>
+            <td><span class="pill pill-success">Shipped</span> MVP</td>
+            <td>Needs API base URL + Boss role; mkcert/LAN for local prod</td>
+            <td>EAS preview APK; Bearer JWT tenant claims + appearance sync</td>
+          </tr>
+          <tr>
+            <td>Appearance settings API</td>
+            <td><span class="pill pill-success">Shipped</span> (<code>032</code>)</td>
+            <td>Web Theme Manager “Sync to workspace”; mobile reads shell</td>
+            <td><code>GET/PUT /api/settings/appearance</code></td>
           </tr>
           <tr>
             <td><code>AUTH_ALLOW_EMAIL_ONLY</code></td>
@@ -541,8 +559,8 @@
           <tr>
             <td>Multi-tenant resolution</td>
             <td><span class="pill pill-success">Shipped</span> (RLS + claims)</td>
-            <td>Dev header <code>X-Tenant-Slug: default</code></td>
-            <td><span class="pill pill-info">Prod-on</span> — <code>{slug}.{ROOT_DOMAIN}</code></td>
+            <td>Dev header <code>X-Tenant-Slug</code>; Bearer JWT claims also bind tenant</td>
+            <td><span class="pill pill-info">Prod-on</span> — Host <code>{slug}.{ROOT_DOMAIN}</code>; mobile/API via Bearer JWT claims</td>
           </tr>
           <tr>
             <td>JWT denylist (logout)</td>
@@ -616,9 +634,9 @@
 
     <div class="callout callout-info">
       <strong>How to read pills elsewhere in this report:</strong>
-      <span class="pill pill-warning">Shipped / Local-off</span> or <span class="pill pill-warning">Code-ready</span>
-      means the implementation exists but needs production env, secrets, or a feature flag —
-      do not treat that as “missing from the repo.”
+      <span class="pill pill-warning">Shipped / Local-off</span> usually means auto <span class="pill pill-info">Prod-on</span> (or secrets) when <code>ENVIRONMENT=production</code>.
+      <span class="pill pill-warning">Shipped / Flag-off</span> means the feature is built but stays off in all environments until you set the env var
+      (e.g. <code>BILLING_ENFORCE_SUBSCRIPTIONS</code>, <code>SELF_SERVE_SIGNUP_ENABLED</code>) — not a Gap, and not “only off locally.”
       Only <span class="pill pill-danger">Gap</span> rows are absent capabilities.
     </div>
 
@@ -721,7 +739,7 @@
           </tr>
           <tr>
             <td>SaaS subscription billing</td>
-            <td><span class="pill pill-warning">Stripe / enforce Local-off</span></td>
+            <td><span class="pill pill-warning">Stripe / enforce Flag-off</span></td>
             <td><span class="pill pill-success">Per-user SaaS</span></td>
             <td><span class="pill pill-success">Yes</span></td>
             <td><span class="pill pill-success">Yes</span></td>
@@ -795,7 +813,7 @@
           <li>Customs filing / FF job centre (vs CORVI) <span class="pill pill-danger">Gap</span></li>
           <li>SOC 2 attestation; completed <em>external</em> pen evidence <span class="pill pill-danger">Gap</span></li>
           <li>First signed staging load campaign report still pending</li>
-          <li>Subscription enforce flag Local-off until flipped for paying tenants</li>
+          <li>Subscription enforce + self-serve signup: <span class="pill pill-warning">Shipped / Flag-off</span> until deliberately flipped (ops gate for GA — not a product Gap)</li>
           <li>RFQ / rate-card LLM intelligence beyond doc-extract MVP</li>
         </ul>
       </div>
@@ -952,7 +970,17 @@
           <tr>
             <td>Multi-tenant platform</td>
             <td><span class="pill pill-success">Shipped</span></td>
-            <td><code>/platform</code> UI; provision, suspend, modules</td>
+            <td><code>/platform</code> UI; provision, suspend, modules; audit-request approve/reject</td>
+          </tr>
+          <tr>
+            <td>Self-serve GA onboarding</td>
+            <td><span class="pill pill-warning">Partial</span></td>
+            <td>Signup/verify/audit-request + Stripe promote + TTL gates; kill-switch + billing enforce Flag-off until flipped</td>
+          </tr>
+          <tr>
+            <td>Boss Console (mobile)</td>
+            <td><span class="pill pill-success">Shipped</span> MVP</td>
+            <td>Expo Boss-only KPIs/reports; SecureStore; appearance sync (<code>apps/mobile/</code>)</td>
           </tr>
           <tr>
             <td>Stripe SaaS billing</td>
@@ -1027,7 +1055,7 @@
       <div class="card">
         <h3>Backend &amp; infra</h3>
         <ul>
-          <li>FastAPI, SQLAlchemy 2, Alembic (~24 migrations incl. post-68)</li>
+          <li>FastAPI, SQLAlchemy 2, Alembic (~32 migrations incl. self-serve 030/031 + appearance 032)</li>
           <li>PostgreSQL 16 + RLS, Redis, PgBouncer</li>
           <li>Cookie JWT + CSRF; Docker + GitHub Actions CI/CD</li>
         </ul>
@@ -1038,9 +1066,10 @@
 
     <div class="two-col">
       <div class="card">
-        <h3>Implemented (score: 81/100)</h3>
+        <h3>Implemented (score: 82/100)</h3>
         <ul class="checklist">
           <li>httpOnly cookie JWT + refresh rotation + CSRF double-submit</li>
+          <li>Bearer access + refresh tokens with <code>tenant_id</code>/<code>tenant_slug</code> claims for mobile/API clients</li>
           <li>Redis JTI denylist — <strong>fail-closed</strong> in production / <code>AUTH_DENYLIST_FAIL_CLOSED</code></li>
           <li>Login + API rate limits (SlowAPI / Redis)</li>
           <li>Security headers: CSP, XFO, nosniff, Referrer-Policy</li>
@@ -1049,8 +1078,8 @@
           <li>Portal random passwords + must-change gate</li>
           <li><code>AUTH_ALLOW_EMAIL_ONLY</code> rejected at startup in production (may be ON locally)</li>
           <li>OpenAPI docs <span class="pill pill-info">OFF in prod</span> / ON in local (inverted — correct)</li>
-          <li>Tenant isolation via JWT claims + Postgres RLS</li>
-          <li>Audit: auth + settings + user CRUD + enquiry/quotation/invoice mutations + payment/AI</li>
+          <li>Tenant isolation via JWT claims + Postgres RLS (Host + Bearer paths)</li>
+          <li>Audit: auth + settings + user CRUD + enquiry/quotation/invoice mutations + payment/AI + appearance</li>
           <li>Internal ZAP full + k6 smoke evidence under <code>docs/soc2/evidence/vuln-scans/</code>; RoE/ASVS for external pen still open</li>
         </ul>
       </div>
@@ -1112,7 +1141,7 @@
 
     <div class="callout callout-info">
       <strong>Important distinction:</strong> Stripe on this branch bills <em>tenant SaaS subscriptions</em>
-      (code <span class="pill pill-success">Shipped</span>; Local-off without keys / enforce flag).
+      (code <span class="pill pill-success">Shipped</span>; Local-off without keys; enforce is <span class="pill pill-warning">Flag-off</span> until <code>BILLING_ENFORCE_SUBSCRIPTIONS=true</code>).
       Freight <em>invoice payment collection</em> is separate — Razorpay payment links + webhook
       (<span class="pill pill-success">Shipped</span>; Local-off without <code>RAZORPAY_*</code>).
     </div>
@@ -1242,9 +1271,9 @@
     <h2 id="pathway">8. Go-to-Market Pathway (remaining)</h2>
 
     <div class="pathway-flow" aria-label="Pathway">
-      <span class="pathway-step">Today 78 — accounting Partial + print PDFs</span>
+      <span class="pathway-step">Today 82 — self-serve Partial + Boss mobile</span>
       <span class="pathway-arrow">→</span>
-      <span class="pathway-step">Enforce + soak + external pen</span>
+      <span class="pathway-step">Enable flags + soak + external pen</span>
       <span class="pathway-arrow">→</span>
       <span class="pathway-step">Deepen carriers / notify / Xero</span>
       <span class="pathway-arrow">→</span>
@@ -1255,19 +1284,23 @@
       <div class="roadmap-item">
         <div class="roadmap-phase" style="color:var(--green)">Done in code</div>
         <div>
-          <strong>Milestone A product Gaps + books/PDF depth</strong><br>
-          Freight Razorpay + GL CSV rollback + QBO/Zoho/Tally Partial + Redis fail-closed + CRM audit + portal pay +
-          FedEx/DHL/SMS MVP + AI extract MVP + print-grade PDFs.
-          Configure keys and production posture for pilots ([pilot-production-checklist.md](pilot-production-checklist.md)).
+          <strong>Milestone A + self-serve pathway + Boss Console</strong><br>
+          Freight Razorpay + GL CSV + QBO/Zoho/Tally Partial + Redis fail-closed + CRM audit + portal pay +
+          FedEx/DHL/SMS MVP + AI extract MVP + print-grade PDFs + self-serve signup/audit-request/Stripe promote +
+          Boss Console Expo MVP + appearance sync.
+          Configure keys, kill-switch, and production posture for pilots
+          ([pilot-production-checklist.md](pilot-production-checklist.md),
+          [self-serve-ga-audit-pathway.html](self-serve-ga-audit-pathway.html)).
         </div>
       </div>
       <div class="roadmap-item">
         <div class="roadmap-phase">Next 30–60 days</div>
         <div>
           <strong>Ops evidence + commercial close</strong><br>
-          Flip <code>billing_enforce_subscriptions</code> for paying SaaS tenants; complete accounting OAuth soak / marketplace checklist;
+          Enable <code>SELF_SERVE_SIGNUP_ENABLED</code> when ready; flip <code>billing_enforce_subscriptions</code> for paying SaaS tenants;
+          complete accounting OAuth soak / marketplace checklist;
           file signed staging load campaign; schedule external pen ([security-pen-engagement-package.md](security-pen-engagement-package.md));
-          log backup restore drill.
+          log backup restore drill; ship Boss Console store listing when LAN/TLS ops are stable.
         </div>
       </div>
       <div class="roadmap-item">
@@ -1326,7 +1359,7 @@
           </tr>
           <tr>
             <td>Ready for self-serve GA?</td>
-            <td><span class="pill pill-danger">Not yet</span> — flip billing enforce; accounting soak; ops load/external pen evidence; harden GA onboarding</td>
+            <td><span class="pill pill-warning">Partial</span> — pathway in code; enable kill-switch + flip billing enforce; accounting soak; ops load/external pen evidence</td>
           </tr>
           <tr>
             <td>Ready for enterprise RFPs?</td>
@@ -1334,7 +1367,7 @@
           </tr>
           <tr>
             <td>Ready to compete with GoFreight?</td>
-            <td><span class="pill pill-warning">Closer</span> — payments/books connectors/carriers MVP in; attestation + AI depth still lag</td>
+            <td><span class="pill pill-warning">Closer</span> — payments/books connectors/carriers MVP + self-serve Partial + Boss mobile; attestation + AI depth still lag</td>
           </tr>
           <tr>
             <td>Ready to displace Kale CORVI?</td>
@@ -1342,11 +1375,11 @@
           </tr>
           <tr>
             <td>Unique advantage today?</td>
-            <td>Modern UX, multi-tenant + RLS (isolation verified), freight pay + Partial books connectors, platform control plane, fast pilot deploy</td>
+            <td>Modern UX, multi-tenant + RLS, freight pay + Partial books, self-serve pathway (Partial), Boss Console mobile, platform control plane</td>
           </tr>
           <tr>
             <td>Score trajectory</td>
-            <td>58 → 65/66 → 68 → 74 → 75 → 76 → <strong>78/100</strong> (post-76 accounting Partial + print PDFs + ZAP/k6 evidence)</td>
+            <td>58 → 65/66 → 68 → 74 → 75 → 76 → 78 → <strong>82/100</strong> (post-78 self-serve Partial + Boss Console + appearance/JWT)</td>
           </tr>
         </tbody>
       </table>
@@ -1355,17 +1388,17 @@
     <div class="callout callout-success">
       <strong>Recommended next 90 days:</strong>
       (1) Configure Razorpay/carriers and run assisted pilots collecting freight $,
-      (2) flip Stripe billing enforce for paying SaaS tenants,
+      (2) enable self-serve carefully + flip Stripe billing enforce for paying SaaS tenants,
       (3) finish accounting OAuth soak + schedule external pen,
       (4) deepen carriers / notify / Xero if demanded,
       (5) keep SOC deal-gated — do not over-claim compliance or CORVI/CargoWise parity.
     </div>
 
     <footer class="report-footer">
-      <p>Logistics CRM Market Readiness Report — post-76 refresh 29 July 2026 (overall <strong>78/100</strong>) · branch security/production-hardening.</p>
+      <p>Logistics CRM Market Readiness Report — post-78 refresh 30 July 2026 (overall <strong>82/100</strong>) · branch security/production-hardening.</p>
       <p>Scores = production-capable codebase posture. Local/dev “disabled” controls are documented in §2 and are not treated as missing code.</p>
-      <p>Prior snapshot: 76/100 (post-75 customs partner + compliance toolkit VAS). Companion path HTML synced to Today=78. Kale peer = CORVI freight FFMS only.</p>
-      <p>Related: <code>docs/soc2-prep-checklist.md</code> · <code>docs/soc2/evidence/vuln-scans/</code> · <code>docs/security-roe-load-pen.md</code> · <code>docs/market-ready-implementation-path.html</code> · <code>docs/demo-verification-tenants.md</code> · <code>docs/integrations/accounting-sync.md</code> · <code>docs/integrations/customs-partner.md</code> · <code>docs/integrations/compliance-toolkit.md</code> · <code>docs/integrations/freight-pdf-print-qa.md</code> · <code>loadtest/README.md</code> · <code>README.md</code></p>
+      <p>Prior snapshot: 78/100 (post-76 accounting Partial + print PDFs + ZAP/k6). Companion path HTML synced to Today=82. Kale peer = CORVI freight FFMS only.</p>
+      <p>Related: <code>docs/soc2-prep-checklist.md</code> · <code>docs/soc2/evidence/vuln-scans/</code> · <code>docs/security-roe-load-pen.md</code> · <code>docs/market-ready-implementation-path.html</code> · <code>docs/self-serve-ga-audit-pathway.html</code> · <code>docs/demo-verification-tenants.md</code> · <code>apps/mobile/README.md</code> · <code>docs/integrations/accounting-sync.md</code> · <code>docs/integrations/customs-partner.md</code> · <code>docs/integrations/compliance-toolkit.md</code> · <code>docs/integrations/freight-pdf-print-qa.md</code> · <code>loadtest/README.md</code> · <code>README.md</code></p>
     </footer>
 
   </div>

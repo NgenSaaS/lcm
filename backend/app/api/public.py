@@ -31,6 +31,29 @@ def get_public_branding(db: Session = Depends(get_db)):
     return settings_crud.get_crm_branding_settings(db, _tid())
 
 
+@router.get("/tenants/resolve")
+@limiter.limit("30/minute")
+def resolve_tenant_public(request: Request, slug: str, db: Session = Depends(get_db)):
+    """Pre-auth workspace lookup for mobile login (branding only — no CRM data)."""
+    from app.services.tenant_resolve import is_valid_tenant_slug, load_tenant_by_slug
+
+    s = (slug or "").strip().lower()
+    if not is_valid_tenant_slug(s):
+        raise HTTPException(status_code=400, detail="Invalid workspace slug")
+    info = load_tenant_by_slug(db, s)
+    if not info or info.status == "suspended":
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    branding = settings_crud.get_crm_branding_settings(db, info.id) or {}
+    return {
+        "slug": info.slug,
+        "name": info.name,
+        "status": info.status,
+        "applicationName": branding.get("applicationName") or branding.get("application_name") or info.name,
+        "applicationLogoUrl": branding.get("applicationLogoUrl") or branding.get("application_logo_url"),
+        "faviconUrl": branding.get("faviconUrl") or branding.get("favicon_url"),
+    }
+
+
 def _tokens_equal(stored: str, provided: str) -> bool:
     a = str(stored or "").encode("utf-8")
     b = str(provided or "").strip().encode("utf-8")

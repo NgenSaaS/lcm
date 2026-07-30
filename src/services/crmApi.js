@@ -161,6 +161,7 @@ export async function apiBootstrapLight() {
     brevoSettings: shell?.brevoSettings || {},
     uiSettings: shell?.uiSettings || {},
     appBranding: shell?.appBranding || {},
+    appearance: shell?.appearance || null,
     emailTemplates: shell?.emailTemplates || [],
     crmCounts: shell?.counts || {},
     listPageSize: shell?.listPageSize || DEFAULT_LIST_PAGE_SIZE,
@@ -635,6 +636,55 @@ export async function apiTrackCarrier({
   return data
 }
 
+/** Carrier intel — provider config snapshot. */
+export async function apiCarrierIntelProviders() {
+  const { data } = await apiClient.get('/api/integrations/carrier-intel/providers')
+  return data
+}
+
+/** Subscribe ocean container tracking via Vizion. */
+export async function apiVizionSubscribe({
+  shipmentId,
+  containerId,
+  billOfLading,
+  carrierScac,
+} = {}) {
+  const { data } = await apiClient.post('/api/integrations/vizion/subscribe', {
+    shipmentId,
+    containerId,
+    billOfLading,
+    carrierScac,
+  })
+  return data
+}
+
+/** Indicative / live rate search (SeaRates or CargoAi). */
+export async function apiRatesSearch(body) {
+  const { data } = await apiClient.post('/api/integrations/rates/search', body)
+  return data
+}
+
+/** Refresh AIS / flight position for a shipment. */
+export async function apiRefreshShipmentPosition({ shipmentId, provider } = {}) {
+  const { data } = await apiClient.post('/api/integrations/positions/refresh', {
+    shipmentId,
+    provider,
+  })
+  return data
+}
+
+/** CargoAi air schedules. */
+export async function apiCargoAiSchedules(body) {
+  const { data } = await apiClient.post('/api/integrations/cargoai/schedules', body)
+  return data
+}
+
+/** CargoAi gated book — confirm must be true. */
+export async function apiCargoAiBook(body) {
+  const { data } = await apiClient.post('/api/integrations/cargoai/book', body)
+  return data
+}
+
 /** Enqueue SMS / WhatsApp notification. */
 export async function apiEnqueueNotification({ channel, templateCode, toAddress, payload } = {}) {
   const { data } = await apiClient.post('/api/integrations/notifications', {
@@ -707,6 +757,16 @@ export async function apiPutUiSettings(body) {
 
 export async function apiGetUiSettings() {
   const { data } = await apiClient.get('/api/settings/ui', { skipGlobalLoader: true })
+  return data
+}
+
+export async function apiGetAppearanceSettings() {
+  const { data } = await apiClient.get('/api/settings/appearance', { skipGlobalLoader: true })
+  return data
+}
+
+export async function apiPutAppearanceSettings(body) {
+  const { data } = await apiClient.put('/api/settings/appearance', body)
   return data
 }
 

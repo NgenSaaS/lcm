@@ -33,3 +33,12 @@ class CrmBrandingSettingsWrite(StrictCamelModel):
     favicon_url: str | None = Field(default=None)
     company_logo_url: str | None = Field(default=None)
     document_header: str | None = Field(default=None)
+
+
+class AppearanceSettingsWrite(StrictCamelModel):
+    theme_id: str | None = Field(default=None, alias="themeId")
+    color_mode: str | None = Field(default=None, alias="colorMode")
+    font_pair_id: str | None = Field(default=None, alias="fontPairId")
+    density: str | None = None
+    animation_speed: str | None = Field(default=None, alias="animationSpeed")
+    primary_override: str | None = Field(default=None, alias="primaryOverride")

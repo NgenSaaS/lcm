@@ -23,9 +23,21 @@ from app.models.invoice import Invoice, InvoiceItem
 from app.models.freight_payment import FreightPaymentIntent
 from app.models.notifications import DocExtractJob, NotificationOutbox
 from app.models.shipment import Shipment
+from app.models.carrier_intel import (
+    CarrierTrackingSubscription,
+    ExternalBooking,
+    ProviderUsageLog,
+    RateQuoteCache,
+)
 from app.models.email_template import EmailTemplate
 from app.models.bulk_import_job import BulkImportJob
-from app.models.settings import BrevoSettings, CrmBrandingSettings, DemoSeedMarker, UiSettings
+from app.models.settings import (
+    AppearanceSettings,
+    BrevoSettings,
+    CrmBrandingSettings,
+    DemoSeedMarker,
+    UiSettings,
+)
 from app.models.audit import AuditEvent
 from app.models.billing import (
     Invite,
@@ -94,8 +106,13 @@ __all__ = [
     "NotificationOutbox",
     "DocExtractJob",
     "Shipment",
+    "CarrierTrackingSubscription",
+    "RateQuoteCache",
+    "ProviderUsageLog",
+    "ExternalBooking",
     "EmailTemplate",
     "BrevoSettings",
+    "AppearanceSettings",
     "CrmBrandingSettings",
     "DemoSeedMarker",
     "UiSettings",

@@ -13,7 +13,7 @@ export class PortalShell {
 
   async goEnquiries() {
     await this.page.goto('/portal/enquiries')
-    await expect(this.page.getByRole('heading', { name: /Enquir/i })).toBeVisible({
+    await expect(this.page.getByRole('heading', { name: /Enquir/i }).first()).toBeVisible({
       timeout: 15_000,
     })
   }

@@ -9,8 +9,8 @@ import { isModuleEnabled } from '../utils/tenantModules'
 const navLinkClass = ({ isActive }) =>
   `rounded-none border px-3 py-2 text-sm font-medium ${
     isActive
-      ? 'border-[var(--color-va-blue)] bg-[var(--color-va-blue-soft)] text-[var(--color-va-blue)]'
-      : 'border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800'
+      ? 'border-[var(--lcm-primary,var(--color-va-blue))] bg-[var(--lcm-primary-soft,var(--color-va-blue-soft))] text-[var(--lcm-primary,var(--color-va-blue))]'
+      : 'border-[var(--lcm-border,#cbd5e1)] text-[var(--lcm-text,#334155)] hover:bg-[var(--lcm-table-header,#f8fafc)] dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800'
   }`
 
 export function PortalLayout() {
@@ -26,23 +26,27 @@ export function PortalLayout() {
   }
 
   return (
-    <div className="flex min-h-svh flex-col bg-slate-50 dark:bg-slate-950">
-      <header className="border-b border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-        <div className="mx-auto max-w-6xl px-4 py-4">
+    <div className="flex min-h-svh flex-col bg-[var(--lcm-bg,#f1f5f9)] text-[var(--lcm-text,#0f172a)] dark:bg-slate-950 dark:text-slate-100">
+      <header className="border-b border-[var(--lcm-border,#e2e8f0)] bg-[var(--lcm-surface,#ffffff)] dark:border-slate-700 dark:bg-slate-900">
+        <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <AppBrandMark size="portal" />
-              <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-va-blue)]">
+              <p className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--lcm-primary,var(--color-va-blue))]">
                 Client portal · View only
               </p>
-              {user?.email ? <p className="text-sm text-slate-600 dark:text-slate-400">{user.email}</p> : null}
+              {user?.email ? (
+                <p className="text-sm text-[var(--lcm-text-muted,#64748b)] dark:text-slate-400">
+                  {user.email}
+                </p>
+              ) : null}
             </div>
             <Button type="button" variant="ghost" onClick={onLogout}>
               Sign out
             </Button>
           </div>
           {portalOn ? (
-            <nav className="mt-4 -mx-1 flex gap-2 overflow-x-auto pb-1">
+            <nav className="mt-4 -mx-1 flex gap-2 overflow-x-auto pb-1" aria-label="Portal">
               {PORTAL_NAV.map((item) => (
                 <NavLink
                   key={item.to}

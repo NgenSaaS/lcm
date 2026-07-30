@@ -40,6 +40,7 @@ def _build_app_shell(db: Session) -> dict:
         "brevoSettings": settings_crud.get_brevo_settings(db),
         "uiSettings": settings_crud.get_ui_settings(db),
         "appBranding": settings_crud.get_crm_branding_settings(db),
+        "appearance": settings_crud.get_appearance_settings(db),
         "emailTemplates": email_crud.list_templates_from_view(db),
         "counts": {
             "clients": cached_count(db, tenant_list_keys("clients")[0], client_crud.count_clients),

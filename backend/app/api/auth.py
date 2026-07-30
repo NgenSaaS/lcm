@@ -35,6 +35,7 @@ from app.tenant_context import (
     get_current_tenant_id,
     get_current_tenant_slug,
     is_platform_mode,
+    set_tenant_context,
 )
 
 router = APIRouter()
@@ -115,7 +116,12 @@ def _issue_tokens(
             )
             db.commit()
     must_change = portal_password_change_required(user) if user.role == "client_portal" else False
-    return TokenResponse(access_token=token, must_change_password=must_change)
+    # Always return refresh in JSON for mobile SecureStore; browsers still get httpOnly cookies.
+    return TokenResponse(
+        access_token=token,
+        refresh_token=refresh,
+        must_change_password=must_change,
+    )
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -128,6 +134,21 @@ def login(
 ):
     settings = get_settings()
     email = str(body.email).lower().strip()
+
+    # Mobile / explicit workspace: bind tenant before user lookup.
+    if body.tenant_slug:
+        from app.services.tenant_resolve import is_valid_tenant_slug, load_tenant_by_slug
+
+        slug = str(body.tenant_slug).strip().lower()
+        if not is_valid_tenant_slug(slug):
+            raise HTTPException(status_code=400, detail="Invalid workspace slug")
+        info = load_tenant_by_slug(db, slug)
+        if not info:
+            raise HTTPException(status_code=404, detail="Workspace not found")
+        if info.status == "suspended":
+            raise HTTPException(status_code=403, detail="Workspace is suspended")
+        set_tenant_context(tenant_id=info.id, tenant_slug=info.slug, platform=False)
+        request.state.tenant = info
 
     # Complete MFA challenge (password already verified when mfa_token was issued).
     if body.mfa_token:
@@ -245,8 +266,13 @@ def login(
     from app.services.analytics_events import track_event
 
     track_event(db, "auth.login", tenant_id=user.tenant_id, user_id=user.id, commit=True)
+    slug = None
+    if body.tenant_slug:
+        slug = str(body.tenant_slug).strip().lower()
+    else:
+        slug = _tenant_slug_for(request, user)
     return _issue_tokens(
-        user, response, tenant_slug=_tenant_slug_for(request, user), request=request, db=db
+        user, response, tenant_slug=slug, request=request, db=db
     )
 
 

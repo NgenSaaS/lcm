@@ -45,6 +45,7 @@ docker/certs/exphosted-tmp/
 .vscode/*
 !.vscode/extensions.json
 .idea
+.vs/
 .DS_Store
 *.suo
 *.ntvs*
@@ -59,6 +60,9 @@ docker/certs/exphosted-tmp/
 /playwright/.cache/
 /e2e/fixtures/.auth/
 
+# Generated unit/integration HTML reports (local / CI artifacts)
+/test-reports/
+
 # OWASP ZAP WebSwing reports / sessions (docker-compose.security.yml)
 pentest_reports/*
 !pentest_reports/.gitkeep
@@ -66,4 +70,7 @@ pentest_reports/*
 # k6 summary exports (docker-compose.security.yml --profile load)
 load-test-reports/*
 !load-test-reports/.gitkeep
+
+# Local one-off deploy zip (regenerate from scripts/docs as needed)
+docs/logistics-crm-deploy.zip
 

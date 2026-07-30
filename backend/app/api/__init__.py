@@ -22,6 +22,7 @@ from app.api import (
     growth,
     health,
     inbound,
+    carrier_intel,
     integrations_api,
     invoices,
     onboarding,
@@ -60,6 +61,8 @@ api_router.include_router(
     freight_payments_api.webhook_router, prefix="/payments", tags=["freight-payments"]
 )
 api_router.include_router(integrations_api.router)
+api_router.include_router(carrier_intel.router)
+api_router.include_router(carrier_intel.webhook_router)
 api_router.include_router(customs_api.router)
 api_router.include_router(customs_api.webhook_router)
 api_router.include_router(compliance_api.router)

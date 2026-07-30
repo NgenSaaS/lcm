@@ -1,0 +1,35 @@
+import React from 'react'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { useTheme } from '../theme/ThemeProvider'
+
+export function ErrorRetry({
+  message,
+  onRetry,
+}: {
+  message?: string
+  onRetry: () => void
+}) {
+  const { tokens } = useTheme()
+  return (
+    <View style={styles.wrap}>
+      <Text style={[styles.msg, { color: tokens.danger }]}>
+        {message || 'Something went wrong'}
+      </Text>
+      <Pressable
+        onPress={onRetry}
+        style={[styles.btn, { backgroundColor: tokens.primary, borderRadius: tokens.radius }]}
+        accessibilityRole="button"
+        accessibilityLabel="Retry"
+      >
+        <Text style={[styles.btnText, { color: tokens.primaryContrast }]}>Retry</Text>
+      </Pressable>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  wrap: { padding: 24, alignItems: 'center', gap: 12 },
+  msg: { textAlign: 'center', fontSize: 14 },
+  btn: { paddingHorizontal: 20, paddingVertical: 12, minHeight: 44 },
+  btnText: { fontWeight: '700' },
+})

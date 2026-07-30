@@ -16,6 +16,8 @@ import {
 } from '../../theme/tokens'
 import { PRIMARY_PALETTES, matchPrimaryPalette } from '../../theme/primaryPalettes'
 import { FONT_PAIRS } from '../../theme/fontPairs'
+import * as crmApi from '../../services/crmApi'
+import { isApiMode } from '../../services/apiMode'
 
 const COLOR_MODE_OPTIONS = [
   { value: 'light', label: 'Light', description: 'Always light' },
@@ -76,6 +78,8 @@ export function SettingsAppearance({ readOnly = false }) {
   const activeMode = resolveMode(colorMode, prefersDark)
   const [editMode, setEditMode] = useState(activeMode)
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [syncStatus, setSyncStatus] = useState('')
+  const [syncing, setSyncing] = useState(false)
 
   // Follow the mode the user is actually looking at, while still allowing them
   // to edit the other palette explicitly.
@@ -97,6 +101,29 @@ export function SettingsAppearance({ readOnly = false }) {
       }),
     [themeId, editMode, density, animationSpeed, themeOverrides],
   )
+
+  const syncToWorkspace = async () => {
+    if (readOnly || syncing) return
+    setSyncing(true)
+    setSyncStatus('')
+    try {
+      const primary =
+        themeOverrides?.light?.primary || themeOverrides?.dark?.primary || null
+      await crmApi.apiPutAppearanceSettings({
+        themeId,
+        colorMode,
+        fontPairId,
+        density,
+        animationSpeed,
+        primaryOverride: primary || null,
+      })
+      setSyncStatus('Synced to workspace — mobile Boss console will pick this up.')
+    } catch (e) {
+      setSyncStatus(e?.message || 'Could not sync appearance to workspace.')
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   /** Same palette without user overrides — the "revert to preset" reference. */
   const pristine = useMemo(
@@ -122,10 +149,26 @@ export function SettingsAppearance({ readOnly = false }) {
   return (
     <Card
       title="Theme Manager"
-      subtitle="Presets, brand colour, density and motion — saved with your session"
+      subtitle="Presets, brand colour, density and motion — sync to workspace for mobile"
       accent="from-[var(--lcm-primary)] to-[var(--lcm-accent)]"
     >
       <div className="space-y-6">
+        {isApiMode() && !readOnly ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" disabled={syncing} onClick={() => void syncToWorkspace()}>
+              {syncing ? 'Syncing…' : 'Sync to workspace'}
+            </Button>
+            {syncStatus ? (
+              <p className="text-xs" style={{ color: 'var(--lcm-text-muted)' }}>
+                {syncStatus}
+              </p>
+            ) : (
+              <p className="text-xs" style={{ color: 'var(--lcm-text-muted)' }}>
+                Saves themeId, colour mode, density and motion for Boss Console and other devices.
+              </p>
+            )}
+          </div>
+        ) : null}
         <Section
           first
           title="Theme preset"

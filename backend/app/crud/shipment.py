@@ -12,6 +12,7 @@ from app.crud.list_query import invalidate_list_cache, list_shipments_page, tena
 from app.crud.pagination import MAX_LIST_LIMIT, PaginatedList
 from app.models import Client, Invoice, LkShipmentTrackingStatus, Shipment
 from app.schemas.shipment import ShipmentPatch
+from app.services.webhooks import emit_webhook
 from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, with_tenant_filter
 
 
@@ -39,6 +40,28 @@ def _num(v: Decimal | float | None) -> float | None:
     return float(v)
 
 
+def _intel_fields(s: Shipment) -> dict[str, Any]:
+    return {
+        "carrierCode": s.carrier_code,
+        "trackingNumber": s.tracking_number,
+        "containerId": s.container_id,
+        "billOfLading": s.bill_of_lading,
+        "awbNumber": s.awb_number,
+        "vesselImo": s.vessel_imo,
+        "vesselMmsi": s.vessel_mmsi,
+        "vesselName": s.vessel_name,
+        "flightIata": s.flight_iata,
+        "flightNumber": s.flight_number,
+        "depIata": s.dep_iata,
+        "arrIata": s.arr_iata,
+        "lastLat": _num(s.last_lat),
+        "lastLon": _num(s.last_lon),
+        "lastPositionAt": s.last_position_at,
+        "vizionReferenceId": s.vizion_reference_id,
+        "externalProvider": s.external_provider,
+    }
+
+
 def shipment_to_public_dict(
     s: Shipment,
     *,
@@ -46,7 +69,7 @@ def shipment_to_public_dict(
     db: Session | None = None,
 ) -> dict[str, Any]:
     labels = status_labels if status_labels is not None else (_status_labels(db) if db is not None else {})
-    return {
+    base = {
         "id": s.id,
         "trackingPublicId": s.tracking_public_id,
         "clientId": s.client_id,
@@ -60,6 +83,8 @@ def shipment_to_public_dict(
         "lastStatusAt": s.last_status_at,
         "updatedAt": s.updated_at,
     }
+    base.update(_intel_fields(s))
+    return base
 
 
 def _admin_row_from_mapping(row: Any, status_labels: dict[str, str]) -> dict[str, Any]:
@@ -79,6 +104,23 @@ def _admin_row_from_mapping(row: Any, status_labels: dict[str, str]) -> dict[str
         "updatedAt": row["updated_at"],
         "clientName": row["client_name"],
         "invoiceNumber": row["invoice_number"],
+        "carrierCode": row.get("carrier_code"),
+        "trackingNumber": row.get("tracking_number"),
+        "containerId": row.get("container_id"),
+        "billOfLading": row.get("bill_of_lading"),
+        "awbNumber": row.get("awb_number"),
+        "vesselImo": row.get("vessel_imo"),
+        "vesselMmsi": row.get("vessel_mmsi"),
+        "vesselName": row.get("vessel_name"),
+        "flightIata": row.get("flight_iata"),
+        "flightNumber": row.get("flight_number"),
+        "depIata": row.get("dep_iata"),
+        "arrIata": row.get("arr_iata"),
+        "lastLat": _num(row.get("last_lat")),
+        "lastLon": _num(row.get("last_lon")),
+        "lastPositionAt": row.get("last_position_at"),
+        "vizionReferenceId": row.get("vizion_reference_id"),
+        "externalProvider": row.get("external_provider"),
     }
 
 
@@ -125,11 +167,28 @@ def shipment_admin_row(db: Session, s: Shipment) -> dict[str, Any]:
     return base
 
 
+_INTEL_PATCH_KEYS = (
+    "carrier_code",
+    "tracking_number",
+    "container_id",
+    "bill_of_lading",
+    "awb_number",
+    "vessel_imo",
+    "vessel_mmsi",
+    "vessel_name",
+    "flight_iata",
+    "flight_number",
+    "dep_iata",
+    "arr_iata",
+)
+
+
 def patch_shipment(db: Session, shipment_id: str, body: ShipmentPatch) -> dict[str, Any] | None:
     s = _owned_shipment(db, shipment_id)
     if not s:
         return None
     data = body.model_dump(exclude_unset=True)
+    prev_status = s.status_code
     if "status_code" in data and data["status_code"] is not None:
         code = str(data["status_code"]).strip()
         exists = db.get(LkShipmentTrackingStatus, code)
@@ -141,9 +200,37 @@ def patch_shipment(db: Session, shipment_id: str, body: ShipmentPatch) -> dict[s
         s.location_label = data["location_label"]
     if "latitude" in data:
         s.latitude = data["latitude"]
+        if data["latitude"] is not None:
+            s.last_lat = data["latitude"]
+            s.last_position_at = datetime.now(timezone.utc)
     if "longitude" in data:
         s.longitude = data["longitude"]
+        if data["longitude"] is not None:
+            s.last_lon = data["longitude"]
+            s.last_position_at = datetime.now(timezone.utc)
+    for key in _INTEL_PATCH_KEYS:
+        if key in data:
+            val = data[key]
+            if isinstance(val, str) and key in ("container_id", "carrier_code", "flight_iata"):
+                val = val.strip().upper() or None
+            elif isinstance(val, str):
+                val = val.strip() or None
+            setattr(s, key, val)
     db.commit()
     db.refresh(s)
     invalidate_shipment_list_caches()
+    if "status_code" in data and s.status_code != prev_status:
+        emit_webhook(
+            db,
+            s.tenant_id,
+            "shipment.status_changed",
+            {
+                "id": s.id,
+                "trackingPublicId": s.tracking_public_id,
+                "statusCode": s.status_code,
+                "previousStatusCode": prev_status,
+                "source": "staff_patch",
+            },
+        )
+        db.commit()
     return shipment_admin_row(db, s)

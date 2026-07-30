@@ -9,6 +9,8 @@ class LoginRequest(BaseModel):
     password: str | None = Field(default=None, max_length=512)
     mfa_code: str | None = Field(default=None, max_length=16, alias="mfaCode")
     mfa_token: str | None = Field(default=None, max_length=2048, alias="mfaToken")
+    #: Mobile / explicit workspace bind (preferred over Host for native clients).
+    tenant_slug: str | None = Field(default=None, max_length=63, alias="tenantSlug")
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -16,6 +18,8 @@ class LoginRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str = ""
     token_type: str = "bearer"
+    #: Present for native / Bearer clients (cookies remain primary for browsers).
+    refresh_token: str | None = Field(default=None, serialization_alias="refreshToken")
     must_change_password: bool = Field(default=False, serialization_alias="mustChangePassword")
     mfa_required: bool = Field(default=False, serialization_alias="mfaRequired")
     mfa_token: str | None = Field(default=None, serialization_alias="mfaToken")

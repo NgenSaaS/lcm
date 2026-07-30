@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { EnquiryDetailView } from '../../components/detailViews/ReadableEntityDetails'
 import { EntityShareToolbar } from '../../components/share/EntityShareToolbar'
 import { EnquiryComplianceCard } from '../../components/compliance/EnquiryComplianceCard'
+import { EnquiryMarketRatesPanel } from '../../components/carrierIntel/EnquiryMarketRatesPanel'
 import { Button } from '../../components/ui/Button'
 import { canEditEnquiryCore, canSeeEnquiry } from '../../utils/permissions'
 
@@ -149,6 +150,7 @@ export function EnquiriesView() {
 
       <EntityShareToolbar kind="enquiry" record={enquiry} client={client} printRootRef={printDetailRef} />
       <EnquiryComplianceCard enquiryId={id} />
+      <EnquiryMarketRatesPanel enquiry={enquiry} />
       <div ref={printDetailRef} className="crm-print-root" data-crm-print-root>
         <h2 className="mb-3 hidden text-base font-bold text-slate-900 print:block dark:text-white">
           Enquiry {enquiry.enquiryId || enquiry.id}

@@ -36,6 +36,13 @@ const emptyEdit = () => ({
   longitude: '',
   carrier: 'fedex',
   carrierTrackingNumber: '',
+  containerId: '',
+  billOfLading: '',
+  carrierScac: '',
+  vesselImo: '',
+  vesselMmsi: '',
+  flightIata: '',
+  awbNumber: '',
 })
 
 export function ShipmentsAdminList() {
@@ -86,7 +93,14 @@ export function ShipmentsAdminList() {
                   latitude: r.latitude != null ? String(r.latitude) : '',
                   longitude: r.longitude != null ? String(r.longitude) : '',
                   carrier: 'fedex',
-                  carrierTrackingNumber: '',
+                  carrierTrackingNumber: r.trackingNumber || '',
+                  containerId: r.containerId || '',
+                  billOfLading: r.billOfLading || '',
+                  carrierScac: r.carrierCode || '',
+                  vesselImo: r.vesselImo || '',
+                  vesselMmsi: r.vesselMmsi || '',
+                  flightIata: r.flightIata || '',
+                  awbNumber: r.awbNumber || '',
                 })
                 setEditing(r)
               }}
@@ -110,6 +124,14 @@ export function ShipmentsAdminList() {
           locationLabel: form.locationLabel?.trim() || null,
           latitude: form.latitude === '' ? null : Number(form.latitude),
           longitude: form.longitude === '' ? null : Number(form.longitude),
+          containerId: form.containerId?.trim() || null,
+          billOfLading: form.billOfLading?.trim() || null,
+          carrierCode: form.carrierScac?.trim() || null,
+          trackingNumber: form.carrierTrackingNumber?.trim() || null,
+          vesselImo: form.vesselImo?.trim() || null,
+          vesselMmsi: form.vesselMmsi?.trim() || null,
+          flightIata: form.flightIata?.trim() || null,
+          awbNumber: form.awbNumber?.trim() || null,
         })
         toast.success('Shipment updated')
         setEditing(null)
@@ -154,6 +176,78 @@ export function ShipmentsAdminList() {
       } catch (e) {
         const d = e?.response?.data?.detail
         toast.error(typeof d === 'string' ? d : e?.message || 'Carrier track failed')
+      }
+    })()
+  }
+
+  function subscribeVizion() {
+    if (!editing) return
+    void (async () => {
+      try {
+        const result = await crmApi.apiVizionSubscribe({
+          shipmentId: editing.id,
+          containerId: form.containerId?.trim() || undefined,
+          billOfLading: form.billOfLading?.trim() || undefined,
+          carrierScac: form.carrierScac?.trim() || undefined,
+        })
+        if (result?.subscription?.externalRef) {
+          toast.success(`Vizion subscribed: ${result.subscription.externalRef}`)
+          if (result.shipment) {
+            setForm((f) => ({
+              ...f,
+              containerId: result.shipment.containerId || f.containerId,
+              billOfLading: result.shipment.billOfLading || f.billOfLading,
+            }))
+          }
+          await reload()
+        } else {
+          toast.message(result?.providerResult?.message || 'Subscribe returned no reference')
+        }
+      } catch (e) {
+        toast.error(e?.response?.data?.detail || e?.message || 'Vizion subscribe failed')
+      }
+    })()
+  }
+
+  function refreshPosition(provider) {
+    if (!editing) return
+    void (async () => {
+      try {
+        const result = await crmApi.apiRefreshShipmentPosition({
+          shipmentId: editing.id,
+          provider,
+        })
+        if (result?.shipment) {
+          setForm((f) => ({
+            ...f,
+            latitude:
+              result.shipment.lastLat != null
+                ? String(result.shipment.lastLat)
+                : result.shipment.latitude != null
+                  ? String(result.shipment.latitude)
+                  : f.latitude,
+            longitude:
+              result.shipment.lastLon != null
+                ? String(result.shipment.lastLon)
+                : result.shipment.longitude != null
+                  ? String(result.shipment.longitude)
+                  : f.longitude,
+            locationLabel: result.shipment.locationLabel || f.locationLabel,
+            statusCode: result.shipment.statusCode || f.statusCode,
+          }))
+        }
+        if (result?.status === 'cached') {
+          toast.message(result.message || 'Using cached position')
+        } else if (result?.providerResult?.status === 'not_configured') {
+          toast.message(result.providerResult.message || 'Provider not configured')
+        } else if (result?.providerResult?.status === 'error') {
+          toast.error(result.providerResult.message || 'Position refresh failed')
+        } else {
+          toast.success('Position updated')
+        }
+        await reload()
+      } catch (e) {
+        toast.error(e?.response?.data?.detail || e?.message || 'Position refresh failed')
       }
     })()
   }
@@ -242,6 +336,7 @@ export function ShipmentsAdminList() {
                 >
                   <option value="fedex">FedEx</option>
                   <option value="dhl">DHL</option>
+                  <option value="cargoai">CargoAi AWB</option>
                 </Select>
               </FormField>
               <FormField label="Tracking number" htmlFor="carrierTrackingNumber">
@@ -256,6 +351,79 @@ export function ShipmentsAdminList() {
             <div className="mt-2">
               <Button type="button" variant="outline" onClick={refreshFromCarrier}>
                 Refresh from carrier
+              </Button>
+            </div>
+          </div>
+          <div className="rounded-md border border-slate-200 p-3 dark:border-slate-700">
+            <p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+              Ocean visibility (Vizion) + position enrich
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField label="Container ID" htmlFor="containerId">
+                <Input
+                  id="containerId"
+                  value={form.containerId}
+                  onChange={(e) => setForm((f) => ({ ...f, containerId: e.target.value }))}
+                  placeholder="MSCU1234567"
+                />
+              </FormField>
+              <FormField label="Bill of lading" htmlFor="billOfLading">
+                <Input
+                  id="billOfLading"
+                  value={form.billOfLading}
+                  onChange={(e) => setForm((f) => ({ ...f, billOfLading: e.target.value }))}
+                />
+              </FormField>
+              <FormField label="Carrier SCAC" htmlFor="carrierScac">
+                <Input
+                  id="carrierScac"
+                  value={form.carrierScac}
+                  onChange={(e) => setForm((f) => ({ ...f, carrierScac: e.target.value }))}
+                  placeholder="MAEU"
+                />
+              </FormField>
+              <FormField label="Vessel IMO" htmlFor="vesselImo">
+                <Input
+                  id="vesselImo"
+                  value={form.vesselImo}
+                  onChange={(e) => setForm((f) => ({ ...f, vesselImo: e.target.value }))}
+                />
+              </FormField>
+              <FormField label="Vessel MMSI" htmlFor="vesselMmsi">
+                <Input
+                  id="vesselMmsi"
+                  value={form.vesselMmsi}
+                  onChange={(e) => setForm((f) => ({ ...f, vesselMmsi: e.target.value }))}
+                />
+              </FormField>
+              <FormField label="Flight IATA" htmlFor="flightIata">
+                <Input
+                  id="flightIata"
+                  value={form.flightIata}
+                  onChange={(e) => setForm((f) => ({ ...f, flightIata: e.target.value }))}
+                  placeholder="SQ321"
+                />
+              </FormField>
+              <FormField label="AWB number" htmlFor="awbNumber">
+                <Input
+                  id="awbNumber"
+                  value={form.awbNumber}
+                  onChange={(e) => setForm((f) => ({ ...f, awbNumber: e.target.value }))}
+                />
+              </FormField>
+            </div>
+            {editing?.vizionReferenceId ? (
+              <p className="mt-2 text-xs text-slate-500">Vizion ref: {editing.vizionReferenceId}</p>
+            ) : null}
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={subscribeVizion}>
+                Subscribe container tracking
+              </Button>
+              <Button type="button" variant="outline" onClick={() => refreshPosition('marinetraffic')}>
+                Refresh AIS position
+              </Button>
+              <Button type="button" variant="outline" onClick={() => refreshPosition('airlabs')}>
+                Refresh flight position
               </Button>
             </div>
           </div>

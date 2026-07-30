@@ -623,6 +623,24 @@ export const useAppStore = create(
               })),
             brevoSettings: { ...defaultBrevoSettings(), ...b.brevoSettings },
             appBranding: normalizeAppBranding(b.appBranding),
+            ...(b.appearance
+              ? {
+                  themeId: normalizeThemeId(b.appearance.themeId),
+                  chromeTheme: normalizeThemeId(b.appearance.themeId),
+                  colorMode: normalizeColorMode(b.appearance.colorMode),
+                  fontPairId: normalizeFontPairId(b.appearance.fontPairId),
+                  density: normalizeDensity(b.appearance.density),
+                  animationSpeed: normalizeAnimationSpeed(b.appearance.animationSpeed),
+                  ...(b.appearance.primaryOverride
+                    ? {
+                        themeOverrides: {
+                          light: { primary: b.appearance.primaryOverride },
+                          dark: { primary: b.appearance.primaryOverride },
+                        },
+                      }
+                    : {}),
+                }
+              : {}),
             appTourEnabled: b.uiSettings?.appTourEnabled !== false,
             quickEnquiryBotEnabled: b.uiSettings?.quickEnquiryBotEnabled !== false,
             bulkImportSyncLimit: b.uiSettings?.bulkImportSyncLimit ?? 50,

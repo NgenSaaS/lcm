@@ -13,9 +13,11 @@
     "test:e2e": "node e2e/run.mjs local",
     "test:e2e:smoke": "node e2e/run.mjs local --grep @smoke",
     "test:e2e:api": "node e2e/run.mjs api",
+    "test:e2e:demo": "node e2e/run.mjs demo",
     "test:e2e:staging": "node e2e/run.mjs staging",
     "test:e2e:ui": "node e2e/run.mjs local --ui",
     "test:e2e:report": "npx playwright show-report playwright-report",
+    "test:e2e:demo:concat": "node e2e/scripts/concat-demo-videos.mjs",
     "test:report": "node scripts/generate-test-reports.mjs",
     "theme:audit": "node scripts/theme-audit.mjs"
   },

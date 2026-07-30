@@ -108,10 +108,12 @@ def resolve_request_tenant(request: Request, db: Session) -> TenantInfo | None:
     """
     Resolve tenant for a request.
 
-    - Subdomain of ROOT_DOMAIN → that tenant
-    - Dev: ``X-Tenant-Slug`` header when ENVIRONMENT is development/test
-    - Apex / no slug → default tenant (DEFAULT_TENANT_SLUG) for CRM compatibility
-    - Reserved ``admin`` / ``platform`` host → platform mode (returns None; caller sets platform)
+    Priority:
+    1. Custom verified domain on Host
+    2. Bearer JWT ``tenant_id`` / ``tenant_slug`` claims (mobile / API clients)
+    3. Subdomain of ROOT_DOMAIN
+    4. ``X-Tenant-Slug`` in development/test **or** when Bearer auth is present (mobile)
+    5. DEFAULT_TENANT_SLUG
     """
     settings = get_settings()
     host = request.headers.get("host") or ""
@@ -139,10 +141,43 @@ def resolve_request_tenant(request: Request, db: Session) -> TenantInfo | None:
         set_tenant_context(platform=True)
         return None
 
+    # Mobile / API: prefer tenant claims from Bearer access token
+    auth = (request.headers.get("Authorization") or "").strip()
+    bearer_present = auth.lower().startswith("bearer ")
+    if bearer_present:
+        from app.security import decode_token
+
+        raw = auth.split(" ", 1)[1].strip()
+        payload = decode_token(raw) or {}
+        if payload.get("typ") == "access":
+            tid = str(payload.get("tenant_id") or "").strip()
+            tslug = str(payload.get("tenant_slug") or "").strip().lower()
+            if tid:
+                info = load_tenant_by_id(db, tid)
+                if info:
+                    if info.status == "suspended":
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN, detail="Workspace is suspended"
+                        )
+                    set_tenant_context(tenant_id=info.id, tenant_slug=info.slug, platform=False)
+                    request.state.tenant = info
+                    return info
+            if tslug and is_valid_tenant_slug(tslug):
+                info = load_tenant_by_slug(db, tslug)
+                if info:
+                    if info.status == "suspended":
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN, detail="Workspace is suspended"
+                        )
+                    set_tenant_context(tenant_id=info.id, tenant_slug=info.slug, platform=False)
+                    request.state.tenant = info
+                    return info
+
     slug = extract_tenant_slug_from_host(host, root)
 
     env = (settings.environment or "").lower()
-    if slug is None and (env in ("development", "test") or settings.testing):
+    allow_header = env in ("development", "test") or settings.testing or bearer_present
+    if slug is None and allow_header:
         hdr = (request.headers.get("X-Tenant-Slug") or "").strip().lower()
         if hdr:
             slug = hdr

@@ -62,6 +62,9 @@ def track_carrier(body: TrackBody, _user: StaffUser, db: Session = Depends(get_d
             s.last_status_at = datetime.now(timezone.utc)
         if location:
             s.location_label = location
+        s.tracking_number = body.tracking_number
+        s.carrier_code = str(result.get("carrier") or body.carrier or "").lower() or s.carrier_code
+        s.external_provider = str(result.get("provider") or result.get("carrier") or body.carrier or "").lower() or s.external_provider
         db.commit()
         db.refresh(s)
         shipment_crud.invalidate_shipment_list_caches()

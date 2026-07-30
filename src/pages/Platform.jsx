@@ -78,11 +78,11 @@ function ModuleChecklist({ catalog, value, onChange }) {
   const toggleable = (catalog || []).filter((m) => !m.alwaysOn)
   if (!toggleable.length) return null
   return (
-    <div className="space-y-2 rounded border border-slate-200 p-3 dark:border-slate-700">
-      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+    <div className="space-y-3 border border-[var(--lcm-border,#e2e8f0)] bg-[var(--lcm-table-header,#f8fafc)] p-4 dark:border-slate-700 dark:bg-slate-900/40">
+      <div className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--lcm-primary,#2563eb)]">
         Modules
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs leading-relaxed text-[var(--lcm-text-muted,#64748b)]">
         Disabling a module hides it for this tenant but keeps all existing data. Dependents are
         turned off automatically; enabling a module turns prerequisites back on.
       </p>
@@ -92,12 +92,16 @@ function ModuleChecklist({ catalog, value, onChange }) {
           return (
             <label
               key={mod.code}
-              className="flex cursor-pointer items-start gap-2 rounded border border-transparent p-1.5 hover:border-slate-200 dark:hover:border-slate-600"
+              className={`flex cursor-pointer items-start gap-2.5 border p-2.5 transition ${
+                checked
+                  ? 'border-[var(--lcm-primary,#2563eb)]/40 bg-[var(--lcm-surface,#fff)]'
+                  : 'border-[var(--lcm-border,#e2e8f0)] bg-transparent opacity-80'
+              } dark:border-slate-600`}
               title={cascadeHint(mod.code, !checked, catalog)}
             >
               <input
                 type="checkbox"
-                className="mt-0.5"
+                className="mt-1 h-4 w-4 accent-[var(--lcm-primary,#2563eb)]"
                 checked={checked}
                 onChange={(e) => {
                   const flipped = { [mod.code]: e.target.checked }
@@ -106,11 +110,13 @@ function ModuleChecklist({ catalog, value, onChange }) {
                 }}
               />
               <span>
-                <span className="block text-sm font-medium text-slate-800 dark:text-slate-100">
+                <span className="block text-sm font-semibold text-[var(--lcm-text,#0f172a)] dark:text-slate-100">
                   {mod.label}
                 </span>
                 {mod.description ? (
-                  <span className="block text-xs text-slate-500">{mod.description}</span>
+                  <span className="mt-0.5 block text-xs leading-snug text-[var(--lcm-text-muted,#64748b)]">
+                    {mod.description}
+                  </span>
                 ) : null}
               </span>
             </label>
@@ -543,11 +549,16 @@ export function PlatformPage() {
         </Card>
       ) : null}
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--lcm-border,#e2e8f0)] pb-5">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Tenants</h1>
-          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">
-            Create and manage every customer workspace from the platform control plane.
+          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--lcm-primary)]">
+            Platform
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--lcm-text,#0f172a)]">
+            Tenants
+          </h1>
+          <p className="mt-1 max-w-xl text-sm text-[var(--lcm-text-muted,#556174)]">
+            Create and manage every customer workspace — plans, modes, and module enable/disable.
           </p>
         </div>
         <div className="flex gap-2">

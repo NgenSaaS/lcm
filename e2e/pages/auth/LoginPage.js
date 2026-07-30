@@ -5,8 +5,12 @@ export class LoginPage {
     this.page = page
   }
 
-  async goto() {
-    await this.page.goto('/login', { waitUntil: 'domcontentloaded' })
+  /**
+   * @param {string} [baseURL] Absolute origin when recording against a specific Host.
+   */
+  async goto(baseURL) {
+    const path = baseURL ? `${String(baseURL).replace(/\/$/, '')}/login` : '/login'
+    await this.page.goto(path, { waitUntil: 'domcontentloaded' })
   }
 
   email() {

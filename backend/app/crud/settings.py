@@ -6,10 +6,15 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.models import BrevoSettings, CrmBrandingSettings, UiSettings
+from app.models import AppearanceSettings, BrevoSettings, CrmBrandingSettings, UiSettings
 from app.redis_cache import cache_delete, cache_get, cache_set
 from app.services.app_shell_cache import invalidate_app_shell_cache
-from app.schemas.settings import BrevoSettingsWrite, CrmBrandingSettingsWrite, UiSettingsWrite
+from app.schemas.settings import (
+    AppearanceSettingsWrite,
+    BrevoSettingsWrite,
+    CrmBrandingSettingsWrite,
+    UiSettingsWrite,
+)
 from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, tenant_cache_prefix
 
 
@@ -267,3 +272,75 @@ def put_ui_settings(db: Session, p: UiSettingsWrite, tenant_id: str | None = Non
         "bulkImportWorkerBatchSize": get_bulk_import_worker_batch_size(db, tid),
         "strictComplianceValidation": bool(getattr(row, "strict_compliance_validation", False)),
     }
+
+def _cache_appearance(tenant_id: str) -> str:
+    return f"{tenant_cache_prefix(tenant_id)}settings:appearance"
+
+
+def _appearance_to_dict(row: AppearanceSettings | None) -> dict[str, Any]:
+    if not row:
+        return {
+            "themeId": "freightDesk",
+            "colorMode": "light",
+            "fontPairId": None,
+            "density": "comfortable",
+            "animationSpeed": "normal",
+            "primaryOverride": None,
+        }
+    return {
+        "themeId": row.theme_id or "freightDesk",
+        "colorMode": row.color_mode or "light",
+        "fontPairId": row.font_pair_id,
+        "density": row.density or "comfortable",
+        "animationSpeed": row.animation_speed or "normal",
+        "primaryOverride": row.primary_override,
+    }
+
+
+def get_appearance_settings(db: Session, tenant_id: str | None = None) -> dict[str, Any]:
+    tid = _tid(tenant_id)
+    hit = cache_get(_cache_appearance(tid))
+    if hit is not None:
+        return hit
+    row = db.get(AppearanceSettings, tid)
+    if not row:
+        row = AppearanceSettings(tenant_id=tid)
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+    out = _appearance_to_dict(row)
+    cache_set(_cache_appearance(tid), out)
+    return out
+
+
+def put_appearance_settings(
+    db: Session, p: AppearanceSettingsWrite, tenant_id: str | None = None
+) -> dict[str, Any]:
+    tid = _tid(tenant_id)
+    row = db.get(AppearanceSettings, tid)
+    if not row:
+        row = AppearanceSettings(tenant_id=tid)
+        db.add(row)
+    if p.theme_id is not None:
+        row.theme_id = (p.theme_id or "freightDesk").strip() or "freightDesk"
+    if p.color_mode is not None:
+        mode = (p.color_mode or "light").strip().lower()
+        row.color_mode = mode if mode in ("light", "dark", "system") else "light"
+    if p.font_pair_id is not None:
+        row.font_pair_id = (p.font_pair_id or "").strip() or None
+    if p.density is not None:
+        row.density = (p.density or "comfortable").strip() or "comfortable"
+    if p.animation_speed is not None:
+        speed = (p.animation_speed or "normal").strip().lower()
+        row.animation_speed = speed if speed in ("fast", "normal", "slow") else "normal"
+    if p.primary_override is not None:
+        v = (p.primary_override or "").strip()
+        row.primary_override = v or None
+    row.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(row)
+    out = _appearance_to_dict(row)
+    cache_set(_cache_appearance(tid), out)
+    invalidate_app_shell_cache(tid)
+    return out
+

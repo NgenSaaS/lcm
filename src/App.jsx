@@ -68,6 +68,7 @@ import { AppRequestLoader } from './components/loading/AppRequestLoader'
 import { HelpPage } from './pages/help/HelpPage'
 import { AppTourHost } from './components/appTour/AppTourHost'
 import { QuickEnquiryFab } from './components/quickEnquiry/QuickEnquiryFab'
+import { isDemoMode } from './utils/demoMode'
 
 /** Restore role on old persisted sessions missing `role`. */
 function UsersJsonHydrate() {
@@ -78,6 +79,7 @@ function UsersJsonHydrate() {
 }
 
 export default function App() {
+  const demo = isDemoMode()
   return (
     <>
       <ThemeProvider />
@@ -85,8 +87,8 @@ export default function App() {
       <PublicBrandingBootstrap />
       <AppRequestLoader />
       <UsersJsonHydrate />
-      <AppTourHost />
-      <QuickEnquiryFab />
+      {!demo ? <AppTourHost /> : null}
+      {!demo ? <QuickEnquiryFab /> : null}
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<LoginPage />} />

@@ -6,14 +6,14 @@ import { LoginPage } from '../pages/auth/LoginPage.js'
 
 /**
  * @param {import('@playwright/test').Page} page
- * @param {{ email?: string, password?: string, role?: keyof typeof roles, expectPath?: RegExp }} [opts]
+ * @param {{ email?: string, password?: string, role?: keyof typeof roles, expectPath?: RegExp, baseURL?: string }} [opts]
  */
 export async function loginAs(page, opts = {}) {
   const fromRole = opts.role ? roles[opts.role] : null
   const email = opts.email ?? fromRole?.email ?? roles.admin.email
   const password = opts.password ?? fromRole?.password ?? roles.admin.password
   const login = new LoginPage(page)
-  await login.goto()
+  await login.goto(opts.baseURL)
   await login.signIn(email, password)
   const expectPath = opts.expectPath ?? /\/(dashboard|platform|portal)/
   await expect(page).toHaveURL(expectPath, { timeout: 40_000 })
@@ -30,7 +30,12 @@ export async function logout(page) {
   if (await btn.isVisible({ timeout: 1000 }).catch(() => false)) {
     await btn.click()
   } else {
-    await page.getByRole('button', { name: /^Logout$/i }).click()
+    const staffLogout = page.getByRole('button', { name: /^Logout$/i })
+    if (await staffLogout.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await staffLogout.click()
+    } else {
+      await page.getByRole('button', { name: /Sign out/i }).click()
+    }
   }
   await expect(page).toHaveURL(/\/login/, { timeout: 15_000 })
 }

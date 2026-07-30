@@ -20,6 +20,7 @@ import { isModuleEnabled, moduleForPath } from '../utils/tenantModules'
 import { ThemeQuickSwitch } from '../components/theme/ThemeQuickSwitch'
 import { TrialTimer } from '../components/billing/TrialTimer'
 import { useMotion } from '../theme/useMotion'
+import { isDemoMode } from '../utils/demoMode'
 
 const navDef = [
   { to: '/platform', labelKey: 'nav.platform', icon: 'settings', roles: ['admin', 'sales', 'pricing', 'boss'], platformAdminOnly: true },
@@ -340,14 +341,18 @@ export function MainLayout() {
               </span>
             ) : null}
             <TrialTimer />
-            <ThemeQuickSwitch />
+            {!isDemoMode() ? <ThemeQuickSwitch /> : null}
           </div>
         </header>
         <main className="va-canvas min-w-0 flex-1 p-3 sm:p-4 md:p-6 lg:p-8">
           <div className="app-outlet-frame app-page">
             <AppBreadcrumbs />
-            <OnboardingBanner />
-            <NpsBanner />
+            {!isDemoMode() ? (
+              <>
+                <OnboardingBanner />
+                <NpsBanner />
+              </>
+            ) : null}
             <Outlet />
           </div>
         </main>

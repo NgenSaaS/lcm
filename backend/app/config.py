@@ -197,6 +197,27 @@ class Settings(BaseSettings):
     fedex_client_id: str = ""
     fedex_client_secret: str = ""
     dhl_api_key: str = ""
+    fedex_enabled: bool = True
+    dhl_enabled: bool = True
+
+    # Multi-provider carrier intel (Flag-off until keys + *_ENABLED flipped)
+    searates_api_key: str = ""
+    searates_enabled: bool = False
+    vizion_api_key: str = ""
+    vizion_webhook_secret: str = ""
+    vizion_enabled: bool = False
+    marinetraffic_api_key: str = ""
+    marinetraffic_enabled: bool = False
+    airlabs_api_key: str = ""
+    airlabs_enabled: bool = False
+    cargoai_api_key: str = ""
+    cargoai_client_id: str = ""
+    cargoai_client_secret: str = ""
+    cargoai_webhook_secret: str = ""
+    cargoai_enabled: bool = False
+    rate_quote_cache_ttl_minutes: int = 30
+    position_cache_min_minutes: int = 15
+    provider_daily_position_cap: int = 200
 
     # Accounting sync OAuth apps (tenant tokens stored encrypted in DB)
     quickbooks_client_id: str = ""
