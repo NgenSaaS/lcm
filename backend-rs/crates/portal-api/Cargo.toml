@@ -1,0 +1,28 @@
+[package]
+name = "portal-api"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "portal-api"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+axum-extra.workspace = true
+dotenvy.workspace = true
+lcm-auth = { path = "../lcm-auth" }
+lcm-db = { path = "../lcm-db" }
+lcm-domain = { path = "../lcm-domain" }
+lcm-tenant = { path = "../lcm-tenant" }
+redis.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+utoipa.workspace = true
+utoipa-swagger-ui.workspace = true

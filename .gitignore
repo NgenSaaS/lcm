@@ -74,3 +74,6 @@ load-test-reports/*
 # Local one-off deploy zip (regenerate from scripts/docs as needed)
 docs/logistics-crm-deploy.zip
 
+# Rust backend
+backend-rs/target/
+

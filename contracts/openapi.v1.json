@@ -1,0 +1,157 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Logistics CRM API",
+    "version": "1.0.0",
+    "description": "Golden OpenAPI contract for FastAPI → Rust strangler. Export refreshed from non-prod FastAPI /openapi.json as routes land."
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["health"],
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status"],
+                  "properties": {
+                    "status": { "type": "string" },
+                    "version": { "type": "string" },
+                    "gitSha": { "type": "string" },
+                    "environment": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health/ready": {
+      "get": {
+        "tags": ["health"],
+        "operationId": "healthReady",
+        "responses": {
+          "200": { "description": "Ready" },
+          "503": { "description": "Not ready" }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["auth"],
+        "operationId": "login",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string" },
+                  "password": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Tokens issued" },
+          "401": { "description": "Invalid credentials" }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": ["auth"],
+        "operationId": "me",
+        "responses": {
+          "200": { "description": "Current user" },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["auth"],
+        "operationId": "logout",
+        "responses": { "200": { "description": "Logged out" } }
+      }
+    },
+    "/api/clients": {
+      "get": {
+        "tags": ["clients"],
+        "operationId": "listClients",
+        "responses": { "200": { "description": "Client list" } }
+      }
+    },
+    "/api/enquiries": {
+      "get": {
+        "tags": ["enquiries"],
+        "operationId": "listEnquiries",
+        "responses": { "200": { "description": "Enquiry list" } }
+      }
+    },
+    "/api/quotations": {
+      "get": {
+        "tags": ["quotations"],
+        "operationId": "listQuotations",
+        "responses": { "200": { "description": "Quotation list" } }
+      }
+    },
+    "/api/invoices": {
+      "get": {
+        "tags": ["invoices"],
+        "operationId": "listInvoices",
+        "responses": { "200": { "description": "Invoice list" } }
+      }
+    },
+    "/api/shipments": {
+      "get": {
+        "tags": ["shipments"],
+        "operationId": "listShipments",
+        "responses": { "200": { "description": "Shipment list" } }
+      }
+    },
+    "/api/billing/subscription": {
+      "get": {
+        "tags": ["billing"],
+        "operationId": "mySubscription",
+        "responses": { "200": { "description": "Subscription" } }
+      }
+    },
+    "/api/portal/enquiries": {
+      "get": {
+        "tags": ["portal"],
+        "operationId": "portalListEnquiries",
+        "responses": { "200": { "description": "Portal enquiries" } }
+      }
+    },
+    "/api/portal/quotations": {
+      "get": {
+        "tags": ["portal"],
+        "operationId": "portalListQuotations",
+        "responses": { "200": { "description": "Portal quotations" } }
+      }
+    },
+    "/api/portal/invoices": {
+      "get": {
+        "tags": ["portal"],
+        "operationId": "portalListInvoices",
+        "responses": { "200": { "description": "Portal invoices" } }
+      }
+    },
+    "/api/portal/shipments": {
+      "get": {
+        "tags": ["portal"],
+        "operationId": "portalListShipments",
+        "responses": { "200": { "description": "Portal shipments" } }
+      }
+    }
+  }
+}

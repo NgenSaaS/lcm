@@ -1,0 +1,26 @@
+name: rust-backend
+
+on:
+  push:
+    paths:
+      - "backend-rs/**"
+      - "contracts/**"
+  pull_request:
+    paths:
+      - "backend-rs/**"
+      - "contracts/**"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend-rs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build workspace
+        run: cargo build --workspace
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+        continue-on-error: true
