@@ -15,7 +15,7 @@ Hand this package to a CREST (or equivalent) firm after [security-roe-load-pen.m
 
 ## 2. Scope summary
 
-See [security-pentest.md](security-pentest.md). In short: multi-tenant freight CRM (React + FastAPI + Postgres RLS + Redis), staging HTTPS only.
+See [security-pentest.md](security-pentest.md). In short: multi-tenant freight CRM (React + Rust Axum + Postgres RLS + Redis), staging HTTPS only.
 
 **Highest ROI attack classes:** cross-tenant IDOR, unsigned/forged webhooks, portal horizontal access, platform privilege escalation.
 
@@ -23,12 +23,12 @@ See [security-pentest.md](security-pentest.md). In short: multi-tenant freight C
 
 - [security-overview.md](security-overview.md) — controls  
 - [multitenancy.md](multitenancy.md) — subdomain tenancy + RLS  
-- Stack: Vite SPA → nginx `/api` proxy → FastAPI (`UVICORN_WORKERS`) → PgBouncer → Postgres; Redis for cache/denylist/rate limits; WeasyPrint sidecar for PDFs  
+- Stack: Vite SPA → nginx `/api` proxy → Rust Axum (`crm-api` / `portal-api`) → PgBouncer → Postgres; Redis for cache/denylist/rate limits; WeasyPrint sidecar for PDFs  
 
 ```mermaid
 flowchart LR
   client[Browser_or_API] --> edge[TLS_nginx]
-  edge --> api[FastAPI]
+  edge --> api[Axum_crm_api]
   api --> pgb[PgBouncer]
   pgb --> pg[Postgres_RLS]
   api --> redis[Redis]

@@ -27,8 +27,12 @@ pub struct ReadyResponse {
 pub struct LoginRequest {
     #[validate(length(min = 3))]
     pub email: String,
-    #[validate(length(min = 1))]
+    #[serde(default)]
     pub password: String,
+    #[serde(default, alias = "mfaCode")]
+    pub mfa_code: Option<String>,
+    #[serde(default, alias = "mfaToken")]
+    pub mfa_token: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -38,6 +42,10 @@ pub struct TokenResponse {
     pub token_type: String,
     pub refresh_token: Option<String>,
     pub must_change_password: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mfa_required: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mfa_token: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -47,10 +55,14 @@ pub struct MeResponse {
     pub email: String,
     pub name: Option<String>,
     pub role: String,
-    pub tenant_id: String,
+    pub tenant_id: Option<String>,
+    pub tenant_slug: Option<String>,
     pub must_change_password: bool,
+    pub is_super_user: bool,
     pub is_platform_admin: bool,
     pub client_id: Option<String>,
+    pub avatar_url: Option<String>,
+    pub enabled_modules: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]

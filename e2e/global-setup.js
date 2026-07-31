@@ -24,7 +24,7 @@ export default function globalSetup(config) {
   if (mode === 'api') {
     // Soft check — webServer still starts Vite; backend must already be up for @api tests.
     console.log(
-      '[e2e] API mode: ensure FastAPI is listening on 127.0.0.1:8000 (Vite proxies /api).',
+      '[e2e] API mode: ensure crm-api is listening on 127.0.0.1:8080 (Vite proxies /api).',
     )
   }
 

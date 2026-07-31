@@ -1,38 +1,38 @@
 # Logistics CRM — Market Readiness, Competitive and Gap Analysis
 
-**Assessment date:** 30 July 2026 (post-78 refresh)  
+**Assessment date:** 31 July 2026 (Rust sole-backend cutover)  
 **Product:** Logistics CRM (LCM)  
-**Source of truth (scores):** [`market-readiness-report.html`](market-readiness-report.html) — **Overall 82/100**  
+**Source of truth (scores):** [`market-readiness-report.html`](market-readiness-report.html) — **Overall 84/100**  
 **Recommended market position:** Cloud freight sales CRM for small and regional freight forwarders and light 3PLs  
 **Primary buyer:** Owners, sales leaders, pricing teams, and operations managers in firms with approximately 5–50 software seats  
 **Readiness verdict:** **Ready for assisted design-partner pilots (freight collect + Partial books + Partial customs/compliance VAS); self-serve GA Partial in code; not ready for enterprise RFPs**
 
 > HTML is authoritative for scores and Local-off vs Gap classification. This Markdown keeps a short headline sync so it does not contradict the HTML.
 
-### Headline scores (30 Jul 2026)
+### Headline scores (31 Jul 2026)
 
 | Dimension | Score |
 |-----------|------:|
-| Overall | **82** |
+| Overall | **84** |
 | Core CRM | 88 |
-| Security | 82 |
+| Security | 84 |
 | Enterprise SaaS | 73 |
 | Integrations | 62 |
 | Compliance | 41 |
 | AI / Automation | 34 |
 
-**Deltas vs prior HTML 78/100:** Overall +4 · Core CRM +2 · Security +1 · Enterprise SaaS +8 (self-serve GA pathway Partial + Boss Console mobile + appearance/JWT). Integrations, Compliance, and AI unchanged.
+**Deltas vs prior HTML 82/100:** Overall +2 · Security +2 — sole Rust API cutover (Axum `crm-api`/`portal-api`, FastAPI removed from primary compose/nginx/CI). Integrations unchanged (Partial connectors; Excel/PDF/payment-link still Partial on Rust).
 
-**Verified since 78:** Self-serve signup/verify/audit-request + Stripe sandbox→production promote + trial TTL gates when enforce on (`docs/self-serve-ga-audit-pathway.html`, migrations 030/031); Boss Console Expo (`apps/mobile/`); appearance API Alembic `032`; Bearer JWT `tenant_id`/`tenant_slug` resolution. Does not equal self-serve GA Ready while ops flags stay Flag-off (`SELF_SERVE_SIGNUP_ENABLED`, `BILLING_ENFORCE_SUBSCRIPTIONS`), nor Xero, SOC attestation, or an external pen engagement.
+**Verified since 82:** Rust-only HTTP API wiring; portal microservice lists/details; Redis Streams workers; sqlx migrate-on-start. Does not equal full FastAPI feature parity (OIDC/MFA Partial pending re-port).
 
-**Still Gap:** SOC attestation empty; external pen not filed; signed staging load campaign pending; accounting soak/marketplace open; CORVI-class native customs/EDI filing Gap (partner handoff + toolkit remain Partial). **Xero:** adapter/OAuth/webhooks shipped — Partial until Demo Company soak + marketplace checklist.
+**Still Gap:** SOC attestation empty; external pen not filed; signed staging load campaign pending; accounting soak/marketplace open; CORVI-class native customs/EDI filing Gap. **Xero:** adapter still Partial until Demo Company soak.
 
 **Shipped / Flag-off until flipped (not Gaps; not auto-on in production):** `billing_enforce_subscriptions` and `SELF_SERVE_SIGNUP_ENABLED` default `false` in all environments — including prod-posture — until you set the env vars deliberately on the GA edge.
 ---
 
 ## 1. Executive summary
 
-Logistics CRM has moved beyond a prototype into a credible early-stage SaaS product for managing the commercial freight lifecycle: clients, enquiries, pricing collaboration, quotations, invoices, shipments, customer visibility, documents, email, imports, and management reporting. Its multi-tenant architecture, Postgres row-level security, tenant-scoped authentication, hardened cookie sessions, role controls, containerized deployment, and test coverage create a stronger technical foundation than many products at the pilot stage.
+Logistics CRM has moved beyond a prototype into a credible early-stage SaaS product for managing the commercial freight lifecycle: clients, enquiries, pricing collaboration, quotations, invoices, shipments, customer visibility, documents, email, imports, and management reporting. Its multi-tenant architecture, Postgres row-level security, tenant-scoped authentication, hardened cookie sessions, role controls, containerized deployment, and test coverage create a stronger technical foundation than many products at the pilot stage. The HTTP API runtime is now **Rust (Axum + sqlx)** with FastAPI removed from the primary production path.
 
 The best initial market is not the enterprise freight-management-system category led by CargoWise, Descartes, or Magaya. LCM currently lacks native customs filing, warehouse, full carrier messaging, Xero, rate-management, and compliance attestation required to replace those suites. Its credible wedge is narrower:
 
@@ -42,7 +42,7 @@ That position targets smaller forwarders that find enterprise platforms expensiv
 
 ### Overall readiness
 
-**Weighted market-readiness score: 82/100** (see HTML for full tables)
+**Weighted market-readiness score: 84/100** (see HTML for full tables)
 
 | Launch stage | Verdict |
 |---|---|
@@ -159,7 +159,7 @@ See also: [transport-modes-vs-sea-friendly.md](transport-modes-vs-sea-friendly.m
 The current stack is appropriate for an early multi-tenant SaaS:
 
 - **Frontend:** React 19, Vite, React Router, TanStack Query/Table, Zustand, Recharts, Framer Motion, and Leaflet.
-- **API:** FastAPI, Pydantic, SQLAlchemy 2, Alembic, and PostgreSQL.
+- **API:** Rust Axum (`crm-api` / `portal-api`) + sqlx; Alembic for base schema / demo-seed; PostgreSQL.
 - **Runtime services:** Redis, PgBouncer, Nginx, and a background bulk-import worker.
 - **Delivery:** Docker Compose, GitHub Actions, Docker Hub images, and VPS deployment flow.
 - **Testing:** pytest, Vitest, ESLint, and Playwright.
@@ -198,7 +198,7 @@ These controls improve product security; they do **not** constitute SOC 2, ISO 2
 
 ### 3.4 Documentation inconsistency
 
-The top-level [`README.md`](../README.md) materially understates and misrepresents the current product. It still describes a client-side `localStorage` mock and persisted session token, while the repository now contains a FastAPI/Postgres backend, cookie authentication, multi-tenancy, RLS, production deployment, and workers. This creates diligence risk for developers, partners, and prospective customers and should be corrected before external distribution.
+The top-level [`README.md`](../README.md) should stay aligned with the Rust sole-backend stack (cookie JWT, multi-tenancy, RLS, Compose deploy). Historical notes that still mention FastAPI dual-run are obsolete after the cutover.
 
 ---
 

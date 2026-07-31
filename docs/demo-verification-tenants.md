@@ -5,22 +5,23 @@ Three workspaces for multi-tenant isolation checks, each with a full CRM demo se
 ## Provision + seed (dev compose)
 
 ```bash
-# From repo (API container preferred when using Docker Compose)
-docker compose exec api python scripts/provision_and_seed_demo_tenants.py
+# From repo — Rust lcm-seed (alpha / bravo / charlie)
+docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod --profile seed run --rm demo-seed
+# Force password reset / refresh modules + sample client:
+docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod --profile seed run --rm \
+  -e DEMO_SEED_FORCE=1 demo-seed
 
-# Re-seed and reset admin passwords
-docker compose exec api python scripts/provision_and_seed_demo_tenants.py --force
-
-# Local API venv
-python backend/scripts/provision_and_seed_demo_tenants.py
+# Local without Docker
+cd backend-rs && DATABASE_URL=postgres://... cargo run -p lcm-seed
 ```
 
 | Env | Purpose | Default |
 |-----|---------|---------|
 | `DEMO_TENANT_ADMIN_PASSWORD` | Shared tenant admin password | `Demo#Verify2026!` |
-| `DEMO_BULK_COUNT` | Bulk rows per entity (clients/enquiries/quotes/invoices) | `75` |
+| `DEMO_STAFF_PASSWORD` | Staff roles password | `demo` |
+| `DEMO_SEED_FORCE` / `--force` | Refresh existing tenants | off |
 
-Non-default tenants namespace demo PKs as `{slug}_sample_*` / `{slug}_bulk_*` and staff as `{slug}_u_sales`, etc., so they do not collide with the default workspace.
+The legacy Python `provision_and_seed_demo_tenants.py` still exists for a fuller curated dataset (`DEMO_BULK_COUNT`); prefer `lcm-seed` for cutover smoke.
 
 ## Credentials
 
@@ -94,11 +95,10 @@ docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env
 # Open https://alpha.exphosted.com:8443  (not :443 — that remains Apache)
 ```
 
-### 6. Seed default + demo tenants
+### 6. Seed demo tenants
 
 ```powershell
-docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod exec api python scripts/seed_sample_data.py --force
-docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod exec api python scripts/provision_and_seed_demo_tenants.py --force
+docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod --profile seed run --rm -e DEMO_SEED_FORCE=1 demo-seed
 ```
 
 ### 7. Browser smoke matrix

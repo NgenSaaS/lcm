@@ -1,6 +1,6 @@
-//! Postgres pool helpers — PgBouncer-aware URLs + RLS session GUC.
+//! Postgres pool helpers — PgBouncer-aware URLs + RLS session GUC + migrate guards.
 
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{PgPool, Postgres, Transaction};
 use std::str::FromStr;
@@ -13,6 +13,9 @@ pub struct DbConfig {
     /// Migrations / DDL — direct Postgres, never through PgBouncer.
     pub database_direct_url: Option<String>,
     pub max_connections: u32,
+    pub min_connections: u32,
+    pub acquire_timeout_secs: u64,
+    pub idle_timeout_secs: u64,
 }
 
 impl DbConfig {
@@ -28,6 +31,18 @@ impl DbConfig {
             database_url,
             database_direct_url,
             max_connections,
+            min_connections: std::env::var("DB_POOL_MIN")
+                .ok()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(1),
+            acquire_timeout_secs: std::env::var("DB_ACQUIRE_TIMEOUT_SECS")
+                .ok()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(10),
+            idle_timeout_secs: std::env::var("DB_IDLE_TIMEOUT_SECS")
+                .ok()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(300),
         }
     }
 }
@@ -39,14 +54,29 @@ pub fn normalize_pg_url(url: &str) -> String {
         .replace("postgresql://", "postgres://")
 }
 
+pub fn looks_like_pgbouncer(url: &str) -> bool {
+    let u = url.to_lowercase();
+    u.contains("pgbouncer") || u.contains(":6432")
+}
+
 pub async fn connect_pool(cfg: &DbConfig) -> Result<PgPool> {
     let url = normalize_pg_url(&cfg.database_url);
     let opts = PgConnectOptions::from_str(&url).context("parse DATABASE_URL")?;
-    // PgBouncer transaction mode: avoid server-side prepared statement cache issues.
+    // PgBouncer transaction pooling breaks sqlx prepared statements even with cache=0
+    // (unnamed prepares still conflict across clients). Prefer direct Postgres for Rust,
+    // or PgBouncer session mode. Always disable statement cache as defense in depth.
     let opts = opts.statement_cache_capacity(0);
+    if looks_like_pgbouncer(&url) {
+        tracing::warn!(
+            "DATABASE_URL looks like PgBouncer; sqlx prepared statements may fail in \
+             transaction pooling — prefer postgres:5432 direct or POOL_MODE=session"
+        );
+    }
     PgPoolOptions::new()
         .max_connections(cfg.max_connections)
-        .acquire_timeout(Duration::from_secs(10))
+        .min_connections(cfg.min_connections)
+        .acquire_timeout(Duration::from_secs(cfg.acquire_timeout_secs))
+        .idle_timeout(Duration::from_secs(cfg.idle_timeout_secs))
         .connect_with(opts)
         .await
         .context("connect DATABASE_URL")
@@ -58,6 +88,15 @@ pub async fn connect_direct_pool(cfg: &DbConfig) -> Result<PgPool> {
         .as_deref()
         .map(normalize_pg_url)
         .unwrap_or_else(|| normalize_pg_url(&cfg.database_url));
+    if looks_like_pgbouncer(&url) && cfg.database_direct_url.is_none() {
+        bail!(
+            "DATABASE_DIRECT_URL is required for migrations (refusing PgBouncer URL {})",
+            url
+        );
+    }
+    if cfg.database_direct_url.as_ref().is_some_and(|d| looks_like_pgbouncer(d)) {
+        bail!("DATABASE_DIRECT_URL must point at Postgres directly, not PgBouncer");
+    }
     let opts = PgConnectOptions::from_str(&url).context("parse DATABASE_DIRECT_URL")?;
     PgPoolOptions::new()
         .max_connections(2)
@@ -66,7 +105,7 @@ pub async fn connect_direct_pool(cfg: &DbConfig) -> Result<PgPool> {
         .context("connect DATABASE_DIRECT_URL")
 }
 
-/// Run sqlx migrations against the **direct** Postgres URL.
+/// Run sqlx migrations against the **direct** Postgres URL only.
 pub async fn migrate(cfg: &DbConfig) -> Result<()> {
     let pool = connect_direct_pool(cfg).await?;
     sqlx::migrate!("../../migrations")
@@ -78,14 +117,46 @@ pub async fn migrate(cfg: &DbConfig) -> Result<()> {
 
 /// Apply Postgres RLS GUC for the current transaction (matches Python `apply_rls_session`).
 pub async fn apply_rls_session(tx: &mut Transaction<'_, Postgres>, tenant_id: &str) -> Result<()> {
-    // SET LOCAL cannot take bound parameters for the setting name; escape single quotes.
+    if tenant_id.is_empty() {
+        let env = std::env::var("ENVIRONMENT").unwrap_or_default();
+        if env == "production" {
+            bail!("empty tenant_id refused for RLS in production");
+        }
+    }
     let safe = tenant_id.replace('\'', "''");
     let sql = format!("SET LOCAL app.tenant_id = '{safe}'");
     sqlx::query(&sql).execute(&mut **tx).await?;
     Ok(())
 }
 
+/// Begin a tenant-scoped transaction with RLS GUC applied.
+pub async fn begin_tenant_tx<'a>(
+    pool: &'a PgPool,
+    tenant_id: &str,
+) -> Result<Transaction<'a, Postgres>> {
+    let mut tx = pool.begin().await?;
+    apply_rls_session(&mut tx, tenant_id).await?;
+    Ok(tx)
+}
+
 pub async fn ping(pool: &PgPool) -> Result<()> {
     sqlx::query("SELECT 1").execute(pool).await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_url() {
+        assert!(normalize_pg_url("postgresql+psycopg://u:p@h/db").starts_with("postgres://"));
+    }
+
+    #[test]
+    fn pgbouncer_detect() {
+        assert!(looks_like_pgbouncer("postgres://x@pgbouncer:5432/db"));
+        assert!(looks_like_pgbouncer("postgres://x@127.0.0.1:6432/db"));
+        assert!(!looks_like_pgbouncer("postgres://x@postgres:5432/db"));
+    }
 }

@@ -61,7 +61,16 @@ pub async fn ready(State(state): State<AppState>) -> impl IntoResponse {
         checks.insert("redis".into(), json!("skipped"));
     }
 
-    checks.insert("kafka".into(), json!("ok"));
+    checks.insert(
+        "kafka".into(),
+        if std::env::var("REDIS_URL").ok().filter(|s| !s.is_empty()).is_some()
+            || std::env::var("KAFKA_BROKERS").ok().filter(|s| !s.is_empty()).is_some()
+        {
+            json!("ok")
+        } else {
+            json!("degraded:local-bus-only")
+        },
+    );
 
     let body = ReadyResponse {
         status: if ok { "ready" } else { "not_ready" }.into(),
@@ -79,9 +88,10 @@ pub async fn ready(State(state): State<AppState>) -> impl IntoResponse {
 }
 
 async fn metrics() -> impl IntoResponse {
+    let body = crate::metrics_render();
     (
         StatusCode::OK,
         [(axum::http::header::CONTENT_TYPE, "text/plain; version=0.0.4")],
-        "# HELP lcm_up 1\nlcm_up 1\n",
+        body,
     )
 }

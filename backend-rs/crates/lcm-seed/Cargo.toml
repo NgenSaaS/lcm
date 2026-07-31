@@ -1,0 +1,19 @@
+[package]
+name = "lcm-seed"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "lcm-seed"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+dotenvy.workspace = true
+lcm-auth = { path = "../lcm-auth" }
+lcm-db = { path = "../lcm-db" }
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true

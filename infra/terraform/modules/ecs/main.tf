@@ -87,6 +87,36 @@ resource "aws_ecs_service" "crm" {
   }
 }
 
-# portal + workers follow the same pattern; placeholders keep module apply-order valid.
+resource "aws_ecs_task_definition" "migrate" {
+  family                   = "${var.project}-${var.environment}-lcm-migrate"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = "256"
+  memory                   = "512"
+  execution_role_arn       = aws_iam_role.exec.arn
+  container_definitions = jsonencode([
+    {
+      name      = "lcm-migrate"
+      image     = "${var.project}/lcm-migrate:latest"
+      essential = true
+      command   = ["run"]
+      environment = [
+        { name = "DATABASE_DIRECT_URL", value = var.database_url },
+        { name = "ENVIRONMENT", value = var.environment }
+      ]
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.crm.name
+          awslogs-region        = "ap-south-1"
+          awslogs-stream-prefix = "migrate"
+        }
+      }
+    }
+  ])
+}
+
+# Run migrate task before rolling crm-api desired_count updates (CI/CD step).
+output "migrate_task_family" { value = aws_ecs_task_definition.migrate.family }
 output "cluster_name" { value = aws_ecs_cluster.this.name }
 output "portal_target_placeholder" { value = var.portal_target_arn }

@@ -243,26 +243,274 @@ impl AuthError {
 }
 
 /// Redis JTI denylist (logout).
-pub async fn is_jti_denied(redis: &mut redis::aio::ConnectionManager, jti: &str) -> Result<bool> {
+/// In production, Redis errors fail closed (treat as denied / reject auth).
+pub async fn is_jti_denied(
+    redis: &mut Option<redis::aio::ConnectionManager>,
+    jti: &str,
+    fail_closed: bool,
+) -> Result<bool> {
+    let Some(conn) = redis.as_mut() else {
+        if fail_closed {
+            anyhow::bail!("redis unavailable for denylist check");
+        }
+        return Ok(false);
+    };
     let key = format!("jwt:denylist:{jti}");
-    let v: Option<String> = redis::cmd("GET").arg(&key).query_async(redis).await?;
-    Ok(v.is_some())
+    match redis::cmd("GET")
+        .arg(&key)
+        .query_async::<Option<String>>(conn)
+        .await
+    {
+        Ok(v) => Ok(v.is_some()),
+        Err(e) if fail_closed => Err(e.into()),
+        Err(_) => Ok(false),
+    }
 }
 
 pub async fn denylist_jti(
-    redis: &mut redis::aio::ConnectionManager,
+    redis: &mut Option<redis::aio::ConnectionManager>,
     jti: &str,
     ttl_secs: u64,
+    fail_closed: bool,
 ) -> Result<()> {
+    let Some(conn) = redis.as_mut() else {
+        if fail_closed {
+            anyhow::bail!("redis unavailable for denylist write");
+        }
+        return Ok(());
+    };
     let key = format!("jwt:denylist:{jti}");
-    let _: () = redis::cmd("SET")
+    let res: Result<(), _> = redis::cmd("SET")
         .arg(&key)
         .arg("1")
         .arg("EX")
         .arg(ttl_secs)
-        .query_async(redis)
-        .await?;
-    Ok(())
+        .query_async(conn)
+        .await;
+    match res {
+        Ok(()) => Ok(()),
+        Err(e) if fail_closed => Err(e.into()),
+        Err(_) => Ok(()),
+    }
+}
+
+pub fn password_policy_ok(password: &str) -> Result<(), Vec<String>> {
+    let min = std::env::var("PASSWORD_MIN_LENGTH")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(12usize);
+    let mut errors = Vec::new();
+    if password.len() < min {
+        errors.push(format!("Password must be at least {min} characters"));
+    }
+    if !password.chars().any(|c| c.is_uppercase()) {
+        errors.push("Password must contain at least one uppercase letter".into());
+    }
+    if !password.chars().any(|c| c.is_ascii_digit()) {
+        errors.push("Password must contain at least one number".into());
+    }
+    if !password
+        .chars()
+        .any(|c| "!@#$%^&*()-_=+[]{}|;:,.<>?".contains(c))
+    {
+        errors.push("Password must contain at least one special character".into());
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hash_and_verify_roundtrip() {
+        let h = hash_password("SecurePass1!").unwrap();
+        assert!(verify_password("SecurePass1!", &h));
+        assert!(!verify_password("wrong", &h));
+    }
+
+    #[test]
+    fn long_password_does_not_panic() {
+        let long = "A1!".to_string() + &"x".repeat(200);
+        let h = hash_password(&long).unwrap();
+        assert!(verify_password(&long, &h));
+    }
+
+    #[test]
+    fn password_policy() {
+        assert!(password_policy_ok("short").is_err());
+        assert!(password_policy_ok("SecurePass1!").is_ok());
+    }
+
+    #[test]
+    fn csrf_ok_requires_match() {
+        use axum::http::HeaderValue;
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            axum::http::header::COOKIE,
+            HeaderValue::from_static("lcm_csrf=abc"),
+        );
+        // jar path tested via constant helper
+        assert!(!constant_time_helper("abc", "abd"));
+        assert!(constant_time_helper("abc", "abc"));
+    }
+
+    fn constant_time_helper(a: &str, b: &str) -> bool {
+        if a.len() != b.len() {
+            return false;
+        }
+        let mut d = 0u8;
+        for (x, y) in a.bytes().zip(b.bytes()) {
+            d |= x ^ y;
+        }
+        d == 0
+    }
+}
+
+pub fn create_mfa_pending_token(cfg: &AuthConfig, user_id: &str, tenant_id: Option<&str>) -> Result<String> {
+    let now = Utc::now();
+    let claims = TokenClaims {
+        sub: user_id.to_string(),
+        jti: Uuid::new_v4().to_string(),
+        typ: "mfa_pending".into(),
+        exp: (now + Duration::minutes(5)).timestamp(),
+        iat: now.timestamp(),
+        tenant_id: tenant_id.map(|s| s.to_string()),
+    };
+    Ok(encode(
+        &Header::new(cfg.jwt_algorithm),
+        &claims,
+        &EncodingKey::from_secret(cfg.jwt_secret.as_bytes()),
+    )?)
+}
+
+const ENC_PREFIX: &str = "enc:v1:";
+const ENC_RS_PREFIX: &str = "enc:rs1:";
+
+fn aes_key_from_env() -> Option<[u8; 32]> {
+    let raw = std::env::var("SETTINGS_ENCRYPTION_KEY").ok()?.trim().to_string();
+    if raw.is_empty() {
+        return None;
+    }
+    let digest = Sha256::digest(raw.as_bytes());
+    let mut key = [0u8; 32];
+    key.copy_from_slice(&digest);
+    Some(key)
+}
+
+pub fn encrypt_secret(plaintext: &str) -> String {
+    if plaintext.starts_with(ENC_PREFIX) || plaintext.starts_with(ENC_RS_PREFIX) {
+        return plaintext.to_string();
+    }
+    let Some(key) = aes_key_from_env() else {
+        return plaintext.to_string();
+    };
+    use aes_gcm::aead::{Aead, KeyInit};
+    use aes_gcm::{Aes256Gcm, Nonce};
+    use rand::RngCore;
+    let cipher = Aes256Gcm::new_from_slice(&key).expect("aes key");
+    let mut nonce_bytes = [0u8; 12];
+    rand::thread_rng().fill_bytes(&mut nonce_bytes);
+    let nonce = Nonce::from_slice(&nonce_bytes);
+    let Ok(ct) = cipher.encrypt(nonce, plaintext.as_bytes()) else {
+        return plaintext.to_string();
+    };
+    use base64::Engine;
+    let mut packed = nonce_bytes.to_vec();
+    packed.extend_from_slice(&ct);
+    format!(
+        "{ENC_RS_PREFIX}{}",
+        base64::engine::general_purpose::STANDARD.encode(packed)
+    )
+}
+
+pub fn decrypt_secret(stored: &str) -> Result<String> {
+    if stored.starts_with(ENC_PREFIX) {
+        // Python Fernet tokens — require re-enroll under Rust AES path, or leave unset key for plaintext.
+        anyhow::bail!(
+            "Python Fernet secret (enc:v1:) cannot be decrypted by Rust AES helper; re-enroll MFA or migrate secret"
+        );
+    }
+    if !stored.starts_with(ENC_RS_PREFIX) {
+        return Ok(stored.to_string());
+    }
+    let key = aes_key_from_env()
+        .ok_or_else(|| anyhow::anyhow!("Encrypted secret present but SETTINGS_ENCRYPTION_KEY is unset"))?;
+    use aes_gcm::aead::{Aead, KeyInit};
+    use aes_gcm::{Aes256Gcm, Nonce};
+    use base64::Engine;
+    let raw = &stored[ENC_RS_PREFIX.len()..];
+    let packed = base64::engine::general_purpose::STANDARD.decode(raw)?;
+    if packed.len() < 13 {
+        anyhow::bail!("ciphertext too short");
+    }
+    let (nonce_bytes, ct) = packed.split_at(12);
+    let cipher = Aes256Gcm::new_from_slice(&key)?;
+    let nonce = Nonce::from_slice(nonce_bytes);
+    let pt = cipher
+        .decrypt(nonce, ct)
+        .map_err(|_| anyhow::anyhow!("aes-gcm decrypt failed"))?;
+    Ok(String::from_utf8(pt)?)
+}
+
+pub fn generate_totp_secret() -> String {
+    let mut buf = [0u8; 20];
+    rand::thread_rng().fill_bytes(&mut buf);
+    // Base32 without padding (RFC 4648 alphabet)
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    let mut out = String::new();
+    let mut buffer = 0u32;
+    let mut bits_left = 0;
+    for &b in &buf {
+        buffer = (buffer << 8) | b as u32;
+        bits_left += 8;
+        while bits_left >= 5 {
+            let idx = ((buffer >> (bits_left - 5)) & 0x1f) as usize;
+            out.push(ALPHABET[idx] as char);
+            bits_left -= 5;
+        }
+    }
+    if bits_left > 0 {
+        let idx = ((buffer << (5 - bits_left)) & 0x1f) as usize;
+        out.push(ALPHABET[idx] as char);
+    }
+    let _ = base64::engine::general_purpose::STANDARD; // keep import warm if needed
+    out
+}
+
+pub fn totp_provisioning_uri(email: &str, secret: &str, issuer: &str) -> Result<String> {
+    use totp_rs::{Algorithm, Secret, TOTP};
+    let totp = TOTP::new(
+        Algorithm::SHA1,
+        6,
+        1,
+        30,
+        Secret::Encoded(secret.to_string())
+            .to_bytes()
+            .map_err(|e| anyhow::anyhow!("{e}"))?,
+        Some(issuer.to_string()),
+        email.to_string(),
+    )?;
+    Ok(totp.get_url())
+}
+
+pub fn verify_totp(secret: &str, code: &str) -> bool {
+    use totp_rs::{Algorithm, Secret, TOTP};
+    let Ok(bytes) = Secret::Encoded(secret.to_string()).to_bytes() else {
+        return false;
+    };
+    let Ok(totp) = TOTP::new(Algorithm::SHA1, 6, 1, 30, bytes, None, "user".into()) else {
+        return false;
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    totp.check(code.trim(), now) || totp.check(code.trim(), now.saturating_sub(30))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]

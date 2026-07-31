@@ -9,7 +9,19 @@ use lcm_auth::{decode_token, extract_access_token};
 use serde_json::json;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/api/platform/tenants", get(list_tenants))
+    Router::new().route(
+        "/api/platform/tenants",
+        get(list_tenants).post(provision_tenant_stub),
+    )
+}
+
+async fn provision_tenant_stub() -> impl IntoResponse {
+    (
+        StatusCode::NOT_IMPLEMENTED,
+        Json(json!({
+            "detail": "Tenant provision stays on one-shot demo-seed / SQL until Rust provisioner lands"
+        })),
+    )
 }
 
 #[utoipa::path(get, path = "/api/platform/tenants", tag = "platform", responses((status = 200)))]

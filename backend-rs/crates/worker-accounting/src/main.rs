@@ -1,6 +1,6 @@
 use anyhow::Result;
 use lcm_db::DbConfig;
-use lcm_kafka::{bus_from_env, EventPublisher, TOPIC_ACCOUNTING};
+use lcm_kafka::{bus_from_env, Bus, EventPublisher, TOPIC_ACCOUNTING};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[tokio::main]
@@ -13,11 +13,9 @@ async fn main() -> Result<()> {
 
     let cfg = DbConfig::from_env();
     let pool = lcm_db::connect_pool(&cfg).await?;
-    let bus = bus_from_env();
-    let mut rx = bus.subscribe();
+    let bus = bus_from_env().await?;
     tracing::info!(topic = TOPIC_ACCOUNTING, "worker-accounting started");
 
-    // Also poll outbox for rows not yet published (transactional outbox pattern).
     let pool2 = pool.clone();
     let bus2 = bus.clone();
     tokio::spawn(async move {
@@ -52,17 +50,21 @@ async fn main() -> Result<()> {
     });
 
     loop {
-        match rx.recv().await {
-            Ok(env) if env.topic == TOPIC_ACCOUNTING => {
-                tracing::info!(payload = %env.payload, "accounting sync event");
-                // Adapter sync logic ports from Python accounting_sync worker.
+        match &bus {
+            Bus::Redis(rb) => {
+                let msgs = rb
+                    .read_group(TOPIC_ACCOUNTING, "accounting", "worker-1", 10)
+                    .await
+                    .unwrap_or_default();
+                for (id, env) in msgs {
+                    tracing::info!(payload = %env.payload, "accounting sync event");
+                    let _ = rb.ack(TOPIC_ACCOUNTING, "accounting", &id).await;
+                }
             }
-            Ok(_) => {}
-            Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
-                tracing::warn!(n, "accounting consumer lagged");
+            Bus::Local(_) => {
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
             }
-            Err(_) => break,
         }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     }
-    Ok(())
 }

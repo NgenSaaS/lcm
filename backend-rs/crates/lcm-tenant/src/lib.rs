@@ -124,3 +124,36 @@ pub fn skip_tenant_for_path(path: &str) -> bool {
 }
 
 pub static TENANT_ID_HEADER: HeaderName = HeaderName::from_static("x-lcm-tenant-id");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::HeaderValue;
+
+    #[test]
+    fn resolve_slug_header() {
+        let mut h = HeaderMap::new();
+        h.insert("x-tenant-slug", HeaderValue::from_static("Alpha"));
+        assert_eq!(
+            resolve_slug_from_headers(&h, "example.com").as_deref(),
+            Some("alpha")
+        );
+    }
+
+    #[test]
+    fn resolve_slug_host() {
+        let mut h = HeaderMap::new();
+        h.insert(axum::http::header::HOST, HeaderValue::from_static("beta.exphosted.com"));
+        assert_eq!(
+            resolve_slug_from_headers(&h, "exphosted.com").as_deref(),
+            Some("beta")
+        );
+    }
+
+    #[test]
+    fn platform_paths() {
+        assert!(is_platform_path("/api/platform"));
+        assert!(is_platform_path("/api/platform/tenants"));
+        assert!(!is_platform_path("/api/clients"));
+    }
+}

@@ -2,9 +2,10 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-const proxyApi = process.env.VITE_PROXY_API || 'http://127.0.0.1:8000'
+const proxyApi = process.env.VITE_PROXY_API || 'http://127.0.0.1:8080'
+const proxyPortal = process.env.VITE_PROXY_PORTAL || 'http://127.0.0.1:8081'
 
-/** Dev-only: Brevo has no browser CORS. This path avoids clashing with /api → FastAPI proxy. */
+/** Dev-only: Brevo has no browser CORS. This path avoids clashing with /api → crm-api proxy. */
 function brevoDevProxyPlugin() {
   return {
     name: 'brevo-dev-proxy',
@@ -67,6 +68,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), brevoDevProxyPlugin()],
   server: {
     proxy: {
+      '/api/portal': {
+        target: proxyPortal,
+        changeOrigin: true,
+      },
       '/api': {
         target: proxyApi,
         changeOrigin: true,

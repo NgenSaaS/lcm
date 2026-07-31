@@ -37,6 +37,11 @@ docker compose -f docker-compose.yml -f docker-compose.rust.yml up --build
 
 Alembic remains source of truth through `033_carrier_intel`. sqlx owns additive migrations under `migrations/` (e.g. `kafka_outbox`). Set `RUN_MIGRATIONS=true` on crm-api startup.
 
-## Contract
+## Production hardening
 
-Golden OpenAPI: [`../contracts/openapi.v1.json`](../contracts/openapi.v1.json)
+- Security: CSRF, rate limits, headers, CORS allowlist, prod startup guards, JWT denylist fail-closed, RLS on writes
+- Migrations: `cargo run -p lcm-migrate -- run` (Alembic-equivalent sqlx; see `docs/rust-rewrite/migrations.md`)
+- Tests: unit libs (~70%), ignored integration tests, OpenAPI contract CI
+- Events: Redis Streams cross-process (`stream:lcm.*`); outbox table for accounting
+- Docs/simulator: `/docs` (non-prod)
+- Cutover: `docs/rust-rewrite/cutover.md` + ASVS L2 checklist

@@ -1,9 +1,6 @@
-# Rust dual-run overlay (strangler). Use with base compose:
+# Optional Redpanda + dual API names for local Kafka experiments.
+# Primary stack is already Rust-only via docker-compose.yml / docker-compose.prod.yml.
 #   docker compose -f docker-compose.yml -f docker-compose.rust.yml up --build
-#
-# SPA still talks to /api/* via Vite proxy or nginx. Path split:
-#   /api/portal/* → portal-api:8081
-#   /api/*        → crm-api:8080  (set RUST_API_ENABLED=true) OR python api:8000
 
 services:
   redpanda:
@@ -32,82 +29,23 @@ services:
       - lcm_network
     restart: unless-stopped
 
-  crm-api:
-    build:
-      context: ./backend-rs
-      dockerfile: Dockerfile
-      args:
-        BIN: crm-api
-    container_name: lcm_crm_api
+  api:
     environment:
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@pgbouncer:5432/logistics
-      DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
-      REDIS_URL: redis://:${REDIS_PASSWORD:-dev-redis-password}@redis:6379/0
-      JWT_SECRET: ${JWT_SECRET:-nF7xQ9Lm2Vw8ZaK5rP1HsD4YcE6tBjXuX8mK2qNpL4vYs9HcR7tDf1ZwEa5JuBgM}
       KAFKA_BROKERS: redpanda:9092
-      ENVIRONMENT: development
-      RUN_MIGRATIONS: "true"
-      PORT: "8080"
-      DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
-      ROOT_DOMAIN: ${ROOT_DOMAIN:-}
-      WEASYPRINT_SERVICE_URL: http://weasyprint:8080
-    ports:
-      - "8080:8080"
     depends_on:
-      postgres:
-        condition: service_healthy
-      pgbouncer:
-        condition: service_started
-      redis:
-        condition: service_healthy
       redpanda:
         condition: service_started
-    networks:
-      - lcm_network
-    restart: unless-stopped
 
   portal-api:
-    build:
-      context: ./backend-rs
-      dockerfile: Dockerfile
-      args:
-        BIN: portal-api
-    container_name: lcm_portal_api
     environment:
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@pgbouncer:5432/logistics
-      DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
-      JWT_SECRET: ${JWT_SECRET:-nF7xQ9Lm2Vw8ZaK5rP1HsD4YcE6tBjXuX8mK2qNpL4vYs9HcR7tDf1ZwEa5JuBgM}
-      ENVIRONMENT: development
-      PORT: "8081"
-      DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
-    ports:
-      - "8081:8081"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      pgbouncer:
-        condition: service_started
-    networks:
-      - lcm_network
-    restart: unless-stopped
-
-  worker-bulk-import-rs:
-    build:
-      context: ./backend-rs
-      dockerfile: Dockerfile
-      args:
-        BIN: worker-bulk-import
-    container_name: lcm_worker_bulk_import_rs
-    environment:
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@pgbouncer:5432/logistics
       KAFKA_BROKERS: redpanda:9092
-      ENVIRONMENT: development
+
+  bulk-import-worker:
+    environment:
+      KAFKA_BROKERS: redpanda:9092
     depends_on:
-      - crm-api
-      - redpanda
-    networks:
-      - lcm_network
-    restart: unless-stopped
+      redpanda:
+        condition: service_started
 
   worker-webhooks-rs:
     build:
@@ -117,9 +55,11 @@ services:
         BIN: worker-webhooks
     container_name: lcm_worker_webhooks_rs
     environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD:-dev-redis-password}@redis:6379/0
       KAFKA_BROKERS: redpanda:9092
       ENVIRONMENT: development
     depends_on:
+      - redis
       - redpanda
     networks:
       - lcm_network
@@ -134,10 +74,12 @@ services:
     container_name: lcm_worker_accounting_rs
     environment:
       DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@pgbouncer:5432/logistics
+      REDIS_URL: redis://:${REDIS_PASSWORD:-dev-redis-password}@redis:6379/0
       KAFKA_BROKERS: redpanda:9092
       ENVIRONMENT: development
     depends_on:
-      - crm-api
+      - api
+      - redis
       - redpanda
     networks:
       - lcm_network
@@ -151,9 +93,8 @@ services:
     ports:
       - "8090:80"
     depends_on:
-      - crm-api
-      - portal-api
       - api
+      - portal-api
     networks:
       - lcm_network
     restart: unless-stopped

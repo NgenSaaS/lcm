@@ -1,10 +1,17 @@
 use anyhow::Result;
 use axum::Router;
 use lcm_db::DbConfig;
+use metrics_exporter_prometheus::PrometheusHandle;
+use middleware_layer::{
+    assert_production_ready, build_cors_layer, CsrfLayer, RateLimitConfig, RateLimitLayer,
+    SecurityHeadersLayer,
+};
 use state::AppState;
 use std::net::SocketAddr;
+use std::sync::OnceLock;
 use tower_http::compression::CompressionLayer;
-use tower_http::cors::{Any, CorsLayer};
+use tower_http::limit::RequestBodyLimitLayer;
+use tower_http::timeout::TimeoutLayer;
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 use utoipa::OpenApi;
@@ -14,6 +21,8 @@ mod middleware_layer;
 mod routes;
 mod state;
 
+static PROM_HANDLE: OnceLock<PrometheusHandle> = OnceLock::new();
+
 #[derive(OpenApi)]
 #[openapi(
     paths(
@@ -22,8 +31,11 @@ mod state;
         routes::auth::login,
         routes::auth::me,
         routes::auth::logout,
+        routes::shell::get_shell,
+        routes::public_api::public_branding,
         routes::clients::list_clients,
         routes::clients::get_client,
+        routes::clients::create_client,
         routes::enquiries::list_enquiries,
         routes::quotations::list_quotations,
         routes::invoices::list_invoices,
@@ -49,6 +61,8 @@ mod state;
     tags(
         (name = "health", description = "Liveness / readiness"),
         (name = "auth", description = "Authentication"),
+        (name = "app", description = "SPA shell"),
+        (name = "public", description = "Public endpoints"),
         (name = "clients", description = "CRM clients"),
         (name = "enquiries", description = "Enquiries"),
         (name = "quotations", description = "Quotations"),
@@ -78,6 +92,11 @@ async fn main() -> Result<()> {
     dotenvy::dotenv().ok();
     init_tracing();
 
+    if let Err(e) = assert_production_ready() {
+        tracing::error!(error = %e, "production startup guard failed");
+        anyhow::bail!(e);
+    }
+
     let cfg = DbConfig::from_env();
     if std::env::var("RUN_MIGRATIONS").ok().as_deref() == Some("true") {
         tracing::info!("running sqlx migrations via DATABASE_DIRECT_URL");
@@ -85,19 +104,33 @@ async fn main() -> Result<()> {
     }
 
     let state = AppState::from_env(cfg).await?;
-    let environment = std::env::var("ENVIRONMENT").unwrap_or_else(|_| "development".into());
+    let environment = state.environment.clone();
     let docs_enabled = environment != "production";
+    let enable_hsts = std::env::var("ENABLE_HSTS")
+        .map(|v| v == "true" || v == "1")
+        .unwrap_or(environment == "production");
+
+    let body_limit: usize = std::env::var("MAX_BODY_BYTES")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(25 * 1024 * 1024);
 
     let api = routes::router()
         .route("/", axum::routing::get(root))
+        .layer(RequestBodyLimitLayer::new(body_limit))
+        .layer(TimeoutLayer::with_status_code(
+            axum::http::StatusCode::GATEWAY_TIMEOUT,
+            std::time::Duration::from_secs(60),
+        ))
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http())
-        .layer(
-            CorsLayer::new()
-                .allow_origin(Any)
-                .allow_methods(Any)
-                .allow_headers(Any),
-        )
+        .layer(CsrfLayer)
+        .layer(RateLimitLayer::new(RateLimitConfig::from_env()))
+        .layer(SecurityHeadersLayer {
+            environment: environment.clone(),
+            enable_hsts,
+        })
+        .layer(build_cors_layer())
         .with_state(state);
 
     let app = if docs_enabled {
@@ -134,6 +167,16 @@ fn init_tracing() {
             .with(tracing_subscriber::fmt::layer())
             .init();
     }
-    let _ = metrics_exporter_prometheus::PrometheusBuilder::new().install_recorder();
+    if let Ok(handle) = metrics_exporter_prometheus::PrometheusBuilder::new().install_recorder() {
+        let _ = PROM_HANDLE.set(handle);
+    }
     metrics::describe_counter!("http_requests_total", "HTTP requests");
+    metrics::describe_histogram!("http_request_duration_seconds", "HTTP latency");
+}
+
+pub fn metrics_render() -> String {
+    PROM_HANDLE
+        .get()
+        .map(|h| h.render())
+        .unwrap_or_else(|| "# HELP lcm_up 1\nlcm_up 1\n".into())
 }

@@ -13,7 +13,6 @@ use lcm_auth::{
 use lcm_domain::{ErrorBody, LoginRequest, MeResponse, TokenResponse};
 use lcm_tenant::RequestTenant;
 use serde_json::json;
-use validator::Validate;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -21,6 +20,8 @@ pub fn router() -> Router<AppState> {
         .route("/api/auth/me", get(me))
         .route("/api/auth/logout", post(logout))
         .route("/api/auth/refresh", post(refresh))
+        .route("/api/auth/sessions", get(list_sessions))
+        .route("/api/auth/sessions/{id}", axum::routing::delete(revoke_session))
 }
 
 #[utoipa::path(
@@ -35,10 +36,54 @@ pub async fn login(
     tenant: RequestTenant,
     Json(body): Json<LoginRequest>,
 ) -> impl IntoResponse {
-    if let Err(e) = body.validate() {
+    // MFA completion path (password may be empty)
+    if let Some(mfa_token) = body.mfa_token.as_deref().filter(|s| !s.is_empty()) {
+        let claims = match decode_token(&state.auth, mfa_token) {
+            Ok(c) if c.typ == "mfa_pending" => c,
+            _ => {
+                return (
+                    StatusCode::UNAUTHORIZED,
+                    Json(json!({"detail": "Invalid MFA token"})),
+                )
+                    .into_response();
+            }
+        };
+        let code = body.mfa_code.clone().unwrap_or_default();
+        if !crate::routes::mfa::verify_user_mfa(&state.db, &claims.sub, &code).await {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(json!({"detail": "Invalid MFA code"})),
+            )
+                .into_response();
+        }
+        let user: Option<UserRow> = sqlx::query_as(
+            r#"
+            SELECT id, tenant_id, email, name, role, hashed_password,
+                   COALESCE(is_super_user, false) AS is_super_user,
+                   COALESCE(is_platform_admin, false) AS is_platform_admin,
+                   client_id, COALESCE(must_change_password, false) AS must_change_password
+            FROM users WHERE id = $1
+            "#,
+        )
+        .bind(&claims.sub)
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten();
+        let Some(user) = user else {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(json!({"detail": "User not found"})),
+            )
+                .into_response();
+        };
+        return issue_tokens(&state, &user).await;
+    }
+
+    if body.email.trim().len() < 3 || body.password.is_empty() {
         return (
             StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({"detail": e.to_string()})),
+            Json(json!({"detail": "email and password required"})),
         )
             .into_response();
     }
@@ -95,6 +140,47 @@ pub async fn login(
             .into_response();
     }
 
+    // If MFA enabled, either verify code on this request or issue challenge
+    if crate::routes::mfa::user_mfa_enabled(&state.db, &user.id).await {
+        if let Some(code) = body.mfa_code.as_deref().filter(|s| !s.is_empty()) {
+            if !crate::routes::mfa::verify_user_mfa(&state.db, &user.id, code).await {
+                return (
+                    StatusCode::UNAUTHORIZED,
+                    Json(json!({"detail": "Invalid MFA code"})),
+                )
+                    .into_response();
+            }
+            return issue_tokens(&state, &user).await;
+        }
+        let pending = match lcm_auth::create_mfa_pending_token(
+            &state.auth,
+            &user.id,
+            Some(&user.tenant_id),
+        ) {
+            Ok(t) => t,
+            Err(_) => {
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({"detail": "token error"})),
+                )
+                    .into_response();
+            }
+        };
+        return Json(TokenResponse {
+            access_token: String::new(),
+            token_type: "bearer".into(),
+            refresh_token: None,
+            must_change_password: user.must_change_password,
+            mfa_required: Some(true),
+            mfa_token: Some(pending),
+        })
+        .into_response();
+    }
+
+    issue_tokens(&state, &user).await
+}
+
+async fn issue_tokens(state: &AppState, user: &UserRow) -> axum::response::Response {
     let access = match create_access_token(&state.auth, &user.id, Some(&user.tenant_id)) {
         Ok(t) => t,
         Err(_) => {
@@ -113,6 +199,8 @@ pub async fn login(
         token_type: "bearer".into(),
         refresh_token: refresh.clone(),
         must_change_password: user.must_change_password,
+        mfa_required: None,
+        mfa_token: None,
     };
 
     let mut response = (StatusCode::OK, Json(payload)).into_response();
@@ -161,14 +249,24 @@ pub async fn me(
                 .into_response();
         }
     };
-    if let Some(mut redis) = state.redis.clone() {
-        if is_jti_denied(&mut redis, &claims.jti).await.unwrap_or(false) {
+    let fail_closed = state.environment == "production";
+    let mut redis = state.redis.clone();
+    match is_jti_denied(&mut redis, &claims.jti, fail_closed).await {
+        Ok(true) => {
             return (
                 StatusCode::UNAUTHORIZED,
                 Json(json!({"detail": "Token revoked"})),
             )
                 .into_response();
         }
+        Err(_) if fail_closed => {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({"detail": "Auth dependency unavailable"})),
+            )
+                .into_response();
+        }
+        _ => {}
     }
 
     let user: Option<UserRow> = sqlx::query_as(
@@ -194,17 +292,189 @@ pub async fn me(
             .into_response();
     };
 
+    let avatar_url: Option<String> =
+        sqlx::query_scalar("SELECT avatar_url FROM users WHERE id = $1")
+            .bind(&user.id)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten()
+            .flatten();
+
+    let tenant_slug: Option<String> = if user.tenant_id.is_empty() {
+        None
+    } else {
+        sqlx::query_scalar("SELECT slug FROM tenants WHERE id = $1")
+            .bind(&user.tenant_id)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten()
+    };
+
+    let enabled_modules = if user.tenant_id.is_empty() {
+        Vec::new()
+    } else {
+        crate::routes::json_util::enabled_modules_for_tenant(&state.db, &user.tenant_id).await
+    };
+
     Json(MeResponse {
         id: user.id,
         email: user.email,
         name: user.name,
         role: user.role,
-        tenant_id: user.tenant_id,
+        tenant_id: if user.tenant_id.is_empty() {
+            None
+        } else {
+            Some(user.tenant_id)
+        },
+        tenant_slug,
         must_change_password: user.must_change_password,
+        is_super_user: user.is_super_user,
         is_platform_admin: user.is_platform_admin,
         client_id: user.client_id,
+        avatar_url,
+        enabled_modules,
     })
     .into_response()
+}
+
+#[derive(serde::Deserialize)]
+pub struct SessionListQuery {
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+}
+
+pub async fn list_sessions(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    axum::extract::Query(q): axum::extract::Query<SessionListQuery>,
+) -> impl IntoResponse {
+    let user = match require_user(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
+    };
+    let limit = q.limit.unwrap_or(50).clamp(1, 200);
+    let offset = q.offset.unwrap_or(0).max(0);
+    let total: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*)::bigint FROM user_sessions WHERE user_id = $1 AND revoked_at IS NULL",
+    )
+    .bind(&user.id)
+    .fetch_one(&state.db)
+    .await
+    .unwrap_or(0);
+    let rows: Vec<(String, Option<String>, Option<String>, Option<chrono::DateTime<chrono::Utc>>)> =
+        sqlx::query_as(
+            r#"SELECT id, ip, user_agent, created_at
+               FROM user_sessions
+               WHERE user_id = $1 AND revoked_at IS NULL
+               ORDER BY created_at DESC NULLS LAST
+               LIMIT $2 OFFSET $3"#,
+        )
+        .bind(&user.id)
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(&state.db)
+        .await
+        .unwrap_or_default();
+    let items: Vec<_> = rows
+        .into_iter()
+        .map(|(id, ip, ua, created)| {
+            json!({
+                "id": id,
+                "ip": ip,
+                "userAgent": ua,
+                "createdAt": created,
+            })
+        })
+        .collect();
+    Json(json!({
+        "items": items,
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "hasMore": offset + (items.len() as i64) < total,
+        "nextCursor": null
+    }))
+    .into_response()
+}
+
+pub async fn revoke_session(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> impl IntoResponse {
+    let user = match require_user(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
+    };
+    let jti: Option<String> = sqlx::query_scalar(
+        "SELECT jti FROM user_sessions WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL",
+    )
+    .bind(&id)
+    .bind(&user.id)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten();
+    let Some(jti) = jti else {
+        return (StatusCode::NOT_FOUND, Json(json!({"detail": "Session not found"}))).into_response();
+    };
+    let _ = sqlx::query(
+        "UPDATE user_sessions SET revoked_at = NOW() WHERE id = $1 AND user_id = $2",
+    )
+    .bind(&id)
+    .bind(&user.id)
+    .execute(&state.db)
+    .await;
+    let mut redis = state.redis.clone();
+    let fail_closed = state.environment == "production";
+    let _ = denylist_jti(&mut redis, &jti, 86_400, fail_closed).await;
+    StatusCode::NO_CONTENT.into_response()
+}
+
+async fn require_user(
+    state: &AppState,
+    headers: &HeaderMap,
+    jar: &CookieJar,
+) -> Result<UserRow, (StatusCode, Json<serde_json::Value>)> {
+    let token = extract_access_token(headers, jar).ok_or((
+        StatusCode::UNAUTHORIZED,
+        Json(json!({"detail": "Not authenticated"})),
+    ))?;
+    let claims = decode_token(&state.auth, &token).map_err(|_| {
+        (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"detail": "Invalid token"})),
+        )
+    })?;
+    if claims.typ != "access" {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"detail": "Invalid token"})),
+        ));
+    }
+    let user: UserRow = sqlx::query_as(
+        r#"
+        SELECT id, tenant_id, email, name, role, hashed_password,
+               COALESCE(is_super_user, false) AS is_super_user,
+               COALESCE(is_platform_admin, false) AS is_platform_admin,
+               client_id, COALESCE(must_change_password, false) AS must_change_password
+        FROM users WHERE id = $1
+        "#,
+    )
+    .bind(&claims.sub)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten()
+    .ok_or((
+        StatusCode::UNAUTHORIZED,
+        Json(json!({"detail": "User not found"})),
+    ))?;
+    Ok(user)
 }
 
 #[utoipa::path(
@@ -218,18 +488,16 @@ pub async fn logout(
     jar: CookieJar,
     headers: HeaderMap,
 ) -> impl IntoResponse {
+    let fail_closed = state.environment == "production";
+    let mut redis = state.redis.clone();
     if let Some(token) = extract_access_token(&headers, &jar) {
         if let Ok(claims) = decode_token(&state.auth, &token) {
-            if let Some(mut redis) = state.redis.clone() {
-                let _ = denylist_jti(&mut redis, &claims.jti, 86400).await;
-            }
+            let _ = denylist_jti(&mut redis, &claims.jti, 86400, fail_closed).await;
         }
     }
     if let Some(c) = jar.get(REFRESH_COOKIE) {
         if let Ok(claims) = decode_token(&state.auth, c.value()) {
-            if let Some(mut redis) = state.redis.clone() {
-                let _ = denylist_jti(&mut redis, &claims.jti, 86400 * 14).await;
-            }
+            let _ = denylist_jti(&mut redis, &claims.jti, 86400 * 14, fail_closed).await;
         }
     }
     let mut response = (StatusCode::OK, Json(json!({"ok": true}))).into_response();

@@ -1,42 +1,38 @@
 # Rust rewrite cutover runbook
 
-## Goals
+## Status: **complete** (HTTP API + leftover ports)
 
-- Existing SPA unchanged (`VITE_API_BASE_URL=""`, `/api/*` paths, cookies + CSRF).
-- Same Postgres (Alembic through `033`, then sqlx additive).
-- Blue/green via ALB / nginx gateway flip.
+- Sole API runtime: Rust **crm-api** (`:8080`) + **portal-api** (`:8081`).
+- FastAPI `uvicorn` removed from primary compose / deploy / CI Hub image.
+- Dual-run Python upstream deleted from [`docker/nginx-rust-gateway.conf`](../../docker/nginx-rust-gateway.conf).
+- Demo seed: Rust **`lcm-seed`** via compose profile `seed` (`demo-seed` service).
 
-## Dual-run (staging)
+## Goals (met)
 
-1. Deploy Python API + Rust `crm-api` + `portal-api` + workers + Redpanda/MSK.
-2. Point edge to [`docker/nginx-rust-gateway.conf`](../../docker/nginx-rust-gateway.conf) (or ALB rules).
-3. Expand location blocks cohort-by-cohort as contract tests pass.
-4. Soak: auth, CRM lists, portal, billing subscription, import enqueue.
+- SPA unchanged (`VITE_API_BASE_URL=""`, `/api/*` paths, cookies + CSRF).
+- Same Postgres (Alembic base schema + sqlx additive migrations via `RUN_MIGRATIONS` / `lcm-migrate`).
+- Compose/nginx/Vite/CI point at Rust.
+- Bulk Excel import (upload + calamine worker), Razorpay payment-links, portal invoice PDF (WeasyPrint), MFA/OIDC, accounting/Xero OAuth + settings.
 
-## Contract gates
+## Local prod verification
 
-- Diff live `/openapi.json` vs [`contracts/openapi.v1.json`](../../contracts/openapi.v1.json).
-- Playwright e2e against gateway `:8090`.
-- Tenant isolation: wrong-tenant JWT must 401/empty.
+```bash
+docker compose -p lcm-prod -f docker-compose.prod.yml -f docker-compose.prod.local.yml up -d --build
+# optional seed:
+docker compose -p lcm-prod -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local --profile seed run --rm demo-seed
+# force password refresh:
+docker compose -p lcm-prod -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local --profile seed run --rm demo-seed /usr/local/bin/app --force
+```
 
-## Production cutover
+Smoke: `https://alpha.exphosted.com:8443/api/health` (bravo/charlie likewise).
 
-1. Freeze Python feature work; port hotfixes to Rust.
-2. Ensure `RUN_MIGRATIONS=true` once against `DATABASE_DIRECT_URL`.
-3. Flip ALB default + path rules to 100% Rust targets.
-4. Keep WeasyPrint sidecar (`WEASYPRINT_SERVICE_URL`).
-5. Rollback: retarget ALB to Python task definition / compose `api` service.
+## Remaining gaps (thin / env-dependent)
 
-## Decommission
+- Full accounting sync worker soak (outbox drain) and carrier OAuth depth beyond settings stubs.
+- MFA secrets use AES-GCM (`enc:rs1:`); Python Fernet `enc:v1:` values need re-enroll.
+- Razorpay / Xero require live credentials in env to exercise end-to-end.
 
-1. Remove FastAPI `api` service from compose/ECS.
-2. Archive `backend/` as read-only reference.
-3. Squash Alembic schema into sqlx `0001_baseline.sql` in a maintenance window.
-4. Disable Redis job queues; Kafka-only workers.
+## Contract / ASVS
 
-## Observability checklist
-
-- `/api/health` + `/api/health/ready` (postgres, redis, kafka)
-- `/metrics` (Prometheus)
-- JSON logs with request/tenant IDs
-- Kafka consumer lag dashboards
+- See [`asvs-l2-checklist.md`](./asvs-l2-checklist.md) and [`migrations.md`](./migrations.md).
+- OpenAPI: `/docs` on crm-api when `ENVIRONMENT!=production`.

@@ -9,16 +9,17 @@ Multi-tenant SaaS: each workspace is `{slug}.{ROOT_DOMAIN}` with Postgres row-le
 | Layer | Technology |
 |-------|------------|
 | Frontend | React 19, Vite 8, Tailwind 4, TanStack Query/Table, Zustand, React Router |
-| API | FastAPI, SQLAlchemy 2, Pydantic, Alembic |
+| API | Rust (Axum + sqlx), OpenAPI via utoipa; Alembic retained for base schema; `lcm-seed` for demo tenants |
 | Data | PostgreSQL 16, Redis, PgBouncer (prod) |
 | Auth | JWT in **httpOnly cookies** + CSRF double-submit (not localStorage) |
-| Workers | Redis-backed bulk-import worker |
+| Workers | Rust bulk-import / webhooks / accounting (Redis Streams; optional Kafka via Redpanda overlay) |
 | Deploy | Docker Compose, nginx, GitHub Actions → Docker Hub → VPS |
 
 ## Prerequisites
 
 - Node.js 18+
-- Python 3.12+ (local API)
+- Rust 1.84+ (local API) or Docker
+- Python 3.12+ (optional: Alembic / legacy seed scripts only)
 - Docker (recommended for full stack)
 - PostgreSQL + Redis (or use Compose)
 
@@ -28,8 +29,8 @@ Multi-tenant SaaS: each workspace is `{slug}.{ROOT_DOMAIN}` with Postgres row-le
 docker compose up --build
 ```
 
-- **App (Vite):** http://localhost:5173 — proxies `/api` to the API
-- **API docs:** http://localhost:8000/docs (disabled when `ENVIRONMENT=production`)
+- **App (Vite):** http://localhost:5173 — proxies `/api` → crm-api `:8080`, `/api/portal` → portal-api `:8081`
+- **API docs:** http://localhost:8080/docs (disabled when `ENVIRONMENT=production`)
 - Demo staff (dev only): master platform admin `reachpraburaj@gmail.com` (password set in seed); other demo users `*@demo.com` / `demo` when `AUTH_ALLOW_EMAIL_ONLY=false`
 
 Dev tenant header: `X-Tenant-Slug: default` (sent automatically by the SPA in development).
@@ -37,14 +38,13 @@ Dev tenant header: `X-Tenant-Slug: default` (sent automatically by the SPA in de
 ## Local API (without Docker)
 
 ```bash
-cd backend
-python -m venv .venv
-# activate venv, then:
-pip install -r requirements.txt
-# set DATABASE_URL, REDIS_URL, JWT_SECRET (≥32 chars)
-alembic upgrade head
-uvicorn app.main:app --reload --port 8000
+cd backend-rs
+# set DATABASE_URL (postgres://), REDIS_URL, JWT_SECRET (≥32 chars)
+cargo run -p crm-api
+# optional: cargo run -p portal-api
 ```
+
+Base schema (first time): run Alembic from `backend/` once, then sqlx migrations via `RUN_MIGRATIONS=true` or `cargo run -p lcm-migrate`.
 
 ```bash
 npm install
@@ -56,7 +56,7 @@ npm run dev
 | Variable | Purpose |
 |----------|---------|
 | `JWT_SECRET` | Access/refresh signing (≥32 chars; required strong in production) |
-| `DATABASE_URL` | Postgres (SQLAlchemy) |
+| `DATABASE_URL` | Postgres (`postgres://` for Rust; `postgresql+psycopg://` for seed scripts) |
 | `REDIS_URL` | Cache, rate limits, JWT denylist, import queue |
 | `CORS_ORIGINS` | Explicit allowlist (required in production) |
 | `ROOT_DOMAIN` | Apex for `{slug}.{ROOT_DOMAIN}` tenants |

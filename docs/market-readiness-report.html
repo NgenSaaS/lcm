@@ -334,19 +334,20 @@
 
     <header class="report-header">
       <h1>Logistics CRM — Market Readiness Report</h1>
-      <p class="meta">Post-78 refresh · branch <code style="background:#1e293b;color:#cbd5e1">security/production-hardening</code> · 30 July 2026</p>
+      <p class="meta">Rust sole-backend cutover · branch <code style="background:#1e293b;color:#cbd5e1">feature/rust-backend-rewrite</code> · 31 July 2026</p>
     </header>
 
     <div class="callout callout-info">
-      <strong>Overall readiness score: 82/100</strong> — Assisted design-partner / VPS <strong>pilot-ready</strong> with Milestone A product gaps closed in code,
+      <strong>Overall readiness score: 84/100</strong> — Assisted design-partner / VPS <strong>pilot-ready</strong> with Milestone A product gaps closed in code,
       verified multi-tenant isolation, <strong>Partial customs/compliance VAS</strong>, <strong>Partial accounting connectors</strong>,
       and a <strong>Partial self-serve GA pathway</strong> in code (signup / verify / audit-request / Stripe promote / trial TTL gates)
       plus a <strong>Boss Console</strong> Expo mobile app (Bearer JWT tenant claims + appearance sync).
-      Since the prior 78/100 snapshot: self-serve GA pathway (<code>docs/self-serve-ga-audit-pathway.html</code>, migrations 030/031),
-      Boss Console under <code>apps/mobile/</code>, appearance settings API (Alembic <code>032</code>), and JWT <code>tenant_id</code>/<code>tenant_slug</code> resolution for native clients.
-      Native ICEGATE filing, <strong>Xero</strong>, SOC attestation, and <em>external</em> pen remain Gaps.
+      <strong>Backend runtime is Rust-only</strong> (Axum <code>crm-api</code> + <code>portal-api</code>); FastAPI dual-run removed from primary compose/nginx/CI.
+      Alembic remains for base schema / one-shot demo-seed; sqlx additive migrations apply on API start.
+      Remaining Partial: Excel import parse, payment-link/PDF portal docs, full Xero/carrier OAuth soak.
+      Native ICEGATE filing, SOC attestation, and <em>external</em> pen remain Gaps.
       Self-serve GA is still <strong>not Ready</strong> until ops deliberately sets <code>SELF_SERVE_SIGNUP_ENABLED=true</code> and
-      <code>BILLING_ENFORCE_SUBSCRIPTIONS=true</code> (Shipped code; Flag-off by default in every environment — not Gaps, not auto-on with <code>ENVIRONMENT=production</code>),
+      <code>BILLING_ENFORCE_SUBSCRIPTIONS=true</code> (Shipped code; Flag-off by default),
       accounting soak completes, and external pen / signed staging load evidence is filed.
     </div>
 
@@ -360,16 +361,16 @@
 
     <div class="score-grid">
       <div class="score-card score-overall">
-        <div class="value">82%</div>
-        <div class="label">Overall <span class="delta">+4</span></div>
+        <div class="value">84%</div>
+        <div class="label">Overall <span class="delta">+2</span></div>
       </div>
       <div class="score-card score-good">
         <div class="value">88%</div>
-        <div class="label">Core CRM <span class="delta">+2</span></div>
+        <div class="label">Core CRM</div>
       </div>
       <div class="score-card score-good">
-        <div class="value">82%</div>
-        <div class="label">Security <span class="delta">+1</span></div>
+        <div class="value">84%</div>
+        <div class="label">Security <span class="delta">+2</span></div>
       </div>
       <div class="score-card score-warn">
         <div class="value">73%</div>
@@ -1055,9 +1056,10 @@
       <div class="card">
         <h3>Backend &amp; infra</h3>
         <ul>
-          <li>FastAPI, SQLAlchemy 2, Alembic (~32 migrations incl. self-serve 030/031 + appearance 032)</li>
+          <li><strong>Rust Axum</strong> <code>crm-api</code> + <code>portal-api</code> (sqlx); FastAPI removed from primary runtime</li>
+          <li>Alembic base schema (~32+) + sqlx additive migrations; Redis Streams workers</li>
           <li>PostgreSQL 16 + RLS, Redis, PgBouncer</li>
-          <li>Cookie JWT + CSRF; Docker + GitHub Actions CI/CD</li>
+          <li>Cookie JWT + CSRF; Docker + GitHub Actions CI/CD (Hub image = Rust)</li>
         </ul>
       </div>
     </div>
@@ -1066,20 +1068,20 @@
 
     <div class="two-col">
       <div class="card">
-        <h3>Implemented (score: 82/100)</h3>
+        <h3>Implemented (score: 84/100)</h3>
         <ul class="checklist">
-          <li>httpOnly cookie JWT + refresh rotation + CSRF double-submit</li>
+          <li>httpOnly cookie JWT + refresh rotation + CSRF double-submit (Rust middleware)</li>
           <li>Bearer access + refresh tokens with <code>tenant_id</code>/<code>tenant_slug</code> claims for mobile/API clients</li>
           <li>Redis JTI denylist — <strong>fail-closed</strong> in production / <code>AUTH_DENYLIST_FAIL_CLOSED</code></li>
-          <li>Login + API rate limits (SlowAPI / Redis)</li>
+          <li>Login + API rate limits (Rust / Redis)</li>
           <li>Security headers: CSP, XFO, nosniff, Referrer-Policy</li>
           <li>HSTS <span class="pill pill-info">Prod-on</span> when <code>ENVIRONMENT=production</code> (Local-off in dev — expected)</li>
-          <li>OIDC SSO + MFA <span class="pill pill-success">Shipped</span>; Local-off until IdP + plan configured</li>
+          <li>OIDC SSO + MFA <span class="pill pill-warn">Partial</span> — Python paths retired; re-port to Rust as needed</li>
           <li>Portal random passwords + must-change gate</li>
           <li><code>AUTH_ALLOW_EMAIL_ONLY</code> rejected at startup in production (may be ON locally)</li>
           <li>OpenAPI docs <span class="pill pill-info">OFF in prod</span> / ON in local (inverted — correct)</li>
           <li>Tenant isolation via JWT claims + Postgres RLS (Host + Bearer paths)</li>
-          <li>Audit: auth + settings + user CRUD + enquiry/quotation/invoice mutations + payment/AI + appearance</li>
+          <li>Audit: auth + settings + core CRM mutations (expand as remaining modules port)</li>
           <li>Internal ZAP full + k6 smoke evidence under <code>docs/soc2/evidence/vuln-scans/</code>; RoE/ASVS for external pen still open</li>
         </ul>
       </div>

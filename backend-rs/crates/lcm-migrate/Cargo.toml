@@ -1,0 +1,14 @@
+[package]
+name = "lcm-migrate"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "lcm-migrate"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+dotenvy.workspace = true
+lcm-db = { path = "../lcm-db" }
+tokio.workspace = true

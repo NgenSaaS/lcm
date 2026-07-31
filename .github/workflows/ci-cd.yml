@@ -150,8 +150,13 @@ jobs:
       matrix:
         include:
           - image: logistics-crm-api
-            context: backend
-            dockerfile: backend/Dockerfile
+            context: backend-rs
+            dockerfile: backend-rs/Dockerfile
+            build_args: "BIN=crm-api"
+          - image: logistics-crm-portal-api
+            context: backend-rs
+            dockerfile: backend-rs/Dockerfile
+            build_args: "BIN=portal-api"
           - image: logistics-crm-web
             context: .
             dockerfile: Dockerfile.web

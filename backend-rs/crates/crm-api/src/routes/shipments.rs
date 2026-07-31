@@ -1,21 +1,48 @@
+use crate::routes::staff::require_staff;
 use crate::state::AppState;
-use axum::extract::{Query, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
 use axum_extra::extract::CookieJar;
-use lcm_auth::{decode_token, extract_access_token};
 use serde::Deserialize;
 use serde_json::json;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/api/shipments", get(list_shipments))
+    Router::new()
+        .route("/api/shipments", get(list_shipments).post(create_shipment))
+        .route(
+            "/api/shipments/{id}",
+            get(get_shipment).put(update_shipment).patch(update_shipment),
+        )
 }
 
 #[derive(Deserialize)]
 pub struct ListQuery {
     pub limit: Option<i64>,
+}
+#[derive(Deserialize)]
+pub struct Body {
+    pub status: Option<String>,
+    #[serde(alias = "statusCode")]
+    pub status_code: Option<String>,
+    #[serde(alias = "clientId")]
+    pub client_id: Option<String>,
+    #[serde(alias = "trackingPublicId")]
+    pub tracking_public_id: Option<String>,
+    #[serde(alias = "locationLabel")]
+    pub location_label: Option<String>,
+}
+
+fn status_label(code: &str) -> &str {
+    match code {
+        "delivered" => "Delivered",
+        "delayed" => "Delayed",
+        "in_transit" => "In transit",
+        "to_be_picked_up" => "To be picked up",
+        _ => code,
+    }
 }
 
 #[utoipa::path(get, path = "/api/shipments", tag = "shipments", responses((status = 200)))]
@@ -25,42 +52,223 @@ pub async fn list_shipments(
     headers: HeaderMap,
     Query(q): Query<ListQuery>,
 ) -> impl IntoResponse {
-    let Some(token) = extract_access_token(&headers, &jar) else {
-        return (StatusCode::UNAUTHORIZED, Json(json!({"detail":"Not authenticated"}))).into_response();
-    };
-    let Ok(claims) = decode_token(&state.auth, &token) else {
-        return (StatusCode::UNAUTHORIZED, Json(json!({"detail":"Invalid token"}))).into_response();
-    };
-    let tid: Option<(String,)> = sqlx::query_as("SELECT tenant_id FROM users WHERE id = $1")
-        .bind(&claims.sub)
-        .fetch_optional(&state.db)
-        .await
-        .ok()
-        .flatten();
-    let Some((tenant_id,)) = tid else {
-        return (StatusCode::UNAUTHORIZED, Json(json!({"detail":"User not found"}))).into_response();
+    let user = match require_staff(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
     };
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
-    let rows = sqlx::query_as::<_, (String, Option<String>, Option<String>)>(
-        r#"
-        SELECT s.id, s.tracking_public_id, s.status
-        FROM shipments s
-        WHERE s.tenant_id = $1
-        ORDER BY s.created_at DESC NULLS LAST
-        LIMIT $2
-        "#,
+    // Prefer status_code column; fall back gracefully if query fails.
+    let rows = sqlx::query_as::<
+        _,
+        (
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        ),
+    >(
+        r#"SELECT s.id, s.tracking_public_id, s.client_id, s.invoice_id,
+                  s.status_code, s.location_label, s.service_type_code,
+                  COALESCE(c.company_name, c.client_name),
+                  inv.invoice_id
+           FROM shipments s
+           LEFT JOIN clients c ON c.id = s.client_id
+           LEFT JOIN invoices inv ON inv.id = s.invoice_id
+           WHERE s.tenant_id = $1
+           ORDER BY s.created_at DESC NULLS LAST
+           LIMIT $2"#,
     )
-    .bind(&tenant_id)
+    .bind(&user.tenant_id)
     .bind(limit)
     .fetch_all(&state.db)
     .await
     .unwrap_or_default();
-    Json(json!({
-        "items": rows.into_iter().map(|(id, tracking_public_id, status)| json!({
-            "id": id,
-            "trackingPublicId": tracking_public_id,
-            "status": status
-        })).collect::<Vec<_>>()
-    }))
-    .into_response()
+
+    let items: Vec<_> = rows
+        .into_iter()
+        .map(
+            |(
+                id,
+                tracking,
+                client_id,
+                invoice_id,
+                status_code,
+                location,
+                service,
+                client_name,
+                invoice_number,
+            )| {
+                let code = status_code.unwrap_or_else(|| "to_be_picked_up".into());
+                json!({
+                    "id": id,
+                    "trackingPublicId": tracking,
+                    "clientId": client_id,
+                    "invoiceId": invoice_id,
+                    "statusCode": code,
+                    "statusLabel": status_label(&code),
+                    "locationLabel": location,
+                    "serviceType": service,
+                    "clientName": client_name,
+                    "invoiceNumber": invoice_number,
+                })
+            },
+        )
+        .collect();
+    Json(json!({"items": items, "hasMore": false})).into_response()
+}
+
+pub async fn get_shipment(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    let user = match require_staff(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
+    };
+    let row = sqlx::query_as::<
+        _,
+        (
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        ),
+    >(
+        r#"SELECT s.id, s.tracking_public_id, s.client_id, s.invoice_id,
+                  s.status_code, s.location_label, s.service_type_code,
+                  COALESCE(c.company_name, c.client_name)
+           FROM shipments s
+           LEFT JOIN clients c ON c.id = s.client_id
+           WHERE s.id = $1 AND s.tenant_id = $2"#,
+    )
+    .bind(&id)
+    .bind(&user.tenant_id)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten();
+    match row {
+        Some((id, tracking, client_id, invoice_id, status_code, location, service, client_name)) => {
+            let code = status_code.unwrap_or_else(|| "to_be_picked_up".into());
+            Json(json!({
+                "id": id,
+                "trackingPublicId": tracking,
+                "clientId": client_id,
+                "invoiceId": invoice_id,
+                "statusCode": code,
+                "statusLabel": status_label(&code),
+                "locationLabel": location,
+                "serviceType": service,
+                "clientName": client_name,
+            }))
+            .into_response()
+        }
+        None => (StatusCode::NOT_FOUND, Json(json!({"detail":"Not found"}))).into_response(),
+    }
+}
+
+pub async fn create_shipment(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    Json(body): Json<Body>,
+) -> impl IntoResponse {
+    let user = match require_staff(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
+    };
+    let id = format!("s_{}", uuid::Uuid::new_v4().simple());
+    let status = body
+        .status_code
+        .or(body.status)
+        .unwrap_or_else(|| "to_be_picked_up".into());
+    let mut tx = match state.db.begin().await {
+        Ok(t) => t,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({"detail": e.to_string()})),
+            )
+                .into_response();
+        }
+    };
+    let _ = lcm_db::apply_rls_session(&mut tx, &user.tenant_id).await;
+    let res = sqlx::query(
+        r#"INSERT INTO shipments (id, tenant_id, client_id, tracking_public_id, status_code, location_label, created_at)
+           VALUES ($1,$2,$3,$4,$5,$6,NOW())"#,
+    )
+    .bind(&id)
+    .bind(&user.tenant_id)
+    .bind(&body.client_id)
+    .bind(&body.tracking_public_id)
+    .bind(&status)
+    .bind(&body.location_label)
+    .execute(&mut *tx)
+    .await;
+    match res {
+        Ok(_) => {
+            let _ = tx.commit().await;
+            (
+                StatusCode::CREATED,
+                Json(json!({
+                    "id": id,
+                    "trackingPublicId": body.tracking_public_id,
+                    "statusCode": status,
+                    "statusLabel": status_label(&status),
+                    "clientId": body.client_id,
+                    "locationLabel": body.location_label,
+                })),
+            )
+                .into_response()
+        }
+        Err(e) => {
+            let _ = tx.rollback().await;
+            (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response()
+        }
+    }
+}
+
+pub async fn update_shipment(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(body): Json<Body>,
+) -> impl IntoResponse {
+    let user = match require_staff(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
+    };
+    let status = body.status_code.or(body.status);
+    let n = sqlx::query(
+        r#"UPDATE shipments SET
+             status_code = COALESCE($3, status_code),
+             tracking_public_id = COALESCE($4, tracking_public_id),
+             location_label = COALESCE($5, location_label)
+           WHERE id = $1 AND tenant_id = $2"#,
+    )
+    .bind(&id)
+    .bind(&user.tenant_id)
+    .bind(&status)
+    .bind(&body.tracking_public_id)
+    .bind(&body.location_label)
+    .execute(&state.db)
+    .await
+    .map(|r| r.rows_affected())
+    .unwrap_or(0);
+    if n == 0 {
+        return (StatusCode::NOT_FOUND, Json(json!({"detail":"Not found"}))).into_response();
+    }
+    Json(json!({"id": id, "ok": true})).into_response()
 }

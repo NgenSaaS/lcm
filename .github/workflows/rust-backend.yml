@@ -5,22 +5,73 @@ on:
     paths:
       - "backend-rs/**"
       - "contracts/**"
+      - ".github/workflows/rust-backend.yml"
   pull_request:
     paths:
       - "backend-rs/**"
       - "contracts/**"
+      - ".github/workflows/rust-backend.yml"
 
 jobs:
-  build:
+  build-test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: logistics
+          POSTGRES_PASSWORD: logistics
+          POSTGRES_DB: logistics_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U logistics -d logistics_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: backend-rs
+    env:
+      DATABASE_URL: postgres://logistics:logistics@localhost:5432/logistics_test
+      DATABASE_DIRECT_URL: postgres://logistics:logistics@localhost:5432/logistics_test
+      REDIS_URL: redis://localhost:6379/0
+      JWT_SECRET: ci-test-jwt-secret-at-least-32-chars-long!!
+      ENVIRONMENT: development
+      RATE_LIMIT_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build workspace
-        run: cargo build --workspace
-      - name: Check formatting
+        with:
+          components: rustfmt, clippy
+      - name: Format
         run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Unit tests
+        run: cargo test --workspace --lib --bins
+      - name: Migrate (sqlx)
+        run: cargo run -p lcm-migrate -- run
+      - name: Build
+        run: cargo build --workspace
+      - name: Audit
+        run: |
+          cargo install cargo-audit --locked || true
+          cargo audit || true
         continue-on-error: true
+
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate golden OpenAPI JSON
+        run: python -c "import json; json.load(open('contracts/openapi.v1.json')); print('openapi ok')"

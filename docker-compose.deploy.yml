@@ -74,34 +74,26 @@ services:
     image: ${DOCKERHUB_USER}/logistics-crm-api:${IMAGE_TAG}
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-production}
-      DATABASE_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
-      DATABASE_DIRECT_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
-      DATABASE_READ_URL: ${DATABASE_READ_URL:-postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
+      PORT: "8080"
+      RUN_MIGRATIONS: "true"
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      DATABASE_READ_URL: ${DATABASE_READ_URL:-postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
       CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS allowlist}
       AUTH_ALLOW_EMAIL_ONLY: ${AUTH_ALLOW_EMAIL_ONLY:-false}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
+      ENABLE_HSTS: ${ENABLE_HSTS:-true}
       ROOT_DOMAIN: ${ROOT_DOMAIN:-}
       DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
-      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
-      BREVO_API_KEY: ${BREVO_API_KEY:-}
-      PDF_ENGINE: weasyprint
       WEASYPRINT_SERVICE_URL: http://weasyprint:8080
-      UVICORN_WORKERS: ${UVICORN_WORKERS:-4}
-      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
-      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
-      DB_POOL_RECYCLE_SECONDS: ${DB_POOL_RECYCLE_SECONDS:-1800}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
       LIST_PAGE_CACHE_TTL_SECONDS: ${LIST_PAGE_CACHE_TTL_SECONDS:-90}
-      LIST_COUNT_CACHE_TTL_SECONDS: ${LIST_COUNT_CACHE_TTL_SECONDS:-300}
-      SHELL_CACHE_TTL_SECONDS: ${SHELL_CACHE_TTL_SECONDS:-180}
-      USER_AUTH_CACHE_TTL_SECONDS: ${USER_AUTH_CACHE_TTL_SECONDS:-300}
-      BULK_IMPORT_WORKER_ENABLED: "false"
       TRUST_FORWARDED_FOR: "true"
       RATE_LIMIT_ENABLED: "true"
-    volumes:
-      - import_uploads:/app/uploads
     expose:
-      - "8000"
+      - "8080"
     depends_on:
       pgbouncer:
         condition: service_started
@@ -113,30 +105,38 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  bulk-import-worker:
-    image: ${DOCKERHUB_USER}/logistics-crm-api:${IMAGE_TAG}
+  portal-api:
+    image: ${DOCKERHUB_USER}/logistics-crm-portal-api:${IMAGE_TAG}
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-production}
-      DATABASE_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
-      DATABASE_DIRECT_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      PORT: "8081"
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
+      DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
-      AUTH_ALLOW_EMAIL_ONLY: "false"
-      BULK_IMPORT_WORKER_ENABLED: "true"
-      BULK_IMPORT_WORKER_DB_POOL_SIZE: ${BULK_IMPORT_WORKER_DB_POOL_SIZE:-2}
-      BULK_IMPORT_WORKER_DB_MAX_OVERFLOW: ${BULK_IMPORT_WORKER_DB_MAX_OVERFLOW:-3}
-      BULK_IMPORT_ROW_DELAY_SECONDS: ${BULK_IMPORT_ROW_DELAY_SECONDS:-0.02}
-    volumes:
-      - import_uploads:/app/uploads
-    command: python -m app.bulk_import.worker_main
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
+      ROOT_DOMAIN: ${ROOT_DOMAIN:-}
+      DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
+    expose:
+      - "8081"
     depends_on:
-      pgbouncer:
-        condition: service_started
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      - api
     restart: unless-stopped
+
+  bulk-import-worker:
+    image: ${DOCKERHUB_USER}/logistics-crm-api:${IMAGE_TAG}
+    # Prefer a dedicated worker image when published; crm-api image entrypoint is wrong —
+    # override command once worker binaries are published separately.
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
+    depends_on:
+      - api
+      - redis
+    restart: unless-stopped
+    profiles: ["workers"]
 
   web:
     image: ${DOCKERHUB_USER}/logistics-crm-web:${IMAGE_TAG}
@@ -144,6 +144,7 @@ services:
       - "${WEB_PORT:-8080}:80"
     depends_on:
       - api
+      - portal-api
     restart: unless-stopped
 
 volumes:

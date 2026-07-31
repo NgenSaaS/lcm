@@ -3,10 +3,10 @@
 #
 # Usage:
 #   docker compose up --build
-#   Frontend: http://localhost:5173  (proxies /api → api:8000)
-#   API docs: http://localhost:8000/docs
+#   Frontend: http://localhost:5173  (proxies /api → api:8080, /api/portal → portal-api:8081)
+#   API docs: http://localhost:8080/docs (non-production)
 #
-# Env: copy backend/.env.example → backend/.env and adjust
+# Env: copy backend/.env.example → backend/.env and adjust (seed/scripts); API is Rust crm-api
 
 services:
   postgres:
@@ -127,51 +127,34 @@ services:
 
   api:
     build:
-      context: ./backend
+      context: ./backend-rs
       dockerfile: Dockerfile
+      args:
+        BIN: crm-api
     container_name: lcm_api
     environment:
-      # Database
-      DATABASE_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@pgbouncer:5432/logistics
-      DATABASE_DIRECT_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
-      DATABASE_READ_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
-      # Redis with authentication
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
       REDIS_URL: redis://:${REDIS_PASSWORD:-dev-redis-password}@redis:6379/0
-      # Security
       JWT_SECRET: ${JWT_SECRET:-nF7xQ9Lm2Vw8ZaK5rP1HsD4YcE6tBjXuX8mK2qNpL4vYs9HcR7tDf1ZwEa5JuBgM}
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:80
-      AUTH_ALLOW_EMAIL_ONLY: "true"  # DEV ONLY — production compose forces false
-      # Local DX: avoid locking yourself out while debugging login
+      AUTH_ALLOW_EMAIL_ONLY: "true"
       RATE_LIMIT_LOGIN_ATTEMPTS: "100"
       RATE_LIMIT_LOGIN_WINDOW_MINUTES: "15"
       RATE_LIMIT_GENERAL_REQUESTS: "1000"
       DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
       ROOT_DOMAIN: ${ROOT_DOMAIN:-}
       ENVIRONMENT: development
-      # API Keys
-      BREVO_API_KEY: ${BREVO_API_KEY:-}
-      # PDF
-      PDF_ENGINE: ${PDF_ENGINE:-weasyprint}
+      PORT: "8080"
+      RUN_MIGRATIONS: "true"
       WEASYPRINT_SERVICE_URL: ${WEASYPRINT_SERVICE_URL:-http://weasyprint:8080}
-      # Database pooling
+      BULK_IMPORT_UPLOAD_DIR: /app/uploads/imports
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
-      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
-      # Caching
       LIST_PAGE_CACHE_TTL_SECONDS: ${LIST_PAGE_CACHE_TTL_SECONDS:-90}
-      LIST_COUNT_CACHE_TTL_SECONDS: ${LIST_COUNT_CACHE_TTL_SECONDS:-300}
-      SHELL_CACHE_TTL_SECONDS: ${SHELL_CACHE_TTL_SECONDS:-180}
-      USER_AUTH_CACHE_TTL_SECONDS: ${USER_AUTH_CACHE_TTL_SECONDS:-300}
-      DB_POOL_RECYCLE_SECONDS: ${DB_POOL_RECYCLE_SECONDS:-1800}
-      # Workers
-      UVICORN_WORKERS: "1"
-      BULK_IMPORT_WORKER_ENABLED: "false"
-      # Logging
-      LOG_LEVEL: INFO
     volumes:
-      - ./backend:/app
-      - import_uploads:/app/uploads
+      - import_uploads:/app/uploads/imports
     ports:
-      - "8000:8000"
+      - "8080:8080"
     depends_on:
       pgbouncer:
         condition: service_started
@@ -185,30 +168,39 @@ services:
       - lcm_network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 40s
-    command: >
-      sh -c "pip install --no-cache-dir -r /app/requirements.txt &&
-      DATABASE_URL=$$DATABASE_DIRECT_URL alembic upgrade head &&
-      uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --workers 1"
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 1G
-        reservations:
-          cpus: '1'
-          memory: 512M
+      start_period: 60s
+
+  portal-api:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: portal-api
+    container_name: lcm_portal_api
+    environment:
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      JWT_SECRET: ${JWT_SECRET:-nF7xQ9Lm2Vw8ZaK5rP1HsD4YcE6tBjXuX8mK2qNpL4vYs9HcR7tDf1ZwEa5JuBgM}
+      ENVIRONMENT: development
+      PORT: "8081"
+      DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
+    ports:
+      - "8081:8081"
+    depends_on:
+      - api
+    networks:
+      - lcm_network
+    restart: unless-stopped
 
   web:
     image: node:22-alpine
     container_name: lcm_web
     working_dir: /app
     environment:
-      VITE_PROXY_API: http://api:8000
+      VITE_PROXY_API: http://api:8080
       VITE_USE_BACKEND_API: "true"
     volumes:
       - .:/app
@@ -229,38 +221,44 @@ services:
 
   bulk-import-worker:
     build:
-      context: ./backend
+      context: ./backend-rs
       dockerfile: Dockerfile
+      args:
+        BIN: worker-bulk-import
     container_name: lcm_bulk_import_worker
     environment:
-      DATABASE_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@pgbouncer:5432/logistics
-      DATABASE_DIRECT_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
       REDIS_URL: redis://:${REDIS_PASSWORD:-dev-redis-password}@redis:6379/0
       JWT_SECRET: ${JWT_SECRET:-nF7xQ9Lm2Vw8ZaK5rP1HsD4YcE6tBjXuX8mK2qNpL4vYs9HcR7tDf1ZwEa5JuBgM}
-      BULK_IMPORT_WORKER_ENABLED: "true"
-      BULK_IMPORT_ROW_DELAY_SECONDS: "0"
       ENVIRONMENT: development
+      BULK_IMPORT_UPLOAD_DIR: /app/uploads/imports
     volumes:
-      - ./backend:/app
-      - import_uploads:/app/uploads
+      - import_uploads:/app/uploads/imports
     depends_on:
-      pgbouncer:
-        condition: service_started
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      - api
+      - redis
+      - postgres
     networks:
       - lcm_network
     restart: unless-stopped
-    command: >
-      sh -c "pip install --no-cache-dir -r /app/requirements.txt &&
-      python -m app.bulk_import.worker_main"
-    deploy:
-      resources:
-        limits:
-          cpus: '1'
-          memory: 512M
+
+  demo-seed:
+    profiles: ["seed"]
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: lcm-seed
+    environment:
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      DEMO_TENANT_ADMIN_PASSWORD: ${DEMO_TENANT_ADMIN_PASSWORD:-Demo#Verify2026!}
+      DEMO_STAFF_PASSWORD: ${DEMO_STAFF_PASSWORD:-demo}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - lcm_network
 
 volumes:
   pg_data:

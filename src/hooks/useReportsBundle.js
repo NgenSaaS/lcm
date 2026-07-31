@@ -196,17 +196,28 @@ export function useReportsBundle({
           conversionRate: r.conversionRate ?? 0,
         }))
       : local.salesLeaderboard,
-    byService: fromApi ? api.byService : local.byService,
-    byTemplate: fromApi ? api.byTemplate : local.byTemplate,
-    byStatus: fromApi ? api.byStatus : local.byStatus,
-    quoteStatus: fromApi ? api.quoteStatus : local.quoteStatus,
-    invPay: fromApi ? api.invPay : local.invPay,
-    trend: fromApi ? api.trend : local.trend,
-    topClients: fromApi ? api.topClients : local.topClients,
-    overdue: fromApi ? api.overdue : local.overdue,
-    aging: fromApi ? api.aging : local.aging,
-    funnel: fromApi ? api.funnel : local.funnel,
-    quoteOutcomes: fromApi ? api.quoteOutcomes : local.quoteOutcomes,
+    byService: fromApi ? api.byService || [] : local.byService,
+    byTemplate: fromApi ? api.byTemplate || [] : local.byTemplate,
+    byStatus: fromApi ? api.byStatus || [] : local.byStatus,
+    quoteStatus: fromApi ? api.quoteStatus || [] : local.quoteStatus,
+    invPay: fromApi ? api.invPay || [] : local.invPay,
+    trend: fromApi ? api.trend || [] : local.trend,
+    topClients: fromApi ? api.topClients || [] : local.topClients,
+    overdue: fromApi
+      ? api.overdue || { overdueCount: 0, overdueAmount: 0, openCount: 0 }
+      : local.overdue,
+    aging: fromApi ? api.aging || [] : local.aging,
+    funnel: fromApi
+      ? api.funnel || {
+          enquiries: 0,
+          enquiriesWithQuote: 0,
+          quotations: 0,
+          quotationsAccepted: 0,
+          quotationsRejected: 0,
+          invoices: 0,
+        }
+      : local.funnel,
+    quoteOutcomes: fromApi ? api.quoteOutcomes || [] : local.quoteOutcomes,
     cycleStats: fromApi ? local.cycleStats : local.cycleStats,
     pricingLoad: fromApi
       ? (api.pricingLoad || []).map((r) => {
@@ -214,11 +225,11 @@ export function useReportsBundle({
           return { ...r, name: u?.name || r.userId, email: u?.email || '', role: u?.role || '' }
         })
       : local.pricingLoad,
-    topOrigins: fromApi ? api.topOrigins : local.topOrigins,
-    topDests: fromApi ? api.topDests : local.topDests,
-    byShipment: fromApi ? api.byShipment : local.byShipment,
-    bySalesChannel: fromApi ? api.bySalesChannel : local.bySalesChannel,
-    byCustomerType: fromApi ? api.byCustomerType : local.byCustomerType,
+    topOrigins: fromApi ? api.topOrigins || [] : local.topOrigins,
+    topDests: fromApi ? api.topDests || [] : local.topDests,
+    byShipment: fromApi ? api.byShipment || [] : local.byShipment,
+    bySalesChannel: fromApi ? api.bySalesChannel || [] : local.bySalesChannel,
+    byCustomerType: fromApi ? api.byCustomerType || [] : local.byCustomerType,
     billedVsPaidTrend: fromApi ? local.billedVsPaidTrend : local.billedVsPaidTrend,
     invoicesByMethod: fromApi ? local.invoicesByMethod : local.invoicesByMethod,
     useServerReports: Boolean(fromApi),
