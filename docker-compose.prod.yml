@@ -6,6 +6,11 @@
 #   Open http://localhost
 #
 # Requires POSTGRES_PASSWORD, JWT_SECRET (non-default), REDIS_PASSWORD.
+#
+# Rust images share one multi-bin builder (backend-rs/Dockerfile). Enable BuildKit:
+#   $env:DOCKER_BUILDKIT=1   # PowerShell
+# First cold build compiles all bins once; later BIN-only rebuilds reuse the builder layer.
+# Prefer host `cargo run -p crm-api` for day-to-day API work; use Compose --build for prod-posture.
 
 services:
   pgbouncer:

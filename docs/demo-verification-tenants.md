@@ -113,10 +113,22 @@ Template sets `ROOT_DOMAIN=exphosted.com`, `AUTH_COOKIE_SECURE=true`, `ENABLE_HS
 
 ### 5. Bring up prod-style stack
 
+Enable BuildKit so Rust services share one multi-bin compile + cargo cache mounts (`backend-rs/Dockerfile`):
+
 ```powershell
+$env:DOCKER_BUILDKIT = "1"
+$env:COMPOSE_DOCKER_CLI_BUILD = "1"
 docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod up --build -d
 # Open https://alpha.exphosted.com:8443  (not :443 — that remains Apache)
 ```
+
+**Build tips:** cold `--build` should compile all Rust bins once (not per service). For API/UI iteration only:
+
+```powershell
+docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod up --build -d api portal-api web
+```
+
+Day-to-day Rust work: prefer host `cargo run -p crm-api` over Compose rebuilds. See [`performance-build.md`](performance-build.md).
 
 ### 6. Seed demo tenants
 

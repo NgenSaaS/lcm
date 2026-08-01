@@ -1,5 +1,7 @@
 # Performance architecture
 
+For **Rust Docker / CI build times** (local `lcm-prod`, multi-bin image, GHA cache), see [`performance-build.md`](performance-build.md).
+
 ## Connection pooling (PgBouncer)
 
 The API connects through **PgBouncer** in Docker (`transaction` pool mode). Migrations use a **direct** Postgres URL.

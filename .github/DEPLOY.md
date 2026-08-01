@@ -74,6 +74,9 @@ cd ~/logistics-crm-deploy
 
 ## Images built
 
-- `{DOCKERHUB_USERNAME}/logistics-crm-api`
+- `{DOCKERHUB_USERNAME}/logistics-crm-api` (Rust `crm-api`)
+- `{DOCKERHUB_USERNAME}/logistics-crm-portal-api` (Rust `portal-api`)
 - `{DOCKERHUB_USERNAME}/logistics-crm-web`
 - `{DOCKERHUB_USERNAME}/logistics-crm-weasyprint`
+
+Rust API images are built **sequentially** in one job from a shared multi-bin Dockerfile (`backend-rs/Dockerfile`) so shared crates compile once. Deploy also requires the reusable [`rust-backend`](workflows/rust-backend.yml) workflow to pass (fmt, clippy, tests, migrate).

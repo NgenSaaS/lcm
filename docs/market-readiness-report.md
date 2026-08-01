@@ -1,6 +1,6 @@
 # Logistics CRM — Market Readiness, Competitive and Gap Analysis
 
-**Assessment date:** 31 July 2026 (Rust sole-backend cutover)  
+**Assessment date:** 1 August 2026 (Rust build/CI acceleration + readiness refresh)  
 **Product:** Logistics CRM (LCM)  
 **Source of truth (scores):** [`market-readiness-report.html`](market-readiness-report.html) — **Overall 84/100**  
 **Recommended market position:** Cloud freight sales CRM for small and regional freight forwarders and light 3PLs  
@@ -9,7 +9,7 @@
 
 > HTML is authoritative for scores and Local-off vs Gap classification. This Markdown keeps a short headline sync so it does not contradict the HTML.
 
-### Headline scores (31 Jul 2026)
+### Headline scores (31 Jul 2026; unchanged 1 Aug 2026)
 
 | Dimension | Score |
 |-----------|------:|
@@ -23,11 +23,26 @@
 
 **Deltas vs prior HTML 82/100:** Overall +2 · Security +2 — sole Rust API cutover (Axum `crm-api`/`portal-api`, FastAPI removed from primary compose/nginx/CI). Integrations unchanged (Partial connectors; Excel/PDF/payment-link still Partial on Rust).
 
+**Engineering ops delta (1 Aug 2026, scores unchanged):** Local prod-posture Rust Docker builds moved from N× independent `--release` compiles (≥25 min) to a shared multi-bin builder with BuildKit cargo cache mounts; CI adds `Swatinem/rust-cache`, sequential api/portal image builds with one GHA cache scope, and **Rust as a required CD gate** before Hub push/deploy. See [`performance-build.md`](performance-build.md).
+
 **Verified since 82:** Rust-only HTTP API wiring; portal microservice lists/details; Redis Streams workers; sqlx migrate-on-start. Does not equal full FastAPI feature parity (OIDC/MFA Partial pending re-port).
 
 **Still Gap:** SOC attestation empty; external pen not filed; signed staging load campaign pending; accounting soak/marketplace open; CORVI-class native customs/EDI filing Gap. **Xero:** adapter still Partial until Demo Company soak.
 
 **Shipped / Flag-off until flipped (not Gaps; not auto-on in production):** `billing_enforce_subscriptions` and `SELF_SERVE_SIGNUP_ENABLED` default `false` in all environments — including prod-posture — until you set the env vars deliberately on the GA edge.
+
+### GA blockers (Rust stubs / ops — 1 Aug 2026)
+
+| Item | Status | Blocks |
+|------|--------|--------|
+| `/api/billing/checkout`, `/api/public/signup` | `not_implemented` in `crm-api` stubs | Self-serve GA |
+| Platform tenant modules/admins writes | Stubbed | Platform GA depth |
+| Settings webhooks CRUD | Stubbed | Integration GA |
+| Worker images in CD | api/portal published; workers via compose profiles / local BIN | Worker-heavy staging |
+| External pen + SOC Type I | Prep only (ZAP/k6 pipeline exists) | Enterprise RFP |
+| Signed staging load campaign | Pending | Broad GA SLO claims |
+
+Pilot path does **not** require flipping billing enforce or completing Stripe checkout on Rust.
 ---
 
 ## 1. Executive summary
@@ -63,11 +78,13 @@ That position targets smaller forwarders that find enterprise platforms expensiv
 
 ### Five blockers to broad launch
 
-1. **SaaS billing enforce Flag-off** until flipped for paying tenants (Shipped code; not a Gap; not auto-on in production); self-serve signup kill-switch same.
+1. **SaaS billing enforce Flag-off** until flipped for paying tenants (Shipped code; not a Gap; not auto-on in production); self-serve signup kill-switch same; Rust Stripe checkout / public signup still stubbed (`stubs.rs`).
 2. **No SOC / completed external pen evidence** (prep docs + internal ZAP/k6 only).
 3. **Accounting depth:** QBO/Zoho/Tally/Xero Partial — soak/marketplace open.
 4. **Carrier / EDI depth** beyond FedEx/DHL MVP.
 5. **GTM surface:** marketing site, case studies, and accurate top-level positioning still thin relative to peers.
+
+*Ops note (not a product Gap):* CI/CD now gates deploy on Rust tests and builds api/portal from one multi-bin image — see [`performance-build.md`](performance-build.md). Remaining CD gap: dedicated worker image publish for production worker profiles.
 
 *For competitive matrix, security detail, and pathway, open [`market-readiness-report.html`](market-readiness-report.html).*
 

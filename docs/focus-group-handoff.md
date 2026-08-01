@@ -54,6 +54,7 @@ HTML archive: `artifacts/focus-group-e2e/index.html`
 After recreating `api`, restart `web` so nginx picks up new upstream IPs:
 
 ```powershell
+$env:DOCKER_BUILDKIT = "1"; $env:COMPOSE_DOCKER_CLI_BUILD = "1"
 docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod up --build -d api portal-api web
 docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod restart web
 ```

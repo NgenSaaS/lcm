@@ -11,6 +11,7 @@ on:
       - "backend-rs/**"
       - "contracts/**"
       - ".github/workflows/rust-backend.yml"
+  workflow_call:
 
 jobs:
   build-test:
@@ -48,11 +49,17 @@ jobs:
       JWT_SECRET: ci-test-jwt-secret-at-least-32-chars-long!!
       ENVIRONMENT: development
       RATE_LIMIT_ENABLED: "false"
+      CARGO_TERM_COLOR: always
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend-rs -> target
+          shared-key: rust-backend
+          cache-on-failure: true
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
@@ -61,12 +68,12 @@ jobs:
         run: cargo test --workspace --lib --bins
       - name: Migrate (sqlx)
         run: cargo run -p lcm-migrate -- run
-      - name: Build
-        run: cargo build --workspace
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
       - name: Audit
-        run: |
-          cargo install cargo-audit --locked || true
-          cargo audit || true
+        run: cargo audit
         continue-on-error: true
 
   contract:
