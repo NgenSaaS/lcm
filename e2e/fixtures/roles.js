@@ -5,7 +5,7 @@
  * Alpha tenant (prod-local): admin@alpha.demo / Demo#Verify2026!, staff *@alpha.demo / demo.
  */
 const mode = String(process.env.E2E_MODE || 'local').toLowerCase()
-const apiLike = mode === 'api' || mode === 'demo' || mode === 'staging'
+const apiLike = mode === 'api' || mode === 'demo' || mode === 'staging' || mode === 'focus'
 
 function stripTrailingSlash(url) {
   return String(url || '')
@@ -75,6 +75,13 @@ export const roles = {
     email: process.env.E2E_PRICING_EMAIL || `pricing@${staffDomain}`,
     password:
       process.env.E2E_PRICING_PASSWORD ||
+      (namespaced ? 'demo' : process.env.E2E_ADMIN_PASSWORD || 'demo'),
+  },
+  /** Second pricing analyst (demo seed: pricing2@…). Required for multi-assignee journeys. */
+  pricing2: {
+    email: process.env.E2E_PRICING2_EMAIL || `pricing2@${staffDomain}`,
+    password:
+      process.env.E2E_PRICING2_PASSWORD ||
       (namespaced ? 'demo' : process.env.E2E_ADMIN_PASSWORD || 'demo'),
   },
   platform: {

@@ -13,6 +13,8 @@ import { icons } from '../../components/icons/TableActionIcons'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { toast } from 'sonner'
 import { useAppStore } from '../../store/useAppStore'
+import { PortalPageHeader } from './PortalPageHeader'
+import { useI18n } from '../../i18n/I18nProvider'
 
 const columnHelper = createColumnHelper()
 
@@ -25,6 +27,7 @@ function statusTone(code) {
 
 export function PortalShipmentsList() {
   const navigate = useNavigate()
+  const { t } = useI18n()
   const logout = useAppStore((s) => s.logout)
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -117,15 +120,9 @@ export function PortalShipmentsList() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Your shipments</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Visible after an invoice exists for your account. Tracking IDs are assigned when the invoice is posted with a payment
-          status.
-        </p>
-      </div>
-      <Card title="Shipments" subtitle="Statuses and locations are maintained by operations" accent="from-emerald-500 to-slate-800">
+    <div className="space-y-4">
+      <PortalPageHeader title={t('portal.shipments.title')} subtitle={t('portal.shipments.subtitle')} />
+      <Card title={t('portal.nav.shipments')} subtitle="Statuses and locations are maintained by operations" accent="from-emerald-500 to-slate-800">
         <DataTable columns={columns} data={rows} pageSize={8} />
       </Card>
       <p className="text-center text-xs text-slate-500">

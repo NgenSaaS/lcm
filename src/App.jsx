@@ -68,7 +68,7 @@ import { AppRequestLoader } from './components/loading/AppRequestLoader'
 import { HelpPage } from './pages/help/HelpPage'
 import { AppTourHost } from './components/appTour/AppTourHost'
 import { QuickEnquiryFab } from './components/quickEnquiry/QuickEnquiryFab'
-import { isDemoMode } from './utils/demoMode'
+import { isDemoMode, isStagingSoftHide } from './utils/demoMode'
 
 /** Restore role on old persisted sessions missing `role`. */
 function UsersJsonHydrate() {
@@ -80,6 +80,7 @@ function UsersJsonHydrate() {
 
 export default function App() {
   const demo = isDemoMode()
+  const softHide = isStagingSoftHide()
   return (
     <>
       <ThemeProvider />
@@ -92,7 +93,10 @@ export default function App() {
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
+        <Route
+          path="/register"
+          element={softHide ? <Navigate to="/login" replace /> : <RegisterPage />}
+        />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/request-audit" element={<RequestAuditPage />} />
         <Route path="/activate" element={<ActivatePage />} />

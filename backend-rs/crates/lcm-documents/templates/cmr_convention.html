@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>CMR {{ cmr_no }}</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 8mm 8mm 12mm 8mm;
+      @bottom-left { content: "{{ doc_chrome_id | safe }}"; font-size: 7pt; color: #555; }
+      @bottom-center { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #444; }
+      @bottom-right { content: "CMR Convention"; font-size: 7pt; color: #555; }
+    }
+    * { box-sizing: border-box; }
+    body { font-family: "DejaVu Sans", DejaVu Sans, Arial, Helvetica, sans-serif; font-size: 7.2pt; color: #111; margin: 0; }
+    .sheet { page-break-after: always; min-height: 270mm; }
+    .sheet:last-child { page-break-after: auto; }
+    .banner { text-align: center; font-weight: bold; font-size: 8.5pt; border: 2px solid #111; padding: 3px; margin-bottom: 4px; }
+    .hdr { display: table; width: 100%; margin-bottom: 3px; }
+    .hdr .logo { display: table-cell; width: 16%; vertical-align: top; }
+    .hdr .logo img { max-width: 80px; max-height: 40px; }
+    .hdr .co { display: table-cell; vertical-align: top; white-space: pre-line; font-size: 7pt; padding-left: 4px; }
+    .title { text-align: center; font-size: 9.5pt; font-weight: bold; margin: 2px 0; }
+    .cmr-no { font-weight: bold; margin-bottom: 3px; }
+    table.g { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    table.g td { border: 1px solid #222; padding: 3px 4px; vertical-align: top; overflow-wrap: break-word; }
+    .l { font-size: 6pt; font-weight: bold; text-transform: uppercase; margin-bottom: 1px; }
+    .v { white-space: pre-line; font-size: 7pt; min-height: 1.1em; }
+    .notice { font-size: 6pt; text-align: justify; margin: 4px 0; color: #333; }
+    .disc { font-size: 6pt; color: #666; font-style: italic; margin-top: 3px; }
+    .sig { min-height: 16mm; }
+  </style>
+</head>
+<body>
+{% for copy_label in copy_labels %}
+<div class="sheet">
+  <div class="banner">{{ copy_label }}</div>
+  <div class="hdr">
+    <div class="logo">{% if logo_data_uri %}<img src="{{ logo_data_uri }}" alt=""/>{% endif %}</div>
+    <div class="co">{{ header_text }}</div>
+  </div>
+  <div class="title">INTERNATIONAL CONSIGNMENT NOTE — CMR</div>
+  <div class="cmr-no">Document No. {{ cmr_no }}</div>
+
+  <table class="g">
+    <tr>
+      <td style="width:50%"><div class="l">1. Sender (name, address, country)</div><div class="v">{{ sender }}</div></td>
+      <td style="width:50%"><div class="l">2. Consignee (name, address, country)</div><div class="v">{{ consignee }}</div></td>
+    </tr>
+    <tr>
+      <td><div class="l">3. Place of delivery of the goods</div><div class="v">{{ place_of_delivery }}</div></td>
+      <td><div class="l">4. Place and date of taking over the goods</div><div class="v">{{ place_taking_over }}</div></td>
+    </tr>
+    <tr>
+      <td colspan="2"><div class="l">5. Documents attached</div><div class="v">{{ documents_attached }}</div></td>
+    </tr>
+  </table>
+  <table class="g">
+    <tr>
+      <td style="width:18%"><div class="l">6. Marks and Nos</div><div class="v">{{ marks_nos }}</div></td>
+      <td style="width:14%"><div class="l">7. Number of packages</div><div class="v">{{ num_packages }}</div></td>
+      <td style="width:16%"><div class="l">8. Method of packing</div><div class="v">{{ packing_method }}</div></td>
+      <td style="width:28%"><div class="l">9. Nature of the goods</div><div class="v">{{ nature_of_goods }}</div></td>
+      <td style="width:12%"><div class="l">10. Statistical No.</div><div class="v">{{ statistical_no }}</div></td>
+      <td style="width:12%"><div class="l">11. Gross weight kg</div><div class="v">{{ gross_weight }}</div></td>
+    </tr>
+    <tr>
+      <td colspan="3"><div class="l">12. Volume m³</div><div class="v">{{ volume }}</div></td>
+      <td colspan="3"><div class="l">13. Sender's instructions</div><div class="v">{{ sender_instructions }}</div></td>
+    </tr>
+    <tr>
+      <td colspan="3"><div class="l">14. Instructions as to payment for carriage</div><div class="v">{{ carrier_instructions }}</div></td>
+      <td colspan="3"><div class="l">15. Cash on delivery</div><div class="v">{{ cash_on_delivery }}</div></td>
+    </tr>
+    <tr>
+      <td colspan="3"><div class="l">16. Carrier (name, address, country)</div><div class="v">{{ carrier }}</div></td>
+      <td colspan="3"><div class="l">17. Successive carriers</div><div class="v">{{ successive_carriers }}</div></td>
+    </tr>
+    <tr>
+      <td colspan="3"><div class="l">18. Carrier's reservations and observations</div><div class="v">{{ carrier_reservations }}</div></td>
+      <td colspan="3"><div class="l">19. Special agreements</div><div class="v">{{ special_agreements }}</div></td>
+    </tr>
+    <tr>
+      <td colspan="6"><div class="l">20. To be paid by</div><div class="v">{{ to_be_paid_by }}</div></td>
+    </tr>
+  </table>
+  <table class="g">
+    <tr>
+      <td style="width:25%" class="sig"><div class="l">21. Established in / date</div><div class="v">{{ established_in }}<br/>{{ established_date }}</div></td>
+      <td style="width:25%" class="sig"><div class="l">22. Signature and stamp of the sender</div><div class="v">{{ signature_sender }}</div></td>
+      <td style="width:25%" class="sig"><div class="l">23. Signature and stamp of the carrier</div><div class="v">{{ signature_carrier }}</div></td>
+      <td style="width:25%" class="sig"><div class="l">24. Goods received</div><div class="v">{{ goods_received }}</div></td>
+    </tr>
+  </table>
+  <div class="notice">{{ cmr_notice }}</div>
+  <div class="disc">{{ facsimile_disclaimer }}</div>
+</div>
+{% endfor %}
+</body>
+</html>

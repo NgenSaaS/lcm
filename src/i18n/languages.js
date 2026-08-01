@@ -19,3 +19,9 @@ export const I18N_DEFAULT_LOCALE = 'en'
 
 /** All language codes (for default “enabled” set). */
 export const I18N_ALL_CODES = I18N_LANGUAGES.map((l) => l.code)
+
+/** Arabic and Urdu use right-to-left layout. */
+export function isRtlLocale(code) {
+  const c = String(code || '').toLowerCase().split('-')[0]
+  return c === 'ar' || c === 'ur'
+}

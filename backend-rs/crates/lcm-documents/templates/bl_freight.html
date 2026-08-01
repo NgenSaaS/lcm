@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>{{ doc_title }} {{ bl_no }}</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 11mm 11mm 14mm 11mm;
+      @bottom-left {
+        content: "{{ doc_chrome_id | safe }}";
+        font-size: 7.5pt;
+        font-family: "DejaVu Sans", DejaVu Sans, Arial, Helvetica, sans-serif;
+        color: #555;
+      }
+      @bottom-center {
+        content: "Page " counter(page) " of " counter(pages);
+        font-size: 8pt;
+        font-family: "DejaVu Sans", DejaVu Sans, Arial, Helvetica, sans-serif;
+        color: #444;
+      }
+      @bottom-right {
+        content: "{{ doc_title }}";
+        font-size: 7pt;
+        font-family: "DejaVu Sans", DejaVu Sans, Arial, Helvetica, sans-serif;
+        color: #555;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "DejaVu Sans", DejaVu Sans, Arial, Helvetica, sans-serif;
+      font-size: 8.5pt; color: #111; margin: 0; line-height: 1.3;
+      font-variant-ligatures: none;
+    }
+    .sheet {
+      page-break-after: always;
+      min-height: 255mm;
+    }
+    .sheet:last-child { page-break-after: auto; }
+    .banner {
+      text-align: center; font-weight: bold; font-size: 9pt;
+      border: 2px solid #111; padding: 4px; margin-bottom: 6px; letter-spacing: 0.06em;
+    }
+    .hdr-row { display: table; width: 100%; margin-bottom: 6px; }
+    .hdr-logo { display: table-cell; width: 20%; vertical-align: top; }
+    .hdr-logo img { max-width: 100px; max-height: 52px; object-fit: contain; }
+    .hdr-co { display: table-cell; vertical-align: top; font-size: 8pt; white-space: pre-line; padding-left: 6px; }
+    .title { text-align: center; font-size: 10pt; font-weight: bold; margin: 4px 0 6px; }
+    .blno { font-size: 9pt; font-weight: bold; margin-bottom: 6px; }
+    .party-box { border: 1px solid #222; padding: 5px; margin-bottom: 0; min-height: 48px; }
+    .party-box .l { font-size: 7pt; font-weight: bold; text-transform: uppercase; margin-bottom: 3px; }
+    .party-box .v { white-space: pre-line; font-size: 8.2pt; }
+    .grid-mtd {
+      width: 100%; border-collapse: collapse; margin: 0; table-layout: fixed;
+    }
+    .grid-mtd td {
+      border: 1px solid #222; padding: 4px 5px; vertical-align: top; font-size: 8pt;
+      overflow-wrap: break-word;
+    }
+    .grid-mtd .l { font-size: 6.8pt; font-weight: bold; text-transform: uppercase; margin-bottom: 2px; color: #222; }
+    .goods-grid {
+      width: 100%; border-collapse: collapse; margin-top: 0; table-layout: fixed;
+      min-height: 95mm;
+    }
+    .goods-grid th, .goods-grid td {
+      border: 1px solid #222; padding: 4px; vertical-align: top; font-size: 7.8pt;
+    }
+    .goods-grid th { background: #f0f0f0; font-size: 7pt; text-transform: uppercase; }
+    .goods-body { white-space: pre-line; min-height: 85mm; }
+    .leg { font-size: 6.6pt; color: #333; margin: 6px 0; text-align: justify; }
+    .bottom-row {
+      display: table; width: 100%; border-collapse: collapse; margin-top: 6px;
+      page-break-inside: avoid;
+    }
+    .bottom-row > div {
+      display: table-cell; border: 1px solid #222; padding: 6px; vertical-align: top;
+    }
+    .bottom-row .freight { width: 40%; font-size: 8pt; }
+    .bottom-row .issue { width: 30%; font-size: 8pt; }
+    .bottom-row .sig { width: 30%; text-align: center; min-height: 28mm; vertical-align: bottom; font-size: 8pt; }
+    .cont-title { font-size: 11pt; font-weight: bold; text-align: center; margin: 8px 0; border-bottom: 1px solid #333; padding-bottom: 4px; }
+    .terms-sheet { page-break-after: auto; }
+    .terms-sheet h2 { font-size: 11pt; text-align: center; margin: 0 0 10px; }
+    .terms-sheet .terms-body { font-size: 7.5pt; white-space: pre-line; text-align: justify; line-height: 1.35; }
+  </style>
+</head>
+<body>
+{% for copy_label in copy_labels %}
+<div class="sheet">
+  <div class="banner">{{ copy_label }}</div>
+  <div class="hdr-row">
+    <div class="hdr-logo">{% if logo_data_uri %}<img src="{{ logo_data_uri }}" alt=""/>{% endif %}</div>
+    <div class="hdr-co">{{ header_text }}</div>
+  </div>
+  <div class="title">{{ doc_title }}</div>
+  <div class="blno">{{ doc_no_label }}: {{ bl_no }}</div>
+  <div class="leg">{{ legalese }}</div>
+
+  <div class="party-box"><div class="l">Shipper</div><div class="v">{{ shipper }}</div></div>
+  <div class="party-box"><div class="l">Consignee</div><div class="v">{{ consignee }}</div></div>
+  <div class="party-box"><div class="l">Notify party</div><div class="v">{{ notify }}</div></div>
+
+  <table class="grid-mtd">
+    <tr>
+      <td style="width:33%"><div class="l">Place of receipt</div>{{ place_of_receipt }}</td>
+      <td style="width:34%"><div class="l">{{ pol_label }}</div>{{ pol }}</td>
+      <td style="width:33%"><div class="l">Mode / means</div>{{ mode }}</td>
+    </tr>
+    <tr>
+      <td><div class="l">{{ conveyance_label }}</div>{{ carrier }}</td>
+      <td><div class="l">{{ pod_label }}</div>{{ pod }}</td>
+      <td><div class="l">Place of delivery</div>{{ place_of_delivery }}</td>
+    </tr>
+  </table>
+
+  <table class="goods-grid">
+    <thead>
+      <tr>
+        <th style="width:22%">Marks &amp; nos</th>
+        <th style="width:48%">Description of packages and goods</th>
+        <th style="width:15%">Gross weight</th>
+        <th style="width:15%">Measurement</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="goods-body">—</td>
+        <td class="goods-body">{{ goods_face }}</td>
+        <td>—</td>
+        <td>—</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="bottom-row">
+    <div class="freight"><div class="l" style="font-size:7pt;font-weight:bold;text-transform:uppercase;">Freight payable</div>{{ freight_payable }}</div>
+    <div class="issue"><div class="l" style="font-size:7pt;font-weight:bold;text-transform:uppercase;">Place and date of issue</div>{{ issue_place }}</div>
+    <div class="sig">
+      <strong>{{ signatory_line }}</strong>
+      <div style="height:14mm;"></div>
+      <span style="font-size:7pt;">Signature / stamp</span>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+{% for chunk in goods_continuation %}
+<div class="sheet">
+  <div class="cont-title">GOODS (continued) — {{ bl_no }}</div>
+  <table class="goods-grid">
+    <thead>
+      <tr>
+        <th style="width:22%">Marks &amp; nos</th>
+        <th style="width:48%">Description of packages and goods</th>
+        <th style="width:15%">Gross weight</th>
+        <th style="width:15%">Measurement</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="goods-body">—</td>
+        <td class="goods-body">{{ chunk }}</td>
+        <td>—</td>
+        <td>—</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+
+{% if include_terms %}
+<div class="sheet terms-sheet">
+  <h2>STANDARD CONDITIONS OF CARRIAGE</h2>
+  <div class="blno" style="font-weight:normal;font-size:8pt;">{{ doc_no_label }}: {{ bl_no }}</div>
+  <div class="terms-body">{{ terms_body }}</div>
+</div>
+{% endif %}
+</body>
+</html>

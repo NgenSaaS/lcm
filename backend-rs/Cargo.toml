@@ -7,6 +7,7 @@ members = [
     "crates/lcm-domain",
     "crates/lcm-openapi",
     "crates/lcm-integrations",
+    "crates/lcm-documents",
     "crates/lcm-kafka",
     "crates/lcm-migrate",
     "crates/lcm-seed",
@@ -69,4 +70,6 @@ totp-rs = { version = "5", features = ["otpauth"] }
 aes-gcm = "0.10"
 bytes = "1"
 urlencoding = "2"
+tera = "1"
+docx-rs = "0.4"
 

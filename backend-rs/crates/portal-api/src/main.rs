@@ -71,12 +71,8 @@ async fn main() -> Result<()> {
             post(payment_link),
         )
         .route(
-            "/api/portal/invoices/{id}/documents/invoice",
-            get(document_not_ready),
-        )
-        .route(
-            "/api/portal/invoices/{id}/documents/bl",
-            get(document_not_ready),
+            "/api/portal/invoices/{id}/documents/{kind}",
+            get(download_document),
         )
         .route("/api/portal/shipments", get(list_shipments))
         .route("/api/portal/shipments/{id}", get(get_shipment))
@@ -167,6 +163,155 @@ async fn fetch_scoped(
         .flatten()
 }
 
+/// Merge a view `data` object with its `id`, matching Python `_view_row_to_api`.
+fn flatten_row(id: &str, data: serde_json::Value) -> serde_json::Value {
+    let mut obj = match data {
+        serde_json::Value::Object(m) => m,
+        _ => serde_json::Map::new(),
+    };
+    obj.insert("id".into(), json!(id));
+    serde_json::Value::Object(obj)
+}
+
+fn pick(row: &serde_json::Value, keys: &[&str]) -> serde_json::Value {
+    let mut out = serde_json::Map::new();
+    for k in keys {
+        out.insert((*k).into(), row.get(*k).cloned().unwrap_or(json!(null)));
+    }
+    serde_json::Value::Object(out)
+}
+
+/// Portal enquiry redaction — hide pricing internals, trim line items (Python parity).
+fn enquiry_for_portal(row: serde_json::Value) -> serde_json::Value {
+    let mut obj = match row {
+        serde_json::Value::Object(m) => m,
+        other => return other,
+    };
+    obj.remove("pricingByUser");
+    obj.remove("assignedPricingUserIds");
+    if let Some(serde_json::Value::Array(lines)) = obj.get("lineItems").cloned() {
+        let trimmed: Vec<serde_json::Value> = lines
+            .into_iter()
+            .filter(|li| li.is_object())
+            .map(|li| {
+                json!({
+                    "id": li.get("id").cloned().unwrap_or(json!(null)),
+                    "description": li.get("description").cloned().unwrap_or(json!(null)),
+                    "quantity": li.get("quantity").cloned().unwrap_or(json!(null)),
+                })
+            })
+            .collect();
+        obj.insert("lineItems".into(), json!(trimmed));
+    }
+    serde_json::Value::Object(obj)
+}
+
+fn quotation_for_portal(row: serde_json::Value) -> serde_json::Value {
+    let mut obj = match row {
+        serde_json::Value::Object(m) => m,
+        other => return other,
+    };
+    obj.remove("clientResponseToken");
+    serde_json::Value::Object(obj)
+}
+
+const ENQUIRY_LIST_KEYS: &[&str] = &[
+    "id",
+    "enquiryId",
+    "status",
+    "serviceType",
+    "modeType",
+    "originCity",
+    "originCountry",
+    "destCity",
+    "destCountry",
+    "createdAt",
+];
+
+const QUOTATION_LIST_KEYS: &[&str] = &[
+    "id",
+    "quoteId",
+    "status",
+    "currency",
+    "finalAmount",
+    "validUntil",
+    "enquiryId",
+    "createdAt",
+];
+
+const INVOICE_LIST_KEYS: &[&str] = &[
+    "id",
+    "invoiceId",
+    "paymentStatus",
+    "currency",
+    "totalAmount",
+    "paidAmount",
+    "dueAmount",
+    "dueDate",
+    "createdAt",
+];
+
+#[derive(sqlx::FromRow)]
+struct ShipmentRow {
+    id: String,
+    tracking_public_id: Option<String>,
+    client_id: Option<String>,
+    invoice_id: Option<String>,
+    status_code: Option<String>,
+    status_label: Option<String>,
+    service_type_code: Option<String>,
+    latitude: Option<f64>,
+    longitude: Option<f64>,
+    last_status_at: Option<String>,
+    updated_at: Option<String>,
+    location_label: Option<String>,
+    carrier_code: Option<String>,
+    tracking_number: Option<String>,
+    container_id: Option<String>,
+    bill_of_lading: Option<String>,
+    last_lat: Option<f64>,
+    last_lon: Option<f64>,
+    last_position_at: Option<String>,
+    vizion_reference_id: Option<String>,
+    external_provider: Option<String>,
+}
+
+const SHIPMENT_COLUMNS: &str = r#"s.id, s.tracking_public_id, s.client_id, s.invoice_id,
+       s.status_code, COALESCE(lk.label, s.status_code) AS status_label,
+       s.service_type_code, s.latitude::float8 AS latitude, s.longitude::float8 AS longitude,
+       to_char(s.last_status_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_status_at,
+       to_char(s.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at,
+       s.location_label, s.carrier_code, s.tracking_number, s.container_id,
+       s.bill_of_lading, s.last_lat::float8 AS last_lat, s.last_lon::float8 AS last_lon,
+       to_char(s.last_position_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_position_at,
+       s.vizion_reference_id, s.external_provider"#;
+
+fn shipment_to_public(s: ShipmentRow) -> serde_json::Value {
+    json!({
+        "id": s.id,
+        "trackingPublicId": s.tracking_public_id,
+        "clientId": s.client_id,
+        "invoiceId": s.invoice_id,
+        "statusCode": s.status_code,
+        "statusLabel": s.status_label,
+        "serviceType": s.service_type_code,
+        "locationLabel": s.location_label,
+        "latitude": s.latitude,
+        "longitude": s.longitude,
+        "lastStatusAt": s.last_status_at,
+        "updatedAt": s.updated_at,
+        "carrierCode": s.carrier_code,
+        "trackingNumber": s.tracking_number,
+        "containerId": s.container_id,
+        "billOfLading": s.bill_of_lading,
+        "lastLat": s.last_lat,
+        "lastLon": s.last_lon,
+        "lastPositionAt": s.last_position_at,
+        "vizionReferenceId": s.vizion_reference_id,
+        "externalProvider": s.external_provider,
+    })
+}
+
 #[utoipa::path(get, path = "/api/portal/enquiries", tag = "portal")]
 async fn list_enquiries(
     State(state): State<AppState>,
@@ -180,11 +325,10 @@ async fn list_enquiries(
     let client_id = user.client_id.unwrap();
     let rows = sqlx::query_as::<_, (String, serde_json::Value)>(
         r#"
-        SELECT id, data FROM v_enquiries
-        WHERE id IN (
-          SELECT id FROM enquiries WHERE tenant_id = $1 AND client_id = $2
-        )
-        ORDER BY id DESC LIMIT 100
+        SELECT ve.id, ve.data FROM v_enquiries ve
+        INNER JOIN enquiries e ON e.id = ve.id
+        WHERE e.tenant_id = $1 AND e.client_id = $2
+        ORDER BY e.created_at DESC NULLS LAST
         "#,
     )
     .bind(&user.tenant_id)
@@ -192,8 +336,11 @@ async fn list_enquiries(
     .fetch_all(&state.db)
     .await
     .unwrap_or_default();
-    Json(json!({"items": rows.into_iter().map(|(id, data)| json!({"id": id, "data": data})).collect::<Vec<_>>()}))
-        .into_response()
+    let items: Vec<serde_json::Value> = rows
+        .into_iter()
+        .map(|(id, data)| pick(&flatten_row(&id, data), ENQUIRY_LIST_KEYS))
+        .collect();
+    Json(items).into_response()
 }
 
 #[utoipa::path(get, path = "/api/portal/enquiries/{id}", tag = "portal")]
@@ -218,7 +365,7 @@ async fn get_enquiry(
     )
     .await
     {
-        Some((id, data)) => Json(json!({"id": id, "data": data})).into_response(),
+        Some((id, data)) => Json(enquiry_for_portal(flatten_row(&id, data))).into_response(),
         None => (StatusCode::NOT_FOUND, Json(json!({"detail":"Enquiry not found"}))).into_response(),
     }
 }
@@ -235,15 +382,21 @@ async fn list_quotations(
     };
     let client_id = user.client_id.unwrap();
     let rows = sqlx::query_as::<_, (String, serde_json::Value)>(
-        "SELECT id, data FROM v_quotations WHERE id IN (SELECT id FROM quotations WHERE tenant_id = $1 AND client_id = $2) ORDER BY id DESC LIMIT 100",
+        r#"SELECT vq.id, vq.data FROM v_quotations vq
+           INNER JOIN quotations q ON q.id = vq.id
+           WHERE q.tenant_id = $1 AND q.client_id = $2
+           ORDER BY q.created_at DESC NULLS LAST"#,
     )
     .bind(&user.tenant_id)
     .bind(&client_id)
     .fetch_all(&state.db)
     .await
     .unwrap_or_default();
-    Json(json!({"items": rows.into_iter().map(|(id, data)| json!({"id": id, "data": data})).collect::<Vec<_>>()}))
-        .into_response()
+    let items: Vec<serde_json::Value> = rows
+        .into_iter()
+        .map(|(id, data)| pick(&flatten_row(&id, data), QUOTATION_LIST_KEYS))
+        .collect();
+    Json(items).into_response()
 }
 
 #[utoipa::path(get, path = "/api/portal/quotations/{id}", tag = "portal")]
@@ -268,7 +421,7 @@ async fn get_quotation(
     )
     .await
     {
-        Some((id, data)) => Json(json!({"id": id, "data": data})).into_response(),
+        Some((id, data)) => Json(quotation_for_portal(flatten_row(&id, data))).into_response(),
         None => {
             (StatusCode::NOT_FOUND, Json(json!({"detail":"Quotation not found"}))).into_response()
         }
@@ -287,15 +440,21 @@ async fn list_invoices(
     };
     let client_id = user.client_id.unwrap();
     let rows = sqlx::query_as::<_, (String, serde_json::Value)>(
-        "SELECT id, data FROM v_invoices WHERE id IN (SELECT id FROM invoices WHERE tenant_id = $1 AND client_id = $2) ORDER BY id DESC LIMIT 100",
+        r#"SELECT vi.id, vi.data FROM v_invoices vi
+           INNER JOIN invoices inv ON inv.id = vi.id
+           WHERE inv.tenant_id = $1 AND inv.client_id = $2
+           ORDER BY inv.created_at DESC NULLS LAST"#,
     )
     .bind(&user.tenant_id)
     .bind(&client_id)
     .fetch_all(&state.db)
     .await
     .unwrap_or_default();
-    Json(json!({"items": rows.into_iter().map(|(id, data)| json!({"id": id, "data": data})).collect::<Vec<_>>()}))
-        .into_response()
+    let items: Vec<serde_json::Value> = rows
+        .into_iter()
+        .map(|(id, data)| pick(&flatten_row(&id, data), INVOICE_LIST_KEYS))
+        .collect();
+    Json(items).into_response()
 }
 
 #[utoipa::path(get, path = "/api/portal/invoices/{id}", tag = "portal")]
@@ -320,7 +479,7 @@ async fn get_invoice(
     )
     .await
     {
-        Some((id, data)) => Json(json!({"id": id, "data": data})).into_response(),
+        Some((id, data)) => Json(flatten_row(&id, data)).into_response(),
         None => (StatusCode::NOT_FOUND, Json(json!({"detail":"Invoice not found"}))).into_response(),
     }
 }
@@ -443,11 +602,11 @@ async fn create_portal_payment_link(
     }))
 }
 
-async fn document_not_ready(
+async fn download_document(
     State(state): State<AppState>,
     jar: CookieJar,
     headers: HeaderMap,
-    Path(id): Path<String>,
+    Path((id, kind)): Path<(String, String)>,
     Query(q): Query<DocQuery>,
 ) -> impl IntoResponse {
     let user = match require_portal(&state, &headers, &jar).await {
@@ -455,9 +614,8 @@ async fn document_not_ready(
         Err(e) => return e.into_response(),
     };
     let client_id = user.client_id.unwrap();
-    let inv = sqlx::query_as::<_, (String, Option<String>, Option<f64>, Option<String>)>(
-        r#"SELECT id, invoice_id, total_amount::float8, currency_code
-           FROM invoices WHERE id = $1 AND tenant_id = $2 AND client_id = $3"#,
+    let scoped = sqlx::query_scalar::<_, String>(
+        "SELECT id FROM invoices WHERE id = $1 AND tenant_id = $2 AND client_id = $3",
     )
     .bind(&id)
     .bind(&user.tenant_id)
@@ -466,63 +624,49 @@ async fn document_not_ready(
     .await
     .ok()
     .flatten();
-    let Some((iid, label, total, currency)) = inv else {
+    if scoped.is_none() {
         return (StatusCode::NOT_FOUND, Json(json!({"detail":"Invoice not found"}))).into_response();
-    };
-    if q.format.as_deref() == Some("doc") {
-        return (
-            StatusCode::NOT_IMPLEMENTED,
-            Json(json!({"detail": "DOCX export not yet available in portal-api"})),
-        )
-            .into_response();
     }
-    let title = if q.variant.is_some() {
-        "Transport document"
-    } else {
-        "Invoice"
-    };
-    let html = format!(
-        r#"<!DOCTYPE html><html><head><meta charset="utf-8"><title>{title}</title>
-        <style>body{{font-family:sans-serif;margin:40px}} h1{{font-size:22px}} .meta{{color:#444;margin-top:24px}}</style>
-        </head><body>
-        <h1>{title}</h1>
-        <div class="meta">
-          <p><strong>Invoice:</strong> {label}</p>
-          <p><strong>Id:</strong> {iid}</p>
-          <p><strong>Amount:</strong> {total} {currency}</p>
-          <p><strong>Tenant:</strong> {tenant}</p>
-        </div>
-        <p style="margin-top:48px;font-size:12px;color:#888">Generated by Logistics CRM portal-api via WeasyPrint</p>
-        </body></html>"#,
-        title = title,
-        label = label.as_deref().unwrap_or(&iid),
-        iid = iid,
-        total = total.unwrap_or(0.0),
-        currency = currency.as_deref().unwrap_or("USD"),
-        tenant = user.tenant_id,
-    );
-    let weasy = lcm_integrations::WeasyPrintClient::from_env();
-    match weasy.render_html(&html, "").await {
-        Ok(pdf) => {
-            let filename = format!("invoice-{}.pdf", label.as_deref().unwrap_or(&id));
-            (
-                StatusCode::OK,
-                [
-                    (axum::http::header::CONTENT_TYPE, "application/pdf"),
-                    (
-                        axum::http::header::CONTENT_DISPOSITION,
-                        &format!("attachment; filename=\"{filename}\""),
-                    ),
-                ],
-                pdf,
-            )
-                .into_response()
+    let doc_kind = match lcm_documents::parse_doc_kind(&kind) {
+        Ok(k) => k,
+        Err(e) => {
+            return (StatusCode::NOT_FOUND, Json(json!({"detail": e.to_string()}))).into_response();
         }
-        Err(e) => (
-            StatusCode::BAD_GATEWAY,
-            Json(json!({"detail": format!("WeasyPrint render failed: {e}")})),
+    };
+    let format = lcm_documents::DocFormat::parse(q.format.as_deref());
+    match lcm_documents::render_document(
+        &state.db,
+        &id,
+        &user.tenant_id,
+        doc_kind,
+        format,
+        q.variant.as_deref(),
+    )
+    .await
+    {
+        Ok((bytes, filename, content_type)) => (
+            StatusCode::OK,
+            [
+                (axum::http::header::CONTENT_TYPE, content_type),
+                (
+                    axum::http::header::CONTENT_DISPOSITION,
+                    &format!("attachment; filename=\"{filename}\""),
+                ),
+            ],
+            bytes,
         )
             .into_response(),
+        Err(e) => {
+            let msg = e.to_string();
+            let code = if msg.contains("not found") {
+                StatusCode::NOT_FOUND
+            } else if msg.contains("WeasyPrint") {
+                StatusCode::BAD_GATEWAY
+            } else {
+                StatusCode::INTERNAL_SERVER_ERROR
+            };
+            (code, Json(json!({"detail": msg}))).into_response()
+        }
     }
 }
 
@@ -545,20 +689,24 @@ async fn list_shipments(
         Err(e) => return e.into_response(),
     };
     let client_id = user.client_id.unwrap();
-    let rows = sqlx::query_as::<_, (String, Option<String>)>(
-        "SELECT id, tracking_public_id FROM shipments WHERE tenant_id = $1 AND client_id = $2 ORDER BY created_at DESC NULLS LAST LIMIT 100",
-    )
-    .bind(&user.tenant_id)
-    .bind(&client_id)
-    .fetch_all(&state.db)
-    .await
-    .unwrap_or_default();
-    Json(json!({"items": rows.into_iter().map(|(id, tracking)| json!({
-        "id": id, "trackingPublicId": tracking
-    })).collect::<Vec<_>>()}))
-    .into_response()
+    let sql = format!(
+        r#"SELECT {SHIPMENT_COLUMNS}
+           FROM shipments s
+           LEFT JOIN lk_shipment_tracking_status lk ON lk.code = s.status_code
+           WHERE s.tenant_id = $1 AND s.client_id = $2
+           ORDER BY s.updated_at DESC NULLS LAST"#
+    );
+    let rows = sqlx::query_as::<_, ShipmentRow>(&sql)
+        .bind(&user.tenant_id)
+        .bind(&client_id)
+        .fetch_all(&state.db)
+        .await
+        .unwrap_or_default();
+    let items: Vec<serde_json::Value> = rows.into_iter().map(shipment_to_public).collect();
+    Json(items).into_response()
 }
 
+/// Path segment is the public tracking id (SPA links use `trackingPublicId`); row id also accepted.
 #[utoipa::path(get, path = "/api/portal/shipments/{id}", tag = "portal")]
 async fn get_shipment(
     State(state): State<AppState>,
@@ -571,21 +719,23 @@ async fn get_shipment(
         Err(e) => return e.into_response(),
     };
     let client_id = user.client_id.unwrap();
-    let row = sqlx::query_as::<_, (String, Option<String>)>(
-        "SELECT id, tracking_public_id FROM shipments WHERE id = $1 AND tenant_id = $2 AND client_id = $3",
-    )
-    .bind(&id)
-    .bind(&user.tenant_id)
-    .bind(&client_id)
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten();
+    let sql = format!(
+        r#"SELECT {SHIPMENT_COLUMNS}
+           FROM shipments s
+           LEFT JOIN lk_shipment_tracking_status lk ON lk.code = s.status_code
+           WHERE (s.tracking_public_id = $1 OR s.id = $1)
+             AND s.tenant_id = $2 AND s.client_id = $3"#
+    );
+    let row = sqlx::query_as::<_, ShipmentRow>(&sql)
+        .bind(id.trim())
+        .bind(&user.tenant_id)
+        .bind(&client_id)
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten();
     match row {
-        Some((id, tracking)) => Json(json!({
-            "id": id, "trackingPublicId": tracking
-        }))
-        .into_response(),
+        Some(r) => Json(shipment_to_public(r)).into_response(),
         None => (StatusCode::NOT_FOUND, Json(json!({"detail":"Shipment not found"}))).into_response(),
     }
 }
@@ -602,51 +752,57 @@ async fn portal_reports(
     };
     let client_id = user.client_id.unwrap();
 
-    let enquiries: Vec<(String, Option<String>, Option<String>)> =
-        sqlx::query_as(
-            r#"SELECT id, status_code,
-                      to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
-               FROM enquiries
-               WHERE tenant_id = $1 AND client_id = $2 ORDER BY created_at DESC NULLS LAST LIMIT 200"#,
-        )
-        .bind(&user.tenant_id)
-        .bind(&client_id)
-        .fetch_all(&state.db)
+    let enquiries = client_view_rows(
+        &state,
+        "v_enquiries",
+        "enquiries",
+        &user.tenant_id,
+        &client_id,
+    )
+    .await
+    .into_iter()
+    .map(|(id, data)| enquiry_for_portal(flatten_row(&id, data)))
+    .collect::<Vec<_>>();
+    let quotations = client_view_rows(
+        &state,
+        "v_quotations",
+        "quotations",
+        &user.tenant_id,
+        &client_id,
+    )
+    .await
+    .into_iter()
+    .map(|(id, data)| quotation_for_portal(flatten_row(&id, data)))
+    .collect::<Vec<_>>();
+    let invoices = client_view_rows(&state, "v_invoices", "invoices", &user.tenant_id, &client_id)
         .await
-        .unwrap_or_default();
-    let quotations: Vec<(String, Option<String>, Option<f64>, Option<String>)> = sqlx::query_as(
-        r#"SELECT id, status_code, final_amount::float8,
-                  to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
-           FROM quotations
-           WHERE tenant_id = $1 AND client_id = $2 ORDER BY created_at DESC NULLS LAST LIMIT 200"#,
-    )
-    .bind(&user.tenant_id)
-    .bind(&client_id)
-    .fetch_all(&state.db)
-    .await
-    .unwrap_or_default();
-    let invoices: Vec<(String, Option<String>, Option<f64>, Option<String>)> = sqlx::query_as(
-        r#"SELECT id, payment_status_code, total_amount::float8,
-                  to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
-           FROM invoices
-           WHERE tenant_id = $1 AND client_id = $2 ORDER BY created_at DESC NULLS LAST LIMIT 200"#,
-    )
-    .bind(&user.tenant_id)
-    .bind(&client_id)
-    .fetch_all(&state.db)
-    .await
-    .unwrap_or_default();
+        .into_iter()
+        .map(|(id, data)| flatten_row(&id, data))
+        .collect::<Vec<_>>();
 
     Json(json!({
-        "enquiries": enquiries.into_iter().map(|(id, status, created)| json!({
-            "id": id, "status": status, "createdAt": created
-        })).collect::<Vec<_>>(),
-        "quotations": quotations.into_iter().map(|(id, status, amount, created)| json!({
-            "id": id, "status": status, "finalAmount": amount, "createdAt": created
-        })).collect::<Vec<_>>(),
-        "invoices": invoices.into_iter().map(|(id, status, amount, created)| json!({
-            "id": id, "paymentStatus": status, "totalAmount": amount, "createdAt": created
-        })).collect::<Vec<_>>(),
+        "enquiries": enquiries,
+        "quotations": quotations,
+        "invoices": invoices,
     }))
     .into_response()
+}
+
+async fn client_view_rows(
+    state: &AppState,
+    view: &str,
+    table: &str,
+    tenant_id: &str,
+    client_id: &str,
+) -> Vec<(String, serde_json::Value)> {
+    let sql = format!(
+        "SELECT v.id, v.data FROM {view} v INNER JOIN {table} t ON t.id = v.id
+         WHERE t.tenant_id = $1 AND t.client_id = $2"
+    );
+    sqlx::query_as::<_, (String, serde_json::Value)>(&sql)
+        .bind(tenant_id)
+        .bind(client_id)
+        .fetch_all(&state.db)
+        .await
+        .unwrap_or_default()
 }

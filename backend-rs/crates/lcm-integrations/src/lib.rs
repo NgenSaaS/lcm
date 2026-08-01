@@ -1,4 +1,11 @@
-//! External HTTP integrations (WeasyPrint, Razorpay, etc.).
+//! External HTTP integrations (WeasyPrint, Razorpay, carriers, accounting).
+
+pub mod accounting;
+
+pub use accounting::{
+    adapter_for_provider, AccountingAdapter, FakeAccountingAdapter, SyncResult,
+    XeroAccountingAdapter,
+};
 
 use anyhow::{bail, Context, Result};
 use hmac::{Hmac, Mac};
@@ -149,4 +156,153 @@ pub async fn ping_json(url: &str) -> Result<Value> {
         .json()
         .await?;
     Ok(v)
+}
+
+/// FedEx Track — client_credentials OAuth then trackingnumbers API.
+pub struct FedExClient {
+    client_id: String,
+    client_secret: String,
+    http: reqwest::Client,
+}
+
+impl FedExClient {
+    pub fn from_env() -> Option<Self> {
+        let client_id = std::env::var("FEDEX_CLIENT_ID").unwrap_or_default();
+        let client_secret = std::env::var("FEDEX_CLIENT_SECRET").unwrap_or_default();
+        if client_id.trim().is_empty() || client_secret.trim().is_empty() {
+            return None;
+        }
+        if std::env::var("FEDEX_ENABLED").unwrap_or_else(|_| "true".into()) == "false" {
+            return None;
+        }
+        Some(Self {
+            client_id,
+            client_secret,
+            http: reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(25))
+                .build()
+                .unwrap_or_else(|_| reqwest::Client::new()),
+        })
+    }
+
+    pub async fn track(&self, tracking_number: &str) -> Result<Value> {
+        let tok = self
+            .http
+            .post("https://apis.fedex.com/oauth/token")
+            .form(&[
+                ("grant_type", "client_credentials"),
+                ("client_id", self.client_id.as_str()),
+                ("client_secret", self.client_secret.as_str()),
+            ])
+            .send()
+            .await
+            .context("fedex oauth")?;
+        if !tok.status().is_success() {
+            let text = tok.text().await.unwrap_or_default();
+            bail!("FedEx oauth failed: {}", text.chars().take(200).collect::<String>());
+        }
+        let access = tok
+            .json::<Value>()
+            .await?
+            .get("access_token")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let tr = self
+            .http
+            .post("https://apis.fedex.com/track/v1/trackingnumbers")
+            .bearer_auth(&access)
+            .json(&serde_json::json!({
+                "includeDetailedScans": true,
+                "trackingInfo": [{ "trackingNumberInfo": { "trackingNumber": tracking_number } }]
+            }))
+            .send()
+            .await
+            .context("fedex track")?;
+        let status_ok = tr.status().is_success();
+        let data: Value = tr.json().await.unwrap_or(Value::Null);
+        let detail = data
+            .pointer("/output/completeTrackResults/0/trackResults/0/latestStatusDetail/description")
+            .and_then(|v| v.as_str())
+            .unwrap_or("In transit");
+        Ok(serde_json::json!({
+            "provider": "fedex",
+            "carrier": "fedex",
+            "trackingNumber": tracking_number,
+            "status": if status_ok { "ok" } else { "error" },
+            "statusDetail": detail,
+            "mappedStatusCode": "in_transit",
+            "raw": data,
+            "events": []
+        }))
+    }
+}
+
+pub struct DhlClient {
+    api_key: String,
+    http: reqwest::Client,
+}
+
+impl DhlClient {
+    pub fn from_env() -> Option<Self> {
+        let api_key = std::env::var("DHL_API_KEY").unwrap_or_default();
+        if api_key.trim().is_empty() {
+            return None;
+        }
+        Some(Self {
+            api_key,
+            http: reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(25))
+                .build()
+                .unwrap_or_else(|_| reqwest::Client::new()),
+        })
+    }
+
+    pub async fn track(&self, tracking_number: &str) -> Result<Value> {
+        let url = format!(
+            "https://api-eu.dhl.com/track/shipments?trackingNumber={}",
+            urlencoding::encode(tracking_number)
+        );
+        let resp = self
+            .http
+            .get(url)
+            .header("DHL-API-Key", &self.api_key)
+            .send()
+            .await
+            .context("dhl track")?;
+        let status_ok = resp.status().is_success();
+        let data: Value = resp.json().await.unwrap_or(Value::Null);
+        let detail = data
+            .pointer("/shipments/0/status/description")
+            .and_then(|v| v.as_str())
+            .unwrap_or("In transit");
+        Ok(serde_json::json!({
+            "provider": "dhl",
+            "carrier": "dhl",
+            "trackingNumber": tracking_number,
+            "status": if status_ok { "ok" } else { "error" },
+            "statusDetail": detail,
+            "mappedStatusCode": "in_transit",
+            "raw": data,
+            "events": []
+        }))
+    }
+}
+
+pub fn carrier_env_configured(code: &str) -> bool {
+    match code {
+        "fedex" => FedExClient::from_env().is_some(),
+        "dhl" => DhlClient::from_env().is_some(),
+        "searates" => !std::env::var("SEARATES_API_KEY").unwrap_or_default().trim().is_empty(),
+        "vizion" => !std::env::var("VIZION_API_KEY").unwrap_or_default().trim().is_empty(),
+        "cargoai" => {
+            !std::env::var("CARGOAI_API_KEY").unwrap_or_default().trim().is_empty()
+                || (!std::env::var("CARGOAI_CLIENT_ID").unwrap_or_default().trim().is_empty()
+                    && !std::env::var("CARGOAI_CLIENT_SECRET")
+                        .unwrap_or_default()
+                        .trim()
+                        .is_empty())
+        }
+        _ => false,
+    }
 }

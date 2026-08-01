@@ -3,7 +3,16 @@ export { resetLocalCrmStorage, prepareBrowserShell, dismissAppTourIfOpen } from 
 export { goToNav } from './nav.js'
 export { loginAs, logout } from './auth.js'
 export { pingApiHealth } from './api.js'
-export { createClientNamed } from './crm.js'
+export {
+  createClientNamed,
+  createClientFull,
+  fillEnquiryMultiLineWithAssignments,
+  submitPricingOptions,
+  createQuotationFromEnquiryL1,
+  acceptQuotationPublic,
+  createInvoiceFromAcceptedQuote,
+  assertPdfDownload,
+} from './crm.js'
 export {
   prepareDemoShell,
   demoPause,

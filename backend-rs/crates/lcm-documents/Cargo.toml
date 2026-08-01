@@ -1,0 +1,17 @@
+[package]
+name = "lcm-documents"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+base64.workspace = true
+docx-rs.workspace = true
+lcm-integrations = { path = "../lcm-integrations" }
+once_cell.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tera.workspace = true
+tracing.workspace = true

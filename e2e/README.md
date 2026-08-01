@@ -39,6 +39,37 @@ Optional env:
 | `E2E_TENANT_SLUG` | Dev tenant (`default`) |
 | `E2E_ALLOW_DESTRUCTIVE=1` | Allow tenant create on staging |
 | `E2E_QUOTE_RESPOND_ID` / `E2E_QUOTE_RESPOND_TOKEN` | Public quote respond |
+| `E2E_PRICING2_EMAIL` / `E2E_PRICING2_PASSWORD` | Second pricing user (defaults `pricing2@{slug}.demo` / `demo`) |
+| `E2E_PORTAL_FLOW_PASSWORD` | Password set after forced change on new portal users |
+
+## Quote-to-invoice journey
+
+Serial `@crm @api` flow: full client (logo URL) → multi-line enquiry with pricing1/pricing2 assignees → two price options each → quotation with **L1 / #1 lowest** confirmed → portal login (view quote) → public `/respond/quotation/:id` accept → invoice from accepted quote → Invoice PDF + BL/MTD PDF magic/`%PDF` checks.
+
+Spec: `e2e/specs/crm/quote-to-invoice-flow.spec.js`
+
+### Prerequisites
+
+1. Backend on `127.0.0.1:8080` (Vite proxies `/api`) with seeded demo staff including **pricing** and **pricing2**.
+2. Prefer alpha (or any namespaced demo tenant):
+
+```powershell
+$env:E2E_MODE="api"
+$env:E2E_TENANT_SLUG="alpha"
+# Optional overrides — defaults: sales@alpha.demo / pricing@alpha.demo / pricing2@alpha.demo / demo
+```
+
+3. Public quotation respond and invoice document PDF routes must be implemented (not stubbed).
+
+### Run
+
+```bash
+npm run test:e2e:api -- e2e/specs/crm/quote-to-invoice-flow.spec.js
+# or
+npx playwright test e2e/specs/crm/quote-to-invoice-flow.spec.js --grep @api
+```
+
+Note: quote **accept is not an in-portal action** — the test asserts the quotation is visible in the portal, then accepts via the public respond link (same as email Accept).
 
 ## Stakeholder demo video (`@demo`)
 
@@ -101,6 +132,19 @@ npm run test:e2e:staging
 
 (Unix: `export E2E_BASE_URL=...`). No local webServer — hits the remote origin. Runs `@smoke`, `@staging`, and `@remote` tests.
 
+## Focus-group suite (local alpha)
+
+Role-CRUD + commercial journey tagged `@focus`. Archives HTML to `artifacts/focus-group-e2e/`.
+
+```powershell
+$env:E2E_BASE_URL="https://alpha.exphosted.com:8443"
+$env:E2E_TENANT_SLUG="alpha"
+npm run test:e2e:focus
+npm run test:e2e:focus:report
+```
+
+Specs: `e2e/specs/focus/` plus `quote-to-invoice-flow` (`@focus`). See [docs/focus-group-handoff.md](../docs/focus-group-handoff.md).
+
 ## Layout
 
 ```
@@ -110,10 +154,11 @@ e2e/
   fixtures/roles.js
   helpers/             # storage, auth, nav, api, demo
   pages/               # Page Object Model
-  scripts/             # concat-demo-videos.mjs
+  scripts/             # concat-demo-videos.mjs, run-focus-e2e.mjs, archive-focus-report.mjs
   specs/
     smoke/             # auth, nav, roles
     crm/               # module CRUD + export
+    focus/             # @focus role-CRUD for staging gate
     demo/              # @demo stakeholder chapters
     platform/          # @api
     portal/            # @api

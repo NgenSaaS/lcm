@@ -56,7 +56,7 @@ export function QuoteRespondPage() {
 
     if (isApiMode()) {
       ran.current = true
-      const base = getApiBaseUrl()
+      const base = getApiBaseUrl() || (typeof window !== 'undefined' ? window.location.origin : '')
       if (!base) {
         queueMicrotask(() => setOutcome({ ok: false, error: 'bad_link' }))
         return

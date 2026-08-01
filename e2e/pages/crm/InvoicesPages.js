@@ -1,6 +1,7 @@
 // @ts-check
 import { expect } from '@playwright/test'
 import { goToNav } from '../../helpers/nav.js'
+import { assertPdfDownload } from '../../helpers/pdf.js'
 
 export class InvoicesListPage {
   /** @param {import('@playwright/test').Page} page */
@@ -25,11 +26,22 @@ export class InvoiceFormPage {
     this.page = page
   }
 
-  async selectClientByLabel(label) {
+  async selectClientByLabel(label, opts = {}) {
     const input = this.page.locator('#clientId')
     await input.click()
-    await input.fill(label)
-    await this.page.locator('[role="listbox"] button').filter({ hasText: label }).first().click()
+    await input.fill('')
+    const needle = opts.email || label
+    await input.fill(needle)
+    const opt = this.page.locator('[role="listbox"] button').filter({ hasText: needle })
+    await expect(opt.first()).toBeVisible({ timeout: 15_000 })
+    await opt.first().click()
+  }
+
+  async selectQuoteByLabel(label) {
+    const input = this.page.locator('#quoteId')
+    await input.click()
+    await input.fill(String(label))
+    await this.page.locator('[role="listbox"] button').filter({ hasText: String(label) }).first().click()
   }
 
   async fillBillingAddress(text) {
@@ -49,5 +61,17 @@ export class InvoiceFormPage {
 
   async submitSave() {
     await this.page.getByRole('button', { name: /Save invoice/i }).click()
+  }
+
+  async downloadInvoicePdf() {
+    return assertPdfDownload(this.page, async () => {
+      await this.page.getByRole('button', { name: 'Invoice PDF' }).click()
+    })
+  }
+
+  async downloadBlPdf() {
+    return assertPdfDownload(this.page, async () => {
+      await this.page.getByRole('button', { name: 'BL / MTD PDF' }).click()
+    })
   }
 }

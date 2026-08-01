@@ -67,16 +67,30 @@ Webhook behaviour is **status enrichment only** (e.g. mark paid) — never overw
 - Credit notes: enqueue when the product exposes credit-note entities (placeholder — not yet a first-class CRM type).
 - Books→LCM: Xero webhooks supported for status; prefer LCM→books push as source of truth for amounts.
 
-### Sandbox soak (QBO / Zoho / Xero)
+### Fake provider soak (Rust API + worker-accounting)
 
-1. Configure env client id/secret + redirect to `/api/integrations/accounting/oauth/.../callback`.
-2. Enable module; Connect from Settings.
-3. Sync ≥50 invoices + payments; confirm zero duplicate remotes in `accounting_remote_ids`.
-4. RoE: OAuth callbacks and books APIs only on staging — see [security-roe-load-pen.md](../security-roe-load-pen.md).
+Use this path for internal validation without live books.
 
-### Marketplace (later)
+1. Start stack with `worker-accounting` (prod compose includes it by default).
+2. Seed volume: `docker compose … --profile seed-full run --rm demo-seed-full` (`DEMO_BULK_COUNT=75`).
+3. As tenant admin (e.g. alpha): `PUT /api/integrations/accounting/settings`  
+   `{ "provider": "fake", "enabled": true, "syncMode": "manual" }`
+4. Confirm `GET /api/integrations/accounting/health` → `ok: true`, `provider: fake`, `connected: true`.
+5. Enqueue ≥50 invoices: for each invoice id,  
+   `POST /api/integrations/accounting/sync/invoices/{id}` (or script a loop over `/api/invoices?limit=100`).
+6. Wait for `worker-accounting` to drain. Check:
+   - `GET /api/integrations/accounting/outbox` — mostly `delivered`
+   - SQL: `SELECT status, COUNT(*) FROM accounting_sync_outbox WHERE tenant_id=… GROUP BY 1`
+   - SQL: `SELECT entity_type, COUNT(*) FROM accounting_remote_ids WHERE provider='fake' AND tenant_id=… GROUP BY 1`  
+     (customers + invoices; no duplicate `(provider, entity_type, local_id)`)
+7. Optional paid path: Razorpay webhook / mark paid with `syncMode=on_paid` → `payment.create` jobs.
 
-See [accounting-marketplace-checklist.md](accounting-marketplace-checklist.md).
+### Xero Demo Company soak (optional)
+
+1. Set `XERO_CLIENT_ID` / `XERO_CLIENT_SECRET` / `XERO_REDIRECT_URI` on `api` (+ webhook key if used).
+2. Connect via Settings → Accounting → Xero OAuth; map sales/bank account codes.
+3. Repeat enqueue soak (≥50); confirm remotes and no duplicate `accounting_remote_ids`.
+4. Webhook URL: `/api/integrations/accounting/webhooks/xero` (also accepts legacy `/api/webhooks/xero`).
 
 ## TallyPrime CA import (3A)
 

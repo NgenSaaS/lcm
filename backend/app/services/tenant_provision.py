@@ -59,6 +59,8 @@ def ensure_default_tenant(db: Session) -> Tenant:
 
 
 def ensure_tenant_settings(db: Session, tenant_id: str, *, name: str | None = None) -> None:
+    from app.services.demo_branding import demo_branding_for_slug
+
     if not db.get(BrevoSettings, tenant_id):
         db.add(
             BrevoSettings(
@@ -69,12 +71,17 @@ def ensure_tenant_settings(db: Session, tenant_id: str, *, name: str | None = No
         )
     if not db.get(UiSettings, tenant_id):
         db.add(UiSettings(tenant_id=tenant_id))
-    if not db.get(CrmBrandingSettings, tenant_id):
+    branding = db.get(CrmBrandingSettings, tenant_id)
+    tenant = db.get(Tenant, tenant_id)
+    slug = (tenant.slug if tenant else None) or "default"
+    brand = demo_branding_for_slug(slug, fallback_name=name)
+    if not branding:
         db.add(
             CrmBrandingSettings(
                 tenant_id=tenant_id,
-                application_name=name or "Logistics CRM",
-                document_header=name,
+                application_name=brand["applicationName"],
+                document_header=brand["documentHeader"],
+                company_logo_url=brand["companyLogoUrl"],
             )
         )
     if not db.get(DemoSeedMarker, tenant_id):

@@ -12,6 +12,22 @@ pub async fn require_staff(
     headers: &HeaderMap,
     jar: &CookieJar,
 ) -> Result<UserRow, (StatusCode, Json<serde_json::Value>)> {
+    let user = require_authenticated(state, headers, jar).await?;
+    if user.role == "client_portal" {
+        return Err((
+            StatusCode::FORBIDDEN,
+            Json(json!({"detail": "Staff only"})),
+        ));
+    }
+    Ok(user)
+}
+
+/// Any signed-in user, including client portal accounts (read-only shared endpoints).
+pub async fn require_authenticated(
+    state: &AppState,
+    headers: &HeaderMap,
+    jar: &CookieJar,
+) -> Result<UserRow, (StatusCode, Json<serde_json::Value>)> {
     let token = extract_access_token(headers, jar).ok_or((
         StatusCode::UNAUTHORIZED,
         Json(json!({"detail": "Not authenticated"})),
@@ -90,12 +106,6 @@ pub async fn require_staff(
             ));
         }
     };
-    if user.role == "client_portal" {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(json!({"detail": "Staff only"})),
-        ));
-    }
     Ok(user)
 }
 

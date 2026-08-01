@@ -28,12 +28,9 @@ pub fn router() -> Router<AppState> {
             get(empty_items).post(not_implemented),
         )
         .route("/api/public/signup", post(not_implemented))
-        .route(
-            "/api/public/quotations/{id}/respond",
-            post(not_implemented),
-        )
+        // public quotation respond lives in routes/quotations.rs
         .route("/api/webhooks/stripe", post(|| async { Json(json!({"ok": true})) }))
-        .route("/api/webhooks/vizion", post(|| async { Json(json!({"ok": true})) }))
+        // vizion webhook moved to carrier_intel (/api/integrations/webhooks/vizion)
         .route(
             "/api/settings/webhooks",
             get(empty_items).post(not_implemented),

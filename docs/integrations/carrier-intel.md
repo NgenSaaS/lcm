@@ -15,6 +15,8 @@ Module gate: tenant module `carrier_intel` (depends on `shipments`). Rates UI al
 
 | Variable | Purpose |
 |----------|---------|
+| `FEDEX_CLIENT_ID` / `FEDEX_CLIENT_SECRET` / `FEDEX_ENABLED` | Parcel track (client_credentials OAuth) |
+| `DHL_API_KEY` | Parcel track |
 | `SEARATES_API_KEY` / `SEARATES_ENABLED` | Logistics Explorer Get Rates |
 | `VIZION_API_KEY` / `VIZION_WEBHOOK_SECRET` / `VIZION_ENABLED` | Container subscribe + inbound HMAC |
 | `MARINETRAFFIC_API_KEY` / `MARINETRAFFIC_ENABLED` | Single-vessel AIS poll |

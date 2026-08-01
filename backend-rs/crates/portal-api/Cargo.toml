@@ -17,6 +17,7 @@ lcm-db = { path = "../lcm-db" }
 lcm-domain = { path = "../lcm-domain" }
 lcm-tenant = { path = "../lcm-tenant" }
 lcm-integrations = { path = "../lcm-integrations" }
+lcm-documents = { path = "../lcm-documents" }
 redis.workspace = true
 serde.workspace = true
 serde_json.workspace = true

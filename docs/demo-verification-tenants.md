@@ -2,12 +2,14 @@
 
 Three workspaces for multi-tenant isolation checks, each with a full CRM demo seed (curated `sample_*` rows plus a modest bulk set).
 
-## Provision + seed (dev compose)
+## Provision + seed
+
+### Thin smoke (Rust `lcm-seed`)
 
 ```bash
-# From repo — Rust lcm-seed (alpha / bravo / charlie)
+# Tenants + admin/staff + one sample CRM chain per slug
 docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod --profile seed run --rm demo-seed
-# Force password reset / refresh modules + sample client:
+# Force password / module refresh:
 docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod --profile seed run --rm \
   -e DEMO_SEED_FORCE=1 demo-seed
 
@@ -15,13 +17,34 @@ docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env
 cd backend-rs && DATABASE_URL=postgres://... cargo run -p lcm-seed
 ```
 
+### Full visualization / certification (Python `DEMO_BULK_COUNT`)
+
+Curated `sample_*` plus bulk rows (default **75** per entity: clients, enquiries, quotations, invoices) plus shipments, staff extras, templates.
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod \
+  --profile seed-full run --rm -e DEMO_BULK_COUNT=75 demo-seed-full
+```
+
 | Env | Purpose | Default |
 |-----|---------|---------|
 | `DEMO_TENANT_ADMIN_PASSWORD` | Shared tenant admin password | `Demo#Verify2026!` |
-| `DEMO_STAFF_PASSWORD` | Staff roles password | `demo` |
+| `DEMO_STAFF_PASSWORD` | Staff roles password (`lcm-seed`) | `demo` |
 | `DEMO_SEED_FORCE` / `--force` | Refresh existing tenants | off |
+| `DEMO_BULK_COUNT` | Bulk rows per entity (full seed) | `75` |
 
-The legacy Python `provision_and_seed_demo_tenants.py` still exists for a fuller curated dataset (`DEMO_BULK_COUNT`); prefer `lcm-seed` for cutover smoke.
+Use **`seed`** for cutover smoke; use **`seed-full`** for product visualization and certification checklists.
+
+## Product visualization checklist
+
+After `seed-full` on alpha (same for bravo/charlie):
+
+- [ ] Clients list shows curated + bulk rows (names/company non-empty)
+- [ ] Enquiries / Quotations / Invoices lists populated with status/amounts
+- [ ] Shipments admin list has tracking rows
+- [ ] `/reports` KPIs non-zero (enquiries, billed, etc.)
+- [ ] Settings → Demo data status shows Installed (`v11`)
+- [ ] Sales/pricing/boss demo users can log in
 
 ## Credentials
 
@@ -98,7 +121,10 @@ docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env
 ### 6. Seed demo tenants
 
 ```powershell
+# Thin smoke:
 docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod --profile seed run --rm -e DEMO_SEED_FORCE=1 demo-seed
+# Full visualization (75 bulk rows/entity):
+docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod --profile seed-full run --rm -e DEMO_BULK_COUNT=75 demo-seed-full
 ```
 
 ### 7. Browser smoke matrix

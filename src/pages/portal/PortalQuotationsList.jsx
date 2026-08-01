@@ -12,6 +12,8 @@ import { icons } from '../../components/icons/TableActionIcons'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { toast } from 'sonner'
 import { PortalApiRequired } from './PortalApiRequired'
+import { PortalPageHeader } from './PortalPageHeader'
+import { useI18n } from '../../i18n/I18nProvider'
 
 const columnHelper = createColumnHelper()
 
@@ -24,6 +26,7 @@ function quoteTone(s) {
 
 export function PortalQuotationsList() {
   const navigate = useNavigate()
+  const { t } = useI18n()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -95,12 +98,9 @@ export function PortalQuotationsList() {
   if (loading) return <Skeleton className="h-64" />
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Your quotations</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400">View-only quotes issued to your company.</p>
-      </div>
-      <Card title="Quotations" accent="from-violet-500 to-slate-800">
+    <div className="space-y-4">
+      <PortalPageHeader title={t('portal.quotations.title')} subtitle={t('portal.quotations.subtitle')} />
+      <Card title={t('portal.nav.quotations')} accent="from-[var(--lcm-primary,#2563eb)] to-slate-800">
         <DataTable columns={columns} data={rows} pageSize={10} />
       </Card>
     </div>

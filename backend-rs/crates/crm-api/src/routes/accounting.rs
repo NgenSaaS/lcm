@@ -1,14 +1,18 @@
-//! Accounting settings + Xero OAuth start/callback (token store) + outbox list.
+//! Accounting settings + Xero OAuth + outbox enqueue/sync + webhooks.
 
+use crate::routes::accounting_enqueue::{
+    enqueue_sync, invoice_payload, maybe_enqueue_invoice, SyncTrigger,
+};
 use crate::routes::staff::require_staff;
 use crate::state::AppState;
-use axum::extract::{Query, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use axum_extra::extract::CookieJar;
 use lcm_auth::{decrypt_secret, encrypt_secret};
+use lcm_integrations::adapter_for_provider;
 use serde::Deserialize;
 use serde_json::json;
 use sha2::Sha256;
@@ -23,6 +27,14 @@ pub fn router() -> Router<AppState> {
         .route("/api/integrations/accounting/health", get(health))
         .route("/api/integrations/accounting/outbox", get(list_outbox))
         .route(
+            "/api/integrations/accounting/outbox/{job_id}/retry",
+            post(retry_outbox),
+        )
+        .route(
+            "/api/integrations/accounting/sync/invoices/{invoice_id}",
+            post(sync_invoice_manual),
+        )
+        .route(
             "/api/integrations/accounting/oauth/xero/start",
             get(xero_start),
         )
@@ -35,6 +47,10 @@ pub fn router() -> Router<AppState> {
             post(xero_disconnect),
         )
         .route("/api/webhooks/xero", post(xero_webhook))
+        .route(
+            "/api/integrations/accounting/webhooks/xero",
+            post(xero_webhook),
+        )
 }
 
 async fn get_settings(
@@ -46,26 +62,35 @@ async fn get_settings(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let row: Option<(Option<String>, bool, Option<String>, Option<String>, Option<serde_json::Value>)> =
-        sqlx::query_as(
-            r#"SELECT provider, COALESCE(enabled,false), org_id, sync_mode, account_mappings
-               FROM accounting_sync_settings WHERE tenant_id = $1"#,
-        )
-        .bind(&user.tenant_id)
-        .fetch_optional(&state.db)
-        .await
-        .ok()
-        .flatten();
+    let row: Option<(
+        Option<String>,
+        bool,
+        Option<String>,
+        Option<String>,
+        Option<serde_json::Value>,
+    )> = sqlx::query_as(
+        r#"SELECT provider, COALESCE(enabled,false), org_id, sync_mode, account_mappings
+           FROM accounting_sync_settings WHERE tenant_id = $1"#,
+    )
+    .bind(&user.tenant_id)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten();
     match row {
-        Some((provider, enabled, org_id, sync_mode, mappings)) => Json(json!({
-            "provider": provider,
-            "enabled": enabled,
-            "orgId": org_id,
-            "syncMode": sync_mode.unwrap_or_else(|| "on_paid".into()),
-            "accountMappings": mappings.unwrap_or(json!({})),
-            "connected": org_id.is_some()
-        }))
-        .into_response(),
+        Some((provider, enabled, org_id, sync_mode, mappings)) => {
+            let provider_s = provider.clone().unwrap_or_default();
+            let connected = org_id.is_some() || provider_s == "fake";
+            Json(json!({
+                "provider": provider,
+                "enabled": enabled,
+                "orgId": org_id,
+                "syncMode": sync_mode.unwrap_or_else(|| "on_paid".into()),
+                "accountMappings": mappings.unwrap_or(json!({})),
+                "connected": connected
+            }))
+            .into_response()
+        }
         None => Json(json!({
             "provider": null,
             "enabled": false,
@@ -126,19 +151,41 @@ async fn health(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let connected: bool = sqlx::query_scalar(
-        "SELECT org_id IS NOT NULL FROM accounting_sync_settings WHERE tenant_id = $1",
+    let row: Option<(Option<String>, bool, Option<String>, Option<String>)> = sqlx::query_as(
+        r#"SELECT provider, COALESCE(enabled,false), org_id, access_token_encrypted
+           FROM accounting_sync_settings WHERE tenant_id = $1"#,
     )
     .bind(&user.tenant_id)
     .fetch_optional(&state.db)
     .await
     .ok()
-    .flatten()
-    .unwrap_or(false);
+    .flatten();
+
+    let (provider, enabled, org_id, token_enc) = row.unwrap_or((None, false, None, None));
+    let provider = provider.unwrap_or_else(|| "none".into());
+    let access = token_enc
+        .as_deref()
+        .and_then(|t| decrypt_secret(t).ok())
+        .filter(|s| !s.is_empty());
+
+    let adapter_health = adapter_for_provider(&provider, access, org_id.clone())
+        .map(|a| a.healthcheck())
+        .unwrap_or_else(|e| json!({"ok": false, "message": e.to_string()}));
+
+    let connected = provider == "fake"
+        || (provider == "xero" && org_id.is_some())
+        || adapter_health
+            .get("ok")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+
     Json(json!({
-        "ok": true,
+        "ok": adapter_health.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) || provider == "fake",
         "connected": connected,
-        "xeroConfigured": !std::env::var("XERO_CLIENT_ID").unwrap_or_default().is_empty()
+        "enabled": enabled,
+        "provider": provider,
+        "xeroConfigured": !std::env::var("XERO_CLIENT_ID").unwrap_or_default().is_empty(),
+        "adapter": adapter_health,
     }))
     .into_response()
 }
@@ -152,21 +199,150 @@ async fn list_outbox(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let rows = sqlx::query_as::<_, (String, Option<String>, Option<String>, i32)>(
-        r#"SELECT id, status, idempotency_key, COALESCE(attempts,0)
+    let rows = sqlx::query_as::<_, (String, Option<String>, Option<String>, i32, Option<String>)>(
+        r#"SELECT id, status, idempotency_key, COALESCE(attempts,0), event
            FROM accounting_sync_outbox WHERE tenant_id = $1
-           ORDER BY created_at DESC NULLS LAST LIMIT 50"#,
+           ORDER BY created_at DESC NULLS LAST LIMIT 100"#,
     )
     .bind(&user.tenant_id)
     .fetch_all(&state.db)
     .await
     .unwrap_or_default();
     Json(json!({
-        "items": rows.into_iter().map(|(id, status, key, attempts)| json!({
-            "id": id, "status": status, "idempotencyKey": key, "attempts": attempts
+        "items": rows.into_iter().map(|(id, status, key, attempts, event)| json!({
+            "id": id, "status": status, "idempotencyKey": key, "attempts": attempts, "event": event
         })).collect::<Vec<_>>()
     }))
     .into_response()
+}
+
+async fn retry_outbox(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    Path(job_id): Path<String>,
+) -> impl IntoResponse {
+    let user = match require_staff(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
+    };
+    let n = sqlx::query(
+        r#"UPDATE accounting_sync_outbox SET
+             status = 'pending', next_retry_at = NOW(), last_error = NULL, updated_at = NOW()
+           WHERE id = $1 AND tenant_id = $2 AND status IN ('dead','pending')"#,
+    )
+    .bind(&job_id)
+    .bind(&user.tenant_id)
+    .execute(&state.db)
+    .await
+    .map(|r| r.rows_affected())
+    .unwrap_or(0);
+    if n == 0 {
+        return (StatusCode::NOT_FOUND, Json(json!({"detail": "Outbox job not found"})))
+            .into_response();
+    }
+    Json(json!({"id": job_id, "status": "pending"})).into_response()
+}
+
+async fn sync_invoice_manual(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    Path(invoice_id): Path<String>,
+) -> impl IntoResponse {
+    let user = match require_staff(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
+    };
+
+    let resolved_id: Option<String> = sqlx::query_scalar(
+        r#"SELECT id FROM invoices
+           WHERE tenant_id = $1 AND (id = $2 OR invoice_id = $2)
+           LIMIT 1"#,
+    )
+    .bind(&user.tenant_id)
+    .bind(&invoice_id)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten();
+
+    let Some(inv_id) = resolved_id else {
+        return (StatusCode::NOT_FOUND, Json(json!({"detail": "Invoice not found"}))).into_response();
+    };
+
+    match maybe_enqueue_invoice(
+        &state.db,
+        &inv_id,
+        &user.tenant_id,
+        SyncTrigger::Manual,
+        None,
+    )
+    .await
+    {
+        Ok(Some((job_id, status))) => Json(json!({
+            "queued": true,
+            "jobId": job_id,
+            "status": status
+        }))
+        .into_response(),
+        Ok(None) => {
+            let settings: Option<(String, bool)> = sqlx::query_as(
+                r#"SELECT COALESCE(provider,'none'), COALESCE(enabled,false)
+                   FROM accounting_sync_settings WHERE tenant_id = $1"#,
+            )
+            .bind(&user.tenant_id)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten();
+            let (provider, enabled) = settings.unwrap_or(("none".into(), false));
+            if !enabled || provider == "none" {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({"detail": "Enable accounting sync and choose a provider"})),
+                )
+                    .into_response();
+            }
+            let Some(payload) = invoice_payload(&state.db, &inv_id, &user.tenant_id).await else {
+                return (StatusCode::NOT_FOUND, Json(json!({"detail": "Invoice not found"})))
+                    .into_response();
+            };
+            match enqueue_sync(
+                &state.db,
+                &user.tenant_id,
+                "invoice.create",
+                "invoice",
+                &inv_id,
+                payload,
+                "manual",
+            )
+            .await
+            {
+                Ok(Some((job_id, status))) => Json(json!({
+                    "queued": true,
+                    "jobId": job_id,
+                    "status": status
+                }))
+                .into_response(),
+                Ok(None) => (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({"detail": "Unable to enqueue"})),
+                )
+                    .into_response(),
+                Err(e) => (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({"detail": e.to_string()})),
+                )
+                    .into_response(),
+            }
+        }
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"detail": e.to_string()})),
+        )
+            .into_response(),
+    }
 }
 
 async fn xero_start(
@@ -281,7 +457,11 @@ async fn xero_callback(
             .ok()
             .and_then(|v| v.as_array().cloned())
             .and_then(|arr| arr.first().cloned())
-            .and_then(|o| o.get("tenantId").and_then(|x| x.as_str()).map(|s| s.to_string()))
+            .and_then(|o| {
+                o.get("tenantId")
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.to_string())
+            })
     } else {
         None
     };
@@ -326,7 +506,11 @@ async fn xero_disconnect(
     Json(json!({"ok": true})).into_response()
 }
 
-async fn xero_webhook(headers: HeaderMap, body: axum::body::Bytes) -> impl IntoResponse {
+async fn xero_webhook(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> impl IntoResponse {
     let key = std::env::var("XERO_WEBHOOK_KEY").unwrap_or_default();
     let sig = headers
         .get("x-xero-signature")
@@ -339,13 +523,53 @@ async fn xero_webhook(headers: HeaderMap, body: axum::body::Bytes) -> impl IntoR
         type HmacSha256 = Hmac<Sha256>;
         if let Ok(mut mac) = HmacSha256::new_from_slice(key.as_bytes()) {
             mac.update(&body);
-            let expected = base64::engine::general_purpose::STANDARD.encode(mac.finalize().into_bytes());
+            let expected =
+                base64::engine::general_purpose::STANDARD.encode(mac.finalize().into_bytes());
             if expected != sig {
-                return (StatusCode::UNAUTHORIZED, Json(json!({"detail":"bad signature"})))
+                return (
+                    StatusCode::UNAUTHORIZED,
+                    Json(json!({"detail":"bad signature"})),
+                )
                     .into_response();
             }
         }
     }
+
+    // Status enrichment only — mark CRM invoice Paid when Xero says AUTHORISED/PAID.
+    let payload: serde_json::Value = serde_json::from_slice(&body).unwrap_or(json!({}));
+    if let Some(events) = payload.get("events").and_then(|v| v.as_array()) {
+        for ev in events {
+            let resource_id = ev
+                .get("resourceId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            if resource_id.is_empty() {
+                continue;
+            }
+            let local: Option<(String, String)> = sqlx::query_as(
+                r#"SELECT local_id, tenant_id FROM accounting_remote_ids
+                   WHERE provider = 'xero' AND entity_type = 'invoice' AND remote_id = $1
+                   LIMIT 1"#,
+            )
+            .bind(resource_id)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten();
+            if let Some((local_id, tenant_id)) = local {
+                let _ = sqlx::query(
+                    r#"UPDATE invoices SET payment_status_code = 'Paid', updated_at = NOW()
+                       WHERE id = $1 AND tenant_id = $2
+                         AND COALESCE(payment_status_code,'') <> 'Paid'"#,
+                )
+                .bind(&local_id)
+                .bind(&tenant_id)
+                .execute(&state.db)
+                .await;
+            }
+        }
+    }
+
     Json(json!({"ok": true})).into_response()
 }
 
@@ -363,9 +587,4 @@ fn short_hmac(secret: &str, msg: &str) -> String {
     let mut mac = HmacSha256::new_from_slice(secret.as_bytes()).expect("hmac");
     mac.update(msg.as_bytes());
     hex::encode(mac.finalize().into_bytes())[..16].to_string()
-}
-
-#[allow(dead_code)]
-fn _decrypt_demo(s: &str) -> String {
-    decrypt_secret(s).unwrap_or_default()
 }

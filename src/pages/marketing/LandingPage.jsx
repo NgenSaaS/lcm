@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
+import { isStagingSoftHide } from '../../utils/demoMode'
 
 /**
  * Apex/marketing landing — brand-first first viewport for stakeholder demos.
  */
 export function LandingPage() {
+  const softHide = isStagingSoftHide()
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#0b1220] text-slate-100">
       <div
@@ -35,12 +37,14 @@ export function LandingPage() {
           request an audit box for diligence.
         </p>
         <div className="mt-9 flex flex-wrap items-center gap-3">
-          <Link
-            to="/register"
-            className="bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-900/40 transition hover:bg-blue-500"
-          >
-            Start free trial
-          </Link>
+          {!softHide ? (
+            <Link
+              to="/register"
+              className="bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-900/40 transition hover:bg-blue-500"
+            >
+              Start free trial
+            </Link>
+          ) : null}
           <Link
             to="/login"
             className="border border-white/25 bg-white/5 px-5 py-3 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/10"

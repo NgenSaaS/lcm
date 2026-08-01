@@ -1,5 +1,5 @@
 use crate::routes::json_util::flatten_view;
-use crate::routes::staff::require_staff;
+use crate::routes::staff::{require_authenticated, require_staff};
 use crate::state::AppState;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -115,7 +115,8 @@ pub async fn get_branding(
     jar: CookieJar,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    let user = match require_staff(&state, &headers, &jar).await {
+    // Portal users read branding too — the portal shell renders tenant logo/name.
+    let user = match require_authenticated(&state, &headers, &jar).await {
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
@@ -125,6 +126,7 @@ pub async fn get_branding(
             r#"SELECT COALESCE(row_to_json(t),'{}'::json) FROM (
                 SELECT application_name AS "applicationName",
                        application_logo_url AS "applicationLogoUrl",
+                       company_logo_url AS "companyLogoUrl",
                        favicon_url AS "faviconUrl",
                        document_header AS "documentHeader"
                 FROM crm_branding_settings WHERE tenant_id = $1
@@ -150,15 +152,46 @@ pub async fn put_branding(
         .get("applicationName")
         .and_then(|v| v.as_str())
         .unwrap_or("Logistics CRM");
+    let app_logo = body
+        .get("applicationLogoUrl")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty());
+    let company_logo = body
+        .get("companyLogoUrl")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty());
+    let header = body
+        .get("documentHeader")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty());
+    let favicon = body
+        .get("faviconUrl")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty());
     let _ = sqlx::query(
         r#"
-        INSERT INTO crm_branding_settings (tenant_id, application_name)
-        VALUES ($1, $2)
-        ON CONFLICT (tenant_id) DO UPDATE SET application_name = EXCLUDED.application_name
+        INSERT INTO crm_branding_settings (
+            tenant_id, application_name, application_logo_url, company_logo_url, favicon_url, document_header
+        )
+        VALUES ($1, $2, $3, $4, $5, $6)
+        ON CONFLICT (tenant_id) DO UPDATE SET
+            application_name = EXCLUDED.application_name,
+            application_logo_url = COALESCE(EXCLUDED.application_logo_url, crm_branding_settings.application_logo_url),
+            company_logo_url = COALESCE(EXCLUDED.company_logo_url, crm_branding_settings.company_logo_url),
+            favicon_url = COALESCE(EXCLUDED.favicon_url, crm_branding_settings.favicon_url),
+            document_header = COALESCE(EXCLUDED.document_header, crm_branding_settings.document_header)
         "#,
     )
     .bind(&user.tenant_id)
     .bind(name)
+    .bind(app_logo)
+    .bind(company_logo)
+    .bind(favicon)
+    .bind(header)
     .execute(&state.db)
     .await;
     Json(body).into_response()

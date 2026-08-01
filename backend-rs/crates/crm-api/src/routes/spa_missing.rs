@@ -217,10 +217,10 @@ async fn demo_data_seed(
     if let Err(e) = require_staff(&state, &headers, &jar).await {
         return e.into_response();
     }
-    // Full Python curated seed is not ported; point operators at lcm-seed.
+    // Full curated seed is Python DEMO_BULK_COUNT (compose profile seed-full).
     Json(json!({
         "ok": false,
-        "detail": "Use docker compose --profile seed run --rm demo-seed (lcm-seed) to provision demo tenants",
+        "detail": "Use: docker compose --profile seed-full run --rm -e DEMO_BULK_COUNT=75 demo-seed-full  (or --profile seed for thin lcm-seed)",
         "staffUsersCreated": 0
     }))
     .into_response()

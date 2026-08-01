@@ -138,11 +138,16 @@ services:
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
       ROOT_DOMAIN: ${ROOT_DOMAIN:-}
       DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
+      WEASYPRINT_SERVICE_URL: ${WEASYPRINT_SERVICE_URL:-http://weasyprint:8080}
     expose:
       - "8081"
     depends_on:
-      - api
-      - postgres
+      api:
+        condition: service_started
+      postgres:
+        condition: service_started
+      weasyprint:
+        condition: service_healthy
     restart: unless-stopped
 
   web:
@@ -174,6 +179,28 @@ services:
       postgres:
         condition: service_healthy
 
+  # Full Python curated + DEMO_BULK_COUNT seed (product visualization / certification)
+  demo-seed-full:
+    profiles: ["seed-full"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      DATABASE_DIRECT_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      ENVIRONMENT: development
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
+      DEMO_TENANT_ADMIN_PASSWORD: ${DEMO_TENANT_ADMIN_PASSWORD:-Demo#Verify2026!}
+      DEMO_BULK_COUNT: ${DEMO_BULK_COUNT:-75}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    user: root
+    command: >
+      sh -c "pip install --no-cache-dir -q -r requirements.txt &&
+      alembic upgrade head &&
+      python scripts/provision_and_seed_demo_tenants.py --force --bulk-count $${DEMO_BULK_COUNT:-75}"
+
   bulk-import-worker:
     build:
       context: ./backend-rs
@@ -192,6 +219,25 @@ services:
       - api
       - redis
       - postgres
+    restart: unless-stopped
+
+  worker-accounting:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: worker-accounting
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
+      RUST_LOG: ${RUST_LOG:-info}
+    depends_on:
+      - api
+      - postgres
+      - redis
     restart: unless-stopped
 
 volumes:

@@ -8,6 +8,7 @@ import { Select } from '../../components/ui/Select'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { EMAIL_TEMPLATE_CATEGORIES, isExternalFacingCategory } from '../../services/emailTemplateCategories'
 import { toast } from 'sonner'
+import { isStagingSoftHide } from '../../utils/demoMode'
 
 const emptyForm = () => ({
   name: '',
@@ -40,6 +41,7 @@ export function EmailTemplatesPage() {
   const [creating, setCreating] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(null)
+  const writesDisabled = isStagingSoftHide()
 
   const filtered = useMemo(() => {
     if (filterCat === 'all') return emailTemplates
@@ -47,12 +49,20 @@ export function EmailTemplatesPage() {
   }, [emailTemplates, filterCat])
 
   function startCreate() {
+    if (writesDisabled) {
+      toast.message('Email template editing is not available in this environment')
+      return
+    }
     setCreating(true)
     setEditingId(null)
     setForm({ ...emptyForm(), category: filterCat === 'all' ? 'client_email' : filterCat })
   }
 
   function startEdit(t) {
+    if (writesDisabled) {
+      toast.message('Email template editing is not available in this environment')
+      return
+    }
     setCreating(false)
     setEditingId(t.id)
     setForm({
@@ -125,10 +135,15 @@ export function EmailTemplatesPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => setConfirmReset(true)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={writesDisabled}
+            onClick={() => setConfirmReset(true)}
+          >
             Restore defaults
           </Button>
-          <Button type="button" variant="primary" onClick={startCreate}>
+          <Button type="button" variant="primary" disabled={writesDisabled} onClick={startCreate}>
             New template
           </Button>
         </div>

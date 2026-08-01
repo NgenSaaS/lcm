@@ -117,10 +117,12 @@ services:
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
       ROOT_DOMAIN: ${ROOT_DOMAIN:-}
       DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
+      WEASYPRINT_SERVICE_URL: ${WEASYPRINT_SERVICE_URL:-http://weasyprint:8080}
     expose:
       - "8081"
     depends_on:
       - api
+      - weasyprint
     restart: unless-stopped
 
   bulk-import-worker:

@@ -39,16 +39,19 @@ from app.demo_users import (
 from app.models import (
     BrevoSettings,
     Client,
+    CrmBrandingSettings,
     DemoSeedMarker,
     EmailTemplate,
     Enquiry,
     Invoice,
     Quotation,
     Shipment,
+    Tenant,
     UiSettings,
     User,
 )
 from app.services.client_portal_user import ensure_portal_user_for_client
+from app.services.demo_branding import demo_branding_for_slug
 from app.services.enquiry_normalize import normalize_enquiry_dict, route_banner_label
 from app.services.shipment_lifecycle import ensure_shipment_for_invoice
 from app.redis_cache import cache_delete
@@ -64,6 +67,52 @@ from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, tenant_
 
 def _seed_tid() -> str:
     return get_current_tenant_id() or DEFAULT_TENANT_ID
+
+
+def _ensure_demo_print_branding(db: Session) -> None:
+    """Upsert India FF letterhead + GSTIN + BANK + company logo for printable docs."""
+    tid = _seed_tid()
+    tenant = db.get(Tenant, tid)
+    slug = (tenant.slug if tenant else None) or "default"
+    name = (tenant.name if tenant else None) or slug
+    brand = demo_branding_for_slug(slug, fallback_name=name)
+    row = db.get(CrmBrandingSettings, tid)
+    if not row:
+        row = CrmBrandingSettings(tenant_id=tid)
+        db.add(row)
+    row.application_name = brand["applicationName"]
+    row.document_header = brand["documentHeader"]
+    row.company_logo_url = brand["companyLogoUrl"]
+    db.flush()
+
+
+def _enrich_demo_shipments_carrier_refs(db: Session) -> int:
+    """Fill AWB/flight/IATA on demo shipments so Neutral AWB prints are not placeholders."""
+    sample_inv = set(_sample_inv_ids())
+    updated = 0
+    for s in db.scalars(select(Shipment).where(Shipment.invoice_id.in_(sample_inv))).all():
+        # Air sample invoice → Neutral AWB fields
+        if s.invoice_id.endswith("sample_inv_pending") or s.invoice_id == "sample_inv_pending":
+            s.awb_number = s.awb_number or "020-12345675"
+            s.flight_iata = s.flight_iata or "LH401"
+            s.flight_number = s.flight_number or "401"
+            s.dep_iata = s.dep_iata or "ORD"
+            s.arr_iata = s.arr_iata or "FRA"
+            s.carrier_code = s.carrier_code or "LH"
+            s.service_type_code = s.service_type_code or "air"
+            updated += 1
+        elif s.invoice_id.endswith("sample_inv_paid") or s.invoice_id == "sample_inv_paid":
+            s.bill_of_lading = s.bill_of_lading or "MAEU1234567890"
+            s.carrier_code = s.carrier_code or "MAEU"
+            s.service_type_code = s.service_type_code or "sea"
+            updated += 1
+        elif s.invoice_id.endswith("sample_inv_overdue") or s.invoice_id == "sample_inv_overdue":
+            s.tracking_number = s.tracking_number or "CMR-DEMO-7781"
+            s.service_type_code = s.service_type_code or "road"
+            updated += 1
+    if updated:
+        db.flush()
+    return updated
 
 
 _demo_id_prefix: ContextVar[str] = ContextVar("demo_id_prefix", default="")
@@ -135,7 +184,7 @@ def end_demo_seed_namespace() -> None:
 
 
 SAMPLE_TAG = "sampleData"
-VERSION = "v11"
+VERSION = "v12"
 
 # Bulk demo rows (ids bulk_*) — per entity type, plus curated sample_* rows.
 # Override for load tests: DEMO_BULK_COUNT=25000 (~100k CRM rows across clients/enquiries/quotations/invoices).
@@ -686,6 +735,8 @@ def _seed_demo_data_impl(
         portal_ensured = _ensure_portal_users_for_seeded_clients(db)
         showcase = _ensure_staff_showcase_enquiries(db)
         shipments_ensured = _ensure_demo_shipments_for_invoices(db)
+        _ensure_demo_print_branding(db)
+        _enrich_demo_shipments_carrier_refs(db)
         db.commit()
         return {
             "ok": False,
@@ -757,6 +808,8 @@ def _seed_demo_data_impl(
     staff_created += _commit_demo_staff_users(db)
     portal_ensured = _ensure_portal_users_for_seeded_clients(db)
     shipments_ensured = _ensure_demo_shipments_for_invoices(db)
+    _ensure_demo_print_branding(db)
+    _enrich_demo_shipments_carrier_refs(db)
     db.commit()
     _invalidate_crm_list_caches()
     return {
@@ -794,11 +847,11 @@ def _clients():
                 "email": "ops@acmefreight.example",
                 "phone": "+1-415-555-0100",
                 "alternatePhone": "+1-415-555-0101",
-                "address": "100 Harbor Way",
-                "city": "San Francisco",
-                "state": "CA",
-                "country": "US",
-                "gstTaxId": "US-EIN-12-3456789",
+                "address": "14 Export Zone, Whitefield",
+                "city": "Bengaluru",
+                "state": "KA",
+                "country": "IN",
+                "gstTaxId": "29BBBBB0000B1ZP",
                 "industry": "Retail / e-commerce",
                 "contactPersonName": "Jordan Lee",
                 "contactPersonRole": "Logistics Manager",
@@ -821,6 +874,7 @@ def _clients():
                 "city": "Amsterdam",
                 "state": "",
                 "country": "NL",
+                "gstTaxId": "27CCCCC0000C1ZK",
                 "industry": "Manufacturing",
                 "contactPersonName": "Elena Vogel",
                 "contactPersonRole": "Supply Chain",
@@ -1240,7 +1294,7 @@ def _enquiries(alloc: CodeAllocator) -> list[EnquiryRow]:
                 "contactPerson": "Jordan Lee",
                 "contactEmail": "jordan@acmefreight.example",
                 "contactPhone": "+1-415-555-0100",
-                "gstTaxId": "US-EIN-12-3456789",
+                "gstTaxId": "29BBBBB0000B1ZP",
                 "customerType": "shipper",
                 "clientId": "sample_cli_acme",
                 "lineItems": [
@@ -1907,11 +1961,19 @@ def _invoices(alloc: CodeAllocator, quote_display_by_pk: dict[str, str]) -> list
             id="sample_inv_pending",
             data={
                 "clientId": "sample_cli_acme",
-                "billingAddress": "Acme Freight Ltd, 100 Harbor Way, San Francisco, CA, US",
-                "items": [{"name": "Freight charges", "quantity": 1, "price": 7350, "taxPercent": 0}],
-                "totalAmount": 7350,
+                "billingAddress": "Acme Freight Ltd\n14 Export Zone, Whitefield\nBengaluru, KA, IN\nGSTIN: 29BBBBB0000B1ZP",
+                "items": [
+                    {
+                        "name": "Air freight ORD→FRA",
+                        "quantity": 1,
+                        "price": 7350,
+                        "taxPercent": 18,
+                        "sac": "996521",
+                    }
+                ],
+                "totalAmount": 8673,
                 "paidAmount": 0,
-                "dueAmount": 7350,
+                "dueAmount": 8673,
                 "paymentStatus": "Pending",
                 "paymentMethod": "Bank transfer",
                 "dueDate": NEXT_WEEK,

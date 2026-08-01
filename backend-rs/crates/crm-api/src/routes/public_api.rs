@@ -33,6 +33,7 @@ pub async fn public_branding(
         r#"SELECT COALESCE(row_to_json(t), '{}'::json) FROM (
             SELECT application_name AS "applicationName",
                    application_logo_url AS "applicationLogoUrl",
+                   company_logo_url AS "companyLogoUrl",
                    favicon_url AS "faviconUrl",
                    document_header AS "documentHeader"
             FROM crm_branding_settings WHERE tenant_id = $1

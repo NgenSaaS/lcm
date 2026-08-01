@@ -20,6 +20,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/auth/me", get(me))
         .route("/api/auth/logout", post(logout))
         .route("/api/auth/refresh", post(refresh))
+        .route("/api/auth/change-password", post(change_password))
         .route("/api/auth/sessions", get(list_sessions))
         .route("/api/auth/sessions/{id}", axum::routing::delete(revoke_session))
 }
@@ -477,6 +478,87 @@ async fn require_user(
     Ok(user)
 }
 
+pub async fn change_password(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    Json(body): Json<serde_json::Value>,
+) -> impl IntoResponse {
+    let user = match require_user(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
+    };
+    if user.role != "client_portal" {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"detail": "Not available for this account type"})),
+        )
+            .into_response();
+    }
+    let current = body
+        .get("currentPassword")
+        .or_else(|| body.get("current_password"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let new_pw = body
+        .get("newPassword")
+        .or_else(|| body.get("new_password"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    if new_pw.len() < 8 {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": "Password must be at least 8 characters"})),
+        )
+            .into_response();
+    }
+    let Some(ref hashed) = user.hashed_password else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": "Account cannot change password"})),
+        )
+            .into_response();
+    };
+    if !verify_password(current, hashed) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": "Current password is incorrect"})),
+        )
+            .into_response();
+    }
+    let Ok(new_hash) = hash_password(new_pw) else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"detail": "Could not hash password"})),
+        )
+            .into_response();
+    };
+    let res = sqlx::query(
+        r#"UPDATE users SET hashed_password = $1, must_change_password = false,
+               password_changed_at = NOW() WHERE id = $2"#,
+    )
+    .bind(&new_hash)
+    .bind(&user.id)
+    .execute(&state.db)
+    .await;
+    if let Err(e) = res {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": e.to_string()})),
+        )
+            .into_response();
+    }
+    Json(json!({
+        "id": user.id,
+        "email": user.email,
+        "name": user.name,
+        "role": user.role,
+        "mustChangePassword": false,
+        "clientId": user.client_id,
+    }))
+    .into_response()
+}
+
 #[utoipa::path(
     post,
     path = "/api/auth/logout",
@@ -510,7 +592,6 @@ pub async fn logout(
     }
     let _ = ACCESS_COOKIE;
     let _ = csrf_ok;
-    let _ = hash_password;
     response
 }
 

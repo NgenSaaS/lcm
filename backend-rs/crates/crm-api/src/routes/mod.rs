@@ -1,6 +1,8 @@
 pub mod accounting;
+pub mod accounting_enqueue;
 pub mod auth;
 pub mod billing;
+pub mod carrier_intel;
 pub mod clients;
 pub mod enquiries;
 pub mod health;
@@ -46,6 +48,7 @@ pub fn router() -> Router<AppState> {
         .merge(import_jobs::router())
         .merge(accounting::router())
         .merge(reports::router())
+        .merge(carrier_intel::router())
         .merge(spa_missing::router())
         .merge(stubs::router())
 }

@@ -1,5 +1,6 @@
 //! Razorpay freight payment links + webhook.
 
+use crate::routes::accounting_enqueue::{maybe_enqueue_invoice, SyncTrigger};
 use crate::routes::staff::require_staff;
 use crate::state::AppState;
 use axum::body::Bytes;
@@ -237,6 +238,19 @@ async fn razorpay_webhook(
     .bind(&tid)
     .bind(amount)
     .execute(&state.db)
+    .await;
+
+    let _ = maybe_enqueue_invoice(
+        &state.db,
+        &invoice_id,
+        &tid,
+        SyncTrigger::Paid,
+        Some(json!({
+            "paymentIntentId": iid,
+            "amount": amount,
+            "currency": _currency,
+        })),
+    )
     .await;
 
     Json(json!({"ok": true, "matched": true, "invoiceId": invoice_id})).into_response()

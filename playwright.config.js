@@ -110,18 +110,34 @@ if (mode === 'local') {
   projects.push({
     name: 'staging',
     testDir: path.join(__dirname, 'e2e/specs'),
-    grep: /@smoke|@staging|@remote/,
+    grep: /@smoke|@staging|@remote|@focus/,
     timeout: 90_000,
     use: {
       ...devices['Desktop Chrome'],
       baseURL: stagingBase || localBase,
     },
   })
+} else if (mode === 'focus') {
+  if (!stagingBase) {
+    throw new Error('E2E_MODE=focus requires E2E_BASE_URL (e.g. https://alpha.exphosted.com:8443)')
+  }
+  projects.push({
+    name: 'focus',
+    testDir: path.join(__dirname, 'e2e/specs'),
+    grep: /@focus/,
+    timeout: 120_000,
+    use: {
+      ...devices['Desktop Chrome'],
+      baseURL: stagingBase,
+      ignoreHTTPSErrors: true,
+    },
+  })
 } else {
-  throw new Error(`Unknown E2E_MODE="${mode}". Use local | api | demo | staging.`)
+  throw new Error(`Unknown E2E_MODE="${mode}". Use local | api | demo | staging | focus.`)
 }
 
 const isDemo = mode === 'demo'
+const isFocus = mode === 'focus'
 
 export default defineConfig({
   testDir: './e2e/specs',
@@ -129,26 +145,26 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: isDemo || mode !== 'local' ? 1 : process.env.CI ? 2 : 2,
-  timeout: isDemo ? 600_000 : 90_000,
+  timeout: isDemo ? 600_000 : isFocus ? 120_000 : 90_000,
   globalSetup: path.join(__dirname, 'e2e/global-setup.js'),
   reporter: [
     ['list'],
     [
       'html',
       {
-        open: process.env.CI || isDemo ? 'never' : 'on-failure',
+        open: process.env.CI || isDemo || isFocus ? 'never' : 'on-failure',
         outputFolder: 'playwright-report',
       },
     ],
   ],
   use: {
     baseURL:
-      mode === 'staging'
+      mode === 'staging' || mode === 'focus'
         ? stagingBase || localBase
         : mode === 'demo'
           ? demoBase
           : localBase,
-    ignoreHTTPSErrors: remoteDemo || mode === 'staging',
+    ignoreHTTPSErrors: remoteDemo || mode === 'staging' || mode === 'focus',
     trace: isDemo ? 'off' : 'retain-on-failure',
     screenshot: isDemo ? 'on' : 'only-on-failure',
     video: isDemo ? 'on' : 'retain-on-failure',

@@ -187,10 +187,12 @@ services:
       ENVIRONMENT: development
       PORT: "8081"
       DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
+      WEASYPRINT_SERVICE_URL: ${WEASYPRINT_SERVICE_URL:-http://weasyprint:8080}
     ports:
       - "8081:8081"
     depends_on:
       - api
+      - weasyprint
     networks:
       - lcm_network
     restart: unless-stopped
@@ -257,6 +259,29 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - lcm_network
+
+  demo-seed-full:
+    profiles: ["seed-full"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      DATABASE_DIRECT_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      ENVIRONMENT: development
+      JWT_SECRET: ${JWT_SECRET:-nF7xQ9Lm2Vw8ZaK5rP1HsD4YcE6tBjXuX8mK2qNpL4vYs9HcR7tDf1ZwEa5JuBgM}
+      DEMO_TENANT_ADMIN_PASSWORD: ${DEMO_TENANT_ADMIN_PASSWORD:-Demo#Verify2026!}
+      DEMO_BULK_COUNT: ${DEMO_BULK_COUNT:-75}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    user: root
+    command: >
+      sh -c "pip install --no-cache-dir -q -r requirements.txt &&
+      alembic upgrade head &&
+      python scripts/provision_and_seed_demo_tenants.py --force --bulk-count $${DEMO_BULK_COUNT:-75}"
     networks:
       - lcm_network
 

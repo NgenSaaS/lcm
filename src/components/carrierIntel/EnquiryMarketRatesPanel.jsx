@@ -9,7 +9,7 @@ import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { Select } from '../ui/Select'
 import { FormField } from '../forms/FormField'
-import { Card } from '../ui/Card'
+import { isStagingSoftHide } from '../../utils/demoMode'
 
 /**
  * Market rates assist on enquiry — SeaRates indicative + optional CargoAi live.
@@ -29,6 +29,7 @@ export function EnquiryMarketRatesPanel({ enquiry }) {
   const [schedules, setSchedules] = useState([])
   const [message, setMessage] = useState('')
   const [bookQuoteId, setBookQuoteId] = useState('')
+  const bookHidden = isStagingSoftHide()
 
   if (!isApiMode() || !carrierOn || !enquiry?.id) return null
 
@@ -215,7 +216,7 @@ export function EnquiryMarketRatesPanel({ enquiry }) {
             {schedules.length} schedule row(s) returned — use rates search for bookable quotes.
           </p>
         ) : null}
-        {provider === 'cargoai' ? (
+        {provider === 'cargoai' && !bookHidden ? (
           <div className="flex flex-wrap items-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
             <FormField label="Book quote id (explicit confirm)" htmlFor="mr-book">
               <Input id="mr-book" value={bookQuoteId} onChange={(e) => setBookQuoteId(e.target.value)} />
@@ -224,6 +225,10 @@ export function EnquiryMarketRatesPanel({ enquiry }) {
               Book with confirm
             </Button>
           </div>
+        ) : provider === 'cargoai' && bookHidden ? (
+          <p className="border-t border-slate-200 pt-3 text-xs text-slate-500 dark:border-slate-700">
+            Live CargoAi booking is disabled in this environment — copy rates into a quotation instead.
+          </p>
         ) : null}
       </div>
     </Card>

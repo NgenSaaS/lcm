@@ -12,11 +12,14 @@ import { icons } from '../../components/icons/TableActionIcons'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { toast } from 'sonner'
 import { PortalApiRequired } from './PortalApiRequired'
+import { PortalPageHeader } from './PortalPageHeader'
+import { useI18n } from '../../i18n/I18nProvider'
 
 const columnHelper = createColumnHelper()
 
 export function PortalEnquiriesList() {
   const navigate = useNavigate()
+  const { t } = useI18n()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -79,12 +82,9 @@ export function PortalEnquiriesList() {
   if (loading) return <Skeleton className="h-64" />
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Your enquiries</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400">View-only list of enquiries for your company.</p>
-      </div>
-      <Card title="Enquiries" accent="from-blue-600 to-slate-800">
+    <div className="space-y-4">
+      <PortalPageHeader title={t('portal.enquiries.title')} subtitle={t('portal.enquiries.subtitle')} />
+      <Card title={t('portal.nav.enquiries')} accent="from-[var(--lcm-primary,#2563eb)] to-slate-800">
         <DataTable columns={columns} data={rows} pageSize={10} />
       </Card>
     </div>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>Air Waybill {{ awb_number }}</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 8mm 8mm 12mm 8mm;
+      @bottom-left { content: "{{ doc_chrome_id | safe }}"; font-size: 7pt; color: #555; }
+      @bottom-center { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #444; }
+      @bottom-right { content: "IATA Neutral AWB"; font-size: 7pt; color: #555; }
+    }
+    * { box-sizing: border-box; }
+    body { font-family: "DejaVu Sans", DejaVu Sans, Arial, Helvetica, sans-serif; font-size: 7.5pt; color: #111; margin: 0; }
+    .sheet { page-break-after: always; min-height: 270mm; }
+    .sheet:last-child { page-break-after: auto; }
+    .banner { text-align: center; font-weight: bold; font-size: 8.5pt; border: 2px solid #111; padding: 3px; margin-bottom: 4px; letter-spacing: 0.04em; }
+    .hdr { display: table; width: 100%; margin-bottom: 4px; }
+    .hdr .logo { display: table-cell; width: 18%; vertical-align: top; }
+    .hdr .logo img { max-width: 90px; max-height: 42px; }
+    .hdr .co { display: table-cell; vertical-align: top; white-space: pre-line; font-size: 7.5pt; padding-left: 4px; }
+    .title { text-align: center; font-size: 10pt; font-weight: bold; margin: 2px 0 4px; }
+    .awb-no { font-size: 10pt; font-weight: bold; margin-bottom: 4px; }
+    table.g { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0; }
+    table.g td, table.g th { border: 1px solid #222; padding: 3px 4px; vertical-align: top; overflow-wrap: break-word; }
+    .l { font-size: 6.2pt; font-weight: bold; text-transform: uppercase; margin-bottom: 1px; color: #222; }
+    .v { white-space: pre-line; font-size: 7.4pt; min-height: 1.2em; }
+    .notice { font-size: 6pt; text-align: justify; margin: 4px 0; color: #333; }
+    .disc { font-size: 6pt; color: #666; margin-top: 4px; font-style: italic; }
+    .sig { min-height: 18mm; }
+  </style>
+</head>
+<body>
+{% for copy_label in copy_labels %}
+<div class="sheet">
+  <div class="banner">{{ copy_label }}</div>
+  <div class="hdr">
+    <div class="logo">{% if logo_data_uri %}<img src="{{ logo_data_uri }}" alt=""/>{% endif %}</div>
+    <div class="co">{{ header_text }}</div>
+  </div>
+  <div class="title">AIR WAYBILL — NEUTRAL</div>
+  <div class="awb-no">AWB No. {{ awb_number }}</div>
+  <div class="notice">{{ montreal_notice }}</div>
+
+  <table class="g">
+    <tr>
+      <td style="width:50%"><div class="l">1. Shipper's name and address</div><div class="v">{{ shipper }}</div></td>
+      <td style="width:50%"><div class="l">2. Consignee's name and address</div><div class="v">{{ consignee }}</div></td>
+    </tr>
+    <tr>
+      <td><div class="l">7. Issuing carrier's agent name and city</div><div class="v">{{ agent_name }}</div></td>
+      <td><div class="l">Accounting information</div><div class="v">{{ accounting_info }}</div></td>
+    </tr>
+  </table>
+  <table class="g">
+    <tr>
+      <td style="width:25%"><div class="l">Airport of departure</div><div class="v">{{ airport_dep }}</div></td>
+      <td style="width:25%"><div class="l">To / By / To / By</div><div class="v">{{ to_by_routing }}</div></td>
+      <td style="width:25%"><div class="l">Airport of destination</div><div class="v">{{ airport_dest }}</div></td>
+      <td style="width:25%"><div class="l">Flight / Date</div><div class="v">{{ flight_date }}</div></td>
+    </tr>
+  </table>
+  <table class="g">
+    <tr>
+      <td style="width:12%"><div class="l">Currency</div><div class="v">{{ currency }}</div></td>
+      <td style="width:12%"><div class="l">CHGS</div><div class="v">{{ chgs_code }}</div></td>
+      <td style="width:12%"><div class="l">WT/VAL PPD</div><div class="v">{{ wt_val_ppd }}</div></td>
+      <td style="width:12%"><div class="l">WT/VAL COLL</div><div class="v">{{ wt_val_coll }}</div></td>
+      <td style="width:12%"><div class="l">Other PPD</div><div class="v">{{ other_ppd }}</div></td>
+      <td style="width:12%"><div class="l">Other COLL</div><div class="v">{{ other_coll }}</div></td>
+      <td style="width:14%"><div class="l">Declared value carriage</div><div class="v">{{ declared_carriage }}</div></td>
+      <td style="width:14%"><div class="l">Declared value customs</div><div class="v">{{ declared_customs }}</div></td>
+    </tr>
+  </table>
+  <table class="g">
+    <tr>
+      <td style="width:33%"><div class="l">Amount of insurance</div><div class="v">{{ insurance }}</div></td>
+      <td style="width:34%"><div class="l">Handling information</div><div class="v">{{ handling_info }}</div></td>
+      <td style="width:33%"><div class="l">SCI</div><div class="v">{{ sci }}</div></td>
+    </tr>
+  </table>
+  <table class="g">
+    <tr>
+      <th style="width:10%">No. of pieces</th>
+      <th style="width:12%">Gross weight</th>
+      <th style="width:8%">kg</th>
+      <th style="width:10%">Rate class</th>
+      <th style="width:14%">Chargeable weight</th>
+      <th style="width:14%">Rate / Charge</th>
+      <th style="width:14%">Total</th>
+      <th style="width:18%">Nature and quantity of goods</th>
+    </tr>
+    <tr>
+      <td class="v">{{ pieces }}</td>
+      <td class="v">{{ gross_weight }}</td>
+      <td class="v">K</td>
+      <td class="v">{{ rate_class }}</td>
+      <td class="v">{{ chargeable_weight }}</td>
+      <td class="v">{{ rate_charge }}</td>
+      <td class="v">{{ total_charge }}</td>
+      <td class="v">{{ nature_of_goods }}{% if hs_code and hs_code != "—" %}<br/>HS: {{ hs_code }}{% endif %}{% if volume and volume != "—" %}<br/>{{ volume }}{% endif %}</td>
+    </tr>
+  </table>
+  <table class="g">
+    <tr>
+      <td style="width:33%" class="sig"><div class="l">Shipper's certification / signature</div><div class="v">{{ signatory_shipper }}</div></td>
+      <td style="width:34%" class="sig"><div class="l">Executed on (date) at (place)</div><div class="v">{{ executed_date }} — {{ executed_at }}</div></td>
+      <td style="width:33%" class="sig"><div class="l">Issuing carrier / agent signature</div><div class="v">{{ signatory_carrier }}</div></td>
+    </tr>
+  </table>
+  <div class="disc">{{ facsimile_disclaimer }}</div>
+</div>
+{% endfor %}
+</body>
+</html>
