@@ -195,9 +195,78 @@ async fn main() -> Result<()> {
         .execute(&pool)
         .await;
 
+        // Optional sample shipment (status lookup may be empty on thin DBs).
+        let _ = sqlx::query(
+            r#"INSERT INTO shipments
+               (id, tracking_public_id, client_id, invoice_id, status_code, tenant_id, location_label, created_at, updated_at)
+               SELECT $1, $2, $3, $4, s.code, $5, 'Origin hub', NOW(), NOW()
+               FROM lk_shipment_tracking_status s
+               LIMIT 1
+               ON CONFLICT (id) DO NOTHING"#,
+        )
+        .bind(format!("{}_sample_shipment", t.slug))
+        .bind(format!("trk-{}-sample", t.slug))
+        .bind(&client_id)
+        .bind(&invoice_id)
+        .bind(&tenant_id)
+        .execute(&pool)
+        .await;
+
+        // Portal login linked to sample client (E2E / stakeholder demos).
+        let portal_email = format!("portal@{}.demo", t.slug);
+        let portal_pw = std::env::var("DEMO_PORTAL_PASSWORD")
+            .unwrap_or_else(|_| "Demo#Portal2026!".into());
+        let portal_hash = hash_password(&portal_pw)?;
+        let portal_existing: Option<(String,)> = sqlx::query_as(
+            "SELECT id FROM users WHERE tenant_id = $1 AND lower(email) = lower($2)",
+        )
+        .bind(&tenant_id)
+        .bind(&portal_email)
+        .fetch_optional(&pool)
+        .await?;
+        if let Some((id,)) = portal_existing {
+            sqlx::query(
+                r#"UPDATE users SET name = $2, role = 'client_portal', client_id = $3,
+                   hashed_password = $4, must_change_password = false, password_changed_at = NOW()
+                   WHERE id = $1"#,
+            )
+            .bind(&id)
+            .bind(format!("{} Portal", t.name))
+            .bind(&client_id)
+            .bind(&portal_hash)
+            .execute(&pool)
+            .await?;
+        } else {
+            let id = format!("u_portal_{}", t.slug);
+            let _ = sqlx::query(
+                r#"INSERT INTO users
+                   (id, tenant_id, email, name, role, client_id, hashed_password,
+                    is_super_user, is_platform_admin, must_change_password, password_changed_at, created_at)
+                   VALUES ($1,$2,$3,$4,'client_portal',$5,$6,false,false,false,NOW(),NOW())
+                   ON CONFLICT (id) DO UPDATE SET
+                     email = EXCLUDED.email,
+                     client_id = EXCLUDED.client_id,
+                     hashed_password = EXCLUDED.hashed_password,
+                     must_change_password = false,
+                     password_changed_at = NOW()"#,
+            )
+            .bind(&id)
+            .bind(&tenant_id)
+            .bind(&portal_email)
+            .bind(format!("{} Portal", t.name))
+            .bind(&client_id)
+            .bind(&portal_hash)
+            .execute(&pool)
+            .await;
+        }
+
         println!(
             "{:<10} {:<16} {:<28} {:<20} seeded",
             t.slug, tenant_id, admin_email, admin_pw
+        );
+        println!(
+            "{:<10} {:<16} {:<28} {:<20} portal",
+            t.slug, tenant_id, portal_email, portal_pw
         );
     }
 

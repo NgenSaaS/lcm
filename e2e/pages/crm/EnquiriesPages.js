@@ -1,16 +1,25 @@
 // @ts-check
 import { expect } from '@playwright/test'
 import { goToNav } from '../../helpers/nav.js'
+import { DataTableControls } from '../../helpers/dataTableList.js'
 
 export class EnquiriesListPage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
     this.page = page
+    this.table = new DataTableControls(page, {
+      deleteTitle: /^Delete$/i,
+      deleteHeading: /Delete enquiry/i,
+      editTitle: /Edit enquiry/i,
+      viewTitle: /View details/i,
+      detailsHeading: /Enquiry details/i,
+      deletedToast: /Enquiry deleted/i,
+    })
   }
 
   async open() {
     await goToNav(this.page, 'Enquiries')
-    await expect(this.page).toHaveURL(/\/enquiries/)
+    await expect(this.page).toHaveURL(/\/enquiries(?!\/)/)
   }
 
   createLink() {
@@ -31,6 +40,11 @@ export class EnquiriesListPage {
     }
     await expect(this.page).toHaveURL(/\/enquiries\/.+\/pricing/, { timeout: 20_000 })
   }
+
+  async deleteBySearch(token) {
+    await this.open()
+    return this.table.deleteBySearch(token)
+  }
 }
 
 export class EnquiryFormPage {
@@ -42,7 +56,6 @@ export class EnquiryFormPage {
   async selectClientByLabel(label) {
     const sel = this.page.locator('#clientId')
     await expect(sel).toBeVisible({ timeout: 15_000 })
-    // Wait until client options hydrate (placeholder-only at first).
     await expect
       .poll(async () => sel.locator('option').count(), { timeout: 30_000 })
       .toBeGreaterThan(1)
@@ -62,7 +75,6 @@ export class EnquiryFormPage {
         return
       }
     }
-    // Last resort: pick the last non-empty option (newest clients often appear last).
     for (let i = count - 1; i >= 0; i--) {
       const value = await options.nth(i).getAttribute('value')
       if (value) {
@@ -74,7 +86,12 @@ export class EnquiryFormPage {
   }
 
   async fillCargoDescription(text) {
-    await this.page.getByLabel('Description').first().fill(text)
+    const cargo0 = this.page.locator('#cargo-desc-0')
+    if (await cargo0.isVisible().catch(() => false)) {
+      await cargo0.fill(text)
+    } else {
+      await this.page.getByLabel('Description').first().fill(text)
+    }
   }
 
   async setServiceType(value = 'air') {
@@ -92,7 +109,6 @@ export class EnquiryFormPage {
   }
 
   /**
-   * Two cargo lines + optional additional services, then assign pricing users on pricing rows.
    * @param {{
    *   line1Desc: string
    *   line2Desc: string
@@ -145,6 +161,25 @@ export class EnquiryFormPage {
   async submitSave() {
     await this.page.getByRole('button', { name: /Save enquiry/i }).click()
   }
+
+  async submitExpectStay() {
+    const url = this.page.url()
+    await this.submitCreate()
+    await expect(this.page).toHaveURL(url, { timeout: 5_000 })
+  }
+
+  async expectFieldError(message) {
+    await expect(this.page.getByText(message).first()).toBeVisible({ timeout: 8_000 })
+  }
+
+  async reset() {
+    await this.page.getByRole('button', { name: 'Reset', exact: true }).click()
+  }
+
+  async backToList() {
+    await this.page.getByRole('button', { name: 'Back to list', exact: true }).click()
+    await expect(this.page).toHaveURL(/\/enquiries(?!\/)/)
+  }
 }
 
 export class EnquiryPricingPage {
@@ -159,7 +194,6 @@ export class EnquiryPricingPage {
   }
 
   /**
-   * For each visible line card, ensure two amount options then save.
    * @param {{ amounts?: [string, string] }} [opts]
    */
   async submitTwoOptionsPerLine(opts = {}) {

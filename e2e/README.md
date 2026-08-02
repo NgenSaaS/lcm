@@ -41,6 +41,107 @@ Optional env:
 | `E2E_QUOTE_RESPOND_ID` / `E2E_QUOTE_RESPOND_TOKEN` | Public quote respond |
 | `E2E_PRICING2_EMAIL` / `E2E_PRICING2_PASSWORD` | Second pricing user (defaults `pricing2@{slug}.demo` / `demo`) |
 | `E2E_PORTAL_FLOW_PASSWORD` | Password set after forced change on new portal users |
+| `E2E_REPORTS_DIR` | Root for portal/clients videos/HTML (default `D:/E2E-Reports`) |
+
+## Staff Clients full actions (`@clients-actions`)
+
+Production-grade Clients module suite: full CRUD, form validation matrix, and DataTable (search / status filter / sort / pagination / export / row actions).
+
+Videos and HTML report write to `D:/E2E-Reports/clients/` (override with `E2E_REPORTS_DIR`).
+
+### Prerequisites
+
+1. Live Host stack (e.g. `lcm-prod` at `https://alpha.exphosted.com:8443`) with CRM schema + sqlx migrations.
+2. Sales user: `sales@alpha.demo` / `demo` (from `demo-seed --force`).
+3. Suite creates and deletes its own clients (cleanup best-effort).
+
+### Run
+
+```powershell
+New-Item -ItemType Directory -Force -Path "D:\E2E-Reports\clients" | Out-Null
+$env:E2E_REPORTS_DIR = "D:/E2E-Reports"
+$env:E2E_BASE_URL = "https://alpha.exphosted.com:8443"
+$env:E2E_TENANT_SLUG = "alpha"
+npm run test:e2e:clients
+# Videos: D:\E2E-Reports\clients\test-results\**\*.webm
+npm run test:e2e:clients:report
+```
+
+Specs: `e2e/specs/clients/*.spec.js` · POM: `e2e/pages/crm/ClientsPages.js`
+
+## Enquiries / Quotations / Invoices / Shipments (`@*-actions`)
+
+Same reporting pattern as Clients. Modes write to `D:/E2E-Reports/{module}/`.
+
+```powershell
+$env:E2E_REPORTS_DIR = "D:/E2E-Reports"
+$env:E2E_BASE_URL = "https://alpha.exphosted.com:8443"
+$env:E2E_TENANT_SLUG = "alpha"
+npm run test:e2e:enquiries   # sales
+npm run test:e2e:quotations  # sales
+npm run test:e2e:invoices    # sales
+npm run test:e2e:shipments   # admin/boss — list + update modal (no create/delete UI)
+```
+
+Reports: `npm run test:e2e:enquiries:report` (and `:quotations:report`, `:invoices:report`, `:shipments:report`).
+
+## Remaining sidebar modules (`@*-actions`)
+
+Same acceptance pattern and reports root (`D:/E2E-Reports/{module}/`). CRUD where the product supports it; otherwise annotated N/A + nav/UI/listing coverage.
+
+```powershell
+$env:E2E_REPORTS_DIR = "D:/E2E-Reports"
+$env:E2E_BASE_URL = "https://alpha.exphosted.com:8443"
+$env:E2E_TENANT_SLUG = "alpha"
+npm run test:e2e:sidebar   # all remaining sidebar suites (skips core CRM unless E2E_SIDEBAR_INCLUDE_CORE=1)
+# Or individually:
+npm run test:e2e:dashboard
+npm run test:e2e:reports
+npm run test:e2e:customs
+npm run test:e2e:compliance
+npm run test:e2e:users
+npm run test:e2e:email-templates
+npm run test:e2e:accounting
+npm run test:e2e:bulk-import   # admin + superUser; soft-skips if nav hidden
+npm run test:e2e:help
+npm run test:e2e:security
+npm run test:e2e:audit-logs
+npm run test:e2e:settings
+npm run test:e2e:platform      # needs platform admin; soft-skips otherwise
+```
+
+## Client portal full actions (`@portal-actions`)
+
+Acceptance suite for every **supported** portal action: lists, detail views, invoice PDF download, pay (payment-link), reports CSV export, password gate. Entity edit/delete are **N/A** (portal is read-only).
+
+Videos and HTML report always write to `D:/E2E-Reports/portal/` (override with `E2E_REPORTS_DIR`).
+
+### Prerequisites
+
+1. Live stack with Host tenancy (e.g. `lcm-prod` at `https://alpha.exphosted.com:8443`).
+2. Portal user + CRM data visible to that client:
+   - Default: `portal@alpha.demo` / `Demo#Portal2026!`
+   - Or set `E2E_PORTAL_EMAIL` / `E2E_PORTAL_PASSWORD`
+3. Seed demo tenants / portal client linkage (see [demo-verification-tenants.md](../docs/demo-verification-tenants.md)).
+   - Prod-local Postgres must have the full CRM schema (Alembic through `033`), then sqlx additive migrations (`RUN_MIGRATIONS=true` on api).
+   - Preferred: `docker compose … --profile seed run --rm demo-seed /usr/local/bin/app --force` — creates `portal@{slug}.demo` / `Demo#Portal2026!` (override with `DEMO_PORTAL_PASSWORD`) linked to the sample client, plus sample enquiry/quote/invoice/shipment.
+   - Alternate: Python `backend/scripts/ensure_demo_portal_user.py` when a Python API image is available.
+
+### Run
+
+```powershell
+New-Item -ItemType Directory -Force -Path "D:\E2E-Reports\portal" | Out-Null
+$env:E2E_REPORTS_DIR = "D:/E2E-Reports"
+$env:E2E_BASE_URL = "https://alpha.exphosted.com:8443"
+$env:E2E_TENANT_SLUG = "alpha"
+$env:E2E_PORTAL_EMAIL = "portal@alpha.demo"
+$env:E2E_PORTAL_PASSWORD = "Demo#Portal2026!"
+npm run test:e2e:portal
+# Videos: D:\E2E-Reports\portal\test-results\**\*.webm
+npm run test:e2e:portal:report
+```
+
+Spec: `e2e/specs/portal/portal-actions.spec.js` · POM: `e2e/pages/portal/PortalShell.js`
 
 ## Quote-to-invoice journey
 

@@ -28,6 +28,10 @@ export async function createClientNamed(page, company) {
   await form.submitCreate()
   await expect(page).toHaveURL(/\/clients/)
   await expect(page.getByRole('link', { name: 'Create client' })).toBeVisible({ timeout: 15_000 })
+  const search = page.getByPlaceholder(/Search all columns/i)
+  if (await search.isVisible({ timeout: 3000 }).catch(() => false)) {
+    await search.fill(company)
+  }
   await expect(page.getByText(company).first()).toBeVisible({ timeout: 20_000 })
   return company
 }

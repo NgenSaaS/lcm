@@ -27,6 +27,56 @@ Companion to [`pilot-production-checklist.md`](pilot-production-checklist.md) an
 | 4 | | | sandbox | | | off/on | | |
 | 5 | | | sandbox | | | off/on | | |
 
+## Portal E2E (video)
+
+Full portal acceptance with always-on video:
+
+```powershell
+$env:E2E_REPORTS_DIR = "D:/E2E-Reports"
+$env:E2E_BASE_URL = "https://alpha.exphosted.com:8443"
+$env:E2E_TENANT_SLUG = "alpha"
+$env:E2E_PORTAL_EMAIL = "portal@alpha.demo"
+$env:E2E_PORTAL_PASSWORD = "Demo#Portal2026!"
+npm run test:e2e:portal
+```
+
+Artifacts: `D:/E2E-Reports/portal/test-results` (`.webm`) and `D:/E2E-Reports/portal/html`. See [`e2e/README.md`](../e2e/README.md).
+
+Prerequisite seed (after Alembic schema is present):
+
+```powershell
+docker compose -p lcm-prod -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local --profile seed run --rm demo-seed /usr/local/bin/app --force
+```
+
+Creates `portal@alpha.demo` / `Demo#Portal2026!` and sample CRM rows for the portal client.
+
+## Clients E2E (video)
+
+Staff Clients module (CRUD + validation + listing) with always-on video:
+
+```powershell
+$env:E2E_REPORTS_DIR = "D:/E2E-Reports"
+$env:E2E_BASE_URL = "https://alpha.exphosted.com:8443"
+$env:E2E_TENANT_SLUG = "alpha"
+npm run test:e2e:clients
+```
+
+Artifacts: `D:/E2E-Reports/clients/test-results` (`.webm`) and `D:/E2E-Reports/clients/html`. Uses `sales@alpha.demo` / `demo`. See [`e2e/README.md`](../e2e/README.md).
+
+## Pipeline module E2E (video)
+
+```powershell
+$env:E2E_REPORTS_DIR = "D:/E2E-Reports"
+$env:E2E_BASE_URL = "https://alpha.exphosted.com:8443"
+$env:E2E_TENANT_SLUG = "alpha"
+npm run test:e2e:enquiries
+npm run test:e2e:quotations
+npm run test:e2e:invoices
+npm run test:e2e:shipments   # admin; create/delete N/A
+```
+
+Artifacts under `D:/E2E-Reports/{enquiries,quotations,invoices,shipments}/`.
+
 ## Paywall flip order
 
 1. Configure `STRIPE_*` + price IDs; test **Upgrade** on one internal sandbox tenant.

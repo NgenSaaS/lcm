@@ -37,13 +37,37 @@ export LOAD_PASSWORD='your-strong-password'
 | `k6/soak.js` | 35 VU, 2 h (override with `SOAK_DURATION`) |
 | `k6/stress.js` | Push past peak; document break point |
 | `k6/login_429.js` | Login storm — expects eventual **429** |
-| `k6/mixed.js` | Weighted mix (bootstrap / lists / light write / portal) |
+| `k6/mixed.js` | Weighted mix (bootstrap / lists / light write / portal soft) |
+| `k6/multi_tenant_concurrent.js` | **Multi-tenant**: staff + portal VUs on alpha/bravo/charlie Hosts in parallel |
+| `k6/portal_burst.js` | Portal-only concurrent across tenants (real `portal@` JWT) |
 
-Quick local sanity (no k6):
+### Multi-tenant campaign (production-posture Hosts)
 
-```bash
-python backend/scripts/load_test.py --workers 20 --requests 30 --base-url http://127.0.0.1:8000
+Reports write to **`D:\E2E-Reports\loadtest\{stamp}\`** (override with `LOADTEST_REPORTS_DIR`).
+
+**Docker note (Windows):** hosts file maps `*.exphosted.com` → `127.0.0.1`. When using `grafana/k6` in Docker, `run-campaign.ps1` adds `--add-host={slug}.{ROOT_DOMAIN}:host-gateway` so the container reaches local `lcm-prod` on the host. Override with `K6_DOCKER_HOST_IP` if needed.
+
+```powershell
+$env:LOADTEST_REPORTS_DIR = "D:/E2E-Reports/loadtest"
+$env:ROOT_DOMAIN = "exphosted.com"
+$env:WEB_HTTPS_PORT = "8443"
+$env:TENANTS = "alpha,bravo,charlie"
+$env:BASE_URL = "https://alpha.exphosted.com:8443"
+$env:LOAD_EMAIL = "admin@alpha.demo"
+$env:LOAD_PASSWORD = "Demo#Verify2026!"
+# Capacity profiles: raise/disable RATE_LIMIT_* on the stack (shared IP keys the limiter).
+# Keep limits ON when running login_429.
+powershell -File ./scripts/run-campaign.ps1 all-multi-quick
+# Full (adds stress + 30m soak):
+# powershell -File ./scripts/run-campaign.ps1 all-multi
+
+# Regenerate HTML/MD from an existing stamp folder:
+node ./scripts/generate-report.mjs --dir "D:/E2E-Reports/loadtest/<stamp>"
 ```
+
+Open `D:\E2E-Reports\loadtest\overall-summary.html` or `{stamp}\overall-summary.html`.
+
+Persona defaults: `sales@{slug}.demo` / `demo`, `portal@{slug}.demo` / `Demo#Portal2026!`.
 
 ## Run examples
 

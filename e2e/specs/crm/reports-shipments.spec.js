@@ -1,7 +1,8 @@
 // @ts-check
 import { expect, test } from '@playwright/test'
 import { loginAs, resetLocalCrmStorage, goToNav } from '../../helpers/index.js'
-import { ReportsPage, ShipmentsListPage } from '../../pages/crm/OtherPages.js'
+import { ReportsPage } from '../../pages/crm/OtherPages.js'
+import { ShipmentsListPage } from '../../pages/crm/ShipmentsPages.js'
 
 test.describe('reports and shipments @crm', () => {
   test.beforeEach(async ({ page }) => {

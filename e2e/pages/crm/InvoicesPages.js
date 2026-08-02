@@ -2,21 +2,39 @@
 import { expect } from '@playwright/test'
 import { goToNav } from '../../helpers/nav.js'
 import { assertPdfDownload } from '../../helpers/pdf.js'
+import { DataTableControls } from '../../helpers/dataTableList.js'
 
 export class InvoicesListPage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
     this.page = page
+    this.table = new DataTableControls(page, {
+      deleteTitle: /Delete invoice/i,
+      deleteHeading: /Delete invoice/i,
+      editTitle: /Edit invoice/i,
+      viewTitle: /View details/i,
+      detailsHeading: /Invoice details/i,
+      deletedToast: /Deleted/i,
+    })
   }
 
   async open() {
     await goToNav(this.page, 'Invoices')
-    await expect(this.page).toHaveURL(/\/invoices/)
+    await expect(this.page).toHaveURL(/\/invoices(?!\/)/)
+  }
+
+  createLink() {
+    return this.page.getByRole('link', { name: 'Create invoice' })
   }
 
   async openCreate() {
-    await this.page.getByRole('link', { name: 'Create invoice' }).click()
+    await this.createLink().click()
     await expect(this.page).toHaveURL(/\/invoices\/new/)
+  }
+
+  async deleteBySearch(token) {
+    await this.open()
+    return this.table.deleteBySearch(token)
   }
 }
 
@@ -55,12 +73,30 @@ export class InvoiceFormPage {
 
   async submitCreate() {
     await this.page.getByRole('button', { name: 'Create invoice' }).click()
-    // App navigates to edit after create (PDF tools / share live there).
     await expect(this.page).toHaveURL(/\/invoices\/[^/]+\/edit$/, { timeout: 20_000 })
   }
 
   async submitSave() {
     await this.page.getByRole('button', { name: /Save invoice/i }).click()
+  }
+
+  async submitExpectStay() {
+    const url = this.page.url()
+    await this.page.getByRole('button', { name: 'Create invoice' }).click()
+    await expect(this.page).toHaveURL(url, { timeout: 5_000 })
+  }
+
+  async expectFieldError(message) {
+    await expect(this.page.getByText(message).first()).toBeVisible({ timeout: 8_000 })
+  }
+
+  async reset() {
+    await this.page.getByRole('button', { name: 'Reset', exact: true }).click()
+  }
+
+  async backToList() {
+    await this.page.getByRole('button', { name: 'Back to list', exact: true }).click()
+    await expect(this.page).toHaveURL(/\/invoices(?!\/)/)
   }
 
   async downloadInvoicePdf() {

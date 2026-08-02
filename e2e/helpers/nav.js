@@ -1,12 +1,20 @@
 // @ts-check
 import { dismissAppTourIfOpen } from './storage.js'
 
+/** Labels whose testids follow the route path, not the English label. */
+const NAV_TESTID_BY_LABEL = {
+  'Accounting sync': 'nav-accounting-settings',
+  'Bulk import': 'nav-import-upload',
+  'Import jobs': 'nav-import-jobs',
+}
+
 /** Click sidebar link by visible label (i18n English). */
 export async function goToNav(page, label) {
   await dismissAppTourIfOpen(page)
-  const byTestId = page.getByTestId(
-    `nav-${String(label).toLowerCase().replace(/\s+/g, '-')}`,
-  )
+  const testId =
+    NAV_TESTID_BY_LABEL[label] ||
+    `nav-${String(label).toLowerCase().replace(/\s+/g, '-')}`
+  const byTestId = page.getByTestId(testId)
   if (await byTestId.isVisible({ timeout: 500 }).catch(() => false)) {
     await byTestId.click()
     return

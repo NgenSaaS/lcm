@@ -1,21 +1,39 @@
 // @ts-check
 import { expect } from '@playwright/test'
 import { goToNav } from '../../helpers/nav.js'
+import { DataTableControls } from '../../helpers/dataTableList.js'
 
 export class QuotationsListPage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
     this.page = page
+    this.table = new DataTableControls(page, {
+      deleteTitle: /Delete quotation/i,
+      deleteHeading: /Delete quotation/i,
+      editTitle: /Edit quotation/i,
+      viewTitle: /View details/i,
+      detailsHeading: /Quotation details/i,
+      deletedToast: /Deleted/i,
+    })
   }
 
   async open() {
     await goToNav(this.page, 'Quotations')
-    await expect(this.page).toHaveURL(/\/quotations/)
+    await expect(this.page).toHaveURL(/\/quotations(?!\/)/)
+  }
+
+  createLink() {
+    return this.page.getByRole('link', { name: 'Create quotation' })
   }
 
   async openCreate() {
-    await this.page.getByRole('link', { name: 'Create quotation' }).click()
+    await this.createLink().click()
     await expect(this.page).toHaveURL(/\/quotations\/new/)
+  }
+
+  async deleteBySearch(token) {
+    await this.open()
+    return this.table.deleteBySearch(token)
   }
 }
 
@@ -26,7 +44,7 @@ export class QuotationFormPage {
   }
 
   /**
-   * @param {string} label Company or display label; prefer unique email substring when provided via opts.
+   * @param {string} label
    * @param {{ email?: string }} [opts]
    */
   async selectClientByLabel(label, opts = {}) {
@@ -52,14 +70,12 @@ export class QuotationFormPage {
       .click()
   }
 
-  /** Confirm L1 (#1 lowest) pre-selection in EnquiryPriceSelectionModal. */
   async confirmL1PriceSelection() {
     const dialog = this.page.getByRole('dialog').filter({ hasText: /Select prices for quotation/i })
     await expect(dialog).toBeVisible({ timeout: 20_000 })
     const lowestBadges = dialog.getByText(/#1 lowest/i)
     const badgeCount = await lowestBadges.count()
     expect(badgeCount, 'expected #1 lowest badge on priced lines').toBeGreaterThan(0)
-    // Defaults should already select the lowest; assert Selected appears on checked rows.
     const selected = dialog.getByText(/^Selected$/i)
     await expect(selected.first()).toBeVisible()
     await dialog.getByRole('button', { name: /Add selected prices to quotation/i }).click()
@@ -81,5 +97,24 @@ export class QuotationFormPage {
 
   async submitSave() {
     await this.page.getByRole('button', { name: /Save quotation/i }).click()
+  }
+
+  async submitExpectStay() {
+    const url = this.page.url()
+    await this.submitCreate()
+    await expect(this.page).toHaveURL(url, { timeout: 5_000 })
+  }
+
+  async expectFieldError(message) {
+    await expect(this.page.getByText(message).first()).toBeVisible({ timeout: 8_000 })
+  }
+
+  async reset() {
+    await this.page.getByRole('button', { name: 'Reset', exact: true }).click()
+  }
+
+  async backToList() {
+    await this.page.getByRole('button', { name: 'Back to list', exact: true }).click()
+    await expect(this.page).toHaveURL(/\/quotations(?!\/)/)
   }
 }

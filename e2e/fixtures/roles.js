@@ -5,7 +5,34 @@
  * Alpha tenant (prod-local): admin@alpha.demo / Demo#Verify2026!, staff *@alpha.demo / demo.
  */
 const mode = String(process.env.E2E_MODE || 'local').toLowerCase()
-const apiLike = mode === 'api' || mode === 'demo' || mode === 'staging' || mode === 'focus'
+const reportSuiteModes = new Set([
+  'portal',
+  'clients',
+  'enquiries',
+  'quotations',
+  'invoices',
+  'shipments',
+  'users',
+  'email-templates',
+  'customs',
+  'reports',
+  'dashboard',
+  'help',
+  'compliance',
+  'accounting',
+  'bulk-import',
+  'security',
+  'audit-logs',
+  'settings',
+  'platform',
+])
+const apiLike =
+  mode === 'api' ||
+  mode === 'demo' ||
+  mode === 'staging' ||
+  mode === 'focus' ||
+  reportSuiteModes.has(mode)
+
 
 function stripTrailingSlash(url) {
   return String(url || '')

@@ -83,6 +83,7 @@ CREATE TABLE clients (
     state           TEXT,
     country_code    VARCHAR(64) REFERENCES lk_country(code) ON DELETE RESTRICT,
     gst_tax_id      TEXT,
+    iec_code        VARCHAR(32),
     industry        TEXT,
     contact_person_name  TEXT,
     contact_person_role  TEXT,

@@ -1,11 +1,20 @@
 // @ts-check
 import { expect } from '@playwright/test'
 import { goToNav } from '../../helpers/nav.js'
+import { DataTableControls } from '../../helpers/dataTableList.js'
 
 export class UsersListPage {
   /** @param {import('@playwright/test').Page} page */
   constructor(page) {
     this.page = page
+    this.table = new DataTableControls(page, {
+      deleteTitle: /Delete/i,
+      deleteHeading: /Delete user\?/i,
+      editTitle: /Edit/i,
+      viewTitle: /View/i,
+      detailsHeading: /User details/i,
+      deletedToast: /User removed|deleted|Deleted/i,
+    })
   }
 
   async open() {
@@ -15,10 +24,18 @@ export class UsersListPage {
   }
 
   async openCreate() {
-    // Direct navigation avoids flake when the hydrate gate briefly hides the CTA.
     await this.page.goto('/users/new', { waitUntil: 'domcontentloaded' })
     await expect(this.page).toHaveURL(/\/users\/new/)
     await expect(this.page.getByRole('heading', { name: /New user/i })).toBeVisible()
+  }
+
+  createLink() {
+    return this.page.getByRole('link', { name: /Create app user/i })
+  }
+
+  async deleteBySearch(token) {
+    await this.open()
+    return this.table.deleteBySearch(token)
   }
 }
 
@@ -45,5 +62,15 @@ export class UserFormPage {
 
   async submitSave() {
     await this.page.getByRole('button', { name: /Save user/i }).click()
+  }
+
+  async submitExpectStay() {
+    const url = this.page.url()
+    await this.submitCreate()
+    await expect(this.page).toHaveURL(url, { timeout: 5_000 })
+  }
+
+  async expectFieldError(message) {
+    await expect(this.page.getByText(message).first()).toBeVisible({ timeout: 8_000 })
   }
 }
