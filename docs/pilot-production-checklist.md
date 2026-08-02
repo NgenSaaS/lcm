@@ -4,7 +4,8 @@ Use this for **assisted design-partner** deploys scored as production-capable in
 [`market-readiness-report.html`](market-readiness-report.html). Local Vite/Docker
 dev defaults hide many of these controls — that is expected (**Local-off ≠ Gap**).
 
-Companion onboarding steps: [`pilot-provisioning-checklist.md`](pilot-provisioning-checklist.md).
+Companion onboarding steps: [`pilot-provisioning-checklist.md`](pilot-provisioning-checklist.md).  
+**Five-tenant launch tracker:** [`launch-five-tenants.md`](launch-five-tenants.md).
 
 Optional local rehearsal of production-style Host tenancy (built images, `ENVIRONMENT=production`, `ROOT_DOMAIN=lcm.local`): [`demo-verification-tenants.md` — Local prod-posture (Windows)](demo-verification-tenants.md#local-prod-posture-windows).
 
@@ -21,10 +22,11 @@ Optional local rehearsal of production-style Host tenancy (built images, `ENVIRO
 ## Secrets / integrations
 
 - [ ] Brevo configured (env or per-tenant Settings)
-- [ ] Stripe keys set **only if** charging SaaS seats; then consider `BILLING_ENFORCE_SUBSCRIPTIONS=true`
-- [ ] Razorpay keys set when enabling freight invoice payment links
+- [ ] Stripe keys set **only if** charging SaaS seats; then consider `BILLING_ENFORCE_SUBSCRIPTIONS=true` (see [`launch-five-tenants.md`](launch-five-tenants.md) flip order)
+- [ ] Razorpay keys set when enabling freight invoice payment links (`RAZORPAY_*` in deploy `.env`)
 - [ ] Optional: `SENTRY_DSN` for denylist/Redis outage alerts
-
+- [ ] `BREVO_API_KEY` for demo-approve welcome emails
+- [ ] `SANDBOX_DEFAULT_DAYS=14` (trial length for approved demos)
 ## Ops hygiene
 
 - [ ] Rotate all `*@demo.com` / seeded passwords

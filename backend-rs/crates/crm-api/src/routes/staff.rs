@@ -19,6 +19,10 @@ pub async fn require_staff(
             Json(json!({"detail": "Staff only"})),
         ));
     }
+    // SaaS paywall (skip for platform admins managing the fleet)
+    if !user.is_platform_admin {
+        crate::routes::billing::assert_subscription_active(state, &user.tenant_id).await?;
+    }
     Ok(user)
 }
 

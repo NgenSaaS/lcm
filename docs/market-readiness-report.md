@@ -1,15 +1,15 @@
 # Logistics CRM — Market Readiness, Competitive and Gap Analysis
 
-**Assessment date:** 1 August 2026 (Rust build/CI acceleration + readiness refresh)  
+**Assessment date:** 1 August 2026 (production launch pathway: demo queue + Rust provision + Stripe/Razorpay)  
 **Product:** Logistics CRM (LCM)  
 **Source of truth (scores):** [`market-readiness-report.html`](market-readiness-report.html) — **Overall 84/100**  
 **Recommended market position:** Cloud freight sales CRM for small and regional freight forwarders and light 3PLs  
 **Primary buyer:** Owners, sales leaders, pricing teams, and operations managers in firms with approximately 5–50 software seats  
-**Readiness verdict:** **Ready for assisted design-partner pilots (freight collect + Partial books + Partial customs/compliance VAS); self-serve GA Partial in code; not ready for enterprise RFPs**
+**Readiness verdict:** **Ready for assisted design-partner pilots with queued demo → sandbox trial; self-serve GA still Partial until signup verify + enforce soak; not ready for enterprise RFPs**
 
 > HTML is authoritative for scores and Local-off vs Gap classification. This Markdown keeps a short headline sync so it does not contradict the HTML.
 
-### Headline scores (31 Jul 2026; unchanged 1 Aug 2026)
+### Headline scores (31 Jul 2026; engineering deltas 1 Aug 2026)
 
 | Dimension | Score |
 |-----------|------:|
@@ -23,7 +23,9 @@
 
 **Deltas vs prior HTML 82/100:** Overall +2 · Security +2 — sole Rust API cutover (Axum `crm-api`/`portal-api`, FastAPI removed from primary compose/nginx/CI). Integrations unchanged (Partial connectors; Excel/PDF/payment-link still Partial on Rust).
 
-**Engineering ops delta (1 Aug 2026, scores unchanged):** Local prod-posture Rust Docker builds moved from N× independent `--release` compiles (≥25 min) to a shared multi-bin builder with BuildKit cargo cache mounts; CI adds `Swatinem/rust-cache`, sequential api/portal image builds with one GHA cache scope, and **Rust as a required CD gate** before Hub push/deploy. See [`performance-build.md`](performance-build.md).
+**Engineering ops delta (1 Aug 2026 build speed):** Local prod-posture Rust Docker builds moved from N× independent `--release` compiles (≥25 min) to a shared multi-bin builder with BuildKit cargo cache mounts; CI adds `Swatinem/rust-cache`, sequential api/portal image builds with one GHA cache scope, and **Rust as a required CD gate** before Hub push/deploy. See [`performance-build.md`](performance-build.md).
+
+**Launch pathway delta (1 Aug 2026):** Rust **tenant provision**, **demo-request queue** (extends `audit_requests` + optional proposal upload), Platform one-click approve → **sandbox trial** + Brevo email, Stripe **checkout/webhook** + `BILLING_ENFORCE_SUBSCRIPTIONS` TTL/402 gate, deploy env for Razorpay/Stripe, responsive landing `/` + `/request-demo` (IBM Plex, blue/red). Runbook: [`launch-five-tenants.md`](launch-five-tenants.md). Keep enforce **false** until Stripe smoke on one tenant.
 
 **Verified since 82:** Rust-only HTTP API wiring; portal microservice lists/details; Redis Streams workers; sqlx migrate-on-start. Does not equal full FastAPI feature parity (OIDC/MFA Partial pending re-port).
 
@@ -35,14 +37,14 @@
 
 | Item | Status | Blocks |
 |------|--------|--------|
-| `/api/billing/checkout`, `/api/public/signup` | `not_implemented` in `crm-api` stubs | Self-serve GA |
-| Platform tenant modules/admins writes | Stubbed | Platform GA depth |
-| Settings webhooks CRUD | Stubbed | Integration GA |
-| Worker images in CD | api/portal published; workers via compose profiles / local BIN | Worker-heavy staging |
+| Platform tenant create + demo approve | **Shipped on Rust** (provisioner + demo queue) | — |
+| `/api/billing/checkout` + Stripe webhook | **Shipped on Rust** (env-gated) | Flip after soak |
+| Billing enforce TTL/402 | **Shipped** behind `BILLING_ENFORCE_SUBSCRIPTIONS` | Flip after soak |
+| `/api/public/signup` email verify | Still stubbed — use **demo request** funnel | Unattended self-serve |
 | External pen + SOC Type I | Prep only (ZAP/k6 pipeline exists) | Enterprise RFP |
 | Signed staging load campaign | Pending | Broad GA SLO claims |
 
-Pilot path does **not** require flipping billing enforce or completing Stripe checkout on Rust.
+Pilot path: assisted provision **or** landing demo request → Platform approve. Do **not** require unattended signup for the first 5 customers.
 ---
 
 ## 1. Executive summary

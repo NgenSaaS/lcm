@@ -106,8 +106,21 @@ services:
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       RATE_LIMIT_LOGIN_ATTEMPTS: ${RATE_LIMIT_LOGIN_ATTEMPTS:-5}
       RATE_LIMIT_LOGIN_WINDOW_MINUTES: ${RATE_LIMIT_LOGIN_WINDOW_MINUTES:-15}
+      SANDBOX_DEFAULT_DAYS: ${SANDBOX_DEFAULT_DAYS:-14}
+      BILLING_ENFORCE_SUBSCRIPTIONS: ${BILLING_ENFORCE_SUBSCRIPTIONS:-false}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_STARTER: ${STRIPE_PRICE_STARTER:-}
+      STRIPE_PRICE_GROWTH: ${STRIPE_PRICE_GROWTH:-}
+      STRIPE_PRICE_BUSINESS: ${STRIPE_PRICE_BUSINESS:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      DEMO_REQUEST_UPLOAD_DIR: /app/uploads/demo-requests
     volumes:
       - import_uploads:/app/uploads/imports
+      - demo_request_uploads:/app/uploads/demo-requests
     expose:
       - "8080"
     healthcheck:
@@ -249,3 +262,4 @@ volumes:
   pg_data_prod:
   redis_data_prod:
   import_uploads:
+  demo_request_uploads:

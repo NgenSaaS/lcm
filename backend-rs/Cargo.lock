@@ -628,6 +628,7 @@ dependencies = [
  "lcm-tenant",
  "metrics",
  "metrics-exporter-prometheus",
+ "rand 0.8.7",
  "redis",
  "reqwest",
  "rust_xlsxwriter",

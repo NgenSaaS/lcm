@@ -484,7 +484,7 @@ export function PlatformPage() {
       {auditRequests.some((r) => r.status === 'pending') ? (
         <Card className="p-4">
           <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
-            Pending audit box requests
+            Pending demo requests
           </h2>
           <ul className="mt-3 space-y-2">
             {auditRequests
@@ -501,9 +501,28 @@ export function PlatformPage() {
                       {(r.rfpDeadline || r.rfp_deadline)
                         ? ` · RFP ${r.rfpDeadline || r.rfp_deadline}`
                         : ''}
+                      {r.hasProposal || r.proposalFileName
+                        ? ` · Proposal: ${r.proposalFileName || 'attached'}`
+                        : ''}
                     </div>
                   </div>
                   <div className="flex gap-2">
+                    {(r.hasProposal || r.proposalFileName) && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => {
+                          window.open(
+                            `/api/platform/demo-requests/${encodeURIComponent(r.id)}/proposal`,
+                            '_blank',
+                            'noopener',
+                          )
+                        }}
+                      >
+                        Proposal
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       disabled={busy}
@@ -512,7 +531,7 @@ export function PlatformPage() {
                         try {
                           const result = await apiApproveAuditRequest(r.id)
                           setCredentials(result)
-                          toast.success('Audit box provisioned')
+                          toast.success('Trial workspace provisioned')
                           await refresh()
                         } catch (e) {
                           toast.error(errorMessage(e, 'Approve failed'))

@@ -18,6 +18,7 @@ use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 
 mod middleware_layer;
+mod provision;
 mod routes;
 mod state;
 

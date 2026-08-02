@@ -2,7 +2,7 @@ use crate::state::AppState;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use lcm_tenant::RequestTenant;
 use serde::Deserialize;
@@ -12,6 +12,18 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/public/branding", get(public_branding))
         .route("/api/public/tenants/resolve", get(resolve_tenant))
+        .route(
+            "/api/public/demo-requests",
+            post(crate::routes::platform::create_public_demo_request),
+        )
+        .route(
+            "/api/public/demo-requests/json",
+            post(crate::routes::platform::create_public_demo_request_json),
+        )
+        .route(
+            "/api/public/audit-requests",
+            post(crate::routes::platform::create_public_demo_request_json),
+        )
 }
 
 #[utoipa::path(get, path = "/api/public/branding", tag = "public")]
