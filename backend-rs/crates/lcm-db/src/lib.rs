@@ -62,14 +62,14 @@ pub fn looks_like_pgbouncer(url: &str) -> bool {
 pub async fn connect_pool(cfg: &DbConfig) -> Result<PgPool> {
     let url = normalize_pg_url(&cfg.database_url);
     let opts = PgConnectOptions::from_str(&url).context("parse DATABASE_URL")?;
-    // PgBouncer transaction pooling breaks sqlx prepared statements even with cache=0
-    // (unnamed prepares still conflict across clients). Prefer direct Postgres for Rust,
-    // or PgBouncer session mode. Always disable statement cache as defense in depth.
+    // PgBouncer transaction pooling needs max_prepared_statements > 0 (compose sets 100)
+    // so named prepares are remapped across backends. Disable client statement cache as
+    // defense in depth when cache eviction / DEALLOCATE is imperfect under pooling.
     let opts = opts.statement_cache_capacity(0);
     if looks_like_pgbouncer(&url) {
-        tracing::warn!(
-            "DATABASE_URL looks like PgBouncer; sqlx prepared statements may fail in \
-             transaction pooling — prefer postgres:5432 direct or POOL_MODE=session"
+        tracing::info!(
+            "DATABASE_URL looks like PgBouncer; ensure max_prepared_statements > 0 \
+             (edoburu: MAX_PREPARED_STATEMENTS) for sqlx under transaction pooling"
         );
     }
     PgPoolOptions::new()

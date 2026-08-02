@@ -43,13 +43,20 @@ if (-not (Get-Command k6 -ErrorAction SilentlyContinue)) {
 }
 
 function Invoke-HealthGate {
+  param([switch]$Strict)
   $url = "$($env:BASE_URL.TrimEnd('/'))/api/health/ready"
   Write-Host "Health gate: $url"
   try {
     $out = & curl.exe -skS --max-time 30 $url 2>&1
     Write-Host "health/ready -> $out"
+    if ($Strict -and ("$out" -notmatch '"status"\s*:\s*"ready"')) {
+      return $false
+    }
+    return $true
   } catch {
-    Write-Warning "health/ready failed: $_ (continuing)"
+    Write-Warning "health/ready failed: $_"
+    if ($Strict) { return $false }
+    return $true
   }
 }
 
@@ -185,10 +192,12 @@ function Invoke-K6 {
   return $exit
 }
 
-Invoke-HealthGate
+Invoke-HealthGate | Out-Null
 
 $failed = 0
 $profiles = @()
+$script:AbortOnHealth = $false
+$script:AbortAfterHeavy = @()
 
 switch ($Profile) {
   'all-quick' {
@@ -231,6 +240,10 @@ switch ($Profile) {
     # Capacity runs expect RATE_LIMIT_ENABLED=false; re-enable before login_429 (see prep notes).
     if (-not $env:SOAK_DURATION) { $env:SOAK_DURATION = '30m' }
     if (-not $env:CREATE_ENQUIRY) { $env:CREATE_ENQUIRY = '0' }
+    # Default ON for all-multi-prod; set ABORT_ON_HEALTH=0 to disable
+    if ($null -eq $env:ABORT_ON_HEALTH -or $env:ABORT_ON_HEALTH -eq '') { $env:ABORT_ON_HEALTH = '1' }
+    $script:AbortOnHealth = ($env:ABORT_ON_HEALTH -ne '0')
+    $script:AbortAfterHeavy = @('prod_peak', 'portal_burst')
     $portalBurstVus = if ($env:PORTAL_VUS_PER_TENANT) { $env:PORTAL_VUS_PER_TENANT } else { '25' }
     $profiles = @(
       @{ Name = 'multi_smoke'; Script = 'k6/multi_tenant_concurrent.js'; Env = @{ MULTI_PROFILE = 'smoke' }; Sample = $false },
@@ -243,6 +256,9 @@ switch ($Profile) {
     Write-Host "NOTE: For login_429, RATE_LIMIT_ENABLED must be ON."
     Write-Host "Capacity profiles (prod_peak/soak/stress) should run with RATE_LIMIT_ENABLED=false (or raised limits)."
     Write-Host "Re-enable rate limits on crm-api before the final login_429 step if you disabled them for capacity."
+    if ($script:AbortOnHealth) {
+      Write-Host "ABORT_ON_HEALTH=1: after prod_peak/portal_burst, skip remaining capacity profiles if /api/health/ready is not ready."
+    }
   }
   'multi' {
     $profiles = @(
@@ -283,12 +299,27 @@ switch ($Profile) {
   }
 }
 
+$abortCapacity = $false
 foreach ($p in $profiles) {
+  if ($abortCapacity -and ($p.Name -in @('prod_soak', 'prod_stress'))) {
+    Write-Warning "Skipping $($p.Name) (health abort after heavy profile)."
+    $failed += 1
+    continue
+  }
   $sample = $false
   if ($p.ContainsKey('Sample') -and $p.Sample) { $sample = $true }
   elseif ($p.Name -in @('prod_peak', 'prod_stress')) { $sample = $true }
   $code = Invoke-K6 -Name $p.Name -Script $p.Script -ExtraEnv $p.Env -SampleResources:$sample
   if ($code -ne 0) { $failed += 1 }
+
+  if ($script:AbortOnHealth -and ($p.Name -in $script:AbortAfterHeavy)) {
+    $ok = Invoke-HealthGate -Strict
+    if (-not $ok) {
+      Write-Warning "ABORT: /api/health/ready not ready after $($p.Name). Skipping remaining capacity profiles (prod_soak/prod_stress)."
+      $abortCapacity = $true
+      $failed += 1
+    }
+  }
 }
 
 # Generate report if node available

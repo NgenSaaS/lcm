@@ -9,25 +9,29 @@ The API connects through **PgBouncer** in Docker (`transaction` pool mode). Migr
 | Variable | Purpose |
 |----------|---------|
 | `DATABASE_URL` | App traffic → `pgbouncer:5432` |
-| `DATABASE_DIRECT_URL` | Alembic / DDL → `postgres:5432` |
+| `DATABASE_DIRECT_URL` | Migrations / DDL → `postgres:5432` |
 | `DATABASE_READ_URL` | Optional read replica for analytics |
 
-Host port: **6432** → PgBouncer.
+Host port: **6432** → PgBouncer (when published). Compose prod/deploy must set runtime `DATABASE_URL` to `@pgbouncer`, not `@postgres`.
+
+PgBouncer must set **`MAX_PREPARED_STATEMENTS`** (compose default **100**) so sqlx named prepares work under `POOL_MODE=transaction`. Without it, health checks fail with `prepared statement "sqlx_s_*" already exists`.
+
+Postgres containers use `shm_size: 256mb` and a soft `4G` memory limit so one DB cannot dominate a small Docker Desktop VM.
 
 ## API workers
 
 | Variable | Default (prod) |
 |----------|----------------|
-| `UVICORN_WORKERS` | 4 |
+| `UVICORN_WORKERS` | 4 (legacy Python); Rust `crm-api` is multi-threaded |
 
-## SQLAlchemy pool (per worker)
+## DB pool (Rust sqlx / Python SQLAlchemy)
 
 | Variable | Default |
 |----------|---------|
-| `DB_POOL_SIZE` | 5 |
-| `DB_MAX_OVERFLOW` | 10 |
+| `DB_POOL_SIZE` | **20** (prod/deploy compose; was 10) |
+| `DB_MAX_OVERFLOW` | 10 (Python) |
 
-Keep `(pool_size + max_overflow) × UVICORN_WORKERS` near PgBouncer `DEFAULT_POOL_SIZE` (60 in compose). PgBouncer holds the real Postgres connection budget.
+Keep app pool × processes near PgBouncer `DEFAULT_POOL_SIZE` (60 in compose). PgBouncer holds the real Postgres connection budget. Do not raise `DB_POOL_SIZE` aggressively without PgBouncer.
 
 ## Caching (Redis)
 

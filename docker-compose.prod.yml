@@ -19,6 +19,8 @@ services:
       DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
       AUTH_TYPE: scram-sha-256
       POOL_MODE: transaction
+      # Required for sqlx named prepares under transaction pooling (PgBouncer ≥1.21).
+      MAX_PREPARED_STATEMENTS: 100
       MAX_CLIENT_CONN: 400
       DEFAULT_POOL_SIZE: 60
     volumes:
@@ -36,6 +38,12 @@ services:
       POSTGRES_DB: logistics
     volumes:
       - pg_data_prod:/var/lib/postgresql/data
+    # Cap shared memory / container RAM so one DB cannot dominate a small Docker Desktop VM
+    shm_size: "256mb"
+    deploy:
+      resources:
+        limits:
+          memory: 4G
     # Do not publish DB ports in production
     expose:
       - "5432"
@@ -87,7 +95,8 @@ services:
       ENVIRONMENT: production
       PORT: "8080"
       RUN_MIGRATIONS: "true"
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      # Runtime via PgBouncer; migrations use DATABASE_DIRECT_URL → postgres
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
       DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
       DATABASE_READ_URL: ${DATABASE_READ_URL:-postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
@@ -100,7 +109,7 @@ services:
       DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
       WEASYPRINT_SERVICE_URL: ${WEASYPRINT_SERVICE_URL:-http://weasyprint:8080}
       BULK_IMPORT_UPLOAD_DIR: /app/uploads/imports
-      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
       LIST_PAGE_CACHE_TTL_SECONDS: ${LIST_PAGE_CACHE_TTL_SECONDS:-90}
       TRUST_FORWARDED_FOR: "true"
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
@@ -149,7 +158,7 @@ services:
     environment:
       ENVIRONMENT: production
       PORT: "8081"
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
       DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
@@ -161,6 +170,8 @@ services:
       - "8081"
     depends_on:
       api:
+        condition: service_started
+      pgbouncer:
         condition: service_started
       postgres:
         condition: service_started
@@ -227,7 +238,7 @@ services:
         BIN: worker-bulk-import
     environment:
       ENVIRONMENT: production
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
       BULK_IMPORT_UPLOAD_DIR: /app/uploads/imports
@@ -235,6 +246,7 @@ services:
       - import_uploads:/app/uploads/imports
     depends_on:
       - api
+      - pgbouncer
       - redis
       - postgres
     restart: unless-stopped
@@ -247,13 +259,14 @@ services:
         BIN: worker-accounting
     environment:
       ENVIRONMENT: production
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
       DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
       RUST_LOG: ${RUST_LOG:-info}
     depends_on:
       - api
+      - pgbouncer
       - postgres
       - redis
     restart: unless-stopped

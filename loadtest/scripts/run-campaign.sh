@@ -22,9 +22,19 @@ export LOADTEST_OUT_DIR="$OUT_DIR"
 echo "Artifacts → $OUT_DIR"
 
 health_gate() {
+  local strict="${1:-0}"
   local url="${BASE_URL%/}/api/health/ready"
   echo "Health gate: $url"
-  curl -skS --max-time 30 "$url" || echo "WARN: health/ready failed"
+  local out
+  out="$(curl -skS --max-time 30 "$url" 2>&1)" || true
+  echo "health/ready -> $out"
+  if [[ "$strict" == "1" ]]; then
+    if echo "$out" | grep -q '"status":"ready"'; then
+      return 0
+    fi
+    return 1
+  fi
+  return 0
 }
 
 STATS_PID=""
@@ -167,12 +177,31 @@ case "$PROFILE" in
     : "${CREATE_ENQUIRY:=0}"
     : "${PORTAL_VUS_PER_TENANT:=25}"
     : "${PORTAL_DURATION:=5m}"
+    : "${ABORT_ON_HEALTH:=1}"
     echo "NOTE: Capacity profiles expect RATE_LIMIT_ENABLED=false; re-enable before login_429."
+    if [[ "${ABORT_ON_HEALTH}" != "0" ]]; then
+      echo "ABORT_ON_HEALTH=1: after prod_peak/portal_burst, skip soak/stress if health not ready."
+    fi
     run_one multi_smoke k6/multi_tenant_concurrent.js -e MULTI_PROFILE=smoke
     run_one prod_peak k6/multi_tenant_concurrent.js -sample -e MULTI_PROFILE=prod_peak
-    run_one portal_burst k6/portal_burst.js -e "PORTAL_VUS_PER_TENANT=${PORTAL_VUS_PER_TENANT}" -e "PORTAL_DURATION=${PORTAL_DURATION}"
-    run_one prod_soak k6/multi_tenant_concurrent.js -e MULTI_PROFILE=prod_soak
-    run_one prod_stress k6/multi_tenant_concurrent.js -sample -e MULTI_PROFILE=prod_stress
+    abort_capacity=0
+    if [[ "${ABORT_ON_HEALTH}" != "0" ]] && ! health_gate 1; then
+      echo "WARN: ABORT after prod_peak — skipping portal_burst/prod_soak/prod_stress"
+      abort_capacity=1
+    fi
+    if [[ "$abort_capacity" -eq 0 ]]; then
+      run_one portal_burst k6/portal_burst.js -e "PORTAL_VUS_PER_TENANT=${PORTAL_VUS_PER_TENANT}" -e "PORTAL_DURATION=${PORTAL_DURATION}"
+      if [[ "${ABORT_ON_HEALTH}" != "0" ]] && ! health_gate 1; then
+        echo "WARN: ABORT after portal_burst — skipping prod_soak/prod_stress"
+        abort_capacity=1
+      fi
+    fi
+    if [[ "$abort_capacity" -eq 0 ]]; then
+      run_one prod_soak k6/multi_tenant_concurrent.js -e MULTI_PROFILE=prod_soak
+      run_one prod_stress k6/multi_tenant_concurrent.js -sample -e MULTI_PROFILE=prod_stress
+    else
+      echo "WARN: skipped capacity profiles due to health abort"
+    fi
     run_one login_429 k6/login_429.js
     ;;
   *)
