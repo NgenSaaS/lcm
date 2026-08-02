@@ -1968,7 +1968,6 @@ def _invoices(alloc: CodeAllocator, quote_display_by_pk: dict[str, str]) -> list
                         "quantity": 1,
                         "price": 7350,
                         "taxPercent": 18,
-                        "sac": "996521",
                     }
                 ],
                 "totalAmount": 8673,

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Orchestrate k6 profiles. Writes to LOADTEST_REPORTS_DIR (default D:/E2E-Reports/loadtest).
-# Usage: ./scripts/run-campaign.sh smoke|multi|all-multi-quick|all-multi|...
+# Usage: ./scripts/run-campaign.sh smoke|multi|all-multi-quick|all-multi|all-multi-prod|...
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -27,11 +27,45 @@ health_gate() {
   curl -skS --max-time 30 "$url" || echo "WARN: health/ready failed"
 }
 
+STATS_PID=""
+start_docker_stats() {
+  local label="$1"
+  local outfile="${OUT_DIR}/resources-${label}.txt"
+  echo "# docker stats every ~60s during ${label}" >"$outfile"
+  echo "Resource sampler → $outfile"
+  (
+    while true; do
+      echo "" >>"$outfile"
+      echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) ===" >>"$outfile"
+      docker stats --no-stream >>"$outfile" 2>&1 || echo "docker stats error" >>"$outfile"
+      sleep 60
+    done
+  ) &
+  STATS_PID=$!
+}
+
+stop_docker_stats() {
+  if [[ -n "${STATS_PID}" ]]; then
+    kill "$STATS_PID" 2>/dev/null || true
+    wait "$STATS_PID" 2>/dev/null || true
+    STATS_PID=""
+  fi
+}
+
 run_one() {
   local name="$1"
   local script="$2"
   shift 2
   echo "=== k6 $name ($script) ==="
+  local sample_on=0
+  if [[ "${1:-}" == "-sample" ]]; then
+    sample_on=1
+    shift
+  fi
+  if [[ $sample_on -eq 1 ]]; then
+    start_docker_stats "$name"
+  fi
+  set +e
   # shellcheck disable=SC2086
   k6 run --insecure-skip-tls-verify \
     -e "BASE_URL=${BASE_URL}" \
@@ -49,9 +83,19 @@ run_one() {
     -e "STAFF_PERSONA=${STAFF_PERSONA:-}" \
     -e "STAFF_VUS_PER_TENANT=${STAFF_VUS_PER_TENANT:-}" \
     -e "PORTAL_VUS_PER_TENANT=${PORTAL_VUS_PER_TENANT:-}" \
+    -e "PORTAL_DURATION=${PORTAL_DURATION:-}" \
     "$@" \
     --summary-export "${OUT_DIR}/${name}-summary.json" \
-    "$script" | tee "${OUT_DIR}/${name}.log" || echo "WARN: $name exited non-zero"
+    "$script" | tee "${OUT_DIR}/${name}.log"
+  local rc=$?
+  set -e
+  if [[ $sample_on -eq 1 ]]; then
+    stop_docker_stats
+  fi
+  if [[ $rc -ne 0 ]]; then
+    echo "WARN: $name exited non-zero ($rc)"
+  fi
+  return 0
 }
 
 health_gate
@@ -78,6 +122,16 @@ case "$PROFILE" in
   multi_soak)
     : "${SOAK_DURATION:=30m}"
     run_one multi_soak k6/multi_tenant_concurrent.js -e MULTI_PROFILE=soak
+    ;;
+  prod_peak)
+    run_one prod_peak k6/multi_tenant_concurrent.js -sample -e MULTI_PROFILE=prod_peak
+    ;;
+  prod_soak)
+    : "${SOAK_DURATION:=30m}"
+    run_one prod_soak k6/multi_tenant_concurrent.js -e MULTI_PROFILE=prod_soak
+    ;;
+  prod_stress)
+    run_one prod_stress k6/multi_tenant_concurrent.js -sample -e MULTI_PROFILE=prod_stress
     ;;
   portal_burst)
     run_one portal_burst k6/portal_burst.js
@@ -106,6 +160,19 @@ case "$PROFILE" in
     run_one portal_burst k6/portal_burst.js
     run_one stress k6/stress.js
     run_one multi_soak k6/multi_tenant_concurrent.js -e MULTI_PROFILE=soak
+    run_one login_429 k6/login_429.js
+    ;;
+  all-multi-prod)
+    : "${SOAK_DURATION:=30m}"
+    : "${CREATE_ENQUIRY:=0}"
+    : "${PORTAL_VUS_PER_TENANT:=25}"
+    : "${PORTAL_DURATION:=5m}"
+    echo "NOTE: Capacity profiles expect RATE_LIMIT_ENABLED=false; re-enable before login_429."
+    run_one multi_smoke k6/multi_tenant_concurrent.js -e MULTI_PROFILE=smoke
+    run_one prod_peak k6/multi_tenant_concurrent.js -sample -e MULTI_PROFILE=prod_peak
+    run_one portal_burst k6/portal_burst.js -e "PORTAL_VUS_PER_TENANT=${PORTAL_VUS_PER_TENANT}" -e "PORTAL_DURATION=${PORTAL_DURATION}"
+    run_one prod_soak k6/multi_tenant_concurrent.js -e MULTI_PROFILE=prod_soak
+    run_one prod_stress k6/multi_tenant_concurrent.js -sample -e MULTI_PROFILE=prod_stress
     run_one login_429 k6/login_429.js
     ;;
   *)

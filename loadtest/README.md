@@ -38,7 +38,7 @@ export LOAD_PASSWORD='your-strong-password'
 | `k6/stress.js` | Push past peak; document break point |
 | `k6/login_429.js` | Login storm — expects eventual **429** |
 | `k6/mixed.js` | Weighted mix (bootstrap / lists / light write / portal soft) |
-| `k6/multi_tenant_concurrent.js` | **Multi-tenant**: staff + portal VUs on alpha/bravo/charlie Hosts in parallel |
+| `k6/multi_tenant_concurrent.js` | **Multi-tenant**: staff + portal VUs on alpha/bravo/charlie Hosts in parallel (`MULTI_PROFILE` incl. `prod_peak` / `prod_soak` / `prod_stress`) |
 | `k6/portal_burst.js` | Portal-only concurrent across tenants (real `portal@` JWT) |
 
 ### Multi-tenant campaign (production-posture Hosts)
@@ -60,6 +60,10 @@ $env:LOAD_PASSWORD = "Demo#Verify2026!"
 powershell -File ./scripts/run-campaign.ps1 all-multi-quick
 # Full (adds stress + 30m soak):
 # powershell -File ./scripts/run-campaign.ps1 all-multi
+# Production-sizing (~200 VU peak, 30m soak, stress-to-break + docker stats):
+# $env:SOAK_DURATION = "30m"; $env:CREATE_ENQUIRY = "0"
+# # Disable rate limits for capacity, then:
+# powershell -File ./scripts/run-campaign.ps1 all-multi-prod
 
 # Regenerate HTML/MD from an existing stamp folder:
 node ./scripts/generate-report.mjs --dir "D:/E2E-Reports/loadtest/<stamp>"

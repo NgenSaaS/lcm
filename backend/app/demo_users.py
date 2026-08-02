@@ -261,7 +261,12 @@ def ensure_tenant_demo_staff_users(db: Session, *, tenant_id: str, slug: str) ->
             select(User).where(User.email == email, User.tenant_id == tenant_id)
         ).first()
         if by_email is not None:
-            continue
+            if by_email.id == spec.id:
+                continue
+            # Provisioned tenants often create sales@/boss@ with random ids; seed FKs need
+            # stable `{slug}_u_*` ids. Free the email so demo staff can own it.
+            by_email.email = f"legacy+{by_email.id}@{slug}.demo.invalid"
+            db.flush()
         db.add(
             User(
                 id=spec.id,
