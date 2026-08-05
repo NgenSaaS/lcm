@@ -6,11 +6,17 @@ Workflow: [`.github/workflows/ci-cd.yml`](workflows/ci-cd.yml)
 
 | Event | Tests | Build & push images | Deploy |
 |--------|-------|---------------------|--------|
-| Pull request → `main` / `develop` | Yes | No | No |
+| Pull request → `main` / `develop` / `feature/rust-backend-rewrite` | Yes | No | No |
 | Push to `develop` | Yes | Yes (`:staging` + `:sha`) | **staging** environment |
 | Push to `main` (e.g. after PR merge) | Yes | Yes (`:latest` + `:sha`) | **production** environment |
+| Push to `feature/rust-backend-rewrite` | Yes | Yes (`:saas` + `:sha`) | **saas** → [https://saas.tsvhrms.online](https://saas.tsvhrms.online) |
 
-Deploy runs only if tests pass and images are pushed successfully.
+Deploy runs only if tests pass and images are pushed successfully. Deploy always uses the **immutable commit SHA** (`github.sha`) as `IMAGE_TAG`, not the floating `:saas` / `:staging` / `:latest` alias.
+
+### Concurrency
+
+- `main` / `develop`: superseded workflow runs are cancelled.
+- `feature/rust-backend-rewrite`: runs **queue** (no cancel) so a mid-`compose up` is not aborted. The `deploy-saas` job also uses concurrency group `deploy-saas-tsvhrms` with `cancel-in-progress: false`.
 
 ## Repository secrets
 
@@ -23,54 +29,120 @@ Add under **Settings → Secrets and variables → Actions**:
 | `VPS_HOST` | For deploy | Server IP or hostname |
 | `VPS_USER` | For deploy | SSH user (e.g. `ubuntu`) |
 | `VPS_SSH_KEY` | For deploy | Private key (full PEM) |
-| `VPS_DEPLOY_PATH` | For deploy | Directory on VPS, e.g. `/home/ubuntu/logistics-crm-deploy` |
+| `VPS_DEPLOY_PATH` | For deploy | Directory on VPS. **SaaS must be** `/home/<user>/logistics-crm-saas` (not the FastAPI `logistics-crm-deploy` path) |
 
-Use **environment** secrets (`staging`, `production`) if staging and production use different hosts or paths.
+Prefer **environment** secrets (`staging`, `production`, `saas`) when hosts or paths differ. Repo-level Hub credentials are fine shared across environments.
 
-## GitHub environments (recommended)
+## GitHub environments
 
-1. **Settings → Environments** → create `staging` and `production`.
-2. Attach secrets per environment (different `VPS_HOST` / `VPS_DEPLOY_PATH` if needed).
-3. Optional: required reviewers on `production` before deploy.
+1. **Settings → Environments** → create `staging`, `production`, and **`saas`**.
+2. Attach per-environment secrets: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_DEPLOY_PATH`.
+3. Optional: required reviewers on `production`.
+4. For **`saas`** (recommended):
+   - **Deployment branches** → restrict to `feature/rust-backend-rewrite` only.
+   - No required reviewers (fast branch CD) unless you want a manual pause.
+   - Use a dedicated deploy SSH key with access to the deploy user / docker group only.
+
+### Environment: `saas` (Hostinger → saas.tsvhrms.online)
+
+**Parallel stack:** Rust SaaS is a **new** Compose project. The existing FastAPI stack (`logistics-crm-deploy` on host **:8080**) must stay untouched.
+
+| Secret | Example |
+|--------|---------|
+| `VPS_HOST` | Hostinger VPS public IP or hostname |
+| `VPS_USER` | SSH user on the VPS |
+| `VPS_SSH_KEY` | ed25519/RSA private key PEM |
+| `VPS_DEPLOY_PATH` | `/home/<user>/logistics-crm-saas` (**not** `…/logistics-crm-deploy`) |
+
+| Stack | Dir / project | Host port | Images |
+|-------|---------------|-----------|--------|
+| FastAPI (legacy) | `~/logistics-crm-deploy` | **8080** | leave as-is (`:staging`); do not `pull`/`up` from SaaS CD |
+| Rust SaaS | `~/logistics-crm-saas` (`-p logistics-crm-saas`) | **8081** | new builds `:sha` + `:saas` |
+
+CI forces `WEB_PORT=8081` and refuses a deploy path containing `logistics-crm-deploy`. HRMS nginx terminates TLS on **:443** and proxies `saas.tsvhrms.online` → **:8081**. See [`vps/README.md`](../vps/README.md).
 
 ## One-time VPS setup
 
+### Legacy FastAPI (unchanged)
+
 ```bash
-mkdir -p ~/logistics-crm-deploy
-cd ~/logistics-crm-deploy
+# Already running — do not use for SaaS CD
+# ~/logistics-crm-deploy  →  host :8080
+```
+
+### Rust SaaS (new)
+
+```bash
+mkdir -p ~/logistics-crm-saas
+cd ~/logistics-crm-saas
 ```
 
 Copy from the repo:
 
 - `docker-compose.deploy.yml`
-- `.env` from [`.env.deploy.example`](../.env.deploy.example) (fill real passwords)
+- `.env` from [`.env.deploy.example`](../.env.deploy.example) / [`vps/.env.example`](../vps/.env.example) (fill real passwords — **new** Postgres password OK; this is a fresh DB volume)
 
 ```bash
-# On the VPS — set IMAGE_TAG to a tag you have pushed, e.g. staging or a commit SHA
 export DOCKERHUB_USER=yourdockerhub
-export IMAGE_TAG=staging
-docker compose -f docker-compose.deploy.yml pull
-docker compose -f docker-compose.deploy.yml up -d
+export IMAGE_TAG=<sha-or-saas>
+export WEB_PORT=8081
+export COMPOSE_PROJECT_NAME=logistics-crm-saas
+docker compose -p logistics-crm-saas -f docker-compose.deploy.yml pull
+docker compose -p logistics-crm-saas -f docker-compose.deploy.yml up -d
 ```
 
-CI sets `IMAGE_TAG` to the commit SHA (`github.sha`) on each deploy.
+CI sets `IMAGE_TAG` to the commit SHA (`github.sha`) on each deploy and forces `WEB_PORT=8081`.
+
+### SaaS Hostinger checklist (before first `feature/rust-backend-rewrite` deploy)
+
+1. **Leave FastAPI alone** — do not stop `logistics-crm-deploy-*` containers; optional backup of the old DB is fine but SaaS uses its **own** Postgres volume.
+2. **Create** `~/logistics-crm-saas/.env` (never commit):
+
+```bash
+CORS_ORIGINS=https://saas.tsvhrms.online,http://saas.tsvhrms.online
+ROOT_DOMAIN=tsvhrms.online
+DEFAULT_TENANT_SLUG=default
+WEB_PORT=8081
+ENVIRONMENT=production
+AUTH_COOKIE_SECURE=true
+TRUST_FORWARDED_FOR=true
+POSTGRES_PASSWORD=<openssl-rand-hex-16>
+REDIS_PASSWORD=<openssl-rand-hex-16>
+JWT_SECRET=<openssl-rand-hex-32>
+# IMAGE_TAG is overwritten by CI to github.sha on each deploy
+```
+
+3. **DNS**: `saas.tsvhrms.online` A/AAAA → VPS IP.
+4. **HRMS nginx**: `server_name saas.tsvhrms.online` → `proxy_pass` to `host.docker.internal:8081` (not 8080). See [`vps/nginx-saas.tsvhrms.online.example.conf`](../vps/nginx-saas.tsvhrms.online.example.conf).
+5. GitHub Environment `saas` → `VPS_DEPLOY_PATH=/home/<user>/logistics-crm-saas`.
+6. Post-deploy smoke (also run by CI): `curl -fsS https://saas.tsvhrms.online/api/health` and `curl -fsS http://127.0.0.1:8081/api/health`.
 
 ## Branch strategy
 
 - **`develop`** → QA/staging images (`:staging`) and staging deploy.
 - **`main`** → production images (`:latest`) and production deploy.
+- **`feature/rust-backend-rewrite`** → SaaS preview/prod-on-Hostinger (`:saas` + `:sha`) → [https://saas.tsvhrms.online](https://saas.tsvhrms.online).
 
 Create `develop` if it does not exist: `git checkout -b develop && git push -u origin develop`.
 
-## Manual deploy
+## Manual deploy / rollback (SaaS Rust stack only)
 
 ```bash
 ssh user@your-vps
-export DOCKERHUB_USER=yourdockerhub
-export IMAGE_TAG=abc123fullsha...
-cd ~/logistics-crm-deploy
-./deploy-remote.sh "$IMAGE_TAG"   # if scripts/deploy-remote.sh is on the server
+cd ~/logistics-crm-saas
+export DOCKERHUB_USER=praburaj0605
+export WEB_PORT=8081
+export COMPOSE_PROJECT_NAME=logistics-crm-saas
+# Prefer a previous green SHA from the Actions run (not floating :saas unless intentional)
+export IMAGE_TAG=<previous_sha>
+printf '"logistics" "%s"\n' "$POSTGRES_PASSWORD" > pgbouncer-userlist.txt   # after: set -a; source .env
+docker compose -p logistics-crm-saas -f docker-compose.deploy.yml pull
+docker compose -p logistics-crm-saas -f docker-compose.deploy.yml up -d
+curl -fsS http://127.0.0.1:8081/api/health
+curl -fsS https://saas.tsvhrms.online/api/health
 ```
+
+If the Actions job fails **after** `compose up`, containers may already be on the new SHA — roll back with the previous SHA as above. FastAPI on `:8080` is unaffected.
 
 ## Images built
 

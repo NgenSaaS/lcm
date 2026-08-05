@@ -12,6 +12,39 @@
 
 Removing PgBouncer was a shortcut; the fix is **correct PgBouncer config + generated userlist**.
 
+## SaaS hostname (`saas.tsvhrms.online`) — parallel Rust stack
+
+GitHub Actions deploys **every push** to `feature/rust-backend-rewrite` to a **new** Hostinger Compose project (environment **`saas`**). The legacy FastAPI stack stays on **:8080**. See [`.github/DEPLOY.md`](../.github/DEPLOY.md).
+
+| Stack | Path / project | Port | Notes |
+|-------|----------------|------|--------|
+| FastAPI (keep) | `~/logistics-crm-deploy` | **8080** | Do not pull/up from SaaS CD |
+| Rust SaaS (new) | `~/logistics-crm-saas` (`logistics-crm-saas`) | **8081** | Built images `:sha` + `:saas` |
+
+| Check | Value |
+|-------|--------|
+| Public URL | `https://saas.tsvhrms.online` |
+| CRM host port | `WEB_PORT=8081` (CI forces this) |
+| CORS | `CORS_ORIGINS=https://saas.tsvhrms.online,http://saas.tsvhrms.online` |
+| Tenancy apex | `ROOT_DOMAIN=tsvhrms.online` |
+| Cookies / proxy | `AUTH_COOKIE_SECURE=true`, `TRUST_FORWARDED_FOR=true` |
+| Nginx snippet | [`nginx-saas.tsvhrms.online.example.conf`](nginx-saas.tsvhrms.online.example.conf) → **:8081** |
+| GitHub `VPS_DEPLOY_PATH` | Must be `…/logistics-crm-saas` (CI errors if path contains `logistics-crm-deploy`) |
+
+```bash
+mkdir -p ~/logistics-crm-saas
+# copy docker-compose.deploy.yml + .env with WEB_PORT=8081 and fresh secrets
+```
+
+Smoke after deploy:
+
+```bash
+curl -fsS http://127.0.0.1:8081/api/health
+curl -fsS https://saas.tsvhrms.online/api/health
+# FastAPI still:
+curl -fsS http://127.0.0.1:8080/api/health || true
+```
+
 ## Files on the VPS
 
 | File | Required |
@@ -20,7 +53,7 @@ Removing PgBouncer was a shortcut; the fix is **correct PgBouncer config + gener
 | `.env` | Yes |
 | `deploy.sh` | Recommended (generates userlist, pull, up) |
 | `docker-compose.override.yml` | **No** (only if stuck on ancient deploy yml) |
-| `pgbouncer-userlist.txt` | Auto-created by `deploy.sh` |
+| `pgbouncer-userlist.txt` | Auto-created by `deploy.sh` / CI |
 
 ## Deploy
 
@@ -49,4 +82,5 @@ curl -sS http://127.0.0.1:8080/api/health
 
 ## HRMS nginx
 
-[`nginx-hrms-integration.example.conf`](nginx-hrms-integration.example.conf) — proxy to host `8080`.
+- Legacy example: [`nginx-hrms-integration.example.conf`](nginx-hrms-integration.example.conf) (`ngenfreight.tsvhrms.online`)
+- SaaS example: [`nginx-saas.tsvhrms.online.example.conf`](nginx-saas.tsvhrms.online.example.conf)
