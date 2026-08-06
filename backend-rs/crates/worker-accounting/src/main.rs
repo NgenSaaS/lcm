@@ -25,7 +25,7 @@ async fn main() -> Result<()> {
 
     loop {
         match drain_batch(&pool).await {
-            Ok(n) if n == 0 => {
+            Ok(0) => {
                 tokio::time::sleep(std::time::Duration::from_millis(750)).await;
             }
             Ok(_) => {}

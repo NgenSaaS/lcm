@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncTrigger {
+    #[allow(dead_code)] // wired when invoice-issue → outbox lands
     Issued,
     Paid,
     Manual,

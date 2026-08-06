@@ -191,6 +191,7 @@ struct RatesBody {
     origin: Option<String>,
     destination: Option<String>,
     shipping_type: Option<String>,
+    #[allow(dead_code)]
     enquiry_id: Option<String>,
 }
 

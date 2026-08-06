@@ -160,13 +160,13 @@ pub async fn analytics_reports(
     )
     .await;
 
-    bundle.as_object_mut().map(|o| {
+    if let Some(o) = bundle.as_object_mut() {
         o.insert("byStatus".into(), json!(by_status));
         o.insert("byService".into(), json!(by_service));
         o.insert("quoteStatus".into(), json!(quote_status));
         o.insert("quoteOutcomes".into(), json!(quote_status));
         o.insert("invPay".into(), json!(inv_pay));
-    });
+    }
 
     let overdue = sqlx::query_as::<_, (i64, f64, i64)>(
         r#"SELECT

@@ -24,6 +24,7 @@ pub fn router() -> Router<AppState> {
 
 #[derive(Deserialize)]
 pub struct StartQuery {
+    #[allow(dead_code)]
     pub redirect: Option<String>,
 }
 

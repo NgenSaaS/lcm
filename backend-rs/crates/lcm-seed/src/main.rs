@@ -52,8 +52,8 @@ async fn main() -> Result<()> {
     };
 
     println!(
-        "{:<10} {:<16} {:<28} {:<20} {}",
-        "slug", "tenant_id", "admin_email", "password", "status"
+        "{:<10} {:<16} {:<28} {:<20} status",
+        "slug", "tenant_id", "admin_email", "password"
     );
     println!("{}", "-".repeat(90));
 

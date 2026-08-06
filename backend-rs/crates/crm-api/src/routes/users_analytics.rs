@@ -38,6 +38,7 @@ pub struct UserWriteBody {
     pub role: Option<String>,
     pub password: Option<String>,
     pub avatar_url: Option<String>,
+    #[allow(dead_code)]
     pub client_id: Option<String>,
     pub is_super_user: Option<bool>,
 }
@@ -373,7 +374,7 @@ pub async fn update_user(
                 .map(str::trim)
                 .filter(|s| !s.is_empty()),
         )
-        .bind(&role)
+        .bind(role)
         .bind(&hash)
         .bind(is_super)
         .bind(
