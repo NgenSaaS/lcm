@@ -294,6 +294,78 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # #region agent log
+      - name: Debug SSH key shape (no secret dump)
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          python3 <<'PY'
+          import json, os, time, tempfile, subprocess
+          key = os.environ.get("VPS_SSH_KEY") or ""
+          nl = key.count("\n")
+          lit = key.count("\\n")
+          data = {
+            "sessionId": "517d44",
+            "timestamp": int(time.time() * 1000),
+            "location": "ci-cd.yml:deploy-saas:ssh-preflight",
+            "message": "ssh key shape diagnostics",
+            "hypothesisId": "A-E",
+            "runId": os.environ.get("GITHUB_RUN_ID", "local"),
+            "data": {
+              "H_A_empty": len(key.strip()) == 0,
+              "H_B_literal_backslash_n": lit > 0 and nl < 3,
+              "H_C_missing_begin": "BEGIN" not in key,
+              "H_C_missing_private": "PRIVATE KEY" not in key,
+              "H_C_looks_like_pubkey": key.lstrip().startswith(("ssh-rsa", "ssh-ed25519", "ecdsa-sha2")),
+              "H_D_has_cr": "\r" in key,
+              "H_D_wrapped_quotes": key.strip()[:1] in ("'", '"') and key.strip()[-1:] == key.strip()[:1],
+              "H_E_user_empty": not (os.environ.get("VPS_USER") or "").strip(),
+              "H_E_host_empty": not (os.environ.get("VPS_HOST") or "").strip(),
+              "len": len(key),
+              "newline_count": nl,
+              "literal_backslash_n_count": lit,
+              "starts_begin": key.lstrip().startswith("-----BEGIN"),
+              "user_is_root": (os.environ.get("VPS_USER") or "") == "root",
+              "parse_ok_raw": False,
+              "parse_ok_unescaped": False,
+              "parse_err_raw": "",
+              "parse_err_unescaped": "",
+            },
+          }
+
+          def try_parse(material):
+              path = tempfile.mktemp(prefix="deploykey_")
+              try:
+                  with open(path, "w", encoding="utf-8", newline="\n") as f:
+                      f.write(material if material.endswith("\n") else material + "\n")
+                  os.chmod(path, 0o600)
+                  r = subprocess.run(
+                      ["ssh-keygen", "-y", "-f", path],
+                      capture_output=True,
+                      text=True,
+                  )
+                  ok = r.returncode == 0 and bool(r.stdout.strip())
+                  err = (r.stderr or "").strip().splitlines()[:2]
+                  return ok, " | ".join(err)
+              finally:
+                  try:
+                      os.remove(path)
+                  except OSError:
+                      pass
+
+          data["data"]["parse_ok_raw"], data["data"]["parse_err_raw"] = try_parse(key)
+          expanded = key.replace("\\n", "\n").replace("\\r", "")
+          if expanded != key:
+              data["data"]["parse_ok_unescaped"], data["data"]["parse_err_unescaped"] = try_parse(
+                  expanded
+              )
+          print("DEBUG_NDJSON:" + json.dumps(data, separators=(",", ":")))
+          print("::notice::SSH key diagnostics (no secret): " + json.dumps(data["data"]))
+          PY
+      # #endregion
+
       - name: Sync compose file to VPS
         uses: appleboy/scp-action@v0.1.7
         with:
