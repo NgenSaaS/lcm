@@ -363,6 +363,15 @@ jobs:
               )
           print("DEBUG_NDJSON:" + json.dumps(data, separators=(",", ":")))
           print("::notice::SSH key diagnostics (no secret): " + json.dumps(data["data"]))
+          d = data["data"]
+          if d["H_A_empty"] or d["H_C_missing_begin"] or d["H_C_missing_private"] or not d["parse_ok_raw"]:
+              print("::error::VPS_SSH_KEY on the 'saas' environment is not a usable OpenSSH/PEM private key.")
+              print("::error::CI saw len=%s newlines=%s starts_begin=%s parse_ok=%s" % (
+                  d["len"], d["newline_count"], d["starts_begin"], d["parse_ok_raw"]))
+              print("::error::Paste the FULL private key file (including -----BEGIN … PRIVATE KEY----- and -----END----- lines).")
+              print("::error::Do not paste the .pub file, a password, or only the base64 body.")
+              print("::error::PowerShell: Get-Content -Raw .\\deploy_saas | Set-Clipboard   then update saas → VPS_SSH_KEY")
+              raise SystemExit(1)
           PY
       # #endregion
 

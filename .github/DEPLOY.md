@@ -64,6 +64,28 @@ Add under **Settings → Secrets and variables → Actions**:
 | `VPS_HOST` | Hostinger VPS public IP or hostname |
 | `VPS_USER` | SSH user on the VPS |
 | `VPS_SSH_KEY` | ed25519/RSA private key PEM |
+
+**`VPS_SSH_KEY` must be the full private key file**, including header/footer lines. CI rejects secrets that are empty, `.pub`-only, password text, or body-without-`BEGIN`.
+
+```powershell
+# Copy the private key (NOT deploy_saas.pub) into the clipboard, then paste into
+# GitHub → Settings → Environments → saas → VPS_SSH_KEY
+Get-Content -Raw .\deploy_saas | Set-Clipboard
+```
+
+The pasted value must look like:
+
+```text
+-----BEGIN OPENSSH PRIVATE KEY-----
+...
+-----END OPENSSH PRIVATE KEY-----
+```
+
+Verify locally before updating the secret:
+
+```powershell
+ssh -i .\deploy_saas -o IdentitiesOnly=yes root@YOUR_VPS_HOST "echo ok"
+```
 | `VPS_DEPLOY_PATH` | `/home/<user>/logistics-crm-saas` (**not** `…/logistics-crm-deploy`) |
 
 | Stack | Dir / project | Host port | Images |
