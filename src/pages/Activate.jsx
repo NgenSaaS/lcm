@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router'
 import { apiActivateInvite } from '../services/crmApi'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'

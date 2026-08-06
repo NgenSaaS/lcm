@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { apiGetCustomsPartnerSettings, apiPutCustomsPartnerSettings } from '../../services/crmApi'
 import { isApiMode } from '../../services/apiMode'
 import { Card } from '../../components/ui/Card'

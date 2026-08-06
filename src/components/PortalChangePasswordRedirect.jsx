@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate } from 'react-router'
 import { useAppStore } from '../store/useAppStore'
 
 /** On change-password page — skip if password is already current. */

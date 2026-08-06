@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { createColumnHelper } from '@tanstack/react-table'
 import { isApiMode } from '../../services/apiMode'
 import { apiPortalInvoices } from '../../services/crmApi'

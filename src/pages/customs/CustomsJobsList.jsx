@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router'
 import { createColumnHelper } from '@tanstack/react-table'
 import { apiCreateCustomsJob, apiListCustomsJobs } from '../../services/crmApi'
 import { isApiMode } from '../../services/apiMode'

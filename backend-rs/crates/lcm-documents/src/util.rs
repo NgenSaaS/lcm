@@ -94,7 +94,7 @@ fn is_gstin_at(bytes: &[u8], i: usize) -> bool {
         return false;
     }
     let c12 = b[12];
-    if !(c12.is_ascii_digit() && c12 != b'0') && !(c12.is_ascii_uppercase()) {
+    if !((c12.is_ascii_uppercase()) || (c12.is_ascii_digit() && c12 != b'0')) {
         return false;
     }
     if b[13] != b'Z' {

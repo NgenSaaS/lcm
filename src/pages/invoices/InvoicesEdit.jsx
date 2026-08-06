@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router'
 import { useAppStore } from '../../store/useAppStore'
 import { InvoiceForm } from './InvoiceForm'
 import { mapInvoiceToForm } from './invoiceShared'

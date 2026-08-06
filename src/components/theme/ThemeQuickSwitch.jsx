@@ -3,7 +3,7 @@
  * Manager: preset, mode, density and a link to the full panel — nothing else.
  */
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { useAppStore } from '../../store/useAppStore'
 import { THEME_PRESETS } from '../../theme/presets'
 import { DENSITY_OPTIONS } from '../../theme/tokens'

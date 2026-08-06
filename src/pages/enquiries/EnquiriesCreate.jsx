@@ -1,5 +1,5 @@
 import { useMemo, useState, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { useAppStore } from '../../store/useAppStore'
 import { EnquiryForm } from './EnquiryForm'
 import { cloneForm, emptyEnquiry } from './enquiryShared'

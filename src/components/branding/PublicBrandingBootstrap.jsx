@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router'
 import { isApiMode } from '../../services/apiMode'
 import { apiGetPublicBranding } from '../../services/crmApi'
 import { normalizeAppBranding } from '../../services/appBranding'

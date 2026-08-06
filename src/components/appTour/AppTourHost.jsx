@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 import { useAppStore } from '../../store/useAppStore'
 import { useEffectiveRole } from '../../hooks/useEffectiveRole'
 import { AppTour } from './AppTour'

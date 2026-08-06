@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { apiClient } from '../../services/apiClient'
 
 const font = "font-[family-name:var(--font-lcm-sans,'IBM_Plex_Sans',system-ui,sans-serif)]"

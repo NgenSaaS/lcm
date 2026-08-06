@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate } from 'react-router'
 import { useAppStore } from '../store/useAppStore'
 import { selectIsAuthenticated } from '../utils/authSession'
 import { LandingPage } from './marketing/LandingPage'

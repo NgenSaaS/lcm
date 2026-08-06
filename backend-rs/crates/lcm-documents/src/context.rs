@@ -960,7 +960,7 @@ pub async fn build_cmr_ctx(
         .unwrap_or("")
         .to_string();
     let carrier_line = if vehicle.is_empty() {
-        format!("{company}")
+        company.clone()
     } else {
         format!("{company}\nVehicle: {vehicle}")
     };

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAppStore } from '../store/useAppStore'
 import { IdleSessionGuard } from './session/IdleSessionGuard'
 import { selectIsAuthenticated } from '../utils/authSession'
