@@ -43,7 +43,7 @@ Add under **Settings → Secrets and variables → Actions**:
 | `VPS_SSH_KEY` | For deploy | Private key (full PEM) |
 | `VPS_DEPLOY_PATH` | For deploy | Directory on VPS. **SaaS must be** `/home/<user>/logistics-crm-saas` (not the FastAPI `logistics-crm-deploy` path) |
 
-Prefer **environment** secrets (`staging`, `production`, `saas`) when hosts or paths differ. Repo-level Hub credentials are fine shared across environments.
+**Build & push** jobs use the GitHub **Environment** for the branch (`saas` / `staging` / `production`), so put `DOCKERHUB_USERNAME` + `DOCKERHUB_TOKEN` on that environment (repo-level alone is not enough if the job is environment-scoped). VPS secrets likewise belong on the deploy environment.
 
 ## GitHub environments
 

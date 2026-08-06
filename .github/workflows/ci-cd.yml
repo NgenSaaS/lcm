@@ -98,6 +98,13 @@ jobs:
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/feature/rust-backend-rewrite'
       )
+    # Hub credentials live on GitHub Environments (saas / staging / production), not only repo secrets.
+    environment: >-
+      ${{
+        github.ref == 'refs/heads/feature/rust-backend-rewrite' && 'saas' ||
+        github.ref == 'refs/heads/develop' && 'staging' ||
+        'production'
+      }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -107,7 +114,7 @@ jobs:
         run: |
           USER="${{ secrets.DOCKERHUB_USERNAME }}"
           if [ -z "$USER" ]; then
-            echo "::error::Set repository secret DOCKERHUB_USERNAME"
+            echo "::error::Set DOCKERHUB_USERNAME on the job environment (or as a repository secret)"
             exit 1
           fi
           echo "user=$USER" >> "$GITHUB_OUTPUT"
@@ -174,6 +181,12 @@ jobs:
         github.ref == 'refs/heads/develop' ||
         github.ref == 'refs/heads/feature/rust-backend-rewrite'
       )
+    environment: >-
+      ${{
+        github.ref == 'refs/heads/feature/rust-backend-rewrite' && 'saas' ||
+        github.ref == 'refs/heads/develop' && 'staging' ||
+        'production'
+      }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -194,7 +207,7 @@ jobs:
         run: |
           USER="${{ secrets.DOCKERHUB_USERNAME }}"
           if [ -z "$USER" ]; then
-            echo "::error::Set repository secret DOCKERHUB_USERNAME"
+            echo "::error::Set DOCKERHUB_USERNAME on the job environment (or as a repository secret)"
             exit 1
           fi
           echo "user=$USER" >> "$GITHUB_OUTPUT"
