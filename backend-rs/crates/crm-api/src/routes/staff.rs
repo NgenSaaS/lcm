@@ -14,10 +14,7 @@ pub async fn require_staff(
 ) -> Result<UserRow, (StatusCode, Json<serde_json::Value>)> {
     let user = require_authenticated(state, headers, jar).await?;
     if user.role == "client_portal" {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(json!({"detail": "Staff only"})),
-        ));
+        return Err((StatusCode::FORBIDDEN, Json(json!({"detail": "Staff only"}))));
     }
     // SaaS paywall (skip for platform admins managing the fleet)
     if !user.is_platform_admin {

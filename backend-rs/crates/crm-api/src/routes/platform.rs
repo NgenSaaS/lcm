@@ -582,11 +582,7 @@ async fn approve_demo_request(
     {
         Ok(p) => p,
         Err(e) => {
-            return (
-                StatusCode::CONFLICT,
-                Json(json!({"detail": e.to_string()})),
-            )
-                .into_response()
+            return (StatusCode::CONFLICT, Json(json!({"detail": e.to_string()}))).into_response()
         }
     };
 

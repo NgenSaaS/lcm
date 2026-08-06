@@ -53,8 +53,7 @@ async fn enroll(
     .bind(&enc)
     .execute(&state.db)
     .await;
-    let uri = totp_provisioning_uri(&user.email, &secret, "Logistics CRM")
-        .unwrap_or_default();
+    let uri = totp_provisioning_uri(&user.email, &secret, "Logistics CRM").unwrap_or_default();
     Json(json!({"secret": secret, "otpauthUri": uri})).into_response()
 }
 
@@ -169,15 +168,13 @@ async fn status(
 }
 
 pub async fn user_mfa_enabled(db: &sqlx::PgPool, user_id: &str) -> bool {
-    sqlx::query_scalar(
-        "SELECT COALESCE(enabled,false) FROM user_mfa_secrets WHERE user_id = $1",
-    )
-    .bind(user_id)
-    .fetch_optional(db)
-    .await
-    .ok()
-    .flatten()
-    .unwrap_or(false)
+    sqlx::query_scalar("SELECT COALESCE(enabled,false) FROM user_mfa_secrets WHERE user_id = $1")
+        .bind(user_id)
+        .fetch_optional(db)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(false)
 }
 
 pub async fn verify_user_mfa(db: &sqlx::PgPool, user_id: &str, code: &str) -> bool {

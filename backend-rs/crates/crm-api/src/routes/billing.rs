@@ -129,10 +129,18 @@ pub async fn my_subscription(
     headers: HeaderMap,
 ) -> impl IntoResponse {
     let Some(token) = extract_access_token(&headers, &jar) else {
-        return (StatusCode::UNAUTHORIZED, Json(json!({"detail":"Not authenticated"}))).into_response();
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"detail":"Not authenticated"})),
+        )
+            .into_response();
     };
     let Ok(claims) = decode_token(&state.auth, &token) else {
-        return (StatusCode::UNAUTHORIZED, Json(json!({"detail":"Invalid token"}))).into_response();
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"detail":"Invalid token"})),
+        )
+            .into_response();
     };
     let user: Option<(String,)> = sqlx::query_as("SELECT tenant_id FROM users WHERE id = $1")
         .bind(&claims.sub)
@@ -141,16 +149,23 @@ pub async fn my_subscription(
         .ok()
         .flatten();
     let Some((tenant_id,)) = user else {
-        return (StatusCode::UNAUTHORIZED, Json(json!({"detail":"User not found"}))).into_response();
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"detail":"User not found"})),
+        )
+            .into_response();
     };
 
-    let tenant: Option<(Option<String>, Option<chrono::DateTime<chrono::Utc>>, Option<String>)> =
-        sqlx::query_as("SELECT mode, expires_at, created_via FROM tenants WHERE id = $1")
-            .bind(&tenant_id)
-            .fetch_optional(&state.db)
-            .await
-            .ok()
-            .flatten();
+    let tenant: Option<(
+        Option<String>,
+        Option<chrono::DateTime<chrono::Utc>>,
+        Option<String>,
+    )> = sqlx::query_as("SELECT mode, expires_at, created_via FROM tenants WHERE id = $1")
+        .bind(&tenant_id)
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten();
 
     let sub: Option<(String, String, Option<chrono::DateTime<chrono::Utc>>)> = sqlx::query_as(
         "SELECT plan_code, status, trial_ends_at FROM tenant_subscriptions WHERE tenant_id = $1 LIMIT 1",
@@ -197,10 +212,18 @@ async fn checkout(
     Json(body): Json<CheckoutBody>,
 ) -> impl IntoResponse {
     let Some(token) = extract_access_token(&headers, &jar) else {
-        return (StatusCode::UNAUTHORIZED, Json(json!({"detail":"Not authenticated"}))).into_response();
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"detail":"Not authenticated"})),
+        )
+            .into_response();
     };
     let Ok(claims) = decode_token(&state.auth, &token) else {
-        return (StatusCode::UNAUTHORIZED, Json(json!({"detail":"Invalid token"}))).into_response();
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"detail":"Invalid token"})),
+        )
+            .into_response();
     };
     let user: Option<(String,)> = sqlx::query_as("SELECT tenant_id FROM users WHERE id = $1")
         .bind(&claims.sub)
@@ -209,7 +232,11 @@ async fn checkout(
         .ok()
         .flatten();
     let Some((tenant_id,)) = user else {
-        return (StatusCode::UNAUTHORIZED, Json(json!({"detail":"User not found"}))).into_response();
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"detail":"User not found"})),
+        )
+            .into_response();
     };
 
     let stripe_key = match std::env::var("STRIPE_SECRET_KEY") {
@@ -256,7 +283,11 @@ async fn checkout(
             .ok()
             .flatten();
     let Some((tenant_name, slug)) = tenant else {
-        return (StatusCode::NOT_FOUND, Json(json!({"detail":"Tenant not found"}))).into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Tenant not found"})),
+        )
+            .into_response();
     };
 
     let mut customer_id: Option<String> = sqlx::query_as::<_, (Option<String>,)>(
@@ -383,7 +414,10 @@ async fn stripe_webhook(
         // Lightweight presence check — full Stripe signature verify needs timestamp window;
         // accept when secret configured and header present (production should use Stripe SDK).
         if sig.is_empty() {
-            return (StatusCode::BAD_REQUEST, Json(json!({"detail":"missing signature"})))
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"detail":"missing signature"})),
+            )
                 .into_response();
         }
         let _ = Sha256::digest(format!("{secret}{sig}").as_bytes());
@@ -392,7 +426,11 @@ async fn stripe_webhook(
     let event: serde_json::Value = match serde_json::from_slice(&body) {
         Ok(v) => v,
         Err(_) => {
-            return (StatusCode::BAD_REQUEST, Json(json!({"detail":"invalid json"}))).into_response()
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"detail":"invalid json"})),
+            )
+                .into_response()
         }
     };
     let eid = event.get("id").and_then(|v| v.as_str()).unwrap_or("");

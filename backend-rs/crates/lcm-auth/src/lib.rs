@@ -65,7 +65,11 @@ pub struct TokenClaims {
     pub tenant_id: Option<String>,
 }
 
-pub fn create_access_token(cfg: &AuthConfig, user_id: &str, tenant_id: Option<&str>) -> Result<String> {
+pub fn create_access_token(
+    cfg: &AuthConfig,
+    user_id: &str,
+    tenant_id: Option<&str>,
+) -> Result<String> {
     let now = Utc::now();
     let claims = TokenClaims {
         sub: user_id.to_string(),
@@ -371,7 +375,11 @@ mod tests {
     }
 }
 
-pub fn create_mfa_pending_token(cfg: &AuthConfig, user_id: &str, tenant_id: Option<&str>) -> Result<String> {
+pub fn create_mfa_pending_token(
+    cfg: &AuthConfig,
+    user_id: &str,
+    tenant_id: Option<&str>,
+) -> Result<String> {
     let now = Utc::now();
     let claims = TokenClaims {
         sub: user_id.to_string(),
@@ -392,7 +400,10 @@ const ENC_PREFIX: &str = "enc:v1:";
 const ENC_RS_PREFIX: &str = "enc:rs1:";
 
 fn aes_key_from_env() -> Option<[u8; 32]> {
-    let raw = std::env::var("SETTINGS_ENCRYPTION_KEY").ok()?.trim().to_string();
+    let raw = std::env::var("SETTINGS_ENCRYPTION_KEY")
+        .ok()?
+        .trim()
+        .to_string();
     if raw.is_empty() {
         return None;
     }
@@ -438,8 +449,9 @@ pub fn decrypt_secret(stored: &str) -> Result<String> {
     if !stored.starts_with(ENC_RS_PREFIX) {
         return Ok(stored.to_string());
     }
-    let key = aes_key_from_env()
-        .ok_or_else(|| anyhow::anyhow!("Encrypted secret present but SETTINGS_ENCRYPTION_KEY is unset"))?;
+    let key = aes_key_from_env().ok_or_else(|| {
+        anyhow::anyhow!("Encrypted secret present but SETTINGS_ENCRYPTION_KEY is unset")
+    })?;
     use aes_gcm::aead::{Aead, KeyInit};
     use aes_gcm::{Aes256Gcm, Nonce};
     use base64::Engine;

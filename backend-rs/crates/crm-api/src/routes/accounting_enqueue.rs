@@ -223,5 +223,8 @@ pub async fn maybe_enqueue_invoice(
         SyncTrigger::Issued | SyncTrigger::Manual => ("invoice.create", "v1".into()),
     };
 
-    enqueue_sync(db, tenant_id, event, "invoice", invoice_id, payload, &suffix).await
+    enqueue_sync(
+        db, tenant_id, event, "invoice", invoice_id, payload, &suffix,
+    )
+    .await
 }

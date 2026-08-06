@@ -13,10 +13,7 @@ use sqlx::{Postgres, Transaction};
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route(
-            "/api/enquiries",
-            get(list_enquiries).post(create_enquiry),
-        )
+        .route("/api/enquiries", get(list_enquiries).post(create_enquiry))
         .route(
             "/api/enquiries/{id}",
             get(get_enquiry).put(update_enquiry).delete(delete_enquiry),
@@ -35,11 +32,7 @@ fn jstr(v: &Value, key: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-async fn fetch_enquiry_json(
-    state: &AppState,
-    tenant_id: &str,
-    id: &str,
-) -> Option<Value> {
+async fn fetch_enquiry_json(state: &AppState, tenant_id: &str, id: &str) -> Option<Value> {
     let row = sqlx::query_as::<_, (String, Value, Option<String>)>(
         r#"SELECT e.id, e.data, COALESCE(c.company_name, c.client_name)
            FROM v_enquiries e
@@ -70,7 +63,8 @@ async fn persist_line_items(
         return Ok(());
     };
     for (i, li) in items.iter().enumerate() {
-        let lid = jstr(li, "id").unwrap_or_else(|| format!("eli_{}", uuid::Uuid::new_v4().simple()));
+        let lid =
+            jstr(li, "id").unwrap_or_else(|| format!("eli_{}", uuid::Uuid::new_v4().simple()));
         let desc = jstr(li, "description").unwrap_or_else(|| format!("Line {}", i + 1));
         let qty = li
             .get("quantity")
@@ -141,7 +135,10 @@ async fn persist_line_items(
         }
     }
 
-    if let Some(uids) = body.get("assignedPricingUserIds").and_then(|v| v.as_array()) {
+    if let Some(uids) = body
+        .get("assignedPricingUserIds")
+        .and_then(|v| v.as_array())
+    {
         for uid_v in uids {
             let Some(uid) = uid_v.as_str().map(str::trim).filter(|s| !s.is_empty()) else {
                 continue;
@@ -187,7 +184,8 @@ async fn persist_pricing_by_user(
                 continue;
             };
             for (pos, q) in arr.iter().enumerate() {
-                let qid = jstr(q, "id").unwrap_or_else(|| format!("epq_{}", uuid::Uuid::new_v4().simple()));
+                let qid = jstr(q, "id")
+                    .unwrap_or_else(|| format!("epq_{}", uuid::Uuid::new_v4().simple()));
                 let label = jstr(q, "label").unwrap_or_default();
                 let amount = q
                     .get("amount")
@@ -276,7 +274,11 @@ pub async fn get_enquiry(
     };
     match fetch_enquiry_json(&state, &user.tenant_id, &id).await {
         Some(item) => Json(item).into_response(),
-        None => (StatusCode::NOT_FOUND, Json(json!({"detail":"Enquiry not found"}))).into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Enquiry not found"})),
+        )
+            .into_response(),
     }
 }
 
@@ -335,18 +337,30 @@ pub async fn create_enquiry(
 
     if let Err(e) = res {
         let _ = tx.rollback().await;
-        return (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": e.to_string()})),
+        )
+            .into_response();
     }
 
     if let Err(e) = persist_line_items(&mut tx, &user.tenant_id, &id, &body).await {
         let _ = tx.rollback().await;
-        return (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": e.to_string()})),
+        )
+            .into_response();
     }
 
     if let Some(pbu) = body.get("pricingByUser") {
         if let Err(e) = persist_pricing_by_user(&mut tx, &user.tenant_id, &id, pbu).await {
             let _ = tx.rollback().await;
-            return (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response();
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"detail": e.to_string()})),
+            )
+                .into_response();
         }
     }
 
@@ -418,7 +432,11 @@ pub async fn update_enquiry(
     .unwrap_or(0);
     if n == 0 {
         let _ = tx.rollback().await;
-        return (StatusCode::NOT_FOUND, Json(json!({"detail":"Enquiry not found"}))).into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Enquiry not found"})),
+        )
+            .into_response();
     }
 
     // Full replace of children when lineItems present; pricing-only updates are common.
@@ -440,14 +458,22 @@ pub async fn update_enquiry(
             .await;
         if let Err(e) = persist_line_items(&mut tx, &user.tenant_id, &id, &body).await {
             let _ = tx.rollback().await;
-            return (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response();
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"detail": e.to_string()})),
+            )
+                .into_response();
         }
     }
 
     if let Some(pbu) = body.get("pricingByUser") {
         if let Err(e) = persist_pricing_by_user(&mut tx, &user.tenant_id, &id, pbu).await {
             let _ = tx.rollback().await;
-            return (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response();
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"detail": e.to_string()})),
+            )
+                .into_response();
         }
     }
 
@@ -483,7 +509,11 @@ pub async fn delete_enquiry(
         .map(|r| r.rows_affected())
         .unwrap_or(0);
     if n == 0 {
-        return (StatusCode::NOT_FOUND, Json(json!({"detail":"Enquiry not found"}))).into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Enquiry not found"})),
+        )
+            .into_response();
     }
     StatusCode::NO_CONTENT.into_response()
 }

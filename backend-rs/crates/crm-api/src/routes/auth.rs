@@ -6,8 +6,8 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use axum_extra::extract::CookieJar;
 use lcm_auth::{
-    clear_auth_cookie_headers, create_access_token, create_refresh_token, csrf_ok,
-    decode_token, denylist_jti, extract_access_token, hash_password, is_jti_denied, new_csrf_token,
+    clear_auth_cookie_headers, create_access_token, create_refresh_token, csrf_ok, decode_token,
+    denylist_jti, extract_access_token, hash_password, is_jti_denied, new_csrf_token,
     set_auth_cookie_headers, verify_password, UserRow, ACCESS_COOKIE, REFRESH_COOKIE,
 };
 use lcm_domain::{ErrorBody, LoginRequest, MeResponse, TokenResponse};
@@ -22,7 +22,10 @@ pub fn router() -> Router<AppState> {
         .route("/api/auth/refresh", post(refresh))
         .route("/api/auth/change-password", post(change_password))
         .route("/api/auth/sessions", get(list_sessions))
-        .route("/api/auth/sessions/{id}", axum::routing::delete(revoke_session))
+        .route(
+            "/api/auth/sessions/{id}",
+            axum::routing::delete(revoke_session),
+        )
 }
 
 #[utoipa::path(
@@ -89,14 +92,13 @@ pub async fn login(
             .into_response();
     }
 
-    let tenant_id: Option<(String,)> = sqlx::query_as(
-        "SELECT id FROM tenants WHERE lower(slug) = lower($1) LIMIT 1",
-    )
-    .bind(&tenant.slug)
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten();
+    let tenant_id: Option<(String,)> =
+        sqlx::query_as("SELECT id FROM tenants WHERE lower(slug) = lower($1) LIMIT 1")
+            .bind(&tenant.slug)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten();
 
     let Some((tid,)) = tenant_id else {
         return (
@@ -206,12 +208,7 @@ async fn issue_tokens(state: &AppState, user: &UserRow) -> axum::response::Respo
 
     let mut response = (StatusCode::OK, Json(payload)).into_response();
     if state.auth.auth_cookie_enabled {
-        for (k, v) in set_auth_cookie_headers(
-            &state.auth,
-            &access,
-            &csrf,
-            refresh.as_deref(),
-        ) {
+        for (k, v) in set_auth_cookie_headers(&state.auth, &access, &csrf, refresh.as_deref()) {
             if let Ok(name) = axum::http::HeaderName::try_from(k) {
                 if let Ok(val) = HeaderValue::from_str(&v) {
                     response.headers_mut().append(name, val);
@@ -365,20 +362,24 @@ pub async fn list_sessions(
     .fetch_one(&state.db)
     .await
     .unwrap_or(0);
-    let rows: Vec<(String, Option<String>, Option<String>, Option<chrono::DateTime<chrono::Utc>>)> =
-        sqlx::query_as(
-            r#"SELECT id, ip, user_agent, created_at
+    let rows: Vec<(
+        String,
+        Option<String>,
+        Option<String>,
+        Option<chrono::DateTime<chrono::Utc>>,
+    )> = sqlx::query_as(
+        r#"SELECT id, ip, user_agent, created_at
                FROM user_sessions
                WHERE user_id = $1 AND revoked_at IS NULL
                ORDER BY created_at DESC NULLS LAST
                LIMIT $2 OFFSET $3"#,
-        )
-        .bind(&user.id)
-        .bind(limit)
-        .bind(offset)
-        .fetch_all(&state.db)
-        .await
-        .unwrap_or_default();
+    )
+    .bind(&user.id)
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(&state.db)
+    .await
+    .unwrap_or_default();
     let items: Vec<_> = rows
         .into_iter()
         .map(|(id, ip, ua, created)| {
@@ -421,15 +422,18 @@ pub async fn revoke_session(
     .ok()
     .flatten();
     let Some(jti) = jti else {
-        return (StatusCode::NOT_FOUND, Json(json!({"detail": "Session not found"}))).into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail": "Session not found"})),
+        )
+            .into_response();
     };
-    let _ = sqlx::query(
-        "UPDATE user_sessions SET revoked_at = NOW() WHERE id = $1 AND user_id = $2",
-    )
-    .bind(&id)
-    .bind(&user.id)
-    .execute(&state.db)
-    .await;
+    let _ =
+        sqlx::query("UPDATE user_sessions SET revoked_at = NOW() WHERE id = $1 AND user_id = $2")
+            .bind(&id)
+            .bind(&user.id)
+            .execute(&state.db)
+            .await;
     let mut redis = state.redis.clone();
     let fail_closed = state.environment == "production";
     let _ = denylist_jti(&mut redis, &jti, 86_400, fail_closed).await;

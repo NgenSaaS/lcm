@@ -41,13 +41,30 @@ pub async fn analytics_reports(
 
     let tid = &user.tenant_id;
     // Fill KPIs from live tables (works without mv_rpt_*).
-    let new_clients: i64 = count(&state.db, "SELECT COUNT(*)::bigint FROM clients WHERE tenant_id = $1", tid).await;
-    let enquiries: i64 =
-        count(&state.db, "SELECT COUNT(*)::bigint FROM enquiries WHERE tenant_id = $1", tid).await;
-    let quotations: i64 =
-        count(&state.db, "SELECT COUNT(*)::bigint FROM quotations WHERE tenant_id = $1", tid).await;
-    let invoices: i64 =
-        count(&state.db, "SELECT COUNT(*)::bigint FROM invoices WHERE tenant_id = $1", tid).await;
+    let new_clients: i64 = count(
+        &state.db,
+        "SELECT COUNT(*)::bigint FROM clients WHERE tenant_id = $1",
+        tid,
+    )
+    .await;
+    let enquiries: i64 = count(
+        &state.db,
+        "SELECT COUNT(*)::bigint FROM enquiries WHERE tenant_id = $1",
+        tid,
+    )
+    .await;
+    let quotations: i64 = count(
+        &state.db,
+        "SELECT COUNT(*)::bigint FROM quotations WHERE tenant_id = $1",
+        tid,
+    )
+    .await;
+    let invoices: i64 = count(
+        &state.db,
+        "SELECT COUNT(*)::bigint FROM invoices WHERE tenant_id = $1",
+        tid,
+    )
+    .await;
 
     let billed: f64 = scalar_f64(
         &state.db,

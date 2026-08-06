@@ -12,7 +12,10 @@ use serde_json::json;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/api/settings/ui", get(get_ui_settings).put(put_ui_settings))
+        .route(
+            "/api/settings/ui",
+            get(get_ui_settings).put(put_ui_settings),
+        )
         .route(
             "/api/settings/branding",
             get(get_branding).put(put_branding),
@@ -341,13 +344,12 @@ pub async fn list_audit_events(
     };
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
     let offset = q.offset.unwrap_or(0).max(0);
-    let total: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*)::bigint FROM audit_events WHERE tenant_id = $1",
-    )
-    .bind(&user.tenant_id)
-    .fetch_one(&state.db)
-    .await
-    .unwrap_or(0);
+    let total: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::bigint FROM audit_events WHERE tenant_id = $1")
+            .bind(&user.tenant_id)
+            .fetch_one(&state.db)
+            .await
+            .unwrap_or(0);
     let rows: Vec<(
         String,
         String,
@@ -373,21 +375,19 @@ pub async fn list_audit_events(
     .unwrap_or_default();
     let items: Vec<_> = rows
         .into_iter()
-        .map(
-            |(id, action, actor, rtype, rid, ip, req, meta, created)| {
-                json!({
-                    "id": id,
-                    "action": action,
-                    "actorUserId": actor,
-                    "resourceType": rtype,
-                    "resourceId": rid,
-                    "ip": ip,
-                    "requestId": req,
-                    "metadata": meta,
-                    "createdAt": created,
-                })
-            },
-        )
+        .map(|(id, action, actor, rtype, rid, ip, req, meta, created)| {
+            json!({
+                "id": id,
+                "action": action,
+                "actorUserId": actor,
+                "resourceType": rtype,
+                "resourceId": rid,
+                "ip": ip,
+                "requestId": req,
+                "metadata": meta,
+                "createdAt": created,
+            })
+        })
         .collect();
     Json(json!({
         "items": items,

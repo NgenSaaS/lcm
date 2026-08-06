@@ -13,10 +13,16 @@ use crate::util::{
 
 static TERA: Lazy<Tera> = Lazy::new(|| {
     let mut t = Tera::default();
-    t.add_raw_template("invoice_tax.html", include_str!("../templates/invoice_tax.html"))
-        .expect("invoice template");
-    t.add_raw_template("bl_freight.html", include_str!("../templates/bl_freight.html"))
-        .expect("bl template");
+    t.add_raw_template(
+        "invoice_tax.html",
+        include_str!("../templates/invoice_tax.html"),
+    )
+    .expect("invoice template");
+    t.add_raw_template(
+        "bl_freight.html",
+        include_str!("../templates/bl_freight.html"),
+    )
+    .expect("bl template");
     t.add_raw_template(
         "awb_iata_neutral.html",
         include_str!("../templates/awb_iata_neutral.html"),
@@ -32,7 +38,8 @@ static TERA: Lazy<Tera> = Lazy::new(|| {
 
 fn render_invoice_html(ctx: &InvoiceHtmlCtx) -> Result<String> {
     let c = TeraContext::from_serialize(ctx).context("invoice tera context")?;
-    TERA.render("invoice_tax.html", &c).context("render invoice html")
+    TERA.render("invoice_tax.html", &c)
+        .context("render invoice html")
 }
 
 fn render_transport_html(ctx: &TransportHtmlCtx) -> Result<String> {
@@ -99,7 +106,8 @@ pub async fn render_transport_pdf(
             Ok((pdf, label, "cmr"))
         }
         _ => {
-            let (ctx, label, _) = build_transport_ctx(db, invoice_id, tenant_id, Some(DocKind::Bl)).await?;
+            let (ctx, label, _) =
+                build_transport_ctx(db, invoice_id, tenant_id, Some(DocKind::Bl)).await?;
             let html = render_transport_html(&ctx)?;
             let pdf = html_to_pdf(&html).await?;
             Ok((pdf, label, "bl"))
@@ -126,7 +134,8 @@ pub async fn render_transport_docx(
             Ok((bytes, label, "cmr"))
         }
         _ => {
-            let (ctx, label, _) = build_transport_ctx(db, invoice_id, tenant_id, Some(DocKind::Bl)).await?;
+            let (ctx, label, _) =
+                build_transport_ctx(db, invoice_id, tenant_id, Some(DocKind::Bl)).await?;
             let bytes = write_transport_docx_structured(&ctx)?;
             Ok((bytes, label, "bl"))
         }

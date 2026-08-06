@@ -33,7 +33,12 @@ pub struct KafkaEnvelope {
 
 #[async_trait]
 pub trait EventPublisher: Send + Sync {
-    async fn publish(&self, topic: &str, key: Option<&str>, payload: serde_json::Value) -> Result<()>;
+    async fn publish(
+        &self,
+        topic: &str,
+        key: Option<&str>,
+        payload: serde_json::Value,
+    ) -> Result<()>;
 }
 
 #[derive(Clone)]
@@ -54,7 +59,12 @@ impl LocalBus {
 
 #[async_trait]
 impl EventPublisher for LocalBus {
-    async fn publish(&self, topic: &str, key: Option<&str>, payload: serde_json::Value) -> Result<()> {
+    async fn publish(
+        &self,
+        topic: &str,
+        key: Option<&str>,
+        payload: serde_json::Value,
+    ) -> Result<()> {
         let env = KafkaEnvelope {
             topic: topic.to_string(),
             key: key.map(|s| s.to_string()),
@@ -156,7 +166,12 @@ impl RedisStreamBus {
 
 #[async_trait]
 impl EventPublisher for RedisStreamBus {
-    async fn publish(&self, topic: &str, key: Option<&str>, payload: serde_json::Value) -> Result<()> {
+    async fn publish(
+        &self,
+        topic: &str,
+        key: Option<&str>,
+        payload: serde_json::Value,
+    ) -> Result<()> {
         let _ = self.local.publish(topic, key, payload.clone()).await;
         let mut redis = self.redis.clone();
         let stream = format!("stream:{topic}");
@@ -198,7 +213,12 @@ impl Bus {
 
 #[async_trait]
 impl EventPublisher for Bus {
-    async fn publish(&self, topic: &str, key: Option<&str>, payload: serde_json::Value) -> Result<()> {
+    async fn publish(
+        &self,
+        topic: &str,
+        key: Option<&str>,
+        payload: serde_json::Value,
+    ) -> Result<()> {
         match self {
             Bus::Local(b) => b.publish(topic, key, payload).await,
             Bus::Redis(b) => b.publish(topic, key, payload).await,

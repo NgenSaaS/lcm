@@ -104,7 +104,10 @@ fn is_gstin_at(bytes: &[u8], i: usize) -> bool {
 }
 
 pub fn gstin_state_code(gstin: Option<&str>) -> Option<String> {
-    let g = gstin.map(str::trim).filter(|s| !s.is_empty())?.to_ascii_uppercase();
+    let g = gstin
+        .map(str::trim)
+        .filter(|s| !s.is_empty())?
+        .to_ascii_uppercase();
     if g.len() >= 2 && g.as_bytes()[0].is_ascii_digit() && g.as_bytes()[1].is_ascii_digit() {
         Some(g[..2].to_string())
     } else {
@@ -186,7 +189,10 @@ pub fn letterhead_company_name(header_text: &str) -> String {
 pub fn amount_in_words(amount: f64, currency: &str) -> String {
     let cur = currency.trim().to_ascii_uppercase();
     let whole = amount.round() as i64;
-    format!("{cur} {} Only", number_to_words(whole.abs()).replace('-', " "))
+    format!(
+        "{cur} {} Only",
+        number_to_words(whole.abs()).replace('-', " ")
+    )
 }
 
 fn number_to_words(n: i64) -> String {
@@ -194,9 +200,26 @@ fn number_to_words(n: i64) -> String {
         return "Zero".into();
     }
     const ONES: [&str; 20] = [
-        "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
-        "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen",
-        "Eighteen", "Nineteen",
+        "",
+        "One",
+        "Two",
+        "Three",
+        "Four",
+        "Five",
+        "Six",
+        "Seven",
+        "Eight",
+        "Nine",
+        "Ten",
+        "Eleven",
+        "Twelve",
+        "Thirteen",
+        "Fourteen",
+        "Fifteen",
+        "Sixteen",
+        "Seventeen",
+        "Eighteen",
+        "Nineteen",
     ];
     const TENS: [&str; 10] = [
         "", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety",
@@ -320,9 +343,7 @@ pub fn write_invoice_docx_structured(
                     .size(28),
             ),
         )
-        .add_paragraph(
-            Paragraph::new().add_run(Run::new().add_text(&ctx.header_text).size(18)),
-        )
+        .add_paragraph(Paragraph::new().add_run(Run::new().add_text(&ctx.header_text).size(18)))
         .add_paragraph(
             Paragraph::new().add_run(
                 Run::new()
@@ -446,12 +467,8 @@ pub fn write_transport_docx_structured(
         .add_paragraph(
             Paragraph::new().add_run(Run::new().add_text(format!("Copies: {copies}")).size(16)),
         )
-        .add_paragraph(
-            Paragraph::new().add_run(Run::new().add_text(&ctx.header_text).size(18)),
-        )
-        .add_paragraph(
-            Paragraph::new().add_run(Run::new().add_text(&ctx.legalese).size(14)),
-        );
+        .add_paragraph(Paragraph::new().add_run(Run::new().add_text(&ctx.header_text).size(18)))
+        .add_paragraph(Paragraph::new().add_run(Run::new().add_text(&ctx.legalese).size(14)));
 
     let party_rows = vec![
         TableRow::new(vec![cell("Shipper", true), cell(&ctx.shipper, false)]),
@@ -480,7 +497,10 @@ pub fn write_transport_docx_structured(
             cell("Place / date of issue", true),
             cell(&ctx.issue_place, false),
         ]),
-        TableRow::new(vec![cell("Goods (face)", true), cell(&ctx.goods_face, false)]),
+        TableRow::new(vec![
+            cell("Goods (face)", true),
+            cell(&ctx.goods_face, false),
+        ]),
     ];
     doc = doc.add_table(Table::new(party_rows));
     for (i, chunk) in ctx.goods_continuation.iter().enumerate() {
@@ -538,20 +558,41 @@ pub fn write_awb_docx_structured(ctx: &crate::context::AwbHtmlCtx) -> anyhow::Re
         TableRow::new(vec![cell("Shipper", true), cell(&ctx.shipper, false)]),
         TableRow::new(vec![cell("Consignee", true), cell(&ctx.consignee, false)]),
         TableRow::new(vec![cell("Agent", true), cell(&ctx.agent_name, false)]),
-        TableRow::new(vec![cell("Airport dep", true), cell(&ctx.airport_dep, false)]),
-        TableRow::new(vec![cell("Airport dest", true), cell(&ctx.airport_dest, false)]),
-        TableRow::new(vec![cell("Flight / date", true), cell(&ctx.flight_date, false)]),
+        TableRow::new(vec![
+            cell("Airport dep", true),
+            cell(&ctx.airport_dep, false),
+        ]),
+        TableRow::new(vec![
+            cell("Airport dest", true),
+            cell(&ctx.airport_dest, false),
+        ]),
+        TableRow::new(vec![
+            cell("Flight / date", true),
+            cell(&ctx.flight_date, false),
+        ]),
         TableRow::new(vec![cell("Pieces", true), cell(&ctx.pieces, false)]),
-        TableRow::new(vec![cell("Gross weight", true), cell(&ctx.gross_weight, false)]),
+        TableRow::new(vec![
+            cell("Gross weight", true),
+            cell(&ctx.gross_weight, false),
+        ]),
         TableRow::new(vec![
             cell("Chargeable weight", true),
             cell(&ctx.chargeable_weight, false),
         ]),
-        TableRow::new(vec![cell("Nature of goods", true), cell(&ctx.nature_of_goods, false)]),
-        TableRow::new(vec![cell("Total charge", true), cell(&ctx.total_charge, false)]),
+        TableRow::new(vec![
+            cell("Nature of goods", true),
+            cell(&ctx.nature_of_goods, false),
+        ]),
+        TableRow::new(vec![
+            cell("Total charge", true),
+            cell(&ctx.total_charge, false),
+        ]),
         TableRow::new(vec![
             cell("Executed", true),
-            cell(&format!("{} — {}", ctx.executed_date, ctx.executed_at), false),
+            cell(
+                &format!("{} — {}", ctx.executed_date, ctx.executed_at),
+                false,
+            ),
         ]),
     ];
     doc = doc.add_table(Table::new(rows));
@@ -588,19 +629,30 @@ pub fn write_cmr_docx_structured(ctx: &crate::context::CmrHtmlCtx) -> anyhow::Re
             cell("4 Taking over", true),
             cell(&ctx.place_taking_over, false),
         ]),
-        TableRow::new(vec![cell("7 Packages", true), cell(&ctx.num_packages, false)]),
-        TableRow::new(vec![cell("9 Nature", true), cell(&ctx.nature_of_goods, false)]),
-        TableRow::new(vec![cell("11 Gross weight", true), cell(&ctx.gross_weight, false)]),
+        TableRow::new(vec![
+            cell("7 Packages", true),
+            cell(&ctx.num_packages, false),
+        ]),
+        TableRow::new(vec![
+            cell("9 Nature", true),
+            cell(&ctx.nature_of_goods, false),
+        ]),
+        TableRow::new(vec![
+            cell("11 Gross weight", true),
+            cell(&ctx.gross_weight, false),
+        ]),
         TableRow::new(vec![cell("16 Carrier", true), cell(&ctx.carrier, false)]),
         TableRow::new(vec![
             cell("21 Established", true),
-            cell(&format!("{} / {}", ctx.established_in, ctx.established_date), false),
+            cell(
+                &format!("{} / {}", ctx.established_in, ctx.established_date),
+                false,
+            ),
         ]),
     ];
     doc = doc.add_table(Table::new(rows));
-    doc = doc.add_paragraph(
-        Paragraph::new().add_run(Run::new().add_text(&ctx.cmr_notice).size(14)),
-    );
+    doc =
+        doc.add_paragraph(Paragraph::new().add_run(Run::new().add_text(&ctx.cmr_notice).size(14)));
     let mut buf = Cursor::new(Vec::new());
     doc.build().pack(&mut buf)?;
     Ok(buf.into_inner())

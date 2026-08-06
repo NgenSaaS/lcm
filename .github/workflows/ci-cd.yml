@@ -1,6 +1,7 @@
-# CI: tests on push + pull_request.
+# CI: Vitest, ESLint, npm audit, Playwright smoke, Rust backend.
 # CD: build/push + deploy on push to main (production), develop (staging),
 #     or feature/rust-backend-rewrite (saas → https://saas.tsvhrms.online).
+# Legacy Python (pytest / bandit / pip-audit) is no longer a CD gate — runtime is Rust.
 name: CI/CD
 
 on:
@@ -16,58 +17,11 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/feature/rust-backend-rewrite' }}
 
 env:
-  PYTHON_VERSION: "3.12"
   NODE_VERSION: "22"
   REGISTRY: docker.io
   SAAS_PUBLIC_URL: https://saas.tsvhrms.online
 
 jobs:
-  backend-test:
-    name: Backend (pytest)
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: logistics
-          POSTGRES_PASSWORD: logistics
-          POSTGRES_DB: logistics_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U logistics -d logistics_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 5
-    env:
-      DATABASE_URL: postgresql+psycopg://logistics:logistics@127.0.0.1:5432/logistics_test
-      REDIS_URL: redis://127.0.0.1:6379/15
-      PDF_ENGINE: story
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
-          cache-dependency-path: backend/requirements-dev.txt
-
-      - name: Install dependencies
-        run: pip install -r backend/requirements-dev.txt
-
-      - name: Run pytest
-        working-directory: backend
-        run: pytest
-
   frontend-test:
     name: Frontend (Vitest)
     runs-on: ubuntu-latest
@@ -97,27 +51,10 @@ jobs:
       - run: npm run lint
 
   security:
-    name: Security (bandit, pip-audit, npm audit)
+    name: Security (npm audit)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
-          cache-dependency-path: backend/requirements-dev.txt
-
-      - name: Install Python security tools
-        run: pip install -r backend/requirements-dev.txt
-
-      - name: Bandit (SAST)
-        working-directory: backend
-        run: bandit -r app -ll -x '*/tests/*'
-
-      - name: pip-audit
-        working-directory: backend
-        run: pip-audit -r requirements.txt
 
       - uses: actions/setup-node@v4
         with:
@@ -129,7 +66,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
   e2e:
-    name: E2E (Playwright)
+    name: E2E smoke (Playwright)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -141,18 +78,20 @@ jobs:
 
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      # Local CRM-only shell smoke — no Python/Rust API required on :8080
+      - run: npm run test:e2e:smoke
         env:
           CI: "true"
+          VITE_LOCAL_CRM_ONLY: "true"
 
-  # Required CD gate: Rust is the production API runtime (not Python pytest alone).
+  # Required CD gate: Rust is the production API runtime.
   rust-backend:
     name: Rust backend
     uses: ./.github/workflows/rust-backend.yml
 
   build-and-push-rust:
     name: Build & push Rust images
-    needs: [backend-test, frontend-test, lint, security, e2e, rust-backend]
+    needs: [frontend-test, lint, security, e2e, rust-backend]
     if: >-
       github.event_name == 'push' && (
         github.ref == 'refs/heads/main' ||
@@ -228,7 +167,7 @@ jobs:
 
   build-and-push:
     name: Build & push web images
-    needs: [backend-test, frontend-test, lint, security, e2e, rust-backend]
+    needs: [frontend-test, lint, security, e2e, rust-backend]
     if: >-
       github.event_name == 'push' && (
         github.ref == 'refs/heads/main' ||

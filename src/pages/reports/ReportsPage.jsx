@@ -85,7 +85,7 @@ export function ReportsPage() {
   const {
     range,
     rangeSubtitle,
-    loading: reportsLoading,
+    loading: _reportsLoading,
     refetching: reportsRefetching,
     reportsError,
     kpis,
@@ -110,7 +110,7 @@ export function ReportsPage() {
     byCustomerType,
     billedVsPaidTrend,
     invoicesByMethod,
-    useServerReports,
+    useServerReports: _useServerReports,
   } = useReportsBundle({
     clients,
     enquiries,

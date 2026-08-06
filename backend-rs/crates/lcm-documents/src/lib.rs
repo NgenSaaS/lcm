@@ -59,14 +59,11 @@ pub async fn render_document(
         DocKind::Invoice => match format {
             DocFormat::Pdf => {
                 let (bytes, label) = render_invoice_pdf(db, invoice_id, tenant_id, variant).await?;
-                Ok((
-                    bytes,
-                    format!("invoice-{label}.pdf"),
-                    "application/pdf",
-                ))
+                Ok((bytes, format!("invoice-{label}.pdf"), "application/pdf"))
             }
             DocFormat::Doc => {
-                let (bytes, label) = render_invoice_docx(db, invoice_id, tenant_id, variant).await?;
+                let (bytes, label) =
+                    render_invoice_docx(db, invoice_id, tenant_id, variant).await?;
                 Ok((
                     bytes,
                     format!("invoice-{label}.docx"),

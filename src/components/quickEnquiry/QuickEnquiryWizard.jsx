@@ -145,7 +145,7 @@ export function QuickEnquiryWizard({ open, onClose }) {
     }
   }
 
-  function useClientHints(clientId) {
+  function applyClientHints(clientId) {
     const last = getLastEnquiryForClient(enquiries, clientId)
     if (last) {
       setState((s) => applyLastEnquiryHints({ ...s, clientId }, last))
@@ -193,7 +193,7 @@ export function QuickEnquiryWizard({ open, onClose }) {
             <Select
               value={state.clientId}
               disabled={clientsLoading}
-              onChange={(e) => useClientHints(e.target.value)}
+              onChange={(e) => applyClientHints(e.target.value)}
               className="w-full"
             >
               <option value="">{clientsLoading ? 'Loading clients…' : 'Select client…'}</option>
@@ -210,7 +210,7 @@ export function QuickEnquiryWizard({ open, onClose }) {
                 <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Recent</p>
                 <div className="flex flex-wrap gap-2">
                   {recentClients.map((c) => (
-                    <QebChip key={c.id} active={state.clientId === c.id} onClick={() => useClientHints(c.id)}>
+                    <QebChip key={c.id} active={state.clientId === c.id} onClick={() => applyClientHints(c.id)}>
                       {c.companyName || c.name}
                     </QebChip>
                   ))}

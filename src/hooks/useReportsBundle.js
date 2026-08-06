@@ -111,9 +111,6 @@ export function useReportsBundle({
       salesUserFilter || null,
       salesTeamUsers,
     )
-    const invoicesForAr = salesUserFilter
-      ? invoices.filter(() => true)
-      : invoices
     return {
       ce,
       cq,

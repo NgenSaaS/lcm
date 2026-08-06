@@ -30,10 +30,7 @@ pub fn router() -> Router<AppState> {
             post(cargoai_schedules),
         )
         .route("/api/integrations/cargoai/book", post(cargoai_book))
-        .route(
-            "/api/integrations/webhooks/vizion",
-            post(vizion_webhook),
-        )
+        .route("/api/integrations/webhooks/vizion", post(vizion_webhook))
 }
 
 async fn list_providers(
@@ -290,7 +287,10 @@ async fn vizion_subscribe(
                 .ok()
                 .flatten();
         if exists.is_none() {
-            return (StatusCode::NOT_FOUND, Json(json!({"detail": "Shipment not found"})))
+            return (
+                StatusCode::NOT_FOUND,
+                Json(json!({"detail": "Shipment not found"})),
+            )
                 .into_response();
         }
     }

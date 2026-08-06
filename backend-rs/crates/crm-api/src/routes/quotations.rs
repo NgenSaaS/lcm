@@ -13,15 +13,17 @@ use sqlx::{Postgres, Transaction};
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/api/quotations", get(list_quotations).post(create_quotation))
+        .route(
+            "/api/quotations",
+            get(list_quotations).post(create_quotation),
+        )
         .route(
             "/api/quotations/{id}",
-            get(get_quotation).put(update_quotation).delete(delete_quotation),
+            get(get_quotation)
+                .put(update_quotation)
+                .delete(delete_quotation),
         )
-        .route(
-            "/api/public/quotations/{id}/respond",
-            post(public_respond),
-        )
+        .route("/api/public/quotations/{id}/respond", post(public_respond))
 }
 
 #[derive(Deserialize)]
@@ -73,10 +75,7 @@ async fn persist_quote_items(
     for (i, it) in items.iter().enumerate() {
         let iid = jstr(it, "id").unwrap_or_else(|| format!("qi_{}", uuid::Uuid::new_v4().simple()));
         let name = jstr(it, "name").unwrap_or_else(|| format!("Item {}", i + 1));
-        let qty = it
-            .get("quantity")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(1.0);
+        let qty = it.get("quantity").and_then(|v| v.as_f64()).unwrap_or(1.0);
         let price = it.get("price").and_then(|v| v.as_f64()).unwrap_or(0.0);
         let tax = it.get("taxPercent").and_then(|v| v.as_f64()).unwrap_or(0.0);
         sqlx::query(
@@ -204,11 +203,19 @@ pub async fn create_quotation(
 
     if let Err(e) = res {
         let _ = tx.rollback().await;
-        return (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": e.to_string()})),
+        )
+            .into_response();
     }
     if let Err(e) = persist_quote_items(&mut tx, &user.tenant_id, &id, &body).await {
         let _ = tx.rollback().await;
-        return (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": e.to_string()})),
+        )
+            .into_response();
     }
     if let Err(e) = tx.commit().await {
         return (
@@ -287,7 +294,10 @@ pub async fn update_quotation(
             None => true,
         };
         if needs {
-            Some(uuid::Uuid::new_v4().simple().to_string() + &uuid::Uuid::new_v4().simple().to_string())
+            Some(
+                uuid::Uuid::new_v4().simple().to_string()
+                    + &uuid::Uuid::new_v4().simple().to_string(),
+            )
         } else {
             None
         }
@@ -325,7 +335,11 @@ pub async fn update_quotation(
     if body.get("items").is_some() {
         if let Err(e) = persist_quote_items(&mut tx, &user.tenant_id, &id, &body).await {
             let _ = tx.rollback().await;
-            return (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response();
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"detail": e.to_string()})),
+            )
+                .into_response();
         }
     }
     if let Err(e) = tx.commit().await {
@@ -344,7 +358,9 @@ pub async fn update_quotation(
             }
             Json(item).into_response()
         }
-        None => Json(json!({"id": id, "ok": true, "clientResponseToken": new_token})).into_response(),
+        None => {
+            Json(json!({"id": id, "ok": true, "clientResponseToken": new_token})).into_response()
+        }
     }
 }
 
@@ -403,7 +419,11 @@ pub async fn public_respond(
             .into_response();
     }
     if token.len() < 16 {
-        return (StatusCode::FORBIDDEN, Json(json!({"detail": "Invalid token"}))).into_response();
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"detail": "Invalid token"})),
+        )
+            .into_response();
     }
 
     let row: Option<(String, Option<String>, Option<String>)> = sqlx::query_as(
@@ -419,10 +439,18 @@ pub async fn public_respond(
         return (StatusCode::NOT_FOUND, Json(json!({"detail": "Not found"}))).into_response();
     };
     let Some(stored) = stored_token.filter(|t| !t.is_empty()) else {
-        return (StatusCode::FORBIDDEN, Json(json!({"detail": "Invalid token"}))).into_response();
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"detail": "Invalid token"})),
+        )
+            .into_response();
     };
     if stored != token {
-        return (StatusCode::FORBIDDEN, Json(json!({"detail": "Invalid token"}))).into_response();
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"detail": "Invalid token"})),
+        )
+            .into_response();
     }
     if let Some(st) = status.as_deref() {
         if st.eq_ignore_ascii_case("Accepted") || st.eq_ignore_ascii_case("Rejected") {

@@ -115,7 +115,11 @@ async fn oidc_callback(
     let code = q.code.unwrap();
     let meta = if let Some(mut redis) = state.redis.clone() {
         let key = format!("crm:oidc:state:{state_id}");
-        let v: Option<String> = redis::cmd("GET").arg(&key).query_async(&mut redis).await.ok();
+        let v: Option<String> = redis::cmd("GET")
+            .arg(&key)
+            .query_async(&mut redis)
+            .await
+            .ok();
         let _: Result<(), _> = redis::cmd("DEL").arg(&key).query_async(&mut redis).await;
         v.and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
     } else {
@@ -124,7 +128,10 @@ async fn oidc_callback(
     let Some(meta) = meta else {
         return Redirect::temporary("/login?sso=expired").into_response();
     };
-    let slug = meta.get("slug").and_then(|v| v.as_str()).unwrap_or("default");
+    let slug = meta
+        .get("slug")
+        .and_then(|v| v.as_str())
+        .unwrap_or("default");
     let issuer = meta.get("issuer").and_then(|v| v.as_str()).unwrap_or("");
 
     let idp: Option<(String, Option<String>, Option<String>)> = sqlx::query_as(

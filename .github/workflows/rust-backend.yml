@@ -81,4 +81,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate golden OpenAPI JSON
-        run: python -c "import json; json.load(open('contracts/openapi.v1.json')); print('openapi ok')"
+        run: node -e "JSON.parse(require('fs').readFileSync('contracts/openapi.v1.json','utf8')); console.log('openapi ok')"

@@ -139,7 +139,9 @@ async fn put_settings(
     .bind(body.account_mappings)
     .execute(&state.db)
     .await;
-    get_settings(State(state), jar, headers).await.into_response()
+    get_settings(State(state), jar, headers)
+        .await
+        .into_response()
 }
 
 async fn health(
@@ -238,7 +240,10 @@ async fn retry_outbox(
     .map(|r| r.rows_affected())
     .unwrap_or(0);
     if n == 0 {
-        return (StatusCode::NOT_FOUND, Json(json!({"detail": "Outbox job not found"})))
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail": "Outbox job not found"})),
+        )
             .into_response();
     }
     Json(json!({"id": job_id, "status": "pending"})).into_response()
@@ -268,7 +273,11 @@ async fn sync_invoice_manual(
     .flatten();
 
     let Some(inv_id) = resolved_id else {
-        return (StatusCode::NOT_FOUND, Json(json!({"detail": "Invoice not found"}))).into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail": "Invoice not found"})),
+        )
+            .into_response();
     };
 
     match maybe_enqueue_invoice(
@@ -305,7 +314,10 @@ async fn sync_invoice_manual(
                     .into_response();
             }
             let Some(payload) = invoice_payload(&state.db, &inv_id, &user.tenant_id).await else {
-                return (StatusCode::NOT_FOUND, Json(json!({"detail": "Invoice not found"})))
+                return (
+                    StatusCode::NOT_FOUND,
+                    Json(json!({"detail": "Invoice not found"})),
+                )
                     .into_response();
             };
             match enqueue_sync(
@@ -539,10 +551,7 @@ async fn xero_webhook(
     let payload: serde_json::Value = serde_json::from_slice(&body).unwrap_or(json!({}));
     if let Some(events) = payload.get("events").and_then(|v| v.as_array()) {
         for ev in events {
-            let resource_id = ev
-                .get("resourceId")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
+            let resource_id = ev.get("resourceId").and_then(|v| v.as_str()).unwrap_or("");
             if resource_id.is_empty() {
                 continue;
             }

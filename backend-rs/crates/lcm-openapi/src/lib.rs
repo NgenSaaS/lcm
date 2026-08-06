@@ -23,7 +23,11 @@ mod tests {
     fn golden_contract_exists() {
         let alt = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../contracts/openapi.v1.json");
-        assert!(alt.exists(), "contracts/openapi.v1.json missing at {:?}", alt);
+        assert!(
+            alt.exists(),
+            "contracts/openapi.v1.json missing at {:?}",
+            alt
+        );
         let raw = std::fs::read_to_string(&alt).unwrap();
         let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
         assert!(v.get("paths").unwrap().get("/api/health").is_some());

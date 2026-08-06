@@ -16,7 +16,11 @@ async fn migrate_runs_on_direct_url() {
 async fn redis_stream_publish_roundtrip() {
     let bus = lcm_kafka::bus_from_env().await.expect("bus");
     use lcm_kafka::{EventPublisher, TOPIC_BULK_IMPORT};
-    bus.publish(TOPIC_BULK_IMPORT, Some("j1"), serde_json::json!({"jobId":"j1"}))
-        .await
-        .expect("publish");
+    bus.publish(
+        TOPIC_BULK_IMPORT,
+        Some("j1"),
+        serde_json::json!({"jobId":"j1"}),
+    )
+    .await
+    .expect("publish");
 }

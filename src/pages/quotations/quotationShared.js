@@ -1,4 +1,3 @@
-import { nanoid } from 'nanoid'
 import { useAppStore } from '../../store/useAppStore'
 import { calcQuoteTotals } from '../../utils/quoteCalculations'
 import { parseStoredDocumentLineItem } from '../../utils/documentLineItems'

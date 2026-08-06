@@ -66,10 +66,7 @@ async fn main() -> Result<()> {
         .route("/api/portal/quotations/{id}", get(get_quotation))
         .route("/api/portal/invoices", get(list_invoices))
         .route("/api/portal/invoices/{id}", get(get_invoice))
-        .route(
-            "/api/portal/invoices/{id}/payment-link",
-            post(payment_link),
-        )
+        .route("/api/portal/invoices/{id}/payment-link", post(payment_link))
         .route(
             "/api/portal/invoices/{id}/documents/{kind}",
             get(download_document),
@@ -366,7 +363,11 @@ async fn get_enquiry(
     .await
     {
         Some((id, data)) => Json(enquiry_for_portal(flatten_row(&id, data))).into_response(),
-        None => (StatusCode::NOT_FOUND, Json(json!({"detail":"Enquiry not found"}))).into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Enquiry not found"})),
+        )
+            .into_response(),
     }
 }
 
@@ -422,9 +423,11 @@ async fn get_quotation(
     .await
     {
         Some((id, data)) => Json(quotation_for_portal(flatten_row(&id, data))).into_response(),
-        None => {
-            (StatusCode::NOT_FOUND, Json(json!({"detail":"Quotation not found"}))).into_response()
-        }
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Quotation not found"})),
+        )
+            .into_response(),
     }
 }
 
@@ -480,7 +483,11 @@ async fn get_invoice(
     .await
     {
         Some((id, data)) => Json(flatten_row(&id, data)).into_response(),
-        None => (StatusCode::NOT_FOUND, Json(json!({"detail":"Invoice not found"}))).into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Invoice not found"})),
+        )
+            .into_response(),
     }
 }
 
@@ -507,7 +514,11 @@ async fn payment_link(
     .ok()
     .flatten();
     if scoped.is_none() {
-        return (StatusCode::NOT_FOUND, Json(json!({"detail":"Invoice not found"}))).into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Invoice not found"})),
+        )
+            .into_response();
     }
     match create_portal_payment_link(&state.db, &id, &user.tenant_id, &user.id).await {
         Ok(v) => Json(v).into_response(),
@@ -522,7 +533,18 @@ async fn create_portal_payment_link(
     actor_id: &str,
 ) -> Result<serde_json::Value, (StatusCode, String)> {
     use lcm_integrations::RazorpayClient;
-    let inv = sqlx::query_as::<_, (String, Option<String>, Option<f64>, Option<f64>, Option<f64>, Option<String>, Option<String>)>(
+    let inv = sqlx::query_as::<
+        _,
+        (
+            String,
+            Option<String>,
+            Option<f64>,
+            Option<f64>,
+            Option<f64>,
+            Option<String>,
+            Option<String>,
+        ),
+    >(
         r#"SELECT id, invoice_id, total_amount::float8, paid_amount::float8, due_amount::float8,
                   currency_code, payment_status_code
            FROM invoices WHERE id = $1 AND tenant_id = $2"#,
@@ -561,7 +583,8 @@ async fn create_portal_payment_link(
         ));
     }
     let currency = currency.unwrap_or_else(|| "INR".into()).to_uppercase();
-    let client = RazorpayClient::from_env().map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+    let client =
+        RazorpayClient::from_env().map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
     let intent_id = format!("fpi_{}", uuid::Uuid::new_v4().simple());
     let link = client
         .create_payment_link(
@@ -625,12 +648,20 @@ async fn download_document(
     .ok()
     .flatten();
     if scoped.is_none() {
-        return (StatusCode::NOT_FOUND, Json(json!({"detail":"Invoice not found"}))).into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Invoice not found"})),
+        )
+            .into_response();
     }
     let doc_kind = match lcm_documents::parse_doc_kind(&kind) {
         Ok(k) => k,
         Err(e) => {
-            return (StatusCode::NOT_FOUND, Json(json!({"detail": e.to_string()}))).into_response();
+            return (
+                StatusCode::NOT_FOUND,
+                Json(json!({"detail": e.to_string()})),
+            )
+                .into_response();
         }
     };
     let format = lcm_documents::DocFormat::parse(q.format.as_deref());
@@ -736,7 +767,11 @@ async fn get_shipment(
         .flatten();
     match row {
         Some(r) => Json(shipment_to_public(r)).into_response(),
-        None => (StatusCode::NOT_FOUND, Json(json!({"detail":"Shipment not found"}))).into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Shipment not found"})),
+        )
+            .into_response(),
     }
 }
 
@@ -774,11 +809,17 @@ async fn portal_reports(
     .into_iter()
     .map(|(id, data)| quotation_for_portal(flatten_row(&id, data)))
     .collect::<Vec<_>>();
-    let invoices = client_view_rows(&state, "v_invoices", "invoices", &user.tenant_id, &client_id)
-        .await
-        .into_iter()
-        .map(|(id, data)| flatten_row(&id, data))
-        .collect::<Vec<_>>();
+    let invoices = client_view_rows(
+        &state,
+        "v_invoices",
+        "invoices",
+        &user.tenant_id,
+        &client_id,
+    )
+    .await
+    .into_iter()
+    .map(|(id, data)| flatten_row(&id, data))
+    .collect::<Vec<_>>();
 
     Json(json!({
         "enquiries": enquiries,

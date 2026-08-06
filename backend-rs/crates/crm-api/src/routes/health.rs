@@ -63,8 +63,14 @@ pub async fn ready(State(state): State<AppState>) -> impl IntoResponse {
 
     checks.insert(
         "kafka".into(),
-        if std::env::var("REDIS_URL").ok().filter(|s| !s.is_empty()).is_some()
-            || std::env::var("KAFKA_BROKERS").ok().filter(|s| !s.is_empty()).is_some()
+        if std::env::var("REDIS_URL")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .is_some()
+            || std::env::var("KAFKA_BROKERS")
+                .ok()
+                .filter(|s| !s.is_empty())
+                .is_some()
         {
             json!("ok")
         } else {
@@ -91,7 +97,10 @@ async fn metrics() -> impl IntoResponse {
     let body = crate::metrics_render();
     (
         StatusCode::OK,
-        [(axum::http::header::CONTENT_TYPE, "text/plain; version=0.0.4")],
+        [(
+            axum::http::header::CONTENT_TYPE,
+            "text/plain; version=0.0.4",
+        )],
         body,
     )
 }

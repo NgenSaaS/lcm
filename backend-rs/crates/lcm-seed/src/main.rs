@@ -37,8 +37,8 @@ async fn main() -> Result<()> {
         .with(tracing_subscriber::fmt::layer())
         .init();
 
-    let admin_pw = std::env::var("DEMO_TENANT_ADMIN_PASSWORD")
-        .unwrap_or_else(|_| "Demo#Verify2026!".into());
+    let admin_pw =
+        std::env::var("DEMO_TENANT_ADMIN_PASSWORD").unwrap_or_else(|_| "Demo#Verify2026!".into());
     let staff_pw = std::env::var("DEMO_STAFF_PASSWORD").unwrap_or_else(|_| "demo".into());
     let admin_hash = hash_password(&admin_pw)?;
     let staff_hash = hash_password(&staff_pw)?;
@@ -113,11 +113,7 @@ async fn main() -> Result<()> {
         )
         .await?;
 
-        for (role, local) in [
-            ("sales", "sales"),
-            ("pricing", "pricing"),
-            ("boss", "boss"),
-        ] {
+        for (role, local) in [("sales", "sales"), ("pricing", "pricing"), ("boss", "boss")] {
             let email = format!("{local}@{}.demo", t.slug);
             upsert_user(
                 &pool,
@@ -214,8 +210,8 @@ async fn main() -> Result<()> {
 
         // Portal login linked to sample client (E2E / stakeholder demos).
         let portal_email = format!("portal@{}.demo", t.slug);
-        let portal_pw = std::env::var("DEMO_PORTAL_PASSWORD")
-            .unwrap_or_else(|_| "Demo#Portal2026!".into());
+        let portal_pw =
+            std::env::var("DEMO_PORTAL_PASSWORD").unwrap_or_else(|_| "Demo#Portal2026!".into());
         let portal_hash = hash_password(&portal_pw)?;
         let portal_existing: Option<(String,)> = sqlx::query_as(
             "SELECT id FROM users WHERE tenant_id = $1 AND lower(email) = lower($2)",

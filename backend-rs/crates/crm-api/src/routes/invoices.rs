@@ -220,11 +220,19 @@ pub async fn create_invoice(
 
     if let Err(e) = res {
         let _ = tx.rollback().await;
-        return (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": e.to_string()})),
+        )
+            .into_response();
     }
     if let Err(e) = persist_invoice_items(&mut tx, &user.tenant_id, &id, &body).await {
         let _ = tx.rollback().await;
-        return (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": e.to_string()})),
+        )
+            .into_response();
     }
     if let Err(e) = tx.commit().await {
         return (
@@ -317,7 +325,11 @@ pub async fn update_invoice(
     if body.get("items").is_some() {
         if let Err(e) = persist_invoice_items(&mut tx, &user.tenant_id, &id, &body).await {
             let _ = tx.rollback().await;
-            return (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response();
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"detail": e.to_string()})),
+            )
+                .into_response();
         }
     }
 
@@ -375,22 +387,29 @@ pub async fn download_document(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let scoped = sqlx::query_scalar::<_, String>(
-        "SELECT id FROM invoices WHERE id = $1 AND tenant_id = $2",
-    )
-    .bind(&id)
-    .bind(&user.tenant_id)
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten();
+    let scoped =
+        sqlx::query_scalar::<_, String>("SELECT id FROM invoices WHERE id = $1 AND tenant_id = $2")
+            .bind(&id)
+            .bind(&user.tenant_id)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten();
     if scoped.is_none() {
-        return (StatusCode::NOT_FOUND, Json(json!({"detail":"Invoice not found"}))).into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Invoice not found"})),
+        )
+            .into_response();
     }
     let doc_kind = match lcm_documents::parse_doc_kind(&kind) {
         Ok(k) => k,
         Err(e) => {
-            return (StatusCode::NOT_FOUND, Json(json!({"detail": e.to_string()}))).into_response();
+            return (
+                StatusCode::NOT_FOUND,
+                Json(json!({"detail": e.to_string()})),
+            )
+                .into_response();
         }
     };
     let format = lcm_documents::DocFormat::parse(q.format.as_deref());

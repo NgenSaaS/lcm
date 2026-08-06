@@ -113,12 +113,7 @@ where
 pub fn skip_tenant_for_path(path: &str) -> bool {
     matches!(
         path,
-        "/docs"
-            | "/redoc"
-            | "/openapi.json"
-            | "/metrics"
-            | "/api/health"
-            | "/api/health/ready"
+        "/docs" | "/redoc" | "/openapi.json" | "/metrics" | "/api/health" | "/api/health/ready"
     ) || path.starts_with("/docs/")
         || path.starts_with("/redoc/")
 }
@@ -143,7 +138,10 @@ mod tests {
     #[test]
     fn resolve_slug_host() {
         let mut h = HeaderMap::new();
-        h.insert(axum::http::header::HOST, HeaderValue::from_static("beta.exphosted.com"));
+        h.insert(
+            axum::http::header::HOST,
+            HeaderValue::from_static("beta.exphosted.com"),
+        );
         assert_eq!(
             resolve_slug_from_headers(&h, "exphosted.com").as_deref(),
             Some("beta")

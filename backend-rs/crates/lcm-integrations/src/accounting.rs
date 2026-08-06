@@ -111,8 +111,16 @@ impl AccountingAdapter for XeroAccountingAdapter {
     }
 
     fn healthcheck(&self) -> Value {
-        let ok = self.access_token.as_ref().map(|s| !s.is_empty()).unwrap_or(false)
-            && self.tenant_org_id.as_ref().map(|s| !s.is_empty()).unwrap_or(false);
+        let ok = self
+            .access_token
+            .as_ref()
+            .map(|s| !s.is_empty())
+            .unwrap_or(false)
+            && self
+                .tenant_org_id
+                .as_ref()
+                .map(|s| !s.is_empty())
+                .unwrap_or(false);
         json!({
             "ok": ok,
             "provider": "xero",

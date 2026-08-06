@@ -19,20 +19,13 @@ pub fn router() -> Router<AppState> {
         .route("/api/analytics/dashboard", get(dashboard))
 }
 
-fn require_admin_like(
-    user: &lcm_auth::UserRow,
-) -> Result<(), (StatusCode, Json<Value>)> {
-    let ok = user.role == "admin"
-        || user.role == "boss"
-        || user.is_super_user
-        || user.is_platform_admin;
+fn require_admin_like(user: &lcm_auth::UserRow) -> Result<(), (StatusCode, Json<Value>)> {
+    let ok =
+        user.role == "admin" || user.role == "boss" || user.is_super_user || user.is_platform_admin;
     if ok {
         Ok(())
     } else {
-        Err((
-            StatusCode::FORBIDDEN,
-            Json(json!({"detail": "Admin only"})),
-        ))
+        Err((StatusCode::FORBIDDEN, Json(json!({"detail": "Admin only"}))))
     }
 }
 
@@ -125,12 +118,7 @@ pub async fn create_user(
     if let Err(e) = require_admin_like(&actor) {
         return e.into_response();
     }
-    let role = body
-        .role
-        .as_deref()
-        .unwrap_or("sales")
-        .trim()
-        .to_string();
+    let role = body.role.as_deref().unwrap_or("sales").trim().to_string();
     if role.eq_ignore_ascii_case("client_portal") {
         return (
             StatusCode::BAD_REQUEST,
@@ -140,12 +128,7 @@ pub async fn create_user(
         )
             .into_response();
     }
-    let email = body
-        .email
-        .as_deref()
-        .unwrap_or("")
-        .trim()
-        .to_lowercase();
+    let email = body.email.as_deref().unwrap_or("").trim().to_lowercase();
     let name = body.name.as_deref().unwrap_or("").trim().to_string();
     if email.is_empty() || name.is_empty() {
         return (
@@ -264,15 +247,14 @@ pub async fn update_user(
         return e.into_response();
     }
 
-    let existing: Option<(String, String)> = sqlx::query_as(
-        "SELECT role, email FROM users WHERE id = $1 AND tenant_id = $2",
-    )
-    .bind(&id)
-    .bind(&actor.tenant_id)
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten();
+    let existing: Option<(String, String)> =
+        sqlx::query_as("SELECT role, email FROM users WHERE id = $1 AND tenant_id = $2")
+            .bind(&id)
+            .bind(&actor.tenant_id)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten();
     let Some((cur_role, _)) = existing else {
         return (StatusCode::NOT_FOUND, Json(json!({"detail":"Not found"}))).into_response();
     };
@@ -280,7 +262,12 @@ pub async fn update_user(
     if cur_role == "client_portal" {
         // Portal: name + optional password only
         let mut hash: Option<String> = None;
-        if let Some(pw) = body.password.as_deref().map(str::trim).filter(|s| s.len() >= 8) {
+        if let Some(pw) = body
+            .password
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| s.len() >= 8)
+        {
             match lcm_auth::hash_password(pw) {
                 Ok(h) => hash = Some(h),
                 Err(e) => {
@@ -301,7 +288,12 @@ pub async fn update_user(
         )
         .bind(&id)
         .bind(&actor.tenant_id)
-        .bind(body.name.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+        .bind(
+            body.name
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty()),
+        )
         .bind(
             body.avatar_url
                 .as_deref()
@@ -317,8 +309,15 @@ pub async fn update_user(
             return (StatusCode::NOT_FOUND, Json(json!({"detail":"Not found"}))).into_response();
         }
     } else {
-        let role = body.role.as_deref().map(str::trim).filter(|s| !s.is_empty());
-        if role.map(|r| r.eq_ignore_ascii_case("client_portal")).unwrap_or(false) {
+        let role = body
+            .role
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        if role
+            .map(|r| r.eq_ignore_ascii_case("client_portal"))
+            .unwrap_or(false)
+        {
             return (
                 StatusCode::BAD_REQUEST,
                 Json(json!({
@@ -328,7 +327,12 @@ pub async fn update_user(
                 .into_response();
         }
         let mut hash: Option<String> = None;
-        if let Some(pw) = body.password.as_deref().map(str::trim).filter(|s| s.len() >= 8) {
+        if let Some(pw) = body
+            .password
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| s.len() >= 8)
+        {
             match lcm_auth::hash_password(pw) {
                 Ok(h) => hash = Some(h),
                 Err(e) => {
@@ -363,7 +367,12 @@ pub async fn update_user(
         .bind(&id)
         .bind(&actor.tenant_id)
         .bind(&email)
-        .bind(body.name.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+        .bind(
+            body.name
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty()),
+        )
         .bind(&role)
         .bind(&hash)
         .bind(is_super)
@@ -446,11 +455,12 @@ pub async fn dashboard(
         Err(e) => return e.into_response(),
     };
     let tid = &user.tenant_id;
-    let clients: i64 = sqlx::query_scalar("SELECT COUNT(*)::bigint FROM clients WHERE tenant_id = $1")
-        .bind(tid)
-        .fetch_one(&state.db)
-        .await
-        .unwrap_or(0);
+    let clients: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::bigint FROM clients WHERE tenant_id = $1")
+            .bind(tid)
+            .fetch_one(&state.db)
+            .await
+            .unwrap_or(0);
     let enquiries: i64 =
         sqlx::query_scalar("SELECT COUNT(*)::bigint FROM enquiries WHERE tenant_id = $1")
             .bind(tid)

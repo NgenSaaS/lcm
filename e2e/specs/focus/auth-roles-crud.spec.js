@@ -1,7 +1,7 @@
 // @ts-check
 import { expect, test } from '@playwright/test'
 import { prepareBrowserShell, loginAs, logout } from '../../helpers/index.js'
-import { roles, tenantSlug } from '../../fixtures/roles.js'
+import { tenantSlug } from '../../fixtures/roles.js'
 import { NavSidebar } from '../../pages/shell/NavSidebar.js'
 
 function requireStagingOrApi() {

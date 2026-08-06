@@ -14,7 +14,9 @@ pub fn router() -> Router<AppState> {
         .route("/api/shipments", get(list_shipments).post(create_shipment))
         .route(
             "/api/shipments/{id}",
-            get(get_shipment).put(update_shipment).patch(update_shipment),
+            get(get_shipment)
+                .put(update_shipment)
+                .patch(update_shipment),
         )
 }
 
@@ -159,7 +161,16 @@ pub async fn get_shipment(
     .ok()
     .flatten();
     match row {
-        Some((id, tracking, client_id, invoice_id, status_code, location, service, client_name)) => {
+        Some((
+            id,
+            tracking,
+            client_id,
+            invoice_id,
+            status_code,
+            location,
+            service,
+            client_name,
+        )) => {
             let code = status_code.unwrap_or_else(|| "to_be_picked_up".into());
             Json(json!({
                 "id": id,
@@ -234,7 +245,11 @@ pub async fn create_shipment(
         }
         Err(e) => {
             let _ = tx.rollback().await;
-            (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response()
+            (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"detail": e.to_string()})),
+            )
+                .into_response()
         }
     }
 }

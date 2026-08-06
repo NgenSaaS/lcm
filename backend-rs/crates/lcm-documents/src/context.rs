@@ -183,18 +183,16 @@ const MONTREAL_NOTICE: &str = "It is agreed that the goods described herein are 
 (except as noted) for carriage SUBJECT TO THE CONDITIONS OF CONTRACT AND THE MONTREAL CONVENTION / WARSAW CONVENTION \
 as applicable. The shipper's attention is drawn to the notice concerning carrier's limitation of liability.";
 
-const AWB_FACSIMILE: &str = "Operational Neutral AWB face for print / file use — not airline stock and not e-AWB filing.";
+const AWB_FACSIMILE: &str =
+    "Operational Neutral AWB face for print / file use — not airline stock and not e-AWB filing.";
 
 const CMR_NOTICE: &str = "This consignment note is subject to the Convention on the Contract for the International Carriage of Goods \
 by Road (CMR). Carrier liability is limited as provided by the Convention unless a higher value is declared.";
 
-const CMR_FACSIMILE: &str = "Operational CMR Convention face for print / file use — not a networked e-CMR instrument.";
+const CMR_FACSIMILE: &str =
+    "Operational CMR Convention face for print / file use — not a networked e-CMR instrument.";
 
-
-pub fn resolve_invoice_variant(
-    service_type: Option<&str>,
-    shipment_type: Option<&str>,
-) -> String {
+pub fn resolve_invoice_variant(service_type: Option<&str>, shipment_type: Option<&str>) -> String {
     let mut svc = service_type.unwrap_or("air").to_ascii_lowercase();
     if !matches!(svc.as_str(), "air" | "sea" | "road" | "multimodal") {
         svc = "air".into();
@@ -242,7 +240,15 @@ pub fn shipment_mode_label(variant_key: &str) -> String {
     format!("{sa} {sb}")
 }
 
-pub fn transport_meta(kind: DocKind) -> (&'static str, &'static str, &'static str, &'static str, &'static str) {
+pub fn transport_meta(
+    kind: DocKind,
+) -> (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+) {
     match kind {
         DocKind::Awb => (
             "AIR WAYBILL (AWB)",
@@ -367,12 +373,11 @@ async fn load_enquiry_for_quote(
     let Some(eid) = enq_id else {
         return Ok(None);
     };
-    let row: Option<(String, serde_json::Value)> = sqlx::query_as(
-        r#"SELECT id, data FROM v_enquiries WHERE id = $1"#,
-    )
-    .bind(&eid)
-    .fetch_optional(db)
-    .await?;
+    let row: Option<(String, serde_json::Value)> =
+        sqlx::query_as(r#"SELECT id, data FROM v_enquiries WHERE id = $1"#)
+            .bind(&eid)
+            .fetch_optional(db)
+            .await?;
     Ok(row.map(|(id, mut d)| {
         if let Some(obj) = d.as_object_mut() {
             obj.insert("id".into(), serde_json::json!(id));
@@ -506,7 +511,11 @@ pub async fn build_invoice_ctx(
         .and_then(|v| v.as_str())
         .unwrap_or("USD")
         .to_ascii_uppercase();
-    let items = inv.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let items = inv
+        .get("items")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
     let mut line_rows = Vec::new();
     let mut subtotal = 0.0_f64;
     let mut tax_sum = 0.0_f64;
@@ -577,9 +586,12 @@ pub async fn build_invoice_ctx(
     let mode = shipment_mode_label(&vkey);
     let signatory = letterhead_company_name(&raw_header);
     let header_text = if letterhead.is_empty() {
-        raw_header
-            .clone()
-            .if_empty(branding.application_name.clone().unwrap_or_else(|| "Logistics CRM".into()))
+        raw_header.clone().if_empty(
+            branding
+                .application_name
+                .clone()
+                .unwrap_or_else(|| "Logistics CRM".into()),
+        )
     } else {
         letterhead
     };
@@ -644,9 +656,14 @@ pub async fn build_transport_ctx(
     let svc = enquiry
         .as_ref()
         .and_then(|e| e.get("serviceType").and_then(|v| v.as_str()))
-        .or_else(|| shipment.as_ref().and_then(|s| s.service_type_code.as_deref()));
+        .or_else(|| {
+            shipment
+                .as_ref()
+                .and_then(|s| s.service_type_code.as_deref())
+        });
     let kind = forced_kind.unwrap_or_else(|| resolve_transport_doc_kind(svc));
-    let (doc_title, doc_no_label, conveyance_label, pol_label, pod_label) = transport_meta(DocKind::Bl);
+    let (doc_title, doc_no_label, conveyance_label, pol_label, pod_label) =
+        transport_meta(DocKind::Bl);
 
     let raw_header = branding.document_header.clone().unwrap_or_default();
     let (letterhead, _) = split_document_header(&raw_header);
@@ -1013,9 +1030,7 @@ fn dash(s: &str) -> String {
 
 /// Safe string for CSS `content: "..."` (avoid HTML entity escaping of `/`).
 pub fn css_content_escape(s: &str) -> String {
-    s.replace('\\', "/")
-        .replace('"', "'")
-        .replace('\n', " ")
+    s.replace('\\', "/").replace('"', "'").replace('\n', " ")
 }
 
 trait IfEmpty {
@@ -1107,13 +1122,19 @@ pub fn enquiry_context_lines(
                 .collect::<Vec<_>>()
                 .join(", ")
             });
-        let pa = e.get("pickupAddress").and_then(|v| v.as_str()).unwrap_or("");
+        let pa = e
+            .get("pickupAddress")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
         m.place_of_receipt = if !pa.is_empty() {
             truncate_text(pa.lines().next().unwrap_or(pa), 200)
         } else {
             m.pol.clone()
         };
-        let da = e.get("deliveryAddress").and_then(|v| v.as_str()).unwrap_or("");
+        let da = e
+            .get("deliveryAddress")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
         m.place_of_delivery = if !da.is_empty() {
             truncate_text(da.lines().next().unwrap_or(da), 200)
         } else {
@@ -1136,10 +1157,10 @@ pub fn enquiry_context_lines(
         if let Some(dv) = e.get("declaredValueUsd").and_then(|v| v.as_f64()) {
             m.declared_value = format!("USD {}", money_plain(dv));
         }
-        if let Some(p) = e.get("numPackages").and_then(|v| {
-            v.as_i64()
-                .or_else(|| v.as_f64().map(|n| n as i64))
-        }) {
+        if let Some(p) = e
+            .get("numPackages")
+            .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|n| n as i64)))
+        {
             m.pkgs = format!("{p} PKGS");
         }
         m.mawb = e
@@ -1202,11 +1223,21 @@ pub fn shipper_lines(
             lines.push(name.to_string());
         }
         if let Some(addr) = c.address.as_deref() {
-            for x in addr.lines().map(str::trim).filter(|s| !s.is_empty()).take(4) {
+            for x in addr
+                .lines()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .take(4)
+            {
                 lines.push(x.to_string());
             }
         }
-        if let Some(gst) = c.gst_tax_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(gst) = c
+            .gst_tax_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             lines.push(format!("GSTIN: {gst}"));
         }
     }
@@ -1221,7 +1252,12 @@ pub fn shipper_lines(
     }
     if lines.is_empty() {
         if let Some(bill) = inv.get("billingAddress").and_then(|v| v.as_str()) {
-            for x in bill.lines().map(str::trim).filter(|s| !s.is_empty()).take(5) {
+            for x in bill
+                .lines()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .take(5)
+            {
                 lines.push(x.to_string());
             }
         }
@@ -1254,15 +1290,28 @@ pub fn bill_to_lines(client: Option<&ClientRow>, inv: &serde_json::Value) -> Vec
                 bill_lines.push(name.to_string());
             }
             if let Some(addr) = c.address.as_deref() {
-                for x in addr.lines().map(str::trim).filter(|s| !s.is_empty()).take(4) {
+                for x in addr
+                    .lines()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .take(4)
+                {
                     bill_lines.push(x.to_string());
                 }
             }
         }
     }
     if let Some(c) = client {
-        if let Some(gst) = c.gst_tax_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            if !bill_lines.iter().any(|x| x.to_uppercase().contains("GSTIN")) {
+        if let Some(gst) = c
+            .gst_tax_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            if !bill_lines
+                .iter()
+                .any(|x| x.to_uppercase().contains("GSTIN"))
+            {
                 bill_lines.push(format!("GSTIN: {gst}"));
             }
         }

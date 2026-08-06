@@ -16,14 +16,8 @@ use uuid::Uuid;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route(
-            "/api/invoices/{id}/payment-link",
-            post(staff_payment_link),
-        )
-        .route(
-            "/api/payments/webhooks/razorpay",
-            post(razorpay_webhook),
-        )
+        .route("/api/invoices/{id}/payment-link", post(staff_payment_link))
+        .route("/api/payments/webhooks/razorpay", post(razorpay_webhook))
 }
 
 pub async fn create_link_for_invoice(
@@ -32,7 +26,18 @@ pub async fn create_link_for_invoice(
     tenant_id: &str,
     actor_user_id: Option<&str>,
 ) -> Result<(String, String, f64, String, String, String), (StatusCode, String)> {
-    let inv = sqlx::query_as::<_, (String, Option<String>, Option<f64>, Option<f64>, Option<f64>, Option<String>, Option<String>)>(
+    let inv = sqlx::query_as::<
+        _,
+        (
+            String,
+            Option<String>,
+            Option<f64>,
+            Option<f64>,
+            Option<f64>,
+            Option<String>,
+            Option<String>,
+        ),
+    >(
         r#"SELECT id, invoice_id, total_amount::float8, paid_amount::float8, due_amount::float8,
                   currency_code, payment_status_code
            FROM invoices WHERE id = $1 AND tenant_id = $2"#,
@@ -51,7 +56,11 @@ pub async fn create_link_for_invoice(
     let total = total.unwrap_or(0.0);
     let paid = paid.unwrap_or(0.0);
     let due = due.unwrap_or(0.0);
-    let amount = if due > 0.0 { due } else { (total - paid).max(0.0) };
+    let amount = if due > 0.0 {
+        due
+    } else {
+        (total - paid).max(0.0)
+    };
     if amount <= 0.0 {
         return Err((
             StatusCode::BAD_REQUEST,
@@ -66,7 +75,8 @@ pub async fn create_link_for_invoice(
         ));
     }
     let currency = currency.unwrap_or_else(|| "INR".into()).to_uppercase();
-    let client = RazorpayClient::from_env().map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+    let client =
+        RazorpayClient::from_env().map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
     let intent_id = format!("fpi_{}", Uuid::new_v4().simple());
     let desc = format!("Invoice {}", invoice_label.as_deref().unwrap_or(&id));
     let notes = json!({
@@ -84,10 +94,7 @@ pub async fn create_link_for_invoice(
         )
         .await
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
-    let payment_url = link
-        .short_url
-        .or(link.url)
-        .unwrap_or_default();
+    let payment_url = link.short_url.or(link.url).unwrap_or_default();
     let status = link.status.unwrap_or_else(|| "created".into());
     sqlx::query(
         r#"INSERT INTO freight_payment_intents

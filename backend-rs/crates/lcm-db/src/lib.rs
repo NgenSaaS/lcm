@@ -94,7 +94,11 @@ pub async fn connect_direct_pool(cfg: &DbConfig) -> Result<PgPool> {
             url
         );
     }
-    if cfg.database_direct_url.as_ref().is_some_and(|d| looks_like_pgbouncer(d)) {
+    if cfg
+        .database_direct_url
+        .as_ref()
+        .is_some_and(|d| looks_like_pgbouncer(d))
+    {
         bail!("DATABASE_DIRECT_URL must point at Postgres directly, not PgBouncer");
     }
     let opts = PgConnectOptions::from_str(&url).context("parse DATABASE_DIRECT_URL")?;

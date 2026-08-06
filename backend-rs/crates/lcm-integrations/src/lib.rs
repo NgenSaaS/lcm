@@ -118,7 +118,10 @@ impl RazorpayClient {
             .context("razorpay request")?;
         if !resp.status().is_success() {
             let text = resp.text().await.unwrap_or_default();
-            bail!("Razorpay error: {}", text.chars().take(300).collect::<String>());
+            bail!(
+                "Razorpay error: {}",
+                text.chars().take(300).collect::<String>()
+            );
         }
         Ok(resp.json().await?)
     }
@@ -199,7 +202,10 @@ impl FedExClient {
             .context("fedex oauth")?;
         if !tok.status().is_success() {
             let text = tok.text().await.unwrap_or_default();
-            bail!("FedEx oauth failed: {}", text.chars().take(200).collect::<String>());
+            bail!(
+                "FedEx oauth failed: {}",
+                text.chars().take(200).collect::<String>()
+            );
         }
         let access = tok
             .json::<Value>()
@@ -293,11 +299,23 @@ pub fn carrier_env_configured(code: &str) -> bool {
     match code {
         "fedex" => FedExClient::from_env().is_some(),
         "dhl" => DhlClient::from_env().is_some(),
-        "searates" => !std::env::var("SEARATES_API_KEY").unwrap_or_default().trim().is_empty(),
-        "vizion" => !std::env::var("VIZION_API_KEY").unwrap_or_default().trim().is_empty(),
+        "searates" => !std::env::var("SEARATES_API_KEY")
+            .unwrap_or_default()
+            .trim()
+            .is_empty(),
+        "vizion" => !std::env::var("VIZION_API_KEY")
+            .unwrap_or_default()
+            .trim()
+            .is_empty(),
         "cargoai" => {
-            !std::env::var("CARGOAI_API_KEY").unwrap_or_default().trim().is_empty()
-                || (!std::env::var("CARGOAI_CLIENT_ID").unwrap_or_default().trim().is_empty()
+            !std::env::var("CARGOAI_API_KEY")
+                .unwrap_or_default()
+                .trim()
+                .is_empty()
+                || (!std::env::var("CARGOAI_CLIENT_ID")
+                    .unwrap_or_default()
+                    .trim()
+                    .is_empty()
                     && !std::env::var("CARGOAI_CLIENT_SECRET")
                         .unwrap_or_default()
                         .trim()

@@ -44,18 +44,15 @@ pub const TOGGLEABLE_MODULES: &[&str] = &[
 
 /// Resolve enabled module codes for `/me` (always-on ∪ enabled toggleable rows).
 pub async fn enabled_modules_for_tenant(db: &sqlx::PgPool, tenant_id: &str) -> Vec<String> {
-    let rows: Vec<(String, bool)> = sqlx::query_as(
-        "SELECT module_code, enabled FROM tenant_modules WHERE tenant_id = $1",
-    )
-    .bind(tenant_id)
-    .fetch_all(db)
-    .await
-    .unwrap_or_default();
+    let rows: Vec<(String, bool)> =
+        sqlx::query_as("SELECT module_code, enabled FROM tenant_modules WHERE tenant_id = $1")
+            .bind(tenant_id)
+            .fetch_all(db)
+            .await
+            .unwrap_or_default();
 
-    let mut map: std::collections::HashMap<&str, bool> = TOGGLEABLE_MODULES
-        .iter()
-        .map(|c| (*c, true))
-        .collect();
+    let mut map: std::collections::HashMap<&str, bool> =
+        TOGGLEABLE_MODULES.iter().map(|c| (*c, true)).collect();
     for (code, enabled) in &rows {
         if map.contains_key(code.as_str()) {
             map.insert(code.as_str(), *enabled);

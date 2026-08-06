@@ -30,7 +30,9 @@ async fn main() -> Result<()> {
                         .unwrap_or(serde_json::json!({}));
                     if let Some(url) = url {
                         match http.post(url).json(&body).send().await {
-                            Ok(resp) => tracing::info!(status = %resp.status(), "webhook delivered"),
+                            Ok(resp) => {
+                                tracing::info!(status = %resp.status(), "webhook delivered")
+                            }
                             Err(e) => tracing::error!(error = %e, "webhook delivery failed"),
                         }
                     }

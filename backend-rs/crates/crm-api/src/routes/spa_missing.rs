@@ -22,10 +22,7 @@ pub fn router() -> Router<AppState> {
             "/api/app/enquiry-drafts/{id}/reject",
             post(reject_enquiry_draft),
         )
-        .route(
-            "/api/admin/demo-data/status",
-            get(demo_data_status),
-        )
+        .route("/api/admin/demo-data/status", get(demo_data_status))
         .route("/api/admin/demo-data/seed", post(demo_data_seed))
         .route(
             "/api/admin/demo-data",
@@ -103,20 +100,22 @@ async fn accept_enquiry_draft(
     .ok()
     .flatten();
     let Some((proposed,)) = draft else {
-        return (StatusCode::NOT_FOUND, Json(json!({"detail": "Draft not found"}))).into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail": "Draft not found"})),
+        )
+            .into_response();
     };
     let enquiry_id = format!("e_{}", uuid::Uuid::new_v4().simple());
     let client_id = body.client_id;
-    let notes = body
-        .notes
-        .or_else(|| {
-            proposed.as_ref().and_then(|p| {
-                p.get("notes")
-                    .or_else(|| p.get("subject"))
-                    .and_then(|v| v.as_str())
-                    .map(|s| s.to_string())
-            })
-        });
+    let notes = body.notes.or_else(|| {
+        proposed.as_ref().and_then(|p| {
+            p.get("notes")
+                .or_else(|| p.get("subject"))
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+        })
+    });
     let contact_email = proposed
         .as_ref()
         .and_then(|p| p.get("fromEmail").and_then(|v| v.as_str()))
@@ -133,7 +132,11 @@ async fn accept_enquiry_draft(
     .execute(&state.db)
     .await;
     if let Err(e) = ins {
-        return (StatusCode::BAD_REQUEST, Json(json!({"detail": e.to_string()}))).into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": e.to_string()})),
+        )
+            .into_response();
     }
     let _ = sqlx::query(
         r#"UPDATE enquiry_drafts SET status = 'accepted', reviewed_by_user_id = $2, enquiry_id = $3
@@ -170,7 +173,11 @@ async fn reject_enquiry_draft(
     .map(|r| r.rows_affected())
     .unwrap_or(0);
     if n == 0 {
-        return (StatusCode::NOT_FOUND, Json(json!({"detail": "Draft not found"}))).into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail": "Draft not found"})),
+        )
+            .into_response();
     }
     Json(json!({"status": "rejected"})).into_response()
 }
@@ -184,15 +191,14 @@ async fn demo_data_status(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let ver: Option<String> = sqlx::query_scalar(
-        "SELECT sample_data_version FROM demo_seed_marker WHERE tenant_id = $1",
-    )
-    .bind(&user.tenant_id)
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten()
-    .flatten();
+    let ver: Option<String> =
+        sqlx::query_scalar("SELECT sample_data_version FROM demo_seed_marker WHERE tenant_id = $1")
+            .bind(&user.tenant_id)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten()
+            .flatten();
     // Also treat lcm-seed sample client as “installed” for UI status.
     let has_sample: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM clients WHERE tenant_id = $1 AND id LIKE '%_sample_client')",
@@ -249,12 +255,21 @@ struct HsQuery {
 }
 
 const HS_SAMPLE: &[(&str, &str)] = &[
-    ("8471.30", "Portable automatic data processing machines (laptops)"),
+    (
+        "8471.30",
+        "Portable automatic data processing machines (laptops)",
+    ),
     ("8471.41", "Other automatic data processing machines"),
     ("8517.12", "Telephones for cellular networks (smartphones)"),
-    ("8517.62", "Machines for reception, conversion and transmission of data"),
+    (
+        "8517.62",
+        "Machines for reception, conversion and transmission of data",
+    ),
     ("8528.72", "Reception apparatus for television"),
-    ("8703.23", "Motor cars with spark-ignition engine 1500-3000 cc"),
+    (
+        "8703.23",
+        "Motor cars with spark-ignition engine 1500-3000 cc",
+    ),
     ("8708.29", "Parts and accessories of motor vehicle bodies"),
     ("3004.90", "Medicaments put up in measured doses"),
     ("3002.15", "Immunological products"),
@@ -264,14 +279,23 @@ const HS_SAMPLE: &[(&str, &str)] = &[
     ("9403.60", "Wooden furniture"),
     ("9401.61", "Upholstered seats with wooden frames"),
     ("3926.90", "Articles of plastics"),
-    ("3901.10", "Polyethylene having a specific gravity of less than 0.94"),
+    (
+        "3901.10",
+        "Polyethylene having a specific gravity of less than 0.94",
+    ),
     ("7208.51", "Flat-rolled products of iron or non-alloy steel"),
-    ("7308.90", "Structures and parts of structures of iron or steel"),
+    (
+        "7308.90",
+        "Structures and parts of structures of iron or steel",
+    ),
     ("8414.51", "Table, floor, wall, window, ceiling fans"),
     ("8418.10", "Combined refrigerator-freezers"),
     ("8504.40", "Static converters"),
     ("8507.60", "Lithium-ion accumulators"),
-    ("9018.90", "Instruments and appliances used in medical sciences"),
+    (
+        "9018.90",
+        "Instruments and appliances used in medical sciences",
+    ),
     ("9027.80", "Instruments for physical or chemical analysis"),
     ("2204.21", "Wine in containers holding 2 litres or less"),
     ("0901.11", "Coffee, not roasted, not decaffeinated"),
@@ -299,8 +323,7 @@ async fn hs_codes(
                 return true;
             }
             let hay = format!("{code} {desc}").to_lowercase();
-            hay.contains(&query)
-                || code.replace('.', "").starts_with(&query.replace('.', ""))
+            hay.contains(&query) || code.replace('.', "").starts_with(&query.replace('.', ""))
         })
         .take(limit)
         .map(|(code, desc)| json!({"code": code, "description": desc}))
@@ -325,7 +348,10 @@ async fn compliance_readiness(
     if let Err(e) = require_staff(&state, &headers, &jar).await {
         return e.into_response();
     }
-    let mut direction = q.direction.unwrap_or_else(|| "import".into()).to_lowercase();
+    let mut direction = q
+        .direction
+        .unwrap_or_else(|| "import".into())
+        .to_lowercase();
     if direction != "import" && direction != "export" {
         direction = "import".into();
     }
@@ -340,16 +366,21 @@ async fn compliance_readiness(
         json!({"code": "packing_list", "label": "Packing list", "level": "required"}),
     ];
     match mode.as_str() {
-        "air" => docs.push(json!({"code": "awb", "label": "Air waybill (AWB)", "level": "required"})),
-        "road" => {
-            docs.push(json!({"code": "cmr_eway", "label": "CMR / e-way bill", "level": "recommended"}))
+        "air" => {
+            docs.push(json!({"code": "awb", "label": "Air waybill (AWB)", "level": "required"}))
         }
+        "road" => docs
+            .push(json!({"code": "cmr_eway", "label": "CMR / e-way bill", "level": "recommended"})),
         "multimodal" => {
             docs.push(json!({"code": "bill_of_lading", "label": "Bill of lading / MTD (sea leg)", "level": "recommended"}));
-            docs.push(json!({"code": "awb", "label": "Air waybill (air leg)", "level": "recommended"}));
+            docs.push(
+                json!({"code": "awb", "label": "Air waybill (air leg)", "level": "recommended"}),
+            );
             docs.push(json!({"code": "cmr_eway", "label": "CMR / e-way (road leg)", "level": "recommended"}));
         }
-        _ => docs.push(json!({"code": "bill_of_lading", "label": "Bill of lading (BL)", "level": "required"})),
+        _ => docs.push(
+            json!({"code": "bill_of_lading", "label": "Bill of lading (BL)", "level": "required"}),
+        ),
     }
     let co_level = if direction == "import" {
         "recommended"
@@ -357,7 +388,9 @@ async fn compliance_readiness(
         "required"
     };
     docs.push(json!({"code": "certificate_of_origin", "label": "Certificate of origin", "level": co_level}));
-    docs.push(json!({"code": "insurance", "label": "Insurance certificate", "level": "recommended"}));
+    docs.push(
+        json!({"code": "insurance", "label": "Insurance certificate", "level": "recommended"}),
+    );
     let msds_level = if dg { "required" } else { "optional" };
     docs.push(json!({
         "code": "msds",

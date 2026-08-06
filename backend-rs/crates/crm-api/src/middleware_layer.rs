@@ -419,8 +419,8 @@ where
 }
 
 pub fn build_cors_layer() -> tower_http::cors::CorsLayer {
-    use tower_http::cors::{AllowOrigin, CorsLayer};
     use axum::http::{HeaderValue, Method};
+    use tower_http::cors::{AllowOrigin, CorsLayer};
 
     let env = std::env::var("ENVIRONMENT").unwrap_or_else(|_| "development".into());
     let origins = std::env::var("CORS_ORIGINS").unwrap_or_default();

@@ -111,7 +111,22 @@ pub async fn list_import_jobs(
     };
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
     let offset = q.offset.unwrap_or(0).max(0);
-    let rows = sqlx::query_as::<_, (String, String, String, String, i32, i32, i32, i32, bool, Option<String>, Option<String>)>(
+    let rows = sqlx::query_as::<
+        _,
+        (
+            String,
+            String,
+            String,
+            String,
+            i32,
+            i32,
+            i32,
+            i32,
+            bool,
+            Option<String>,
+            Option<String>,
+        ),
+    >(
         r#"SELECT id, entity_type, status, file_name,
                   total_rows, processed_rows, success_count, rejected_count,
                   COALESCE(cancel_requested,false), error_message, created_by_user_id
@@ -126,23 +141,21 @@ pub async fn list_import_jobs(
     .unwrap_or_default();
     let items: Vec<_> = rows
         .into_iter()
-        .map(
-            |(id, et, st, fnm, tot, proc, suc, rej, cancel, err, by)| {
-                job_json(
-                    &id,
-                    &et,
-                    &st,
-                    &fnm,
-                    tot,
-                    proc,
-                    suc,
-                    rej,
-                    cancel,
-                    err.as_deref(),
-                    by.as_deref(),
-                )
-            },
-        )
+        .map(|(id, et, st, fnm, tot, proc, suc, rej, cancel, err, by)| {
+            job_json(
+                &id,
+                &et,
+                &st,
+                &fnm,
+                tot,
+                proc,
+                suc,
+                rej,
+                cancel,
+                err.as_deref(),
+                by.as_deref(),
+            )
+        })
         .collect();
     Json(json!({
         "items": items,
@@ -165,7 +178,22 @@ pub async fn get_import_job(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let row = sqlx::query_as::<_, (String, String, String, String, i32, i32, i32, i32, bool, Option<String>, Option<String>)>(
+    let row = sqlx::query_as::<
+        _,
+        (
+            String,
+            String,
+            String,
+            String,
+            i32,
+            i32,
+            i32,
+            i32,
+            bool,
+            Option<String>,
+            Option<String>,
+        ),
+    >(
         r#"SELECT id, entity_type, status, file_name,
                   total_rows, processed_rows, success_count, rejected_count,
                   COALESCE(cancel_requested,false), error_message, created_by_user_id
@@ -192,7 +220,11 @@ pub async fn get_import_job(
             by.as_deref(),
         ))
         .into_response(),
-        None => (StatusCode::NOT_FOUND, Json(json!({"detail":"Job not found"}))).into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Job not found"})),
+        )
+            .into_response(),
     }
 }
 
@@ -211,7 +243,10 @@ pub async fn download_template(Path(entity): Path<String>) -> Response {
         Ok(bytes) => (
             StatusCode::OK,
             [
-                (header::CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+                (
+                    header::CONTENT_TYPE,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                ),
                 (
                     header::CONTENT_DISPOSITION,
                     &format!("attachment; filename=\"{entity}-import-template.xlsx\""),
@@ -408,11 +443,9 @@ fn count_xlsx_data_rows(bytes: &[u8]) -> anyhow::Result<i32> {
     let mut workbook = Xlsx::new(cursor)?;
     let range = match workbook.worksheet_range("Data") {
         Ok(r) => r,
-        Err(_) => {
-            workbook
-                .worksheet_range_at(0)
-                .ok_or_else(|| anyhow::anyhow!("no sheet"))??
-        }
+        Err(_) => workbook
+            .worksheet_range_at(0)
+            .ok_or_else(|| anyhow::anyhow!("no sheet"))??,
     };
     let mut rows = 0i32;
     for (i, _) in range.rows().enumerate() {
@@ -446,7 +479,22 @@ pub async fn cancel_import_job(
     .bind(&user.tenant_id)
     .execute(&state.db)
     .await;
-    let row = sqlx::query_as::<_, (String, String, String, String, i32, i32, i32, i32, bool, Option<String>, Option<String>)>(
+    let row = sqlx::query_as::<
+        _,
+        (
+            String,
+            String,
+            String,
+            String,
+            i32,
+            i32,
+            i32,
+            i32,
+            bool,
+            Option<String>,
+            Option<String>,
+        ),
+    >(
         r#"SELECT id, entity_type, status, file_name,
                   total_rows, processed_rows, success_count, rejected_count,
                   COALESCE(cancel_requested,false), error_message, created_by_user_id
@@ -473,7 +521,11 @@ pub async fn cancel_import_job(
             by.as_deref(),
         ))
         .into_response(),
-        None => (StatusCode::NOT_FOUND, Json(json!({"detail":"Job not found"}))).into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Job not found"})),
+        )
+            .into_response(),
     }
 }
 

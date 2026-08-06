@@ -1,4 +1,3 @@
-import { nanoid } from 'nanoid'
 import { parseISO } from 'date-fns'
 import { useAppStore } from '../../store/useAppStore'
 import { calcInvoiceTotals } from '../../utils/quoteCalculations'

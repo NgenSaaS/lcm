@@ -67,10 +67,7 @@ async fn require_staff(
         Json(json!({"detail": "User not found"})),
     ))?;
     if user.role == "client_portal" {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(json!({"detail": "Staff only"})),
-        ));
+        return Err((StatusCode::FORBIDDEN, Json(json!({"detail": "Staff only"}))));
     }
     Ok(user)
 }
@@ -123,7 +120,8 @@ pub async fn list_clients(
                 .into_iter()
                 .map(|(id, data)| flatten_view(&id, data))
                 .collect();
-            Json(json!({"items": items, "hasMore": items.len() as i64 >= limit, "total": null})).into_response()
+            Json(json!({"items": items, "hasMore": items.len() as i64 >= limit, "total": null}))
+                .into_response()
         }
         Err(_) => {
             // Fallback without view — build flat camelCase from base table
@@ -303,19 +301,46 @@ pub async fn create_client(
         .clone()
         .or_else(|| str_from_data(&body.data, "status"))
         .unwrap_or_else(|| "Active".into());
-    let logo_url = body.logo_url.clone().or_else(|| str_from_data(&body.data, "logoUrl"));
-    let logo_alt = body.logo_alt.clone().or_else(|| str_from_data(&body.data, "logoAlt"));
+    let logo_url = body
+        .logo_url
+        .clone()
+        .or_else(|| str_from_data(&body.data, "logoUrl"));
+    let logo_alt = body
+        .logo_alt
+        .clone()
+        .or_else(|| str_from_data(&body.data, "logoAlt"));
     let alternate_phone = body
         .alternate_phone
         .clone()
         .or_else(|| str_from_data(&body.data, "alternatePhone"));
-    let address = body.address.clone().or_else(|| str_from_data(&body.data, "address"));
-    let city = body.city.clone().or_else(|| str_from_data(&body.data, "city"));
-    let state_name = body.state.clone().or_else(|| str_from_data(&body.data, "state"));
-    let country = body.country.clone().or_else(|| str_from_data(&body.data, "country"));
-    let gst_tax_id = body.gst_tax_id.clone().or_else(|| str_from_data(&body.data, "gstTaxId"));
-    let iec_code = body.iec_code.clone().or_else(|| str_from_data(&body.data, "iecCode"));
-    let industry = body.industry.clone().or_else(|| str_from_data(&body.data, "industry"));
+    let address = body
+        .address
+        .clone()
+        .or_else(|| str_from_data(&body.data, "address"));
+    let city = body
+        .city
+        .clone()
+        .or_else(|| str_from_data(&body.data, "city"));
+    let state_name = body
+        .state
+        .clone()
+        .or_else(|| str_from_data(&body.data, "state"));
+    let country = body
+        .country
+        .clone()
+        .or_else(|| str_from_data(&body.data, "country"));
+    let gst_tax_id = body
+        .gst_tax_id
+        .clone()
+        .or_else(|| str_from_data(&body.data, "gstTaxId"));
+    let iec_code = body
+        .iec_code
+        .clone()
+        .or_else(|| str_from_data(&body.data, "iecCode"));
+    let industry = body
+        .industry
+        .clone()
+        .or_else(|| str_from_data(&body.data, "industry"));
     let contact_person_name = body
         .contact_person_name
         .clone()
@@ -328,7 +353,10 @@ pub async fn create_client(
         .contact_person_email
         .clone()
         .or_else(|| str_from_data(&body.data, "contactPersonEmail"));
-    let notes = body.notes.clone().or_else(|| str_from_data(&body.data, "notes"));
+    let notes = body
+        .notes
+        .clone()
+        .or_else(|| str_from_data(&body.data, "notes"));
 
     let mut tx = match state.db.begin().await {
         Ok(tx) => tx,
@@ -503,22 +531,58 @@ pub async fn update_client(
         .company_name
         .clone()
         .or_else(|| str_from_data(&body.data, "companyName"));
-    let email = body.email.clone().or_else(|| str_from_data(&body.data, "email"));
-    let phone = body.phone.clone().or_else(|| str_from_data(&body.data, "phone"));
-    let status = body.status.clone().or_else(|| str_from_data(&body.data, "status"));
-    let logo_url = body.logo_url.clone().or_else(|| str_from_data(&body.data, "logoUrl"));
-    let logo_alt = body.logo_alt.clone().or_else(|| str_from_data(&body.data, "logoAlt"));
+    let email = body
+        .email
+        .clone()
+        .or_else(|| str_from_data(&body.data, "email"));
+    let phone = body
+        .phone
+        .clone()
+        .or_else(|| str_from_data(&body.data, "phone"));
+    let status = body
+        .status
+        .clone()
+        .or_else(|| str_from_data(&body.data, "status"));
+    let logo_url = body
+        .logo_url
+        .clone()
+        .or_else(|| str_from_data(&body.data, "logoUrl"));
+    let logo_alt = body
+        .logo_alt
+        .clone()
+        .or_else(|| str_from_data(&body.data, "logoAlt"));
     let alternate_phone = body
         .alternate_phone
         .clone()
         .or_else(|| str_from_data(&body.data, "alternatePhone"));
-    let address = body.address.clone().or_else(|| str_from_data(&body.data, "address"));
-    let city = body.city.clone().or_else(|| str_from_data(&body.data, "city"));
-    let state_name = body.state.clone().or_else(|| str_from_data(&body.data, "state"));
-    let country = body.country.clone().or_else(|| str_from_data(&body.data, "country"));
-    let gst_tax_id = body.gst_tax_id.clone().or_else(|| str_from_data(&body.data, "gstTaxId"));
-    let iec_code = body.iec_code.clone().or_else(|| str_from_data(&body.data, "iecCode"));
-    let industry = body.industry.clone().or_else(|| str_from_data(&body.data, "industry"));
+    let address = body
+        .address
+        .clone()
+        .or_else(|| str_from_data(&body.data, "address"));
+    let city = body
+        .city
+        .clone()
+        .or_else(|| str_from_data(&body.data, "city"));
+    let state_name = body
+        .state
+        .clone()
+        .or_else(|| str_from_data(&body.data, "state"));
+    let country = body
+        .country
+        .clone()
+        .or_else(|| str_from_data(&body.data, "country"));
+    let gst_tax_id = body
+        .gst_tax_id
+        .clone()
+        .or_else(|| str_from_data(&body.data, "gstTaxId"));
+    let iec_code = body
+        .iec_code
+        .clone()
+        .or_else(|| str_from_data(&body.data, "iecCode"));
+    let industry = body
+        .industry
+        .clone()
+        .or_else(|| str_from_data(&body.data, "industry"));
     let contact_person_name = body
         .contact_person_name
         .clone()
@@ -531,7 +595,10 @@ pub async fn update_client(
         .contact_person_email
         .clone()
         .or_else(|| str_from_data(&body.data, "contactPersonEmail"));
-    let notes = body.notes.clone().or_else(|| str_from_data(&body.data, "notes"));
+    let notes = body
+        .notes
+        .clone()
+        .or_else(|| str_from_data(&body.data, "notes"));
 
     let n = sqlx::query(
         r#"UPDATE clients SET
@@ -650,4 +717,3 @@ pub async fn delete_client(
     }
     StatusCode::NO_CONTENT.into_response()
 }
-
