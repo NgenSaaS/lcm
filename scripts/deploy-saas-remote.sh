@@ -64,9 +64,8 @@ export DATABASE_DIRECT_URL="postgres://logistics:${_pw_enc}@postgres:5432/logist
 export DATABASE_READ_URL="postgres://logistics:${_pw_enc}@postgres:5432/logistics"
 export REDIS_URL="redis://:${_redis_enc}@redis:6379/0"
 
-# Quoted plain password for PgBouncer SCRAM (Postgres 16); avoid nested single-quotes.
-printf '"logistics" "%s"\n' "$POSTGRES_PASSWORD" > pgbouncer-userlist.txt
-chmod 600 pgbouncer-userlist.txt
+# Stale host userlist (file or accidental directory mount) must not linger next to compose.
+rm -rf pgbouncer-userlist.txt
 
 COMPOSE=(docker compose -p logistics-crm-saas -f docker-compose.deploy.yml)
 

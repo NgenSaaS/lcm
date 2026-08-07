@@ -177,12 +177,13 @@ export WEB_PORT=8081
 export COMPOSE_PROJECT_NAME=logistics-crm-saas
 # Prefer a previous green SHA from the Actions run (not floating :saas unless intentional)
 export IMAGE_TAG=<previous_sha>
-printf '"logistics" "%s"\n' "$POSTGRES_PASSWORD" > pgbouncer-userlist.txt   # after: set -a; source .env
 docker compose -p logistics-crm-saas -f docker-compose.deploy.yml pull
 docker compose -p logistics-crm-saas -f docker-compose.deploy.yml up -d
 curl -fsS http://127.0.0.1:8081/api/health
 curl -fsS https://saas.tsvhrms.online/api/health
 ```
+
+PgBouncer auth is generated inside the container from `POSTGRES_PASSWORD` / `DB_*` (do **not** bind-mount `pgbouncer-userlist.txt` — that caused Permission denied crash loops on Hostinger).
 
 If the Actions job fails **after** `compose up`, containers may already be on the new SHA — roll back with the previous SHA as above. FastAPI on `:8080` is unaffected.
 

@@ -9,7 +9,8 @@ services:
   pgbouncer:
     image: edoburu/pgbouncer:1.22.1-p0
     environment:
-      # Prefer discrete DB_* over DATABASE_URL so passwords need no URL-encoding here.
+      # Entrypoint writes /etc/pgbouncer/userlist.txt from DB_* (do not bind-mount that path —
+      # :ro / chmod 600 causes "Permission denied" and a crash loop).
       DB_USER: logistics
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       DB_HOST: postgres
@@ -21,13 +22,11 @@ services:
       MAX_PREPARED_STATEMENTS: 100
       MAX_CLIENT_CONN: 400
       DEFAULT_POOL_SIZE: 60
-      LISTEN_ADDR: "*"
-    volumes:
-      - ./pgbouncer-userlist.txt:/etc/pgbouncer/userlist.txt:ro
+      LISTEN_ADDR: "0.0.0.0"
     depends_on:
       postgres:
         condition: service_healthy
-    # evdns case randomization breaks Docker embedded DNS (api then can't resolve pgbouncer).
+    # evdns case randomization breaks Docker embedded DNS.
     dns_opt:
       - "randomize-case:0"
     healthcheck:
