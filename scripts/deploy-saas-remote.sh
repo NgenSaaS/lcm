@@ -62,7 +62,6 @@ _redis_enc="$(urlencode "$REDIS_PASSWORD")"
 export DATABASE_URL="postgres://logistics:${_pw_enc}@pgbouncer:5432/logistics"
 export DATABASE_DIRECT_URL="postgres://logistics:${_pw_enc}@postgres:5432/logistics"
 export DATABASE_READ_URL="postgres://logistics:${_pw_enc}@postgres:5432/logistics"
-export PGBOUNCER_DATABASE_URL="postgres://logistics:${_pw_enc}@postgres:5432/logistics"
 export REDIS_URL="redis://:${_redis_enc}@redis:6379/0"
 
 # Quoted plain password for PgBouncer SCRAM (Postgres 16); avoid nested single-quotes.
@@ -73,7 +72,13 @@ COMPOSE=(docker compose -p logistics-crm-saas -f docker-compose.deploy.yml)
 
 echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
 "${COMPOSE[@]}" pull
-"${COMPOSE[@]}" up -d --remove-orphans
+if ! "${COMPOSE[@]}" up -d --remove-orphans; then
+  echo "compose up failed — dumping pgbouncer/api diagnostics"
+  "${COMPOSE[@]}" ps -a || true
+  "${COMPOSE[@]}" logs pgbouncer --tail 100 || true
+  "${COMPOSE[@]}" logs api --tail 40 || true
+  exit 1
+fi
 "${COMPOSE[@]}" ps
 
 echo "Waiting for local health on :${WEB_PORT} ..."

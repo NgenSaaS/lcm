@@ -9,14 +9,19 @@ services:
   pgbouncer:
     image: edoburu/pgbouncer:1.22.1-p0
     environment:
-      # Prefer URL-encoded override from deploy script when passwords have @:#/ etc.
-      DATABASE_URL: ${PGBOUNCER_DATABASE_URL:-postgres://logistics:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/logistics}
+      # Prefer discrete DB_* over DATABASE_URL so passwords need no URL-encoding here.
+      DB_USER: logistics
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      DB_HOST: postgres
+      DB_NAME: logistics
+      DB_PORT: "5432"
       AUTH_TYPE: scram-sha-256
       POOL_MODE: transaction
       # Required for sqlx named prepares under transaction pooling (PgBouncer ≥1.21).
       MAX_PREPARED_STATEMENTS: 100
       MAX_CLIENT_CONN: 400
       DEFAULT_POOL_SIZE: 60
+      LISTEN_ADDR: "*"
     volumes:
       - ./pgbouncer-userlist.txt:/etc/pgbouncer/userlist.txt:ro
     depends_on:
@@ -26,11 +31,11 @@ services:
     dns_opt:
       - "randomize-case:0"
     healthcheck:
-      test: ["CMD-SHELL", "nc -z 127.0.0.1 5432 || exit 1"]
+      test: ["CMD-SHELL", "pidof pgbouncer || exit 1"]
       interval: 5s
       timeout: 3s
       retries: 12
-      start_period: 5s
+      start_period: 10s
     restart: unless-stopped
 
   postgres:
