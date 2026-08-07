@@ -151,7 +151,7 @@ TRUST_FORWARDED_FOR=true
 POSTGRES_PASSWORD=<openssl-rand-hex-16>
 REDIS_PASSWORD=<openssl-rand-hex-16>
 JWT_SECRET=<openssl-rand-hex-32>
-# IMAGE_TAG is overwritten by CI to github.sha on each deploy
+# IMAGE_TAG is overwritten by CI to github.sha on each deploy (do not rely on IMAGE_TAG=dev/staging in .env for CD)
 ```
 
 3. **DNS**: `saas.tsvhrms.online` A/AAAA → VPS IP.

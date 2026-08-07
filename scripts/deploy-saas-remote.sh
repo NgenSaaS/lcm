@@ -27,6 +27,10 @@ if [[ ! -f .env ]]; then
   exit 1
 fi
 
+# Preserve CI-injected values before .env can overwrite them.
+_ci_dockerhub_user="$DOCKERHUB_USER"
+_ci_image_tag="$IMAGE_TAG"
+
 # Normalize CRLF / UTF-8 BOM (Windows-edited .env) via temp file, then rewrite .env as LF.
 env_tmp="$(mktemp)"
 trap 'rm -f "$env_tmp"' EXIT
@@ -41,9 +45,9 @@ set +a
 : "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD missing in .env}"
 : "${JWT_SECRET:?JWT_SECRET missing in .env}"
 
-# CI-exported DOCKERHUB_USER wins over .env so pull always uses the Hub account that pushed images.
-export DOCKERHUB_USER
-export IMAGE_TAG
+# CI-exported Hub user + IMAGE_TAG (git SHA) must win over .env defaults like IMAGE_TAG=dev.
+export DOCKERHUB_USER="${_ci_dockerhub_user}"
+export IMAGE_TAG="${_ci_image_tag}"
 export WEB_PORT=8081
 export COMPOSE_PROJECT_NAME=logistics-crm-saas
 
