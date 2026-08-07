@@ -294,86 +294,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # #region agent log
-      - name: Debug SSH key shape (no secret dump)
+      - name: Validate VPS_SSH_KEY (PEM)
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          python3 <<'PY'
-          import json, os, time, tempfile, subprocess
-          key = os.environ.get("VPS_SSH_KEY") or ""
-          nl = key.count("\n")
-          lit = key.count("\\n")
-          data = {
-            "sessionId": "517d44",
-            "timestamp": int(time.time() * 1000),
-            "location": "ci-cd.yml:deploy-saas:ssh-preflight",
-            "message": "ssh key shape diagnostics",
-            "hypothesisId": "A-E",
-            "runId": os.environ.get("GITHUB_RUN_ID", "local"),
-            "data": {
-              "H_A_empty": len(key.strip()) == 0,
-              "H_B_literal_backslash_n": lit > 0 and nl < 3,
-              "H_C_missing_begin": "BEGIN" not in key,
-              "H_C_missing_private": "PRIVATE KEY" not in key,
-              "H_C_looks_like_pubkey": key.lstrip().startswith(("ssh-rsa", "ssh-ed25519", "ecdsa-sha2")),
-              "H_D_has_cr": "\r" in key,
-              "H_D_wrapped_quotes": key.strip()[:1] in ("'", '"') and key.strip()[-1:] == key.strip()[:1],
-              "H_E_user_empty": not (os.environ.get("VPS_USER") or "").strip(),
-              "H_E_host_empty": not (os.environ.get("VPS_HOST") or "").strip(),
-              "len": len(key),
-              "newline_count": nl,
-              "literal_backslash_n_count": lit,
-              "starts_begin": key.lstrip().startswith("-----BEGIN"),
-              "user_is_root": (os.environ.get("VPS_USER") or "") == "root",
-              "parse_ok_raw": False,
-              "parse_ok_unescaped": False,
-              "parse_err_raw": "",
-              "parse_err_unescaped": "",
-            },
-          }
+          set -euo pipefail
+          key="${VPS_SSH_KEY:-}"
+          if [ -z "${key// }" ]; then
+            echo "::error::VPS_SSH_KEY is empty on the saas environment"
+            exit 1
+          fi
+          if ! printf '%s\n' "$key" | grep -q 'BEGIN.*PRIVATE KEY'; then
+            echo "::error::VPS_SSH_KEY must be a full OpenSSH/PEM private key (including BEGIN/END lines)"
+            echo "::error::PowerShell: Get-Content -Raw .\\deploy_saas | Set-Clipboard"
+            exit 1
+          fi
+          tmp="$(mktemp)"
+          printf '%s\n' "$key" > "$tmp"
+          chmod 600 "$tmp"
+          if ! ssh-keygen -y -f "$tmp" >/dev/null 2>&1; then
+            echo "::error::VPS_SSH_KEY could not be parsed by ssh-keygen (corrupt or incomplete paste)"
+            rm -f "$tmp"
+            exit 1
+          fi
+          rm -f "$tmp"
+          echo "VPS_SSH_KEY OK"
 
-          def try_parse(material):
-              path = tempfile.mktemp(prefix="deploykey_")
-              try:
-                  with open(path, "w", encoding="utf-8", newline="\n") as f:
-                      f.write(material if material.endswith("\n") else material + "\n")
-                  os.chmod(path, 0o600)
-                  r = subprocess.run(
-                      ["ssh-keygen", "-y", "-f", path],
-                      capture_output=True,
-                      text=True,
-                  )
-                  ok = r.returncode == 0 and bool(r.stdout.strip())
-                  err = (r.stderr or "").strip().splitlines()[:2]
-                  return ok, " | ".join(err)
-              finally:
-                  try:
-                      os.remove(path)
-                  except OSError:
-                      pass
-
-          data["data"]["parse_ok_raw"], data["data"]["parse_err_raw"] = try_parse(key)
-          expanded = key.replace("\\n", "\n").replace("\\r", "")
-          if expanded != key:
-              data["data"]["parse_ok_unescaped"], data["data"]["parse_err_unescaped"] = try_parse(
-                  expanded
-              )
-          print("DEBUG_NDJSON:" + json.dumps(data, separators=(",", ":")))
-          print("::notice::SSH key diagnostics (no secret): " + json.dumps(data["data"]))
-          d = data["data"]
-          if d["H_A_empty"] or d["H_C_missing_begin"] or d["H_C_missing_private"] or not d["parse_ok_raw"]:
-              print("::error::VPS_SSH_KEY on the 'saas' environment is not a usable OpenSSH/PEM private key.")
-              print("::error::CI saw len=%s newlines=%s starts_begin=%s parse_ok=%s" % (
-                  d["len"], d["newline_count"], d["starts_begin"], d["parse_ok_raw"]))
-              print("::error::Paste the FULL private key file (including -----BEGIN … PRIVATE KEY----- and -----END----- lines).")
-              print("::error::Do not paste the .pub file, a password, or only the base64 body.")
-              print("::error::PowerShell: Get-Content -Raw .\\deploy_saas | Set-Clipboard   then update saas → VPS_SSH_KEY")
-              raise SystemExit(1)
-          PY
-      # #endregion
+      - name: Stage flat deploy artifacts
+        run: |
+          set -euo pipefail
+          cp scripts/deploy-saas-remote.sh ./deploy-saas-remote.sh
+          chmod +x ./deploy-saas-remote.sh
 
       - name: Sync compose + deploy script to VPS
         uses: appleboy/scp-action@v0.1.7
@@ -381,9 +332,8 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: docker-compose.deploy.yml,scripts/deploy-saas-remote.sh
+          source: docker-compose.deploy.yml,deploy-saas-remote.sh
           target: ${{ secrets.VPS_DEPLOY_PATH }}
-          strip_components: 0
 
       - name: Prepare remote env (base64-safe)
         id: remote_env
@@ -420,12 +370,8 @@ jobs:
             export DOCKERHUB_TOKEN="$(printf '%s' "$DOCKERHUB_TOKEN_B64" | base64 -d)"
             export IMAGE_TAG
             export SAAS_PUBLIC_URL
-            chmod +x "$DEPLOY_DIR/scripts/deploy-saas-remote.sh" 2>/dev/null || chmod +x "$DEPLOY_DIR/deploy-saas-remote.sh"
-            if [ -f "$DEPLOY_DIR/scripts/deploy-saas-remote.sh" ]; then
-              bash "$DEPLOY_DIR/scripts/deploy-saas-remote.sh"
-            else
-              bash "$DEPLOY_DIR/deploy-saas-remote.sh"
-            fi
+            chmod +x "$DEPLOY_DIR/deploy-saas-remote.sh"
+            bash "$DEPLOY_DIR/deploy-saas-remote.sh"
 
   deploy-production:
     name: Deploy (production)

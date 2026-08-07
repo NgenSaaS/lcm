@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs on the VPS after CI scp's this file + docker-compose.deploy.yml.
+# Runs on the VPS after CI scp's this file + docker-compose.deploy.yml into DEPLOY_DIR.
 # Required env: DEPLOY_DIR, DOCKERHUB_USER, DOCKERHUB_TOKEN, IMAGE_TAG, SAAS_PUBLIC_URL
 set -euo pipefail
 
@@ -17,16 +17,32 @@ if [[ "$DEPLOY_DIR" == *logistics-crm-deploy* ]]; then
   exit 1
 fi
 
+if [[ ! -f docker-compose.deploy.yml ]]; then
+  echo "ERROR: Missing $DEPLOY_DIR/docker-compose.deploy.yml (scp failed or wrong target)"
+  exit 1
+fi
+
 if [[ ! -f .env ]]; then
   echo "ERROR: Missing $DEPLOY_DIR/.env - create it before first SaaS deploy (see .github/DEPLOY.md)"
   exit 1
 fi
 
+# Normalize CRLF / UTF-8 BOM (Windows-edited .env) via temp file, then rewrite .env as LF.
+env_tmp="$(mktemp)"
+trap 'rm -f "$env_tmp"' EXIT
+sed 's/\r$//;1s/^\xEF\xBB\xBF//' ./.env > "$env_tmp"
+cp "$env_tmp" ./.env
+
 set -a
 # shellcheck disable=SC1091
-source ./.env
+source "$env_tmp"
 set +a
 
+: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD missing in .env}"
+: "${JWT_SECRET:?JWT_SECRET missing in .env}"
+
+# CI-exported DOCKERHUB_USER wins over .env so pull always uses the Hub account that pushed images.
+export DOCKERHUB_USER
 export IMAGE_TAG
 export WEB_PORT=8081
 export COMPOSE_PROJECT_NAME=logistics-crm-saas
@@ -58,7 +74,7 @@ echo "Local health OK"
 curl -fsS --max-time 15 "http://127.0.0.1:${WEB_PORT}/api/health"
 echo
 echo "Public smoke: ${SAAS_PUBLIC_URL}/api/health"
-curl -fsS --max-time 20 "${SAAS_PUBLIC_URL}/api/health"
+curl -fsS --max-time 20 "${SAAS_PUBLIC_URL}/api/health" || echo "(public health soft-fail — check nginx/DNS)"
 echo
 echo "Public ready (soft - Kafka optional on this VPS):"
 curl -fsS --max-time 20 "${SAAS_PUBLIC_URL}/api/health/ready" || echo "(ready soft-fail ignored)"

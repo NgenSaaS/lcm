@@ -116,6 +116,14 @@ Copy from the repo:
 - `docker-compose.deploy.yml`
 - `.env` from [`.env.deploy.example`](../.env.deploy.example) / [`vps/.env.example`](../vps/.env.example) (fill real passwords — **new** Postgres password OK; this is a fresh DB volume)
 
+Use **UTF-8 LF** line endings (not Windows CRLF). If you edited `.env` on Windows, on the VPS run:
+
+```bash
+sed -i 's/\r$//' ~/logistics-crm-saas/.env
+```
+
+CI’s `deploy-saas-remote.sh` also strips CRLF/BOM before sourcing, but keeping LF on disk avoids other tools choking.
+
 ```bash
 export DOCKERHUB_USER=yourdockerhub
 export IMAGE_TAG=<sha-or-saas>
