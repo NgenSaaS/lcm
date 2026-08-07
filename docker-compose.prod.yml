@@ -28,6 +28,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # evdns case randomization breaks Docker embedded DNS.
+    dns_opt:
+      - "randomize-case:0"
     restart: unless-stopped
 
   postgres:

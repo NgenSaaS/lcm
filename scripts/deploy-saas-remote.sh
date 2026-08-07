@@ -9,6 +9,10 @@ set -euo pipefail
 : "${IMAGE_TAG:?IMAGE_TAG required}"
 : "${SAAS_PUBLIC_URL:?SAAS_PUBLIC_URL required}"
 
+urlencode() {
+  python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$1"
+}
+
 mkdir -p "$DEPLOY_DIR"
 cd "$DEPLOY_DIR"
 
@@ -44,6 +48,7 @@ set +a
 
 : "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD missing in .env}"
 : "${JWT_SECRET:?JWT_SECRET missing in .env}"
+: "${REDIS_PASSWORD:?REDIS_PASSWORD missing in .env}"
 
 # CI-exported Hub user + IMAGE_TAG (git SHA) must win over .env defaults like IMAGE_TAG=dev.
 export DOCKERHUB_USER="${_ci_dockerhub_user}"
@@ -51,17 +56,29 @@ export IMAGE_TAG="${_ci_image_tag}"
 export WEB_PORT=8081
 export COMPOSE_PROJECT_NAME=logistics-crm-saas
 
-echo "\"logistics\" \"${POSTGRES_PASSWORD}\"" > pgbouncer-userlist.txt
+# URL-encode secrets so @:#/ in passwords do not break compose connection strings.
+_pw_enc="$(urlencode "$POSTGRES_PASSWORD")"
+_redis_enc="$(urlencode "$REDIS_PASSWORD")"
+export DATABASE_URL="postgres://logistics:${_pw_enc}@pgbouncer:5432/logistics"
+export DATABASE_DIRECT_URL="postgres://logistics:${_pw_enc}@postgres:5432/logistics"
+export DATABASE_READ_URL="postgres://logistics:${_pw_enc}@postgres:5432/logistics"
+export PGBOUNCER_DATABASE_URL="postgres://logistics:${_pw_enc}@postgres:5432/logistics"
+export REDIS_URL="redis://:${_redis_enc}@redis:6379/0"
+
+# Quoted plain password for PgBouncer SCRAM (Postgres 16); avoid nested single-quotes.
+printf '"logistics" "%s"\n' "$POSTGRES_PASSWORD" > pgbouncer-userlist.txt
 chmod 600 pgbouncer-userlist.txt
 
+COMPOSE=(docker compose -p logistics-crm-saas -f docker-compose.deploy.yml)
+
 echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
-docker compose -p logistics-crm-saas -f docker-compose.deploy.yml pull
-docker compose -p logistics-crm-saas -f docker-compose.deploy.yml up -d --remove-orphans
-docker compose -p logistics-crm-saas -f docker-compose.deploy.yml ps
+"${COMPOSE[@]}" pull
+"${COMPOSE[@]}" up -d --remove-orphans
+"${COMPOSE[@]}" ps
 
 echo "Waiting for local health on :${WEB_PORT} ..."
 ok=0
-for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+for _ in $(seq 1 24); do
   if curl -fsS --max-time 10 "http://127.0.0.1:${WEB_PORT}/api/health" >/dev/null; then
     ok=1
     break
@@ -70,7 +87,9 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
 done
 if [[ "$ok" != "1" ]]; then
   echo "Local /api/health failed after deploy"
-  docker compose -p logistics-crm-saas -f docker-compose.deploy.yml logs api --tail 80 || true
+  "${COMPOSE[@]}" logs api --tail 80 || true
+  "${COMPOSE[@]}" logs pgbouncer --tail 80 || true
+  "${COMPOSE[@]}" ps || true
   exit 1
 fi
 

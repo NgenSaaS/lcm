@@ -9,7 +9,8 @@ services:
   pgbouncer:
     image: edoburu/pgbouncer:1.22.1-p0
     environment:
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/logistics
+      # Prefer URL-encoded override from deploy script when passwords have @:#/ etc.
+      DATABASE_URL: ${PGBOUNCER_DATABASE_URL:-postgres://logistics:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/logistics}
       AUTH_TYPE: scram-sha-256
       POOL_MODE: transaction
       # Required for sqlx named prepares under transaction pooling (PgBouncer ≥1.21).
@@ -21,6 +22,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # evdns case randomization breaks Docker embedded DNS (api then can't resolve pgbouncer).
+    dns_opt:
+      - "randomize-case:0"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 5432 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
     restart: unless-stopped
 
   postgres:
@@ -83,10 +93,10 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-production}
       PORT: "8080"
       RUN_MIGRATIONS: "true"
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
-      DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      DATABASE_URL: ${DATABASE_URL:-postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics}
+      DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
       DATABASE_READ_URL: ${DATABASE_READ_URL:-postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD}@redis:6379/0}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
       CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS allowlist}
       AUTH_ALLOW_EMAIL_ONLY: ${AUTH_ALLOW_EMAIL_ONLY:-false}
@@ -119,7 +129,7 @@ services:
       - "8080"
     depends_on:
       pgbouncer:
-        condition: service_started
+        condition: service_healthy
       postgres:
         condition: service_healthy
       redis:
@@ -133,9 +143,9 @@ services:
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-production}
       PORT: "8081"
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
-      DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      DATABASE_URL: ${DATABASE_URL:-postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics}
+      DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
+      REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD}@redis:6379/0}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
       ROOT_DOMAIN: ${ROOT_DOMAIN:-}
@@ -154,8 +164,8 @@ services:
     # override command once worker binaries are published separately.
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-production}
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      DATABASE_URL: ${DATABASE_URL:-postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics}
+      REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD}@redis:6379/0}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
     depends_on:
       - api
