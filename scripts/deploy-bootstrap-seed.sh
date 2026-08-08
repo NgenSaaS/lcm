@@ -23,7 +23,9 @@ cd "$DEPLOY_DIR"
 if [[ -f .env ]]; then
   set -a
   # shellcheck disable=SC1091
-  source ./.env
+  # Only KEY=VALUE — ignore uncommented prose that would execute as commands.
+  # shellcheck disable=SC1090
+  source <(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' ./.env | sed 's/\r$//')
   set +a
 fi
 

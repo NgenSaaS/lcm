@@ -37,13 +37,17 @@ _ci_image_tag="$IMAGE_TAG"
 
 # Normalize CRLF / UTF-8 BOM (Windows-edited .env) via temp file, then rewrite .env as LF.
 env_tmp="$(mktemp)"
-trap 'rm -f "$env_tmp"' EXIT
+trap 'rm -f "$env_tmp" "${env_tmp}.vars"' EXIT
 sed 's/\r$//;1s/^\xEF\xBB\xBF//' ./.env > "$env_tmp"
 cp "$env_tmp" ./.env
 
+# Only KEY=VALUE lines are sourced — bare prose (e.g. "Stripe webhook URL: …") must be
+# commented with # or it becomes a shell command (exit 127: Stripe: command not found).
+grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$env_tmp" > "${env_tmp}.vars" || true
+
 set -a
 # shellcheck disable=SC1091
-source "$env_tmp"
+source "${env_tmp}.vars"
 set +a
 
 : "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD missing in .env}"
