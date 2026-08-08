@@ -181,11 +181,7 @@ pub async fn login(
         } else {
             Some(user.tenant_id.as_str())
         };
-        let pending = match lcm_auth::create_mfa_pending_token(
-            &state.auth,
-            &user.id,
-            mfa_tenant,
-        ) {
+        let pending = match lcm_auth::create_mfa_pending_token(&state.auth, &user.id, mfa_tenant) {
             Ok(t) => t,
             Err(_) => {
                 return (

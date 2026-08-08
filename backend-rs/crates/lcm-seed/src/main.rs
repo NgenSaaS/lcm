@@ -44,8 +44,8 @@ async fn main() -> Result<()> {
         .with(tracing_subscriber::fmt::layer())
         .init();
 
-    let platform_email = std::env::var("PLATFORM_ADMIN_EMAIL")
-        .unwrap_or_else(|_| "reachpraburaj@gmail.com".into());
+    let platform_email =
+        std::env::var("PLATFORM_ADMIN_EMAIL").unwrap_or_else(|_| "reachpraburaj@gmail.com".into());
     let platform_pw = match std::env::var("PLATFORM_ADMIN_PASSWORD") {
         Ok(p) if !p.trim().is_empty() => p,
         _ => bail!(
