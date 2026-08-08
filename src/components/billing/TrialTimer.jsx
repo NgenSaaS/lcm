@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { apiClient } from '../../services/apiClient'
 import { isDemoMode, isStagingSoftHide } from '../../utils/demoMode'
+import { useAppStore } from '../../store/useAppStore'
+import { selectIsPlatformAdmin } from '../../utils/authSession'
 import { toast } from 'sonner'
 
 function formatRemaining(ms) {
@@ -18,12 +20,14 @@ function formatRemaining(ms) {
 export function TrialTimer() {
   const demo = isDemoMode()
   const softHide = isStagingSoftHide()
+  const isPlatformAdmin = useAppStore(selectIsPlatformAdmin)
   const { data } = useQuery({
     queryKey: ['billing', 'subscription'],
     queryFn: async () => {
       const { data: body } = await apiClient.get('/api/billing/subscription')
       return body?.subscription ?? null
     },
+    enabled: !isPlatformAdmin,
     staleTime: 60_000,
     refetchInterval: softHide ? false : 60_000,
     retry: false,
@@ -52,7 +56,7 @@ export function TrialTimer() {
     },
   })
 
-  if (!data) return null
+  if (isPlatformAdmin || !data) return null
   const mode = data.mode || 'production'
   const expiresAt = data.expiresAt || data.trialEndsAt
   if (!expiresAt) return null

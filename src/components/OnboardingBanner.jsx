@@ -5,6 +5,8 @@ import { isApiMode } from '../services/apiMode'
 import { useEffectiveRole } from '../hooks/useEffectiveRole'
 import { useIsSuperUser } from '../hooks/useIsSuperUser'
 import { canEditSettings } from '../utils/permissions'
+import { useAppStore } from '../store/useAppStore'
+import { selectIsPlatformAdmin } from '../utils/authSession'
 import { Button } from './ui/Button'
 
 const STEPS = [
@@ -20,12 +22,13 @@ const STEPS = [
 export function OnboardingBanner() {
   const role = useEffectiveRole()
   const isSuperUser = useIsSuperUser()
+  const isPlatformAdmin = useAppStore(selectIsPlatformAdmin)
   const canEdit = canEditSettings(role, isSuperUser)
   const [state, setState] = useState(null)
   const [dismissed, setDismissed] = useState(false)
 
   useEffect(() => {
-    if (!isApiMode() || !canEdit || dismissed) return
+    if (!isApiMode() || !canEdit || dismissed || isPlatformAdmin) return
     let cancelled = false
     void (async () => {
       try {
@@ -38,9 +41,9 @@ export function OnboardingBanner() {
     return () => {
       cancelled = true
     }
-  }, [canEdit, dismissed])
+  }, [canEdit, dismissed, isPlatformAdmin])
 
-  if (!isApiMode() || !canEdit || dismissed || !state || state.complete) return null
+  if (!isApiMode() || !canEdit || dismissed || isPlatformAdmin || !state || state.complete) return null
 
   const pending = STEPS.filter((s) => !state[s.key])
 

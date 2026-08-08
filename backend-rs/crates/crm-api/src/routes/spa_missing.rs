@@ -30,6 +30,10 @@ pub fn router() -> Router<AppState> {
         )
         .route("/api/compliance/hs-codes", get(hs_codes))
         .route("/api/compliance/readiness", get(compliance_readiness))
+        .route(
+            "/api/app/onboarding",
+            get(get_onboarding).patch(patch_onboarding),
+        )
 }
 
 async fn list_enquiry_drafts(
@@ -432,4 +436,42 @@ async fn compliance_readiness(
         "dg": dg_block
     }))
     .into_response()
+}
+
+/// Soft stub — platform admins have no tenant onboarding checklist.
+async fn get_onboarding(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    let user = match require_staff(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
+    };
+    if user.is_platform_admin || user.tenant_id.is_empty() {
+        return Json(json!({ "complete": true })).into_response();
+    }
+    Json(json!({
+        "complete": false,
+        "brandingDone": false,
+        "usersInvited": false,
+        "brevoSenderDone": false,
+        "clientsImported": false,
+        "firstEnquiry": false,
+        "firstQuote": false,
+    }))
+    .into_response()
+}
+
+async fn patch_onboarding(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    let user = match require_staff(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
+    };
+    let _ = user;
+    Json(json!({ "complete": true })).into_response()
 }

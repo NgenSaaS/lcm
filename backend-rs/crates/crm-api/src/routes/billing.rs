@@ -142,19 +142,43 @@ pub async fn my_subscription(
         )
             .into_response();
     };
-    let user: Option<(String,)> = sqlx::query_as("SELECT tenant_id FROM users WHERE id = $1")
-        .bind(&claims.sub)
-        .fetch_optional(&state.db)
-        .await
-        .ok()
-        .flatten();
-    let Some((tenant_id,)) = user else {
+    let user: Option<(String, bool)> = sqlx::query_as(
+        r#"
+        SELECT COALESCE(tenant_id, '') AS tenant_id,
+               COALESCE(is_platform_admin, false) AS is_platform_admin
+        FROM users WHERE id = $1
+        "#,
+    )
+    .bind(&claims.sub)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten();
+    let Some((tenant_id, is_platform_admin)) = user else {
         return (
             StatusCode::UNAUTHORIZED,
             Json(json!({"detail":"User not found"})),
         )
             .into_response();
     };
+
+    // Platform operators have no tenant — return a inert subscription so the SPA
+    // TrialTimer does not 401 and clear the session.
+    if is_platform_admin || tenant_id.is_empty() {
+        return Json(json!({
+            "subscription": {
+                "planCode": null,
+                "status": "active",
+                "trialEndsAt": null,
+                "mode": "production",
+                "expiresAt": null,
+                "createdVia": "platform",
+                "features": {},
+                "enforce": false,
+            }
+        }))
+        .into_response();
+    }
 
     let tenant: Option<(
         Option<String>,
@@ -225,19 +249,32 @@ async fn checkout(
         )
             .into_response();
     };
-    let user: Option<(String,)> = sqlx::query_as("SELECT tenant_id FROM users WHERE id = $1")
-        .bind(&claims.sub)
-        .fetch_optional(&state.db)
-        .await
-        .ok()
-        .flatten();
-    let Some((tenant_id,)) = user else {
+    let user: Option<(String, bool)> = sqlx::query_as(
+        r#"
+        SELECT COALESCE(tenant_id, '') AS tenant_id,
+               COALESCE(is_platform_admin, false) AS is_platform_admin
+        FROM users WHERE id = $1
+        "#,
+    )
+    .bind(&claims.sub)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten();
+    let Some((tenant_id, is_platform_admin)) = user else {
         return (
             StatusCode::UNAUTHORIZED,
             Json(json!({"detail":"User not found"})),
         )
             .into_response();
     };
+    if is_platform_admin || tenant_id.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail":"Platform operators have no tenant billing"})),
+        )
+            .into_response();
+    }
 
     let stripe_key = match std::env::var("STRIPE_SECRET_KEY") {
         Ok(k) if !k.is_empty() => k,

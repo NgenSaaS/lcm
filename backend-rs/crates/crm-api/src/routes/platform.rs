@@ -21,6 +21,7 @@ pub fn router() -> Router<AppState> {
             "/api/platform/tenants",
             get(list_tenants).post(create_tenant),
         )
+        .route("/api/platform/modules", get(module_catalog))
         .route(
             "/api/platform/tenants/{id}/modules",
             get(list_modules).put(put_modules),
@@ -217,6 +218,43 @@ pub async fn list_tenants(
         })).collect::<Vec<_>>()
     }))
     .into_response()
+}
+
+async fn module_catalog(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if let Err(e) = require_platform_admin(&state, &jar, &headers).await {
+        return e;
+    }
+    // Parity with FastAPI app.services.tenant_modules.catalog_payload
+    let modules = json!([
+        {"code":"dashboard","label":"Dashboard","dependsOn":[],"alwaysOn":true,"description":"Workspace home","dependents":[]},
+        {"code":"users","label":"Users","dependsOn":[],"alwaysOn":true,"description":"Staff user management","dependents":[]},
+        {"code":"settings","label":"Settings","dependsOn":[],"alwaysOn":true,"description":"Workspace settings","dependents":[]},
+        {"code":"help","label":"Help","dependsOn":[],"alwaysOn":true,"description":"Help center","dependents":[]},
+        {"code":"platform","label":"Platform","dependsOn":[],"alwaysOn":true,"description":"Platform control plane","dependents":[]},
+        {"code":"clients","label":"Clients","dependsOn":[],"alwaysOn":false,"description":"Client master data","dependents":["enquiries","client_portal"]},
+        {"code":"enquiries","label":"Enquiries","dependsOn":["clients"],"alwaysOn":false,"description":"Enquiries and pricing","dependents":["quotations","customs_partner","compliance_toolkit"]},
+        {"code":"quotations","label":"Quotations","dependsOn":["enquiries"],"alwaysOn":false,"description":"Sales quotations","dependents":["invoices"]},
+        {"code":"invoices","label":"Invoices","dependsOn":["quotations"],"alwaysOn":false,"description":"Invoices and payment status","dependents":["shipments","accounting_sync"]},
+        {"code":"shipments","label":"Shipments","dependsOn":["invoices"],"alwaysOn":false,"description":"Shipment tracking","dependents":["carrier_intel"]},
+        {"code":"carrier_intel","label":"Carrier intel","dependsOn":["shipments"],"alwaysOn":false,"description":"Multi-provider rates assist + ocean/air visibility (SeaRates, Vizion, AIS, CargoAi)","dependents":[]},
+        {"code":"client_portal","label":"Client Portal","dependsOn":["clients"],"alwaysOn":false,"description":"Client self-service portal","dependents":[]},
+        {"code":"reports","label":"Reports","dependsOn":[],"alwaysOn":false,"description":"Analytics reports","dependents":[]},
+        {"code":"bulk_import","label":"Bulk Import","dependsOn":[],"alwaysOn":false,"description":"CSV / spreadsheet import","dependents":[]},
+        {"code":"email_templates","label":"Email Templates","dependsOn":[],"alwaysOn":false,"description":"Outbound email templates","dependents":[]},
+        {"code":"customs_partner","label":"Customs (partner)","dependsOn":["enquiries"],"alwaysOn":false,"description":"Partner-led ICEGATE/CHA customs jobs — references and handoff, not native filing","dependents":[]},
+        {"code":"compliance_toolkit","label":"Compliance toolkit","dependsOn":["enquiries"],"alwaysOn":false,"description":"GSTIN/IEC validators, HS helper, doc readiness, DG prompts, compliance pack PDF","dependents":[]},
+        {"code":"accounting_sync","label":"Accounting sync","dependsOn":["invoices"],"alwaysOn":false,"description":"Push invoices/payments to QuickBooks, Zoho Books, or TallyPrime (outbox + adapters)","dependents":[]}
+    ]);
+    let toggleable = json!([
+        "clients","enquiries","quotations","invoices","shipments","carrier_intel",
+        "client_portal","reports","bulk_import","email_templates","customs_partner",
+        "compliance_toolkit","accounting_sync"
+    ]);
+    Json(json!({ "modules": modules, "toggleable": toggleable })).into_response()
 }
 
 async fn list_modules(
