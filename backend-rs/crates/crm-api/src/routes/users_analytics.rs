@@ -54,7 +54,7 @@ pub async fn list_users(
     };
     let rows: Vec<lcm_auth::UserRow> = sqlx::query_as(
         r#"
-        SELECT id, tenant_id, email, name, role, hashed_password,
+        SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
                COALESCE(is_super_user,false) AS is_super_user,
                COALESCE(is_platform_admin,false) AS is_platform_admin,
                client_id, COALESCE(must_change_password,false) AS must_change_password
@@ -87,7 +87,7 @@ pub async fn get_user(
     }
     let row: Option<lcm_auth::UserRow> = sqlx::query_as(
         r#"
-        SELECT id, tenant_id, email, name, role, hashed_password,
+        SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
                COALESCE(is_super_user,false) AS is_super_user,
                COALESCE(is_platform_admin,false) AS is_platform_admin,
                client_id, COALESCE(must_change_password,false) AS must_change_password
@@ -194,7 +194,7 @@ pub async fn create_user(
         Ok(_) => {
             let row: Option<lcm_auth::UserRow> = sqlx::query_as(
                 r#"
-                SELECT id, tenant_id, email, name, role, hashed_password,
+                SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
                        COALESCE(is_super_user,false) AS is_super_user,
                        COALESCE(is_platform_admin,false) AS is_platform_admin,
                        client_id, COALESCE(must_change_password,false) AS must_change_password
@@ -394,7 +394,7 @@ pub async fn update_user(
 
     let row: Option<lcm_auth::UserRow> = sqlx::query_as(
         r#"
-        SELECT id, tenant_id, email, name, role, hashed_password,
+        SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
                COALESCE(is_super_user,false) AS is_super_user,
                COALESCE(is_platform_admin,false) AS is_platform_admin,
                client_id, COALESCE(must_change_password,false) AS must_change_password

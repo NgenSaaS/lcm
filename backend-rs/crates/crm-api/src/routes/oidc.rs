@@ -210,7 +210,7 @@ async fn oidc_callback(
     };
     let user: Option<UserRow> = sqlx::query_as(
         r#"
-        SELECT id, tenant_id, email, name, role, hashed_password,
+        SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
                COALESCE(is_super_user, false) AS is_super_user,
                COALESCE(is_platform_admin, false) AS is_platform_admin,
                client_id, COALESCE(must_change_password, false) AS must_change_password

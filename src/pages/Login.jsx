@@ -50,9 +50,13 @@ export function LoginPage() {
         ? authUser.mustChangePassword
           ? '/portal/change-password'
           : '/portal/enquiries'
-        : deep && deep !== '/'
-          ? deep
-          : '/dashboard'
+        : authUser?.isPlatformAdmin
+          ? deep && String(deep).startsWith('/platform')
+            ? deep
+            : '/platform'
+          : deep && deep !== '/'
+            ? deep
+            : '/dashboard'
     return <Navigate to={dest} replace />
   }
 
@@ -95,7 +99,11 @@ export function LoginPage() {
           ? u.mustChangePassword
             ? '/portal/change-password'
             : '/portal/enquiries'
-          : from
+          : u?.isPlatformAdmin
+            ? from && String(from).startsWith('/platform')
+              ? from
+              : '/platform'
+            : from
       navigate(dest, { replace: true })
     } finally {
       setSubmitting(false)
