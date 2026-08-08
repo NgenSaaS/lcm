@@ -1,16 +1,8 @@
+# Invoked only from CI/CD via workflow_call — do not trigger on push/PR
+# (that duplicated rust fmt/clippy/test alongside the reusable job).
 name: rust-backend
 
 on:
-  push:
-    paths:
-      - "backend-rs/**"
-      - "contracts/**"
-      - ".github/workflows/rust-backend.yml"
-  pull_request:
-    paths:
-      - "backend-rs/**"
-      - "contracts/**"
-      - ".github/workflows/rust-backend.yml"
   workflow_call:
 
 jobs:

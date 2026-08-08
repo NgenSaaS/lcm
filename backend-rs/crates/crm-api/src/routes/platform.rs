@@ -250,9 +250,19 @@ async fn module_catalog(
         {"code":"accounting_sync","label":"Accounting sync","dependsOn":["invoices"],"alwaysOn":false,"description":"Push invoices/payments to QuickBooks, Zoho Books, or TallyPrime (outbox + adapters)","dependents":[]}
     ]);
     let toggleable = json!([
-        "clients","enquiries","quotations","invoices","shipments","carrier_intel",
-        "client_portal","reports","bulk_import","email_templates","customs_partner",
-        "compliance_toolkit","accounting_sync"
+        "clients",
+        "enquiries",
+        "quotations",
+        "invoices",
+        "shipments",
+        "carrier_intel",
+        "client_portal",
+        "reports",
+        "bulk_import",
+        "email_templates",
+        "customs_partner",
+        "compliance_toolkit",
+        "accounting_sync"
     ]);
     Json(json!({ "modules": modules, "toggleable": toggleable })).into_response()
 }

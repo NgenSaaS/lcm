@@ -1,13 +1,14 @@
 # CI: Vitest, ESLint, npm audit, Playwright smoke, Rust backend.
-# CD: build/push + deploy on push to main (production), develop (staging),
-#     or feature/rust-backend-rewrite (saas → https://saas.tsvhrms.online).
+# CD: build/push + deploy on push only (no pull_request — avoids duplicate runs
+# when a PR tracks the same branch).
+#   main                         → production
+#   develop                      → staging
+#   feature/rust-backend-rewrite → saas (https://saas.tsvhrms.online)
 # Legacy Python (pytest / bandit / pip-audit) is no longer a CD gate — runtime is Rust.
 name: CI/CD
 
 on:
   push:
-    branches: [main, develop, feature/rust-backend-rewrite]
-  pull_request:
     branches: [main, develop, feature/rust-backend-rewrite]
 
 # Cancel superseded CI on main/develop. On the SaaS branch, queue (do not cancel)

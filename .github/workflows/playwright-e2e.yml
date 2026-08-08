@@ -1,11 +1,9 @@
-# Playwright E2E — local CRM smoke on PR; staging is manual.
+# Full Playwright suite — manual only.
+# Push CI already runs smoke via CI/CD (npm run test:e2e:smoke); keeping this
+# on pull_request/push duplicated long E2E runs on every PR synchronize.
 name: Playwright E2E
 
 on:
-  pull_request:
-    branches: [main, develop]
-  push:
-    branches: [main, develop]
   workflow_dispatch:
     inputs:
       target:
