@@ -66,7 +66,7 @@ pub async fn require_authenticated(
     let user_result = if let Some(ref tid) = tid_claim {
         sqlx::query_as::<_, UserRow>(
             r#"
-            SELECT id, tenant_id, email, name, role, hashed_password,
+            SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
                    COALESCE(is_super_user, false) AS is_super_user,
                    COALESCE(is_platform_admin, false) AS is_platform_admin,
                    client_id, COALESCE(must_change_password, false) AS must_change_password
@@ -80,7 +80,7 @@ pub async fn require_authenticated(
     } else {
         sqlx::query_as::<_, UserRow>(
             r#"
-            SELECT id, tenant_id, email, name, role, hashed_password,
+            SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
                    COALESCE(is_super_user, false) AS is_super_user,
                    COALESCE(is_platform_admin, false) AS is_platform_admin,
                    client_id, COALESCE(must_change_password, false) AS must_change_password

@@ -1,9 +1,14 @@
-//! Thin demo tenant seed for alpha / bravo / charlie (Rust replacement for one-shot Python job).
+//! Idempotent bootstrap seed: platform admin + alpha / bravo / charlie demo tenants.
 //!
-//!   DATABASE_URL=postgres://... cargo run -p lcm-seed
-//!   DEMO_TENANT_ADMIN_PASSWORD='Demo#Verify2026!' cargo run -p lcm-seed
+//!   DATABASE_URL=postgres://... \
+//!   PLATFORM_ADMIN_PASSWORD='…' \
+//!   DEMO_TENANT_ADMIN_PASSWORD='…' \
+//!   cargo run -p lcm-seed
+//!
+//! Deploy: fail if PLATFORM_ADMIN_PASSWORD is unset. Upsert passwords on every run.
+//! DEMO_SEED_FORCE=1 / --force: still upserts; reserved for wiping/recreating demo CRM rows.
 
-use anyhow::Result;
+use anyhow::{bail, Result};
 use lcm_auth::hash_password;
 use lcm_db::DbConfig;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
@@ -29,6 +34,8 @@ const TENANTS: &[Spec] = &[
     },
 ];
 
+const PLATFORM_ADMIN_ID: &str = "u_platform_admin";
+
 #[tokio::main]
 async fn main() -> Result<()> {
     dotenvy::dotenv().ok();
@@ -37,25 +44,52 @@ async fn main() -> Result<()> {
         .with(tracing_subscriber::fmt::layer())
         .init();
 
+    let platform_email = std::env::var("PLATFORM_ADMIN_EMAIL")
+        .unwrap_or_else(|_| "reachpraburaj@gmail.com".into());
+    let platform_pw = match std::env::var("PLATFORM_ADMIN_PASSWORD") {
+        Ok(p) if !p.trim().is_empty() => p,
+        _ => bail!(
+            "PLATFORM_ADMIN_PASSWORD is required (set a GitHub Environment secret for deploy)"
+        ),
+    };
     let admin_pw =
         std::env::var("DEMO_TENANT_ADMIN_PASSWORD").unwrap_or_else(|_| "Demo#Verify2026!".into());
     let staff_pw = std::env::var("DEMO_STAFF_PASSWORD").unwrap_or_else(|_| "demo".into());
+    let portal_pw =
+        std::env::var("DEMO_PORTAL_PASSWORD").unwrap_or_else(|_| "Demo#Portal2026!".into());
+    let root_domain = std::env::var("ROOT_DOMAIN").unwrap_or_default();
+    let public_scheme = std::env::var("PUBLIC_URL_SCHEME").unwrap_or_else(|_| "https".into());
+
+    let platform_hash = hash_password(&platform_pw)?;
     let admin_hash = hash_password(&admin_pw)?;
     let staff_hash = hash_password(&staff_pw)?;
+    let portal_hash = hash_password(&portal_pw)?;
 
     let cfg = DbConfig::from_env();
-    // Prefer direct URL for seed writes
     let pool = if cfg.database_direct_url.is_some() {
         lcm_db::connect_direct_pool(&cfg).await?
     } else {
         lcm_db::connect_pool(&cfg).await?
     };
 
+    // Legacy FK safety only — apex is platform mode, not this CRM workspace.
+    let _ = sqlx::query(
+        r#"INSERT INTO tenants (id, slug, name, created_at)
+           VALUES ('t_default', 'default', 'Default (legacy)', NOW())
+           ON CONFLICT (id) DO NOTHING"#,
+    )
+    .execute(&pool)
+    .await;
+
+    upsert_platform_admin(&pool, &platform_email, &platform_hash).await?;
+
     println!(
-        "{:<10} {:<16} {:<28} {:<20} status",
+        "{:<10} {:<16} {:<36} {:<20} status",
         "slug", "tenant_id", "admin_email", "password"
     );
-    println!("{}", "-".repeat(90));
+    println!("{}", "-".repeat(100));
+
+    let mut seeded: Vec<(String, String, String)> = Vec::new();
 
     for t in TENANTS {
         let existing: Option<(String,)> =
@@ -63,17 +97,8 @@ async fn main() -> Result<()> {
                 .bind(t.slug)
                 .fetch_optional(&pool)
                 .await?;
-        let force = std::env::var("DEMO_SEED_FORCE").ok().as_deref() == Some("1")
-            || std::env::args().any(|a| a == "--force");
 
         let tenant_id = if let Some((id,)) = existing {
-            if !force {
-                println!(
-                    "{:<10} {:<16} admin@{}.demo  {:<20} skipped",
-                    t.slug, id, t.slug, admin_pw
-                );
-                continue;
-            }
             id
         } else {
             let id = format!("t_{}", &Uuid::new_v4().simple().to_string()[..12]);
@@ -88,7 +113,6 @@ async fn main() -> Result<()> {
             id
         };
 
-        // Ensure modules
         for code in ["client_portal", "bulk_import", "accounting_sync"] {
             let _ = sqlx::query(
                 r#"INSERT INTO tenant_modules (tenant_id, module_code, enabled)
@@ -127,7 +151,6 @@ async fn main() -> Result<()> {
             .await?;
         }
 
-        // Tiny CRM sample: one client + enquiry/quote/invoice
         let client_id = format!("{}_sample_client", t.slug);
         let _ = sqlx::query(
             r#"INSERT INTO clients (id, tenant_id, client_name, company_name, email, phone, status, created_at)
@@ -191,7 +214,6 @@ async fn main() -> Result<()> {
         .execute(&pool)
         .await;
 
-        // Optional sample shipment (status lookup may be empty on thin DBs).
         let _ = sqlx::query(
             r#"INSERT INTO shipments
                (id, tracking_public_id, client_id, invoice_id, status_code, tenant_id, location_label, created_at, updated_at)
@@ -208,11 +230,7 @@ async fn main() -> Result<()> {
         .execute(&pool)
         .await;
 
-        // Portal login linked to sample client (E2E / stakeholder demos).
         let portal_email = format!("portal@{}.demo", t.slug);
-        let portal_pw =
-            std::env::var("DEMO_PORTAL_PASSWORD").unwrap_or_else(|_| "Demo#Portal2026!".into());
-        let portal_hash = hash_password(&portal_pw)?;
         let portal_existing: Option<(String,)> = sqlx::query_as(
             "SELECT id FROM users WHERE tenant_id = $1 AND lower(email) = lower($2)",
         )
@@ -257,16 +275,87 @@ async fn main() -> Result<()> {
         }
 
         println!(
-            "{:<10} {:<16} {:<28} {:<20} seeded",
-            t.slug, tenant_id, admin_email, admin_pw
+            "{:<10} {:<16} {:<36} {:<20} upserted",
+            t.slug, tenant_id, admin_email, "(secret)"
         );
         println!(
-            "{:<10} {:<16} {:<28} {:<20} portal",
-            t.slug, tenant_id, portal_email, portal_pw
+            "{:<10} {:<16} {:<36} {:<20} portal",
+            t.slug, tenant_id, portal_email, "(secret)"
         );
+        seeded.push((t.slug.to_string(), tenant_id, admin_email));
     }
 
-    println!("\nStaff password: {staff_pw}");
+    // Machine-readable block for deploy scripts (passwords included for VPS file only).
+    println!("\n---BOOTSTRAP_CREDENTIALS_BEGIN---");
+    let apex = if root_domain.is_empty() {
+        "(set ROOT_DOMAIN)".to_string()
+    } else {
+        format!("{public_scheme}://{root_domain}")
+    };
+    println!("platform_url={apex}/login");
+    println!("platform_email={platform_email}");
+    println!("platform_password={platform_pw}");
+    for (slug, _tid, email) in &seeded {
+        let tenant_url = if root_domain.is_empty() {
+            format!("(set ROOT_DOMAIN)/login  # tenant={slug}")
+        } else {
+            format!("{public_scheme}://{slug}.{root_domain}/login")
+        };
+        println!("tenant_{slug}_url={tenant_url}");
+        println!("tenant_{slug}_admin_email={email}");
+        println!("tenant_{slug}_admin_password={admin_pw}");
+        println!("tenant_{slug}_portal_email=portal@{slug}.demo");
+        println!("tenant_{slug}_portal_password={portal_pw}");
+    }
+    println!("staff_password={staff_pw}");
+    println!("---BOOTSTRAP_CREDENTIALS_END---");
+
+    println!("\nBootstrap seed complete (idempotent upsert).");
+    Ok(())
+}
+
+async fn upsert_platform_admin(pool: &sqlx::PgPool, email: &str, hash: &str) -> Result<()> {
+    let by_id: Option<(String,)> = sqlx::query_as("SELECT id FROM users WHERE id = $1")
+        .bind(PLATFORM_ADMIN_ID)
+        .fetch_optional(pool)
+        .await?;
+    let by_email: Option<(String,)> = sqlx::query_as(
+        r#"SELECT id FROM users
+           WHERE COALESCE(is_platform_admin, false) = true AND lower(email) = lower($1)
+           LIMIT 1"#,
+    )
+    .bind(email)
+    .fetch_optional(pool)
+    .await?;
+
+    if let Some((id,)) = by_id.or(by_email) {
+        sqlx::query(
+            r#"UPDATE users SET email = $2, name = 'Platform Admin', role = 'admin',
+               hashed_password = $3, tenant_id = NULL, is_platform_admin = true,
+               is_super_user = true, must_change_password = false, password_changed_at = NOW()
+               WHERE id = $1"#,
+        )
+        .bind(&id)
+        .bind(email)
+        .bind(hash)
+        .execute(pool)
+        .await?;
+        println!("platform   (null)           {email:<36} (secret)             upserted");
+    } else {
+        sqlx::query(
+            r#"INSERT INTO users
+               (id, tenant_id, email, name, role, hashed_password,
+                is_super_user, is_platform_admin, must_change_password, password_changed_at, created_at)
+               VALUES ($1, NULL, $2, 'Platform Admin', 'admin', $3,
+                       true, true, false, NOW(), NOW())"#,
+        )
+        .bind(PLATFORM_ADMIN_ID)
+        .bind(email)
+        .bind(hash)
+        .execute(pool)
+        .await?;
+        println!("platform   (null)           {email:<36} (secret)             created");
+    }
     Ok(())
 }
 
@@ -288,7 +377,8 @@ async fn upsert_user(
     if let Some((id,)) = existing {
         sqlx::query(
             r#"UPDATE users SET name = $2, role = $3, hashed_password = $4,
-               is_super_user = $5, must_change_password = false WHERE id = $1"#,
+               is_super_user = $5, must_change_password = false, password_changed_at = NOW()
+               WHERE id = $1"#,
         )
         .bind(&id)
         .bind(name)

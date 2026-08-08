@@ -42,8 +42,15 @@ Add under **Settings → Secrets and variables → Actions**:
 | `VPS_USER` | For deploy | SSH user (e.g. `ubuntu`) |
 | `VPS_SSH_KEY` | For deploy | Private key (full PEM) |
 | `VPS_DEPLOY_PATH` | For deploy | Directory on VPS. **SaaS must be** `/home/<user>/logistics-crm-saas` (not the FastAPI `logistics-crm-deploy` path) |
+| `PLATFORM_ADMIN_EMAIL` | Bootstrap | Default `reachpraburaj@gmail.com` if unset |
+| `PLATFORM_ADMIN_PASSWORD` | Bootstrap (**required**) | Hardened password (`openssl rand -base64 24`); stable across deploys |
+| `DEMO_TENANT_ADMIN_PASSWORD` | Bootstrap (**required**) | Shared password for `admin@{alpha,bravo,charlie}.demo` |
+| `DEMO_PORTAL_PASSWORD` | Bootstrap | Portal users; default `Demo#Portal2026!` if unset |
+| `DEMO_STAFF_PASSWORD` | Bootstrap | Staff roles; default `demo` if unset |
 
-**Build & push** jobs use the GitHub **Environment** for the branch (`saas` / `staging` / `production`), so put `DOCKERHUB_USERNAME` + `DOCKERHUB_TOKEN` on that environment (repo-level alone is not enough if the job is environment-scoped). VPS secrets likewise belong on the deploy environment.
+After each successful deploy, CD runs `lcm-seed` (image `logistics-crm-seed`) and writes `$VPS_DEPLOY_PATH/BOOTSTRAP_CREDENTIALS.txt` (`chmod 600`). The Actions job summary lists URLs/emails only (passwords are masked in logs — read them from the VPS file).
+
+**Build & push** jobs use the GitHub **Environment** for the branch (`saas` / `staging` / `production`), so put `DOCKERHUB_USERNAME` + `DOCKERHUB_TOKEN` on that environment (repo-level alone is not enough if the job is environment-scoped). VPS secrets and bootstrap passwords likewise belong on the deploy environment.
 
 ## GitHub environments
 
@@ -153,16 +160,36 @@ POSTGRES_PASSWORD=<openssl-rand-hex-16>
 REDIS_PASSWORD=<openssl-rand-hex-16>
 JWT_SECRET=<openssl-rand-hex-32>
 # IMAGE_TAG is overwritten by CI to github.sha on each deploy (do not rely on IMAGE_TAG=dev/staging in .env for CD)
+# Do not paste PLATFORM_* / DEMO_* passwords into .env for CD — use GitHub Environment secrets.
 ```
 
 3. **DNS (Cloudflare)**:
    - `saas.tsvhrms.online` A/AAAA → VPS IP (platform apex).
    - `*.saas.tsvhrms.online` → **same origin** (demo tenants `alpha` / `bravo` / `charlie`).
 4. **HRMS nginx (Option A)**: `server_name saas.tsvhrms.online *.saas.tsvhrms.online` → upstream `logistics-crm-saas-web-1:80` on network `logistics-crm-saas_default`. Keep `Host $host`. Cert: wildcard or SANs covering those names. See [`vps/nginx-saas.tsvhrms.online.example.conf`](../vps/nginx-saas.tsvhrms.online.example.conf) and [`vps/README.md`](../vps/README.md).
-5. GitHub Environment `saas` → `VPS_DEPLOY_PATH=/home/<user>/logistics-crm-saas`.
+5. GitHub Environment `saas` → `VPS_DEPLOY_PATH=/home/<user>/logistics-crm-saas` plus bootstrap secrets (`PLATFORM_ADMIN_PASSWORD`, `DEMO_TENANT_ADMIN_PASSWORD`, …).
 6. Post-deploy smoke (also run by CI): `curl -fsS https://saas.tsvhrms.online/api/health` and `curl -fsS http://127.0.0.1:8081/api/health`.
 7. Tenant smoke (after DNS/nginx/cert): `curl -fsS https://alpha.saas.tsvhrms.online/api/health` then login as `admin@alpha.demo`.
+8. **Logins after green deploy:**
+   - Platform: `https://saas.tsvhrms.online/login` → lands on `/platform`.
+   - Tenant: `https://alpha.saas.tsvhrms.online/login` as `admin@alpha.demo`.
+   - Passwords: `cat ~/logistics-crm-saas/BOOTSTRAP_CREDENTIALS.txt` on the VPS.
 
+### Bootstrap credentials file (example)
+
+```text
+# Generated … IMAGE_TAG=…
+---BOOTSTRAP_CREDENTIALS_BEGIN---
+platform_url=https://saas.tsvhrms.online/login
+platform_email=reachpraburaj@gmail.com
+platform_password=…
+tenant_alpha_url=https://alpha.saas.tsvhrms.online/login
+tenant_alpha_admin_email=admin@alpha.demo
+…
+---BOOTSTRAP_CREDENTIALS_END---
+```
+
+Re-deploys upsert the same users (idempotent); passwords refresh only when you change the Environment secrets.
 ## Branch strategy
 
 - **`develop`** → QA/staging images (`:staging`) and staging deploy.

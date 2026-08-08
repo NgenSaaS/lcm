@@ -25,7 +25,36 @@ impl Default for TenantContext {
     }
 }
 
+fn host_from_headers(headers: &HeaderMap) -> String {
+    headers
+        .get(axum::http::header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .to_lowercase()
+}
+
+/// True when Host is the apex / www apex, or `platform.*` / `admin.*` (FastAPI parity).
+/// Apex == ROOT_DOMAIN is the platform control plane for SaaS deploys.
+pub fn is_platform_host(headers: &HeaderMap, root_domain: &str) -> bool {
+    let host = host_from_headers(headers);
+    if host.is_empty() {
+        return false;
+    }
+    if host.starts_with("platform.") || host.starts_with("admin.") {
+        return true;
+    }
+    let root = root_domain.trim_start_matches('.').to_lowercase();
+    if root.is_empty() {
+        return false;
+    }
+    host == root || host == format!("www.{root}")
+}
+
 /// Resolve slug from Host subdomain or `X-Tenant-Slug` (dev).
+/// Returns `None` when the host is a platform host (caller should use platform mode).
 pub fn resolve_slug_from_headers(headers: &HeaderMap, root_domain: &str) -> Option<String> {
     if let Some(slug) = headers
         .get("x-tenant-slug")
@@ -35,24 +64,21 @@ pub fn resolve_slug_from_headers(headers: &HeaderMap, root_domain: &str) -> Opti
     {
         return Some(slug.to_lowercase());
     }
-    let host = headers
-        .get(axum::http::header::HOST)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("")
-        .split(':')
-        .next()
-        .unwrap_or("")
-        .to_lowercase();
+    let host = host_from_headers(headers);
     if root_domain.is_empty() || host.is_empty() {
         return None;
     }
     let root = root_domain.trim_start_matches('.').to_lowercase();
+    // Apex / www → platform control plane (not the legacy "default" CRM tenant).
     if host == root || host == format!("www.{root}") {
-        return Some("default".into());
+        return None;
+    }
+    if host.starts_with("platform.") || host.starts_with("admin.") {
+        return None;
     }
     if let Some(prefix) = host.strip_suffix(&format!(".{root}")) {
         let slug = prefix.split('.').next().unwrap_or("");
-        if !slug.is_empty() && slug != "www" {
+        if !slug.is_empty() && slug != "www" && slug != "platform" && slug != "admin" {
             return Some(slug.to_string());
         }
     }
@@ -100,6 +126,12 @@ where
             });
         }
         let root = std::env::var("ROOT_DOMAIN").unwrap_or_default();
+        if is_platform_host(&parts.headers, &root) {
+            return Ok(Self {
+                slug: PLATFORM_SENTINEL.to_string(),
+                platform_mode: true,
+            });
+        }
         let default_slug =
             std::env::var("DEFAULT_TENANT_SLUG").unwrap_or_else(|_| "default".into());
         let slug = resolve_slug_from_headers(&parts.headers, &root).unwrap_or(default_slug);
@@ -146,6 +178,28 @@ mod tests {
             resolve_slug_from_headers(&h, "exphosted.com").as_deref(),
             Some("beta")
         );
+    }
+
+    #[test]
+    fn apex_is_platform_not_default_slug() {
+        let mut h = HeaderMap::new();
+        h.insert(
+            axum::http::header::HOST,
+            HeaderValue::from_static("saas.tsvhrms.online"),
+        );
+        assert!(is_platform_host(&h, "saas.tsvhrms.online"));
+        assert_eq!(resolve_slug_from_headers(&h, "saas.tsvhrms.online"), None);
+    }
+
+    #[test]
+    fn platform_prefix_host() {
+        let mut h = HeaderMap::new();
+        h.insert(
+            axum::http::header::HOST,
+            HeaderValue::from_static("platform.tsvhrms.online"),
+        );
+        assert!(is_platform_host(&h, "tsvhrms.online"));
+        assert_eq!(resolve_slug_from_headers(&h, "tsvhrms.online"), None);
     }
 
     #[test]

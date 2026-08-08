@@ -62,7 +62,7 @@ pub async fn login(
         }
         let user: Option<UserRow> = sqlx::query_as(
             r#"
-            SELECT id, tenant_id, email, name, role, hashed_password,
+            SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
                    COALESCE(is_super_user, false) AS is_super_user,
                    COALESCE(is_platform_admin, false) AS is_platform_admin,
                    client_id, COALESCE(must_change_password, false) AS must_change_password
@@ -92,39 +92,60 @@ pub async fn login(
             .into_response();
     }
 
-    let tenant_id: Option<(String,)> =
-        sqlx::query_as("SELECT id FROM tenants WHERE lower(slug) = lower($1) LIMIT 1")
-            .bind(&tenant.slug)
-            .fetch_optional(&state.db)
-            .await
-            .ok()
-            .flatten();
-
-    let Some((tid,)) = tenant_id else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail": "Invalid credentials"})),
+    let user: Option<UserRow> = if tenant.platform_mode {
+        // Apex / platform.* / admin.* — operators with tenant_id NULL.
+        sqlx::query_as(
+            r#"
+            SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
+                   COALESCE(is_super_user, false) AS is_super_user,
+                   COALESCE(is_platform_admin, false) AS is_platform_admin,
+                   client_id, COALESCE(must_change_password, false) AS must_change_password
+            FROM users
+            WHERE COALESCE(is_platform_admin, false) = true
+              AND lower(email) = lower($1)
+            LIMIT 1
+            "#,
         )
-            .into_response();
-    };
+        .bind(body.email.trim())
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten()
+    } else {
+        let tenant_id: Option<(String,)> =
+            sqlx::query_as("SELECT id FROM tenants WHERE lower(slug) = lower($1) LIMIT 1")
+                .bind(&tenant.slug)
+                .fetch_optional(&state.db)
+                .await
+                .ok()
+                .flatten();
 
-    let user: Option<UserRow> = sqlx::query_as(
-        r#"
-        SELECT id, tenant_id, email, name, role, hashed_password,
-               COALESCE(is_super_user, false) AS is_super_user,
-               COALESCE(is_platform_admin, false) AS is_platform_admin,
-               client_id, COALESCE(must_change_password, false) AS must_change_password
-        FROM users
-        WHERE tenant_id = $1 AND lower(email) = lower($2)
-        LIMIT 1
-        "#,
-    )
-    .bind(&tid)
-    .bind(body.email.trim())
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten();
+        let Some((tid,)) = tenant_id else {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(json!({"detail": "Invalid credentials"})),
+            )
+                .into_response();
+        };
+
+        sqlx::query_as(
+            r#"
+            SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
+                   COALESCE(is_super_user, false) AS is_super_user,
+                   COALESCE(is_platform_admin, false) AS is_platform_admin,
+                   client_id, COALESCE(must_change_password, false) AS must_change_password
+            FROM users
+            WHERE tenant_id = $1 AND lower(email) = lower($2)
+            LIMIT 1
+            "#,
+        )
+        .bind(&tid)
+        .bind(body.email.trim())
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten()
+    };
 
     let Some(user) = user else {
         return (
@@ -155,10 +176,15 @@ pub async fn login(
             }
             return issue_tokens(&state, &user).await;
         }
+        let mfa_tenant = if user.tenant_id.is_empty() {
+            None
+        } else {
+            Some(user.tenant_id.as_str())
+        };
         let pending = match lcm_auth::create_mfa_pending_token(
             &state.auth,
             &user.id,
-            Some(&user.tenant_id),
+            mfa_tenant,
         ) {
             Ok(t) => t,
             Err(_) => {
@@ -184,7 +210,12 @@ pub async fn login(
 }
 
 async fn issue_tokens(state: &AppState, user: &UserRow) -> axum::response::Response {
-    let access = match create_access_token(&state.auth, &user.id, Some(&user.tenant_id)) {
+    let tenant_claim = if user.tenant_id.is_empty() {
+        None
+    } else {
+        Some(user.tenant_id.as_str())
+    };
+    let access = match create_access_token(&state.auth, &user.id, tenant_claim) {
         Ok(t) => t,
         Err(_) => {
             return (
@@ -269,7 +300,7 @@ pub async fn me(
 
     let user: Option<UserRow> = sqlx::query_as(
         r#"
-        SELECT id, tenant_id, email, name, role, hashed_password,
+        SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
                COALESCE(is_super_user, false) AS is_super_user,
                COALESCE(is_platform_admin, false) AS is_platform_admin,
                client_id, COALESCE(must_change_password, false) AS must_change_password
@@ -463,7 +494,7 @@ async fn require_user(
     }
     let user: UserRow = sqlx::query_as(
         r#"
-        SELECT id, tenant_id, email, name, role, hashed_password,
+        SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
                COALESCE(is_super_user, false) AS is_super_user,
                COALESCE(is_platform_admin, false) AS is_platform_admin,
                client_id, COALESCE(must_change_password, false) AS must_change_password

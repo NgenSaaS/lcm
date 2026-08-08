@@ -186,6 +186,25 @@ services:
       - portal-api
     restart: unless-stopped
 
+  # One-shot bootstrap: platform admin + alpha/bravo/charlie (idempotent upsert).
+  demo-seed:
+    profiles: ["seed"]
+    image: ${DOCKERHUB_USER}/logistics-crm-seed:${IMAGE_TAG}
+    environment:
+      DATABASE_URL: ${DATABASE_DIRECT_URL:-postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
+      DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
+      ROOT_DOMAIN: ${ROOT_DOMAIN:-}
+      PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}
+      PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:-}
+      DEMO_TENANT_ADMIN_PASSWORD: ${DEMO_TENANT_ADMIN_PASSWORD:-}
+      DEMO_PORTAL_PASSWORD: ${DEMO_PORTAL_PASSWORD:-Demo#Portal2026!}
+      DEMO_STAFF_PASSWORD: ${DEMO_STAFF_PASSWORD:-demo}
+      DEMO_SEED_FORCE: ${DEMO_SEED_FORCE:-0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
 volumes:
   pg_data:
   redis_data:

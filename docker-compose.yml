@@ -254,13 +254,19 @@ services:
     environment:
       DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
       DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      ROOT_DOMAIN: ${ROOT_DOMAIN:-}
+      PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}
+      PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:-}
       DEMO_TENANT_ADMIN_PASSWORD: ${DEMO_TENANT_ADMIN_PASSWORD:-Demo#Verify2026!}
+      DEMO_PORTAL_PASSWORD: ${DEMO_PORTAL_PASSWORD:-Demo#Portal2026!}
       DEMO_STAFF_PASSWORD: ${DEMO_STAFF_PASSWORD:-demo}
+      DEMO_SEED_FORCE: ${DEMO_SEED_FORCE:-0}
     depends_on:
       postgres:
         condition: service_healthy
     networks:
       - lcm_network
+    restart: "no"
 
   demo-seed-full:
     profiles: ["seed-full"]

@@ -1,0 +1,54 @@
+# One-shot: sync HRMS nginx.conf (incl. saas → :8081) and reload hrms-nginx.
+# Trigger: Actions → Apply SaaS nginx → Run workflow
+name: Apply SaaS nginx
+
+on:
+  workflow_dispatch:
+
+jobs:
+  apply:
+    name: Sync nginx + reload hrms-nginx
+    runs-on: ubuntu-latest
+    environment: saas
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Upload nginx.conf to /home/hrms
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: vps/nginx.conf,vps/apply-saas-nginx.sh
+          target: /tmp/saas-nginx-apply
+          strip_components: 1
+
+      - name: Install conf, probe, reload
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script_stop: true
+          command_timeout: 5m
+          script: |
+            set -euo pipefail
+            install -m 644 /tmp/saas-nginx-apply/nginx.conf /home/hrms/nginx.conf
+            chmod +x /tmp/saas-nginx-apply/apply-saas-nginx.sh
+            bash /tmp/saas-nginx-apply/apply-saas-nginx.sh
+            rm -rf /tmp/saas-nginx-apply
+
+      - name: Public health check
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 20 https://saas.tsvhrms.online/api/health | grep -q '"status"'; then
+              curl -fsS --max-time 20 https://saas.tsvhrms.online/api/health
+              echo
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Public health still not CRM JSON"
+          curl -sS --max-time 20 https://saas.tsvhrms.online/api/health | head -c 500 || true
+          exit 1

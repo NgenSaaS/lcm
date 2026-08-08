@@ -28,6 +28,7 @@ GitHub Actions deploys **every push** to `feature/rust-backend-rewrite` to a **n
 | CRM host port | `WEB_PORT=8081` (CI forces this; local curls) |
 | CORS | `CORS_ORIGINS=https://saas.tsvhrms.online,http://saas.tsvhrms.online` (never glue keys like `defaultCORS_ORIGINS`) |
 | Tenancy apex | `ROOT_DOMAIN=saas.tsvhrms.online` (apex host string — not the parent `tsvhrms.online`) |
+| Bootstrap file | `~/logistics-crm-saas/BOOTSTRAP_CREDENTIALS.txt` (`chmod 600`, written by CD) |
 | Cookies / proxy | `AUTH_COOKIE_SECURE=true`, `TRUST_FORWARDED_FOR=true` |
 | Nginx | [`nginx.conf`](nginx.conf) / [`nginx-saas.tsvhrms.online.example.conf`](nginx-saas.tsvhrms.online.example.conf) → `logistics-crm-saas-web-1:80` |
 | GitHub `VPS_DEPLOY_PATH` | Must be `…/logistics-crm-saas` (CI errors if path contains `logistics-crm-deploy`) |
@@ -95,7 +96,7 @@ Seed creates tenants in the DB; the browser still needs public hostnames that hi
 1. **DNS (Cloudflare)**
    - `saas.tsvhrms.online` → VPS (apex / platform).
    - `*.saas.tsvhrms.online` → **same origin** as apex (covers `alpha` / `bravo` / `charlie`).
-   - Match proxy mode (orange cloud) between apex and wildcard.
+   - Match proxy mode carefully: Universal SSL covers `*.tsvhrms.online` but not `*.saas…` — grey-cloud the wildcard or use an Advanced Certificate for `*.saas.tsvhrms.online`.
 
 2. **HRMS nginx (Option A)**
    - `server_name saas.tsvhrms.online *.saas.tsvhrms.online;` (or explicit tenant names).
@@ -133,3 +134,18 @@ curl -fsS https://alpha.saas.tsvhrms.online/api/health   # CRM health, not Djang
 ```
 
 Do **not** add `saas.tsvhrms.online` (or tenant hosts) to Django `ALLOWED_HOSTS` — that only hides wrong routing.
+
+## Post-deploy bootstrap
+
+Every green SaaS/staging/production CD run:
+
+1. Health OK on local `WEB_PORT`.
+2. `docker compose --profile seed run --rm demo-seed` (`logistics-crm-seed` image).
+3. Writes `$DEPLOY_DIR/BOOTSTRAP_CREDENTIALS.txt` (`chmod 600`).
+4. Actions job summary lists URLs + emails (passwords only on the VPS).
+
+```bash
+cat ~/logistics-crm-saas/BOOTSTRAP_CREDENTIALS.txt
+```
+
+Required GitHub Environment secrets: `PLATFORM_ADMIN_PASSWORD`, `DEMO_TENANT_ADMIN_PASSWORD` (plus optional email/portal/staff). See [`.github/DEPLOY.md`](../.github/DEPLOY.md).

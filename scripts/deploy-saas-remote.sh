@@ -106,4 +106,16 @@ echo
 echo "Public ready (soft - Kafka optional on this VPS):"
 curl -fsS --max-time 20 "${SAAS_PUBLIC_URL}/api/health/ready" || echo "(ready soft-fail ignored)"
 echo
+
+# Platform admin + alpha/bravo/charlie bootstrap (fail deploy if seed fails).
+: "${PLATFORM_ADMIN_PASSWORD:?PLATFORM_ADMIN_PASSWORD required for bootstrap}"
+: "${DEMO_TENANT_ADMIN_PASSWORD:?DEMO_TENANT_ADMIN_PASSWORD required for bootstrap}"
+export PLATFORM_ADMIN_PASSWORD DEMO_TENANT_ADMIN_PASSWORD
+export PLATFORM_ADMIN_EMAIL="${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}"
+export DEMO_PORTAL_PASSWORD="${DEMO_PORTAL_PASSWORD:-Demo#Portal2026!}"
+export DEMO_STAFF_PASSWORD="${DEMO_STAFF_PASSWORD:-demo}"
+export PUBLIC_BASE_URL="$SAAS_PUBLIC_URL"
+export COMPOSE_CMD="docker compose -p logistics-crm-saas -f docker-compose.deploy.yml"
+bash "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
+
 echo "Deployed IMAGE_TAG=$IMAGE_TAG project=logistics-crm-saas WEB_PORT=$WEB_PORT (FastAPI :8080 untouched)"

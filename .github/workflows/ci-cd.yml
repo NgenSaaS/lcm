@@ -172,6 +172,28 @@ jobs:
           cache-from: type=gha,scope=backend-rs-multibin
           cache-to: type=gha,mode=max,scope=backend-rs-multibin
 
+      - name: Docker metadata (seed)
+        id: meta_seed
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ steps.docker_user.outputs.user }}/logistics-crm-seed
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=staging,enable=${{ github.ref == 'refs/heads/develop' }}
+            type=raw,value=saas,enable=${{ github.ref == 'refs/heads/feature/rust-backend-rewrite' }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend-rs
+          file: backend-rs/Dockerfile
+          push: true
+          tags: ${{ steps.meta_seed.outputs.tags }}
+          labels: ${{ steps.meta_seed.outputs.labels }}
+          build-args: BIN=lcm-seed
+          cache-from: type=gha,scope=backend-rs-multibin
+          cache-to: type=gha,mode=max,scope=backend-rs-multibin
+
   build-and-push:
     name: Build & push web images
     needs: [frontend-test, lint, security, e2e, rust-backend]
@@ -251,34 +273,116 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Sync compose file to VPS
+      - name: Stage flat deploy artifacts
+        run: |
+          set -euo pipefail
+          cp scripts/deploy-bootstrap-seed.sh ./deploy-bootstrap-seed.sh
+          chmod +x ./deploy-bootstrap-seed.sh
+
+      - name: Sync compose + bootstrap script to VPS
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: docker-compose.deploy.yml
+          source: docker-compose.deploy.yml,deploy-bootstrap-seed.sh
           target: ${{ secrets.VPS_DEPLOY_PATH }}
+
+      - name: Prepare remote env (base64-safe)
+        id: remote_env
+        env:
+          DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_PATH }}
+          DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          PLATFORM_ADMIN_EMAIL: ${{ secrets.PLATFORM_ADMIN_EMAIL }}
+          PLATFORM_ADMIN_PASSWORD: ${{ secrets.PLATFORM_ADMIN_PASSWORD }}
+          DEMO_TENANT_ADMIN_PASSWORD: ${{ secrets.DEMO_TENANT_ADMIN_PASSWORD }}
+          DEMO_PORTAL_PASSWORD: ${{ secrets.DEMO_PORTAL_PASSWORD }}
+          DEMO_STAFF_PASSWORD: ${{ secrets.DEMO_STAFF_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PLATFORM_ADMIN_PASSWORD:-}" ] || [ -z "${DEMO_TENANT_ADMIN_PASSWORD:-}" ]; then
+            echo "::error::Set PLATFORM_ADMIN_PASSWORD and DEMO_TENANT_ADMIN_PASSWORD on staging"
+            exit 1
+          fi
+          {
+            echo "deploy_dir_b64=$(printf '%s' "$DEPLOY_DIR" | base64 -w0)"
+            echo "dockerhub_user_b64=$(printf '%s' "$DOCKERHUB_USER" | base64 -w0)"
+            echo "dockerhub_token_b64=$(printf '%s' "$DOCKERHUB_TOKEN" | base64 -w0)"
+            echo "platform_admin_email_b64=$(printf '%s' "${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}" | base64 -w0)"
+            echo "platform_admin_password_b64=$(printf '%s' "$PLATFORM_ADMIN_PASSWORD" | base64 -w0)"
+            echo "demo_tenant_admin_password_b64=$(printf '%s' "$DEMO_TENANT_ADMIN_PASSWORD" | base64 -w0)"
+            echo "demo_portal_password_b64=$(printf '%s' "${DEMO_PORTAL_PASSWORD:-Demo#Portal2026!}" | base64 -w0)"
+            echo "demo_staff_password_b64=$(printf '%s' "${DEMO_STAFF_PASSWORD:-demo}" | base64 -w0)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          DEPLOY_DIR_B64: ${{ steps.remote_env.outputs.deploy_dir_b64 }}
+          DOCKERHUB_USER_B64: ${{ steps.remote_env.outputs.dockerhub_user_b64 }}
+          DOCKERHUB_TOKEN_B64: ${{ steps.remote_env.outputs.dockerhub_token_b64 }}
+          PLATFORM_ADMIN_EMAIL_B64: ${{ steps.remote_env.outputs.platform_admin_email_b64 }}
+          PLATFORM_ADMIN_PASSWORD_B64: ${{ steps.remote_env.outputs.platform_admin_password_b64 }}
+          DEMO_TENANT_ADMIN_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_tenant_admin_password_b64 }}
+          DEMO_PORTAL_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_portal_password_b64 }}
+          DEMO_STAFF_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_staff_password_b64 }}
+          IMAGE_TAG: ${{ github.sha }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          envs: DEPLOY_DIR_B64,DOCKERHUB_USER_B64,DOCKERHUB_TOKEN_B64,PLATFORM_ADMIN_EMAIL_B64,PLATFORM_ADMIN_PASSWORD_B64,DEMO_TENANT_ADMIN_PASSWORD_B64,DEMO_PORTAL_PASSWORD_B64,DEMO_STAFF_PASSWORD_B64,IMAGE_TAG
           script_stop: true
+          command_timeout: 20m
           script: |
             set -euo pipefail
-            export DEPLOY_DIR="${{ secrets.VPS_DEPLOY_PATH }}"
-            export DOCKERHUB_USER="${{ secrets.DOCKERHUB_USERNAME }}"
-            export IMAGE_TAG="${{ github.sha }}"
+            export DEPLOY_DIR="$(printf '%s' "$DEPLOY_DIR_B64" | base64 -d)"
+            export DOCKERHUB_USER="$(printf '%s' "$DOCKERHUB_USER_B64" | base64 -d)"
+            export DOCKERHUB_TOKEN="$(printf '%s' "$DOCKERHUB_TOKEN_B64" | base64 -d)"
+            export PLATFORM_ADMIN_EMAIL="$(printf '%s' "$PLATFORM_ADMIN_EMAIL_B64" | base64 -d)"
+            export PLATFORM_ADMIN_PASSWORD="$(printf '%s' "$PLATFORM_ADMIN_PASSWORD_B64" | base64 -d)"
+            export DEMO_TENANT_ADMIN_PASSWORD="$(printf '%s' "$DEMO_TENANT_ADMIN_PASSWORD_B64" | base64 -d)"
+            export DEMO_PORTAL_PASSWORD="$(printf '%s' "$DEMO_PORTAL_PASSWORD_B64" | base64 -d)"
+            export DEMO_STAFF_PASSWORD="$(printf '%s' "$DEMO_STAFF_PASSWORD_B64" | base64 -d)"
+            export IMAGE_TAG
             cd "$DEPLOY_DIR"
             set -a && [ -f .env ] && . ./.env && set +a
-            printf '"logistics" "%s"\n' "$POSTGRES_PASSWORD" > pgbouncer-userlist.txt
-            docker login -u "$DOCKERHUB_USER" -p "${{ secrets.DOCKERHUB_TOKEN }}"
+            export DOCKERHUB_USER IMAGE_TAG
+            export PLATFORM_ADMIN_EMAIL PLATFORM_ADMIN_PASSWORD DEMO_TENANT_ADMIN_PASSWORD DEMO_PORTAL_PASSWORD DEMO_STAFF_PASSWORD
+            rm -rf pgbouncer-userlist.txt
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
             docker compose -f docker-compose.deploy.yml pull
             docker compose -f docker-compose.deploy.yml up -d --remove-orphans
             docker compose -f docker-compose.deploy.yml ps
+            WEB_PORT="${WEB_PORT:-8080}"
+            ok=0
+            for _ in $(seq 1 24); do
+              if curl -fsS --max-time 10 "http://127.0.0.1:${WEB_PORT}/api/health" >/dev/null; then
+                ok=1
+                break
+              fi
+              sleep 5
+            done
+            if [[ "$ok" != "1" ]]; then
+              echo "Local /api/health failed after staging deploy"
+              exit 1
+            fi
+            chmod +x "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
+            export PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-https://${ROOT_DOMAIN}}"
+            bash "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
+
+      - name: Bootstrap job summary
+        env:
+          PLATFORM_ADMIN_EMAIL: ${{ secrets.PLATFORM_ADMIN_EMAIL }}
+        run: |
+          email="${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}"
+          {
+            echo "## Bootstrap credentials (staging)"
+            echo "Passwords only on VPS: \`BOOTSTRAP_CREDENTIALS.txt\` (chmod 600)."
+            echo "- Platform email: \`${email}\`"
+            echo "- Tenants: alpha / bravo / charlie"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # Parallel Rust SaaS stack (does NOT touch FastAPI logistics-crm-deploy on :8080).
   # VPS_DEPLOY_PATH must be ~/logistics-crm-saas (or similar). Host port forced to 8081.
@@ -324,7 +428,8 @@ jobs:
         run: |
           set -euo pipefail
           cp scripts/deploy-saas-remote.sh ./deploy-saas-remote.sh
-          chmod +x ./deploy-saas-remote.sh
+          cp scripts/deploy-bootstrap-seed.sh ./deploy-bootstrap-seed.sh
+          chmod +x ./deploy-saas-remote.sh ./deploy-bootstrap-seed.sh
 
       - name: Sync compose + deploy script to VPS
         uses: appleboy/scp-action@v0.1.7
@@ -332,7 +437,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: docker-compose.deploy.yml,deploy-saas-remote.sh
+          source: docker-compose.deploy.yml,deploy-saas-remote.sh,deploy-bootstrap-seed.sh
           target: ${{ secrets.VPS_DEPLOY_PATH }}
 
       - name: Prepare remote env (base64-safe)
@@ -341,12 +446,30 @@ jobs:
           DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_PATH }}
           DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          PLATFORM_ADMIN_EMAIL: ${{ secrets.PLATFORM_ADMIN_EMAIL }}
+          PLATFORM_ADMIN_PASSWORD: ${{ secrets.PLATFORM_ADMIN_PASSWORD }}
+          DEMO_TENANT_ADMIN_PASSWORD: ${{ secrets.DEMO_TENANT_ADMIN_PASSWORD }}
+          DEMO_PORTAL_PASSWORD: ${{ secrets.DEMO_PORTAL_PASSWORD }}
+          DEMO_STAFF_PASSWORD: ${{ secrets.DEMO_STAFF_PASSWORD }}
         run: |
           set -euo pipefail
+          if [ -z "${PLATFORM_ADMIN_PASSWORD:-}" ]; then
+            echo "::error::Set PLATFORM_ADMIN_PASSWORD on the saas environment"
+            exit 1
+          fi
+          if [ -z "${DEMO_TENANT_ADMIN_PASSWORD:-}" ]; then
+            echo "::error::Set DEMO_TENANT_ADMIN_PASSWORD on the saas environment"
+            exit 1
+          fi
           {
             echo "deploy_dir_b64=$(printf '%s' "$DEPLOY_DIR" | base64 -w0)"
             echo "dockerhub_user_b64=$(printf '%s' "$DOCKERHUB_USER" | base64 -w0)"
             echo "dockerhub_token_b64=$(printf '%s' "$DOCKERHUB_TOKEN" | base64 -w0)"
+            echo "platform_admin_email_b64=$(printf '%s' "${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}" | base64 -w0)"
+            echo "platform_admin_password_b64=$(printf '%s' "$PLATFORM_ADMIN_PASSWORD" | base64 -w0)"
+            echo "demo_tenant_admin_password_b64=$(printf '%s' "$DEMO_TENANT_ADMIN_PASSWORD" | base64 -w0)"
+            echo "demo_portal_password_b64=$(printf '%s' "${DEMO_PORTAL_PASSWORD:-Demo#Portal2026!}" | base64 -w0)"
+            echo "demo_staff_password_b64=$(printf '%s' "${DEMO_STAFF_PASSWORD:-demo}" | base64 -w0)"
           } >> "$GITHUB_OUTPUT"
 
       - name: Deploy over SSH
@@ -355,13 +478,18 @@ jobs:
           DEPLOY_DIR_B64: ${{ steps.remote_env.outputs.deploy_dir_b64 }}
           DOCKERHUB_USER_B64: ${{ steps.remote_env.outputs.dockerhub_user_b64 }}
           DOCKERHUB_TOKEN_B64: ${{ steps.remote_env.outputs.dockerhub_token_b64 }}
+          PLATFORM_ADMIN_EMAIL_B64: ${{ steps.remote_env.outputs.platform_admin_email_b64 }}
+          PLATFORM_ADMIN_PASSWORD_B64: ${{ steps.remote_env.outputs.platform_admin_password_b64 }}
+          DEMO_TENANT_ADMIN_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_tenant_admin_password_b64 }}
+          DEMO_PORTAL_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_portal_password_b64 }}
+          DEMO_STAFF_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_staff_password_b64 }}
           IMAGE_TAG: ${{ github.sha }}
           SAAS_PUBLIC_URL: ${{ env.SAAS_PUBLIC_URL }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          envs: DEPLOY_DIR_B64,DOCKERHUB_USER_B64,DOCKERHUB_TOKEN_B64,IMAGE_TAG,SAAS_PUBLIC_URL
+          envs: DEPLOY_DIR_B64,DOCKERHUB_USER_B64,DOCKERHUB_TOKEN_B64,PLATFORM_ADMIN_EMAIL_B64,PLATFORM_ADMIN_PASSWORD_B64,DEMO_TENANT_ADMIN_PASSWORD_B64,DEMO_PORTAL_PASSWORD_B64,DEMO_STAFF_PASSWORD_B64,IMAGE_TAG,SAAS_PUBLIC_URL
           script_stop: true
           command_timeout: 20m
           script: |
@@ -369,10 +497,37 @@ jobs:
             export DEPLOY_DIR="$(printf '%s' "$DEPLOY_DIR_B64" | base64 -d)"
             export DOCKERHUB_USER="$(printf '%s' "$DOCKERHUB_USER_B64" | base64 -d)"
             export DOCKERHUB_TOKEN="$(printf '%s' "$DOCKERHUB_TOKEN_B64" | base64 -d)"
+            export PLATFORM_ADMIN_EMAIL="$(printf '%s' "$PLATFORM_ADMIN_EMAIL_B64" | base64 -d)"
+            export PLATFORM_ADMIN_PASSWORD="$(printf '%s' "$PLATFORM_ADMIN_PASSWORD_B64" | base64 -d)"
+            export DEMO_TENANT_ADMIN_PASSWORD="$(printf '%s' "$DEMO_TENANT_ADMIN_PASSWORD_B64" | base64 -d)"
+            export DEMO_PORTAL_PASSWORD="$(printf '%s' "$DEMO_PORTAL_PASSWORD_B64" | base64 -d)"
+            export DEMO_STAFF_PASSWORD="$(printf '%s' "$DEMO_STAFF_PASSWORD_B64" | base64 -d)"
             export IMAGE_TAG
             export SAAS_PUBLIC_URL
-            chmod +x "$DEPLOY_DIR/deploy-saas-remote.sh"
+            chmod +x "$DEPLOY_DIR/deploy-saas-remote.sh" "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
             bash "$DEPLOY_DIR/deploy-saas-remote.sh"
+
+      - name: Bootstrap job summary
+        env:
+          SAAS_PUBLIC_URL: ${{ env.SAAS_PUBLIC_URL }}
+          PLATFORM_ADMIN_EMAIL: ${{ secrets.PLATFORM_ADMIN_EMAIL }}
+        run: |
+          set -euo pipefail
+          email="${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}"
+          {
+            echo "## Bootstrap credentials"
+            echo "Passwords are written only to the VPS file (Actions masks secret values in logs)."
+            echo ""
+            echo "| Item | Value |"
+            echo "|------|-------|"
+            echo "| Platform login | \`${SAAS_PUBLIC_URL}/login\` |"
+            echo "| Platform email | \`${email}\` |"
+            echo "| Demo tenants | \`alpha\` / \`bravo\` / \`charlie\` on \`{slug}.\` + ROOT_DOMAIN |"
+            echo "| Admin emails | \`admin@{slug}.demo\` |"
+            echo "| VPS credentials | \`\$VPS_DEPLOY_PATH/BOOTSTRAP_CREDENTIALS.txt\` (\`chmod 600\`) |"
+            echo ""
+            echo "On the VPS: \`cat \"\$VPS_DEPLOY_PATH/BOOTSTRAP_CREDENTIALS.txt\"\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-production:
     name: Deploy (production)
@@ -383,31 +538,113 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Sync compose file to VPS
+      - name: Stage flat deploy artifacts
+        run: |
+          set -euo pipefail
+          cp scripts/deploy-bootstrap-seed.sh ./deploy-bootstrap-seed.sh
+          chmod +x ./deploy-bootstrap-seed.sh
+
+      - name: Sync compose + bootstrap script to VPS
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: docker-compose.deploy.yml
+          source: docker-compose.deploy.yml,deploy-bootstrap-seed.sh
           target: ${{ secrets.VPS_DEPLOY_PATH }}
+
+      - name: Prepare remote env (base64-safe)
+        id: remote_env
+        env:
+          DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_PATH }}
+          DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          PLATFORM_ADMIN_EMAIL: ${{ secrets.PLATFORM_ADMIN_EMAIL }}
+          PLATFORM_ADMIN_PASSWORD: ${{ secrets.PLATFORM_ADMIN_PASSWORD }}
+          DEMO_TENANT_ADMIN_PASSWORD: ${{ secrets.DEMO_TENANT_ADMIN_PASSWORD }}
+          DEMO_PORTAL_PASSWORD: ${{ secrets.DEMO_PORTAL_PASSWORD }}
+          DEMO_STAFF_PASSWORD: ${{ secrets.DEMO_STAFF_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PLATFORM_ADMIN_PASSWORD:-}" ] || [ -z "${DEMO_TENANT_ADMIN_PASSWORD:-}" ]; then
+            echo "::error::Set PLATFORM_ADMIN_PASSWORD and DEMO_TENANT_ADMIN_PASSWORD on production"
+            exit 1
+          fi
+          {
+            echo "deploy_dir_b64=$(printf '%s' "$DEPLOY_DIR" | base64 -w0)"
+            echo "dockerhub_user_b64=$(printf '%s' "$DOCKERHUB_USER" | base64 -w0)"
+            echo "dockerhub_token_b64=$(printf '%s' "$DOCKERHUB_TOKEN" | base64 -w0)"
+            echo "platform_admin_email_b64=$(printf '%s' "${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}" | base64 -w0)"
+            echo "platform_admin_password_b64=$(printf '%s' "$PLATFORM_ADMIN_PASSWORD" | base64 -w0)"
+            echo "demo_tenant_admin_password_b64=$(printf '%s' "$DEMO_TENANT_ADMIN_PASSWORD" | base64 -w0)"
+            echo "demo_portal_password_b64=$(printf '%s' "${DEMO_PORTAL_PASSWORD:-Demo#Portal2026!}" | base64 -w0)"
+            echo "demo_staff_password_b64=$(printf '%s' "${DEMO_STAFF_PASSWORD:-demo}" | base64 -w0)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          DEPLOY_DIR_B64: ${{ steps.remote_env.outputs.deploy_dir_b64 }}
+          DOCKERHUB_USER_B64: ${{ steps.remote_env.outputs.dockerhub_user_b64 }}
+          DOCKERHUB_TOKEN_B64: ${{ steps.remote_env.outputs.dockerhub_token_b64 }}
+          PLATFORM_ADMIN_EMAIL_B64: ${{ steps.remote_env.outputs.platform_admin_email_b64 }}
+          PLATFORM_ADMIN_PASSWORD_B64: ${{ steps.remote_env.outputs.platform_admin_password_b64 }}
+          DEMO_TENANT_ADMIN_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_tenant_admin_password_b64 }}
+          DEMO_PORTAL_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_portal_password_b64 }}
+          DEMO_STAFF_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_staff_password_b64 }}
+          IMAGE_TAG: ${{ github.sha }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          envs: DEPLOY_DIR_B64,DOCKERHUB_USER_B64,DOCKERHUB_TOKEN_B64,PLATFORM_ADMIN_EMAIL_B64,PLATFORM_ADMIN_PASSWORD_B64,DEMO_TENANT_ADMIN_PASSWORD_B64,DEMO_PORTAL_PASSWORD_B64,DEMO_STAFF_PASSWORD_B64,IMAGE_TAG
           script_stop: true
+          command_timeout: 20m
           script: |
             set -euo pipefail
-            export DEPLOY_DIR="${{ secrets.VPS_DEPLOY_PATH }}"
-            export DOCKERHUB_USER="${{ secrets.DOCKERHUB_USERNAME }}"
-            export IMAGE_TAG="${{ github.sha }}"
+            export DEPLOY_DIR="$(printf '%s' "$DEPLOY_DIR_B64" | base64 -d)"
+            export DOCKERHUB_USER="$(printf '%s' "$DOCKERHUB_USER_B64" | base64 -d)"
+            export DOCKERHUB_TOKEN="$(printf '%s' "$DOCKERHUB_TOKEN_B64" | base64 -d)"
+            export PLATFORM_ADMIN_EMAIL="$(printf '%s' "$PLATFORM_ADMIN_EMAIL_B64" | base64 -d)"
+            export PLATFORM_ADMIN_PASSWORD="$(printf '%s' "$PLATFORM_ADMIN_PASSWORD_B64" | base64 -d)"
+            export DEMO_TENANT_ADMIN_PASSWORD="$(printf '%s' "$DEMO_TENANT_ADMIN_PASSWORD_B64" | base64 -d)"
+            export DEMO_PORTAL_PASSWORD="$(printf '%s' "$DEMO_PORTAL_PASSWORD_B64" | base64 -d)"
+            export DEMO_STAFF_PASSWORD="$(printf '%s' "$DEMO_STAFF_PASSWORD_B64" | base64 -d)"
+            export IMAGE_TAG
             cd "$DEPLOY_DIR"
             set -a && [ -f .env ] && . ./.env && set +a
-            printf '"logistics" "%s"\n' "$POSTGRES_PASSWORD" > pgbouncer-userlist.txt
-            docker login -u "$DOCKERHUB_USER" -p "${{ secrets.DOCKERHUB_TOKEN }}"
+            export DOCKERHUB_USER IMAGE_TAG
+            export PLATFORM_ADMIN_EMAIL PLATFORM_ADMIN_PASSWORD DEMO_TENANT_ADMIN_PASSWORD DEMO_PORTAL_PASSWORD DEMO_STAFF_PASSWORD
+            rm -rf pgbouncer-userlist.txt
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
             docker compose -f docker-compose.deploy.yml pull
             docker compose -f docker-compose.deploy.yml up -d --remove-orphans
             docker compose -f docker-compose.deploy.yml ps
+            WEB_PORT="${WEB_PORT:-8080}"
+            ok=0
+            for _ in $(seq 1 24); do
+              if curl -fsS --max-time 10 "http://127.0.0.1:${WEB_PORT}/api/health" >/dev/null; then
+                ok=1
+                break
+              fi
+              sleep 5
+            done
+            if [[ "$ok" != "1" ]]; then
+              echo "Local /api/health failed after production deploy"
+              exit 1
+            fi
+            chmod +x "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
+            export PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-https://${ROOT_DOMAIN}}"
+            bash "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
+
+      - name: Bootstrap job summary
+        env:
+          PLATFORM_ADMIN_EMAIL: ${{ secrets.PLATFORM_ADMIN_EMAIL }}
+        run: |
+          email="${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}"
+          {
+            echo "## Bootstrap credentials (production)"
+            echo "Passwords only on VPS: \`BOOTSTRAP_CREDENTIALS.txt\` (chmod 600)."
+            echo "- Platform email: \`${email}\`"
+            echo "- Tenants: alpha / bravo / charlie"
+          } >> "$GITHUB_STEP_SUMMARY"
