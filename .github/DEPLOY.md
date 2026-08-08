@@ -13,6 +13,16 @@ Workflow: [`.github/workflows/ci-cd.yml`](workflows/ci-cd.yml)
 
 Deploy runs only if tests pass and images are pushed successfully. Deploy always uses the **immutable commit SHA** (`github.sha`) as `IMAGE_TAG`, not the floating `:saas` / `:staging` / `:latest` alias.
 
+### Trigger a full SaaS deploy
+
+Any push to `feature/rust-backend-rewrite` runs the full pipeline (tests → build/push `:sha` + `:saas` → `deploy-saas` → health → `demo-seed` bootstrap).
+
+Before relying on a green deploy:
+
+1. VPS `~/logistics-crm-saas/.env` exists with `ROOT_DOMAIN=saas.tsvhrms.online`, `WEB_PORT=8081`, and DB/Redis/JWT secrets (see [`vps/.env.saas.example`](../vps/.env.saas.example)).
+2. GitHub Environment **`saas`** has `PLATFORM_ADMIN_PASSWORD` and `DEMO_TENANT_ADMIN_PASSWORD` (plus VPS/Docker Hub secrets).
+3. Nginx + DNS + cert already accept `saas.tsvhrms.online` and `*.saas.tsvhrms.online` (see [`vps/README.md`](../vps/README.md)).
+
 ### CD gates (no Python)
 
 | Gate | What it runs |
