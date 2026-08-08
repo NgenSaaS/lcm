@@ -96,7 +96,7 @@ Seed creates tenants in the DB; the browser still needs public hostnames that hi
 1. **DNS (Cloudflare)**
    - `saas.tsvhrms.online` → VPS (apex / platform).
    - `*.saas.tsvhrms.online` → **same origin** as apex (covers `alpha` / `bravo` / `charlie`).
-   - Match proxy mode carefully: Universal SSL covers `*.tsvhrms.online` but not `*.saas…` — grey-cloud the wildcard or use an Advanced Certificate for `*.saas.tsvhrms.online`.
+   - Match proxy mode carefully: Universal SSL covers `*.tsvhrms.online` (so apex `saas…` works orange-clouded) but **not** `*.saas.tsvhrms.online`. For tenant hosts either grey-cloud the wildcard (browser uses origin LE cert) or order a Cloudflare Advanced Certificate for `*.saas.tsvhrms.online`.
 
 2. **HRMS nginx (Option A)**
    - `server_name saas.tsvhrms.online *.saas.tsvhrms.online;` (or explicit tenant names).
@@ -140,9 +140,10 @@ Do **not** add `saas.tsvhrms.online` (or tenant hosts) to Django `ALLOWED_HOSTS`
 Every green SaaS/staging/production CD run:
 
 1. Health OK on local `WEB_PORT`.
-2. `docker compose --profile seed run --rm demo-seed` (`logistics-crm-seed` image).
-3. Writes `$DEPLOY_DIR/BOOTSTRAP_CREDENTIALS.txt` (`chmod 600`).
-4. Actions job summary lists URLs + emails (passwords only on the VPS).
+2. `docker compose --profile migrate run --rm schema-migrate` (Alembic 001–033 — creates `users` / `tenants`).
+3. `docker compose --profile seed run --rm demo-seed` (`logistics-crm-seed` image).
+4. Writes `$DEPLOY_DIR/BOOTSTRAP_CREDENTIALS.txt` (`chmod 600`).
+5. Actions job summary lists URLs + emails (passwords only on the VPS).
 
 ```bash
 cat ~/logistics-crm-saas/BOOTSTRAP_CREDENTIALS.txt

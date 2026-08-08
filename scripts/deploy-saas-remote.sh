@@ -67,6 +67,8 @@ export DATABASE_URL="postgres://logistics:${_pw_enc}@pgbouncer:5432/logistics"
 export DATABASE_DIRECT_URL="postgres://logistics:${_pw_enc}@postgres:5432/logistics"
 export DATABASE_READ_URL="postgres://logistics:${_pw_enc}@postgres:5432/logistics"
 export REDIS_URL="redis://:${_redis_enc}@redis:6379/0"
+# Alembic (psycopg) — same password encoding as above
+export ALEMBIC_DATABASE_URL="postgresql+psycopg://logistics:${_pw_enc}@postgres:5432/logistics"
 
 # Stale host userlist (file or accidental directory mount) must not linger next to compose.
 rm -rf pgbouncer-userlist.txt
@@ -110,6 +112,15 @@ echo
 echo "Public ready (soft - Kafka optional on this VPS):"
 curl -fsS --max-time 20 "${SAAS_PUBLIC_URL}/api/health/ready" || echo "(ready soft-fail ignored)"
 echo
+
+# Greenfield schema: Alembic baseline (users/tenants/…). sqlx alone is not enough.
+echo "Running schema-migrate (Alembic upgrade head)…"
+"${COMPOSE[@]}" pull schema-migrate
+if ! "${COMPOSE[@]}" --profile migrate run --rm schema-migrate; then
+  echo "ERROR: schema-migrate (Alembic) failed — demo-seed needs relation users"
+  "${COMPOSE[@]}" logs api --tail 40 || true
+  exit 1
+fi
 
 # Platform admin + alpha/bravo/charlie bootstrap (fail deploy if seed fails).
 : "${PLATFORM_ADMIN_PASSWORD:?PLATFORM_ADMIN_PASSWORD required for bootstrap}"

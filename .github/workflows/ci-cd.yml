@@ -194,6 +194,27 @@ jobs:
           cache-from: type=gha,scope=backend-rs-multibin
           cache-to: type=gha,mode=max,scope=backend-rs-multibin
 
+      - name: Docker metadata (schema-migrate / Alembic)
+        id: meta_migrate
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ steps.docker_user.outputs.user }}/logistics-crm-migrate
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=staging,enable=${{ github.ref == 'refs/heads/develop' }}
+            type=raw,value=saas,enable=${{ github.ref == 'refs/heads/feature/rust-backend-rewrite' }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/Dockerfile.migrate
+          push: true
+          tags: ${{ steps.meta_migrate.outputs.tags }}
+          labels: ${{ steps.meta_migrate.outputs.labels }}
+          cache-from: type=gha,scope=backend-alembic-migrate
+          cache-to: type=gha,mode=max,scope=backend-alembic-migrate
+
   build-and-push:
     name: Build & push web images
     needs: [frontend-test, lint, security, e2e, rust-backend]
@@ -368,6 +389,11 @@ jobs:
               echo "Local /api/health failed after staging deploy"
               exit 1
             fi
+            # URL-encode for Alembic DSN (handles @:# in POSTGRES_PASSWORD)
+            _pw_enc="$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$POSTGRES_PASSWORD")"
+            export ALEMBIC_DATABASE_URL="postgresql+psycopg://logistics:${_pw_enc}@postgres:5432/logistics"
+            docker compose -f docker-compose.deploy.yml pull schema-migrate
+            docker compose -f docker-compose.deploy.yml --profile migrate run --rm schema-migrate
             chmod +x "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
             export PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-https://${ROOT_DOMAIN}}"
             bash "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
@@ -633,6 +659,10 @@ jobs:
               echo "Local /api/health failed after production deploy"
               exit 1
             fi
+            _pw_enc="$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$POSTGRES_PASSWORD")"
+            export ALEMBIC_DATABASE_URL="postgresql+psycopg://logistics:${_pw_enc}@postgres:5432/logistics"
+            docker compose -f docker-compose.deploy.yml pull schema-migrate
+            docker compose -f docker-compose.deploy.yml --profile migrate run --rm schema-migrate
             chmod +x "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
             export PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-https://${ROOT_DOMAIN}}"
             bash "$DEPLOY_DIR/deploy-bootstrap-seed.sh"

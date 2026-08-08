@@ -22,6 +22,7 @@ Before relying on a green deploy:
 1. VPS `~/logistics-crm-saas/.env` exists with `ROOT_DOMAIN=saas.tsvhrms.online`, `WEB_PORT=8081`, and DB/Redis/JWT secrets (see [`vps/.env.saas.example`](../vps/.env.saas.example)).
 2. GitHub Environment **`saas`** has `PLATFORM_ADMIN_PASSWORD` and `DEMO_TENANT_ADMIN_PASSWORD` (plus VPS/Docker Hub secrets).
 3. Nginx + DNS + cert already accept `saas.tsvhrms.online` and `*.saas.tsvhrms.online` (see [`vps/README.md`](../vps/README.md)).
+4. Greenfield DB: CD runs **Alembic** (`logistics-crm-migrate` / profile `migrate`) before `demo-seed`. sqlx alone does not create `users` / `tenants`.
 
 ### CD gates (no Python)
 

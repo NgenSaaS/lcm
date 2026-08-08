@@ -1,0 +1,21 @@
+# One-shot Alembic baseline (through 033) for greenfield SaaS / staging / production DBs.
+# sqlx migrations alone do not create users/tenants — they assume this schema exists.
+FROM python:3.12-slim-bookworm
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app
+
+RUN apt-get update && apt-get install -y --no-install-recommends libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+# Prefer direct Postgres URL; compose sets DATABASE_DIRECT_URL / DATABASE_URL.
+ENTRYPOINT ["alembic", "upgrade", "head"]
