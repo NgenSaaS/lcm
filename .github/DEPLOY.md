@@ -93,7 +93,7 @@ ssh -i .\deploy_saas -o IdentitiesOnly=yes root@YOUR_VPS_HOST "echo ok"
 | FastAPI (legacy) | `~/logistics-crm-deploy` | **8080** | leave as-is (`:staging`); do not `pull`/`up` from SaaS CD |
 | Rust SaaS | `~/logistics-crm-saas` (`-p logistics-crm-saas`) | **8081** | new builds `:sha` + `:saas` |
 
-CI forces `WEB_PORT=8081` and refuses a deploy path containing `logistics-crm-deploy`. HRMS nginx terminates TLS on **:443** and proxies `saas.tsvhrms.online` → **:8081**. See [`vps/README.md`](../vps/README.md).
+CI forces `WEB_PORT=8081` and refuses a deploy path containing `logistics-crm-deploy`. HRMS nginx terminates TLS on **:443** and proxies `saas.tsvhrms.online` **and** `*.saas.tsvhrms.online` → SaaS web (`logistics-crm-saas-web-1:80`, Option A). See [`vps/README.md`](../vps/README.md).
 
 ## One-time VPS setup
 
@@ -142,7 +142,8 @@ CI sets `IMAGE_TAG` to the commit SHA (`github.sha`) on each deploy and forces `
 
 ```bash
 CORS_ORIGINS=https://saas.tsvhrms.online,http://saas.tsvhrms.online
-ROOT_DOMAIN=tsvhrms.online
+# Apex host = platform control plane; tenants at {slug}.saas.tsvhrms.online
+ROOT_DOMAIN=saas.tsvhrms.online
 DEFAULT_TENANT_SLUG=default
 WEB_PORT=8081
 ENVIRONMENT=production
@@ -154,10 +155,13 @@ JWT_SECRET=<openssl-rand-hex-32>
 # IMAGE_TAG is overwritten by CI to github.sha on each deploy (do not rely on IMAGE_TAG=dev/staging in .env for CD)
 ```
 
-3. **DNS**: `saas.tsvhrms.online` A/AAAA → VPS IP.
-4. **HRMS nginx**: `server_name saas.tsvhrms.online` → `proxy_pass` to `host.docker.internal:8081` (not 8080). See [`vps/nginx-saas.tsvhrms.online.example.conf`](../vps/nginx-saas.tsvhrms.online.example.conf).
+3. **DNS (Cloudflare)**:
+   - `saas.tsvhrms.online` A/AAAA → VPS IP (platform apex).
+   - `*.saas.tsvhrms.online` → **same origin** (demo tenants `alpha` / `bravo` / `charlie`).
+4. **HRMS nginx (Option A)**: `server_name saas.tsvhrms.online *.saas.tsvhrms.online` → upstream `logistics-crm-saas-web-1:80` on network `logistics-crm-saas_default`. Keep `Host $host`. Cert: wildcard or SANs covering those names. See [`vps/nginx-saas.tsvhrms.online.example.conf`](../vps/nginx-saas.tsvhrms.online.example.conf) and [`vps/README.md`](../vps/README.md).
 5. GitHub Environment `saas` → `VPS_DEPLOY_PATH=/home/<user>/logistics-crm-saas`.
 6. Post-deploy smoke (also run by CI): `curl -fsS https://saas.tsvhrms.online/api/health` and `curl -fsS http://127.0.0.1:8081/api/health`.
+7. Tenant smoke (after DNS/nginx/cert): `curl -fsS https://alpha.saas.tsvhrms.online/api/health` then login as `admin@alpha.demo`.
 
 ## Branch strategy
 

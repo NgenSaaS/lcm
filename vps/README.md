@@ -23,12 +23,13 @@ GitHub Actions deploys **every push** to `feature/rust-backend-rewrite` to a **n
 
 | Check | Value |
 |-------|--------|
-| Public URL | `https://saas.tsvhrms.online` |
-| CRM host port | `WEB_PORT=8081` (CI forces this) |
-| CORS | `CORS_ORIGINS=https://saas.tsvhrms.online,http://saas.tsvhrms.online` |
-| Tenancy apex | `ROOT_DOMAIN=tsvhrms.online` |
+| Public URL | `https://saas.tsvhrms.online` (platform apex) |
+| Demo tenants | `https://{alpha,bravo,charlie}.saas.tsvhrms.online` |
+| CRM host port | `WEB_PORT=8081` (CI forces this; local curls) |
+| CORS | `CORS_ORIGINS=https://saas.tsvhrms.online,http://saas.tsvhrms.online` (never glue keys like `defaultCORS_ORIGINS`) |
+| Tenancy apex | `ROOT_DOMAIN=saas.tsvhrms.online` (apex host string — not the parent `tsvhrms.online`) |
 | Cookies / proxy | `AUTH_COOKIE_SECURE=true`, `TRUST_FORWARDED_FOR=true` |
-| Nginx snippet | [`nginx-saas.tsvhrms.online.example.conf`](nginx-saas.tsvhrms.online.example.conf) → **:8081** |
+| Nginx | [`nginx.conf`](nginx.conf) / [`nginx-saas.tsvhrms.online.example.conf`](nginx-saas.tsvhrms.online.example.conf) → `logistics-crm-saas-web-1:80` |
 | GitHub `VPS_DEPLOY_PATH` | Must be `…/logistics-crm-saas` (CI errors if path contains `logistics-crm-deploy`) |
 
 ```bash
@@ -82,5 +83,53 @@ curl -sS http://127.0.0.1:8080/api/health
 
 ## HRMS nginx
 
+Checked-in full template (connect + ngenfreight + **saas**): [`nginx.conf`](nginx.conf) — keep `/home/hrms/nginx.conf` in sync with this file.
+
 - Legacy example: [`nginx-hrms-integration.example.conf`](nginx-hrms-integration.example.conf) (`ngenfreight.tsvhrms.online`)
 - SaaS example: [`nginx-saas.tsvhrms.online.example.conf`](nginx-saas.tsvhrms.online.example.conf)
+
+### DNS + nginx for alpha / bravo / charlie (`ROOT_DOMAIN=saas.tsvhrms.online`)
+
+Seed creates tenants in the DB; the browser still needs public hostnames that hit the same CRM and keep the real `Host` header (API derives slug from `Host`).
+
+1. **DNS (Cloudflare)**
+   - `saas.tsvhrms.online` → VPS (apex / platform).
+   - `*.saas.tsvhrms.online` → **same origin** as apex (covers `alpha` / `bravo` / `charlie`).
+   - Match proxy mode (orange cloud) between apex and wildcard.
+
+2. **HRMS nginx (Option A)**
+   - `server_name saas.tsvhrms.online *.saas.tsvhrms.online;` (or explicit tenant names).
+   - Upstream: `logistics-crm-saas-web-1:80` on Docker network `logistics-crm-saas_default`.
+   - Attach nginx: `docker network connect logistics-crm-saas_default <nginx-container>`.
+   - Keep `proxy_set_header Host $host;` (do not rewrite to apex).
+
+3. **TLS**
+   - Wildcard `*.saas.tsvhrms.online` + apex, or SANs for apex + the three demo hosts.
+   - Point `ssl_certificate` / `ssl_certificate_key` at that cert.
+
+Without the above, seed still works but only apex platform login works in the browser.
+
+### Apply / reload SaaS routing
+
+```bash
+# Confirm SaaS proxies to logistics_crm_saas (not Django)
+grep -n -A20 'logistics_crm_saas\|saas.tsvhrms' /home/hrms/nginx.conf
+
+# Option A: nginx must resolve the SaaS web container
+docker network connect logistics-crm-saas_default hrms-nginx-1 2>/dev/null || true
+docker exec hrms-nginx-1 wget -qO- http://logistics-crm-saas-web-1/api/health
+
+docker exec hrms-nginx-1 nginx -t && docker exec hrms-nginx-1 nginx -s reload
+```
+
+### Verify tenant hostnames
+
+```bash
+dig +short alpha.saas.tsvhrms.online   # same answer as apex
+curl -fsS https://saas.tsvhrms.online/api/health
+curl -fsS https://alpha.saas.tsvhrms.online/api/health   # CRM health, not Django
+# Browser: https://alpha.saas.tsvhrms.online/login  → admin@alpha.demo
+# Browser: https://saas.tsvhrms.online/login       → platform admin → /platform
+```
+
+Do **not** add `saas.tsvhrms.online` (or tenant hosts) to Django `ALLOWED_HOSTS` — that only hides wrong routing.
