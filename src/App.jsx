@@ -10,6 +10,9 @@ import { RegisterPage } from './pages/marketing/RegisterPage'
 import { VerifyEmailPage } from './pages/marketing/VerifyEmailPage'
 import { RequestAuditPage } from './pages/marketing/RequestAuditPage'
 import { RequestDemoPage } from './pages/marketing/RequestDemoPage'
+import { ContactPage } from './pages/marketing/ContactPage'
+import { PrivacyPage } from './pages/marketing/PrivacyPage'
+import { TermsPage } from './pages/marketing/TermsPage'
 import { LoginPage } from './pages/Login'
 import { WorkspaceNotFoundPage } from './pages/WorkspaceNotFound'
 import { ActivatePage } from './pages/Activate'
@@ -100,16 +103,22 @@ export default function App() {
         />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/request-demo" element={<RequestDemoPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
         <Route path="/request-audit" element={<Navigate to="/request-demo" replace />} />
         {/* legacy form kept for deep links during transition */}
         <Route path="/request-audit-legacy" element={<RequestAuditPage />} />
         <Route path="/activate" element={<ActivatePage />} />
         <Route path="/workspace-not-found" element={<WorkspaceNotFoundPage />} />
         <Route path="/respond/quotation/:id" element={<QuoteRespondPage />} />
+        {/* Platform console alias — unauth hits /platform → login with from=/platform */}
+        <Route path="/console" element={<Navigate to="/platform" replace />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<StaffOnlyRoute />}>
             <Route element={<MainLayout />}>
             <Route path="platform" element={<PlatformPage />} />
+            <Route path="console" element={<Navigate to="/platform" replace />} />
             <Route path="dashboard" element={<DashboardPage />} />
             <Route element={<RoleRoute roles={['admin', 'boss']} />}>
               <Route element={<ModuleRoute module="reports" />}>

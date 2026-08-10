@@ -272,6 +272,22 @@ export async function apiRejectAuditRequest(requestId, reason = '') {
   return data
 }
 
+export async function apiListContactInquiries(statusFilter) {
+  const { data } = await apiClient.get('/api/platform/contact-inquiries', {
+    params: statusFilter ? { status: statusFilter } : undefined,
+    skipGlobalLoader: true,
+  })
+  return data
+}
+
+export async function apiPatchContactInquiry(inquiryId, body) {
+  const { data } = await apiClient.patch(
+    `/api/platform/contact-inquiries/${encodeURIComponent(inquiryId)}`,
+    body,
+  )
+  return data
+}
+
 export async function apiListAuditEvents({
   limit = DEFAULT_LIST_PAGE_SIZE,
   offset = 0,

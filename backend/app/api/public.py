@@ -14,7 +14,7 @@ from app.models import Quotation
 from app.schemas.json_doc import QuoteRespondRequest
 from app.security import limiter
 from app.services.tenant_modules import assert_module
-from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id
+from app.tenant_context import DEFAULT_TENANT_ID, get_current_tenant_id, is_platform_mode
 
 router = APIRouter()
 
@@ -28,7 +28,14 @@ def _assert_quotations_module(db: Session) -> None:
 
 @router.get("/branding")
 def get_public_branding(db: Session = Depends(get_db)):
-    return settings_crud.get_crm_branding_settings(db, _tid())
+    # Apex / platform has no dedicated branding store — empty keeps marketing defaults.
+    if is_platform_mode():
+        return {}
+    branding = settings_crud.get_crm_branding_settings(db, _tid()) or {}
+    appearance = settings_crud.get_appearance_settings(db, _tid()) or {}
+    if appearance:
+        branding = {**branding, "appearance": appearance}
+    return branding
 
 
 @router.get("/tenants/resolve")

@@ -51,8 +51,11 @@ export function LoginPage() {
           ? '/portal/change-password'
           : '/portal/enquiries'
         : authUser?.isPlatformAdmin
-          ? deep && String(deep).startsWith('/platform')
-            ? deep
+          ? deep &&
+              (String(deep).startsWith('/platform') || String(deep).startsWith('/console'))
+            ? String(deep).startsWith('/console')
+              ? '/platform'
+              : deep
             : '/platform'
           : deep && deep !== '/'
             ? deep

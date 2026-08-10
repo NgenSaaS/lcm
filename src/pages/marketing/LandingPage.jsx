@@ -1,150 +1,226 @@
 import { Link } from 'react-router'
+import { motion, useReducedMotion } from 'framer-motion'
+import { MarketingLayout } from '../../layouts/MarketingLayout'
+import { MarketingServicesGrid } from '../../components/marketing/MarketingServicesGrid'
+import { MarketingProductStage } from '../../components/marketing/MarketingProductStage'
+import { MarketingStatsStrip } from '../../components/marketing/MarketingStatsStrip'
+import { MarketingSecuritySection } from '../../components/marketing/MarketingSecuritySection'
+import { MarketingCtaBand } from '../../components/marketing/MarketingCtaBand'
+import { MarketingContactSection } from '../../components/marketing/MarketingContactSection'
+import { MarketingPricing } from '../../components/marketing/MarketingPricing'
+import { MarketingFaqSection } from '../../components/marketing/MarketingFaqSection'
+import { MarketingDocumentMeta } from '../../components/marketing/MarketingDocumentMeta'
+import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from '../../components/marketing/MarketingReveal'
+import { MARKETING_HERO } from '../../config/marketingImages'
+import { MARKETING_PROOF } from '../../config/marketingContact'
+import { splitAppNameForSidebar } from '../../services/appBranding'
+import { useAppBranding } from '../../hooks/useAppBranding'
 
-const font = "font-[family-name:var(--font-lcm-sans,'IBM_Plex_Sans',system-ui,sans-serif)]"
+const ADVANTAGES = [
+  {
+    title: 'vs generic CRM',
+    body: 'Freight fields, modes, and quote lines are native — not custom objects you rebuild for six months. Your desk quotes the way forwarders actually work, with multimodal context on every enquiry.',
+  },
+  {
+    title: 'vs spreadsheets',
+    body: 'Shared pipeline, audit trail, and a client portal replace versioned Excel files and lost email attachments. Everyone sees the same status without chasing the “latest” workbook.',
+  },
+  {
+    title: 'vs ERP bolt-ons',
+    body: 'Sales-speed UX first. Connect accounting and customs partners when you are ready — do not start with a warehouse suite that slows quoting. Logistics CRM stays a freight sales workspace.',
+  },
+]
+
+const STEPS = [
+  {
+    n: '01',
+    t: 'Request',
+    d: 'Tell us about your company and optionally attach an RFP or proposal (PDF/DOCX/XLSX).',
+    points: ['Company + contact details', 'Optional RFP upload', 'NDA acknowledgement'],
+  },
+  {
+    n: '02',
+    t: 'Approve',
+    d: 'Our platform team reviews the request manually and provisions a sandbox when it is a fit.',
+    points: ['Human review in Platform', 'No auto open signup', 'Credentials issued once'],
+  },
+  {
+    n: '03',
+    t: 'Trial',
+    d: 'A countdown in the app header shows remaining trial time; upgrade when you are ready.',
+    points: ['Isolated sandbox tenant', 'Full pipeline chrome', 'Upgrade path via sales'],
+  },
+]
 
 /**
- * Marketing landing — IBM Plex, app blue/red tokens, shared square edges.
- * Hero: brand + one headline + one line + CTAs. Pricing / how-it-works below fold.
+ * Fexo-inspired apex landing — strong motion, denser copy, security + FAQ.
  */
 export function LandingPage() {
-  return (
-    <div
-      className={`${font} min-h-screen bg-[var(--lcm-bg,#f8fafc)] text-[var(--lcm-text,#0f172a)]`}
-    >
-      <header className="border-b border-[var(--lcm-border,#e2e8f0)] bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4 sm:px-10">
-          <div className="text-lg font-semibold tracking-tight">
-            <span className="text-[var(--lcm-primary,#2563eb)]">Logistics</span>{' '}
-            <span className="text-[var(--lcm-danger,#dc2626)]">CRM</span>
-          </div>
-          <nav className="flex items-center gap-3 text-sm">
-            <a href="#pricing" className="text-slate-600 hover:text-slate-900">
-              Pricing
-            </a>
-            <Link
-              to="/login"
-              className="border border-[var(--lcm-border,#e2e8f0)] bg-white px-3 py-2 font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              Sign in
-            </Link>
-            <Link
-              to="/request-demo"
-              className="bg-[var(--lcm-primary,#2563eb)] px-3 py-2 font-semibold text-white hover:bg-[var(--lcm-primary-hover,#1d4ed8)]"
-            >
-              Request demo
-            </Link>
-          </nav>
-        </div>
-      </header>
+  const { name } = useAppBranding()
+  const { line1, line2 } = splitAppNameForSidebar(name || 'Logistics CRM')
+  const reduceMotion = useReducedMotion()
 
-      <section className="relative overflow-hidden border-b border-[var(--lcm-border,#e2e8f0)]">
+  return (
+    <MarketingLayout transparentHeader>
+      <MarketingDocumentMeta />
+
+      <section className="relative min-h-[100svh] overflow-hidden">
+        <img
+          src={MARKETING_HERO.src}
+          alt=""
+          width={1920}
+          height={1080}
+          fetchPriority="high"
+          loading="eager"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
         <div
-          className="pointer-events-none absolute inset-0"
+          className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse 70% 50% at 10% 0%, rgba(37,99,235,0.12), transparent 55%), radial-gradient(ellipse 50% 40% at 90% 20%, rgba(220,38,38,0.08), transparent 50%)',
+              'linear-gradient(105deg, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.78) 48%, rgba(37,99,235,0.55) 100%)',
           }}
           aria-hidden
         />
-        <div className="relative mx-auto flex min-h-[70vh] max-w-5xl flex-col justify-center px-6 py-16 sm:px-10">
-          <p className="text-[11px] font-bold uppercase tracking-[0.35em] text-[var(--lcm-primary,#2563eb)]">
-            Logistics CRM
-          </p>
-          <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl sm:leading-[1.1]">
-            Freight sales CRM for forwarders who need speed, not another ERP.
-          </h1>
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
-            Enquiry → quote → invoice → client portal in one workspace. Request a guided demo —
-            we provision your trial tenant when approved.
-          </p>
-          <div className="mt-9 flex flex-wrap items-center gap-3">
-            <Link
-              to="/request-demo"
-              className="bg-[var(--lcm-primary,#2563eb)] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[var(--lcm-primary-hover,#1d4ed8)]"
-            >
-              Request a demo
-            </Link>
-            <Link
-              to="/login"
-              className="border border-[var(--lcm-border,#e2e8f0)] bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              Sign in
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-5xl px-6 py-14 sm:px-10">
-        <h2 className="text-xl font-semibold text-slate-900">How it works</h2>
-        <p className="mt-2 max-w-2xl text-sm text-slate-600">
-          Assisted onboarding for your team. Upload an RFP or proposal if you already have one.
-        </p>
-        <ol className="mt-8 grid gap-6 sm:grid-cols-3">
-          {[
-            {
-              t: '1. Request',
-              d: 'Tell us about your company and optionally attach your RFP or proposal.',
-            },
-            {
-              t: '2. Approve',
-              d: 'Our team reviews and provisions a sandbox trial workspace for you.',
-            },
-            {
-              t: '3. Trial',
-              d: 'A countdown timer in the app header shows remaining trial time; upgrade anytime.',
-            },
-          ].map((s) => (
-            <li
-              key={s.t}
-              className="border border-[var(--lcm-border,#e2e8f0)] bg-white p-5"
-            >
-              <div className="text-sm font-bold text-[var(--lcm-primary,#2563eb)]">{s.t}</div>
-              <p className="mt-2 text-sm text-slate-600">{s.d}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section
-        id="pricing"
-        className="border-t border-[var(--lcm-border,#e2e8f0)] bg-white"
-      >
-        <div className="mx-auto max-w-5xl px-6 py-14 sm:px-10">
-          <h2 className="text-xl font-semibold text-slate-900">Plans</h2>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            Start with a guided trial. Seat billing is via Stripe; freight payment collection uses
-            Razorpay when you enable it.
-          </p>
-          <div className="mt-8 grid gap-4 sm:grid-cols-3">
-            {[
-              { name: 'Starter', seats: '5 seats', note: 'Pipeline + quotes + portal' },
-              { name: 'Growth', seats: '20 seats', note: 'Reports + branding + import' },
-              { name: 'Business', seats: '100 seats', note: 'API access + SSO options' },
-            ].map((p) => (
-              <div
-                key={p.name}
-                className="border border-[var(--lcm-border,#e2e8f0)] p-5"
+        <div
+          className="absolute bottom-0 left-0 h-1.5 w-full bg-[var(--lcm-danger,#dc2626)]"
+          aria-hidden
+        />
+        <div className="relative mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-center px-4 py-24 sm:px-8">
+          <motion.div
+            initial={reduceMotion ? false : { opacity: 0, y: 48, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: reduceMotion ? 0 : 0.85, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <p className="text-xs font-bold uppercase tracking-[0.28em] text-[var(--lcm-danger,#dc2626)]">
+              Freight sales CRM
+            </p>
+            <p className="mt-4 text-4xl font-bold tracking-tight text-white sm:text-5xl md:text-6xl">
+              <span className="text-[var(--color-va-brand-word-1,#60a5fa)]">{line1}</span>
+              {line2 ? (
+                <span className="text-[var(--color-va-brand-word-2,#f87171)]"> {line2}</span>
+              ) : null}
+            </p>
+            <div className="mt-4 h-1 w-24 bg-[var(--lcm-danger,#dc2626)]" aria-hidden />
+            <h1 className="mt-6 max-w-2xl text-2xl font-semibold leading-snug text-white sm:text-3xl md:text-[2.05rem] md:leading-snug">
+              Freight sales CRM for forwarders who need speed, not another ERP.
+            </h1>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-blue-100/95 sm:text-lg">
+              Enquiry → quote → invoice → client portal in one workspace. Request a guided demo —
+              we provision your trial when approved.
+            </p>
+            <div className="mt-10 flex flex-wrap items-center gap-3">
+              <Link
+                to="/request-demo"
+                className="bg-[var(--lcm-primary,#2563eb)] px-6 py-3.5 text-sm font-bold text-white hover:bg-[var(--lcm-primary-hover,#1d4ed8)]"
               >
-                <div className="text-lg font-semibold">{p.name}</div>
-                <div className="mt-1 text-sm text-[var(--lcm-danger,#dc2626)]">{p.seats}</div>
-                <p className="mt-2 text-sm text-slate-600">{p.note}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-8">
-            <Link
-              to="/request-demo"
-              className="inline-block bg-[var(--lcm-primary,#2563eb)] px-5 py-3 text-sm font-semibold text-white hover:bg-[var(--lcm-primary-hover,#1d4ed8)]"
-            >
-              Talk to us — request demo
-            </Link>
-          </div>
+                Request a demo
+              </Link>
+              <Link
+                to="/contact"
+                className="border border-white/50 bg-[var(--lcm-danger,#dc2626)] px-6 py-3.5 text-sm font-bold text-white hover:bg-[var(--lcm-danger-hover,#b91c1c)]"
+              >
+                Contact us
+              </Link>
+              <a
+                href="#security"
+                className="px-3 py-3.5 text-sm font-semibold text-blue-100 underline-offset-4 hover:underline"
+              >
+                Security & tech →
+              </a>
+            </div>
+          </motion.div>
         </div>
       </section>
 
-      <footer className="border-t border-[var(--lcm-border,#e2e8f0)] py-8 text-center text-xs text-slate-500">
-        Logistics CRM — freight sales workspace. Not a customs/WMS suite.
-      </footer>
-    </div>
+      <MarketingServicesGrid />
+      <MarketingProductStage />
+      <MarketingStatsStrip />
+      <MarketingSecuritySection />
+
+      <section id="why-us" className="bg-slate-950 text-white">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-20">
+          <MarketingReveal>
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--lcm-danger,#dc2626)]">
+              Differentiation
+            </p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Why {name}</h2>
+            <p className="mt-3 max-w-2xl text-sm text-slate-300 sm:text-base">
+              Compared with the tools forwarders already wrestle with — and why a purpose-built
+              freight sales workspace wins on day one.
+            </p>
+          </MarketingReveal>
+          <MarketingRevealStagger className="mt-12 grid gap-6 md:grid-cols-3">
+            {ADVANTAGES.map((a) => (
+              <MarketingRevealItem
+                key={a.title}
+                className="border border-white/10 border-t-[3px] border-t-[var(--lcm-danger,#dc2626)] bg-slate-900 p-6"
+              >
+                <h3 className="text-sm font-bold uppercase tracking-wide text-white">{a.title}</h3>
+                <p className="mt-3 text-sm leading-relaxed text-slate-300">{a.body}</p>
+              </MarketingRevealItem>
+            ))}
+          </MarketingRevealStagger>
+          <MarketingReveal
+            delay={0.15}
+            className="mt-12 border-l-4 border-[var(--lcm-primary,#2563eb)] bg-slate-900/80 px-6 py-5"
+          >
+            <p className="text-base font-medium leading-relaxed text-slate-100 sm:text-lg">
+              “{MARKETING_PROOF.quote}”
+            </p>
+            <footer className="mt-3 text-sm text-slate-400">{MARKETING_PROOF.quoteAttrib}</footer>
+          </MarketingReveal>
+        </div>
+      </section>
+
+      <section className="bg-white">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-20">
+          <MarketingReveal>
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--lcm-primary,#2563eb)]">
+              Onboarding
+            </p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              How it works
+            </h2>
+            <p className="mt-3 max-w-2xl text-sm text-slate-600 sm:text-base">
+              Assisted onboarding with optional RFP upload. No open self-serve signup — we review,
+              then provision.
+            </p>
+          </MarketingReveal>
+          <MarketingRevealStagger as="ol" className="mt-12 grid gap-6 sm:grid-cols-3">
+            {STEPS.map((s) => (
+              <MarketingRevealItem
+                as="li"
+                key={s.n}
+                className="border border-[var(--lcm-border,#e2e8f0)] bg-[var(--lcm-bg,#f8fafc)] p-6"
+              >
+                <div className="text-5xl font-bold tabular-nums tracking-tight text-[var(--lcm-primary,#2563eb)]/25 sm:text-6xl">
+                  {s.n}
+                </div>
+                <div className="-mt-3 text-lg font-bold text-slate-900">{s.t}</div>
+                <div className="mt-2 h-0.5 w-10 bg-[var(--lcm-danger,#dc2626)]" aria-hidden />
+                <p className="mt-3 text-sm leading-relaxed text-slate-600">{s.d}</p>
+                <ul className="mt-4 space-y-1.5 text-xs font-medium text-slate-500">
+                  {s.points.map((p) => (
+                    <li key={p} className="flex gap-2">
+                      <span className="text-[var(--lcm-primary,#2563eb)]" aria-hidden>
+                        —
+                      </span>
+                      {p}
+                    </li>
+                  ))}
+                </ul>
+              </MarketingRevealItem>
+            ))}
+          </MarketingRevealStagger>
+        </div>
+      </section>
+
+      <MarketingPricing />
+      <MarketingFaqSection />
+      <MarketingCtaBand />
+      <MarketingContactSection />
+    </MarketingLayout>
   )
 }

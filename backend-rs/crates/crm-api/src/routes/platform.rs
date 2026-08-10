@@ -6,7 +6,7 @@ use crate::state::AppState;
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
-use axum::routing::{get, post};
+use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use axum_extra::extract::CookieJar;
 use lcm_auth::{decode_token, extract_access_token};
@@ -52,6 +52,14 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/platform/audit-requests/{id}/reject",
             post(reject_demo_request),
+        )
+        .route(
+            "/api/platform/contact-inquiries",
+            get(list_contact_inquiries),
+        )
+        .route(
+            "/api/platform/contact-inquiries/{id}",
+            patch(patch_contact_inquiry),
         )
 }
 
@@ -794,6 +802,151 @@ async fn download_proposal(
         headers_out.insert(axum::http::header::CONTENT_DISPOSITION, v);
     }
     (headers_out, bytes).into_response()
+}
+
+#[derive(Deserialize)]
+struct ContactListQuery {
+    status: Option<String>,
+}
+
+async fn list_contact_inquiries(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    Query(q): Query<ContactListQuery>,
+) -> impl IntoResponse {
+    if let Err(e) = require_platform_admin(&state, &jar, &headers).await {
+        return e;
+    }
+    let status_f = q
+        .status
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .to_lowercase();
+    let rows: Vec<(
+        String,
+        String,
+        String,
+        String,
+        Option<String>,
+        String,
+        String,
+        Option<chrono::DateTime<chrono::Utc>>,
+        Option<chrono::DateTime<chrono::Utc>>,
+    )> = if status_f.is_empty() {
+        sqlx::query_as(
+            r#"SELECT id, company_name, contact_name, contact_email, phone, message, status,
+                      created_at, closed_at
+               FROM contact_inquiries ORDER BY created_at DESC LIMIT 200"#,
+        )
+        .fetch_all(&state.db)
+        .await
+        .unwrap_or_default()
+    } else {
+        sqlx::query_as(
+            r#"SELECT id, company_name, contact_name, contact_email, phone, message, status,
+                      created_at, closed_at
+               FROM contact_inquiries WHERE status = $1 ORDER BY created_at DESC LIMIT 200"#,
+        )
+        .bind(&status_f)
+        .fetch_all(&state.db)
+        .await
+        .unwrap_or_default()
+    };
+
+    let items: Vec<_> = rows
+        .into_iter()
+        .map(
+            |(
+                id,
+                company_name,
+                contact_name,
+                contact_email,
+                phone,
+                message,
+                status,
+                created_at,
+                closed_at,
+            )| {
+                json!({
+                    "id": id,
+                    "companyName": company_name,
+                    "contactName": contact_name,
+                    "contactEmail": contact_email,
+                    "phone": phone,
+                    "message": message,
+                    "status": status,
+                    "createdAt": created_at,
+                    "closedAt": closed_at,
+                })
+            },
+        )
+        .collect();
+    Json(items).into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PatchContactBody {
+    status: Option<String>,
+}
+
+async fn patch_contact_inquiry(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(body): Json<PatchContactBody>,
+) -> impl IntoResponse {
+    if let Err(e) = require_platform_admin(&state, &jar, &headers).await {
+        return e;
+    }
+    let status = body
+        .status
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .to_lowercase();
+    if status != "pending" && status != "closed" {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail":"status must be pending or closed"})),
+        )
+            .into_response();
+    }
+    let res = if status == "closed" {
+        sqlx::query(
+            r#"UPDATE contact_inquiries
+               SET status = 'closed', closed_at = COALESCE(closed_at, NOW())
+               WHERE id = $1"#,
+        )
+        .bind(&id)
+        .execute(&state.db)
+        .await
+    } else {
+        sqlx::query(
+            r#"UPDATE contact_inquiries
+               SET status = 'pending', closed_at = NULL
+               WHERE id = $1"#,
+        )
+        .bind(&id)
+        .execute(&state.db)
+        .await
+    };
+    match res {
+        Ok(r) if r.rows_affected() > 0 => Json(json!({"ok": true, "id": id, "status": status})).into_response(),
+        Ok(_) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail":"Contact inquiry not found"})),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"detail": format!("{e}")})),
+        )
+            .into_response(),
+    }
 }
 
 // ---- Public demo request (also mounted from demo_public) ----

@@ -1,17 +1,8 @@
 import { Navigate } from 'react-router'
 import { useAppStore } from '../store/useAppStore'
 import { selectIsAuthenticated } from '../utils/authSession'
+import { isMarketingHost } from '../utils/marketingHost'
 import { LandingPage } from './marketing/LandingPage'
-
-function isMarketingHost() {
-  if (typeof window === 'undefined') return false
-  const host = window.location.hostname.toLowerCase()
-  if (host === 'localhost' || host === '127.0.0.1') return true
-  const parts = host.split('.')
-  if (parts.length <= 2) return true
-  if (parts[0] === 'www') return true
-  return false
-}
 
 export function RootRedirect() {
   const isAuthed = useAppStore(selectIsAuthenticated)

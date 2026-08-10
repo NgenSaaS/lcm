@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useAppBranding } from '../../hooks/useAppBranding'
+import { isMarketingHost } from '../../utils/marketingHost'
 
 function faviconMime(url) {
   const u = String(url || '').toLowerCase()
@@ -8,11 +9,25 @@ function faviconMime(url) {
   return 'image/png'
 }
 
+function isMarketingDocumentPath() {
+  if (typeof window === 'undefined') return false
+  const p = window.location.pathname
+  return (
+    p === '/' ||
+    p.startsWith('/contact') ||
+    p.startsWith('/request-demo') ||
+    p.startsWith('/privacy') ||
+    p.startsWith('/terms')
+  )
+}
+
 export function BrandingHead() {
   const { name, faviconUrl } = useAppBranding()
 
   useEffect(() => {
     if (typeof document === 'undefined') return
+    // Apex marketing pages set title via MarketingDocumentMeta
+    if (isMarketingHost() && isMarketingDocumentPath()) return
     document.title = name
   }, [name])
 
