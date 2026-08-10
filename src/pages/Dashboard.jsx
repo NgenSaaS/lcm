@@ -19,6 +19,7 @@ import { useHydrated } from '../hooks/useHydrated'
 import { isApiMode } from '../services/apiMode'
 import * as crmApi from '../services/crmApi'
 import { Skeleton } from '../components/ui/Skeleton'
+import { FaIcon } from '../components/ui/FaIcon'
 
 const tooltipStyle = {
   borderRadius: 0,
@@ -38,10 +39,10 @@ function StatCard({ title, value, icon, iconBg, delay = 0 }) {
       <Card flush className="overflow-hidden">
         <div className="flex items-start gap-4 p-6">
           <div
-            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-none border border-slate-200/80 text-2xl shadow-inner ${iconBg}`}
+            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-none border border-slate-200/80 text-xl shadow-inner ${iconBg}`}
             aria-hidden
           >
-            {icon}
+            <FaIcon icon={icon} />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-va-blue)] dark:text-blue-400">
@@ -168,28 +169,28 @@ export function DashboardPage() {
             title="Total clients"
             value={counts?.clients ?? clients.length}
             delay={0}
-            icon="👥"
+            icon="users"
             iconBg="bg-[var(--color-va-blue-soft)] text-[var(--color-va-blue)]"
           />
           <StatCard
             title="Enquiries"
             value={counts?.enquiries ?? enquiriesScoped.length}
             delay={0.05}
-            icon="✉️"
+            icon="envelope"
             iconBg="bg-gradient-to-br from-amber-100 to-amber-50 text-amber-700 dark:from-amber-900/40 dark:to-amber-900/20 dark:text-amber-300"
           />
           <StatCard
             title="Quotations"
             value={counts?.quotations ?? quotations.length}
             delay={0.1}
-            icon="📄"
+            icon="file-lines"
             iconBg="bg-gradient-to-br from-emerald-100 to-emerald-50 text-emerald-700 dark:from-emerald-900/40 dark:to-emerald-900/20 dark:text-emerald-300"
           />
           <StatCard
             title="Revenue (paid)"
             value={`$${revenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
             delay={0.15}
-            icon="💰"
+            icon="file-invoice-dollar"
             iconBg="bg-gradient-to-br from-rose-100 to-rose-50 text-rose-700 dark:from-rose-900/40 dark:to-rose-900/20 dark:text-rose-300"
           />
         </div>
@@ -199,14 +200,14 @@ export function DashboardPage() {
             title="Assigned enquiries"
             value={counts?.enquiries ?? enquiriesScoped.length}
             delay={0}
-            icon="✉️"
+            icon="envelope"
             iconBg="bg-gradient-to-br from-violet-100 to-violet-50 text-violet-800 dark:from-violet-900/40 dark:to-violet-900/20 dark:text-violet-200"
           />
           <StatCard
             title="In progress (assigned)"
             value={enc['In Progress'] ?? enquiriesScoped.filter((e) => e.status === 'In Progress').length}
             delay={0.05}
-            icon="⏳"
+            icon="hourglass-half"
             iconBg="bg-gradient-to-br from-amber-100 to-amber-50 text-amber-800 dark:from-amber-900/40 dark:to-amber-900/20 dark:text-amber-200"
           />
         </div>

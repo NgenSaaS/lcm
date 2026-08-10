@@ -126,11 +126,40 @@ docker exec hrms-nginx-1 nginx -t && docker exec hrms-nginx-1 nginx -s reload
 ### Verify tenant hostnames
 
 ```bash
-dig +short alpha.saas.tsvhrms.online   # same answer as apex
-curl -fsS https://saas.tsvhrms.online/api/health
-curl -fsS https://alpha.saas.tsvhrms.online/api/health   # CRM health, not Django
+dig +short saas.tsvhrms.online
+dig +short alpha.saas.tsvhrms.online   # must match apex IP
+dig +short bravo.saas.tsvhrms.online
+dig +short charlie.saas.tsvhrms.online
+
+curl -fsS --connect-timeout 5 https://saas.tsvhrms.online/api/health
+curl -fsS --connect-timeout 5 https://alpha.saas.tsvhrms.online/api/health   # CRM health, not Django
+curl -fsS http://127.0.0.1:8081/api/health   # local SaaS stack on VPS
 # Browser: https://alpha.saas.tsvhrms.online/login  → admin@alpha.demo
 # Browser: https://saas.tsvhrms.online/login       → platform admin → /platform
+```
+
+### Tenant connection timeout (`alpha` / `bravo` / `charlie`)
+
+Browser **“connection timed out”** is not an SSL cipher mismatch and is not fixed by a web UI deploy. TCP never completed — check DNS / Cloudflare / firewall / nginx.
+
+| Symptom | Likely cause |
+|---------|----------------|
+| `dig` empty or different IP than apex | Missing/wrong `*.saas.tsvhrms.online` DNS |
+| Apex OK, tenants timeout | Wildcard grey-cloud flipped to orange, or Advanced Cert missing |
+| `--resolve` to VPS IP also times out | Host firewall / nothing on :443 / nginx down |
+| Connects but 502 | Wrong upstream (must be `logistics-crm-saas-web-1`, not FastAPI :8080) |
+
+**Cloudflare:** keep `*.saas.tsvhrms.online` **DNS only (grey cloud)** unless you have an Advanced Certificate for that multi-level wildcard (Universal SSL does **not** cover it). Apex `saas.tsvhrms.online` may stay orange.
+
+```bash
+# Bypass CF hostname: hit origin by IP (replace VPS_IP)
+curl -vk --connect-timeout 5 --resolve alpha.saas.tsvhrms.online:443:VPS_IP \
+  https://alpha.saas.tsvhrms.online/api/health
+
+grep -n 'saas.tsvhrms\|logistics_crm_saas' /home/hrms/nginx.conf
+docker ps --filter name=logistics-crm-saas
+docker network connect logistics-crm-saas_default hrms-nginx-1 2>/dev/null || true
+ss -lntp | grep -E ':443|:80'
 ```
 
 Do **not** add `saas.tsvhrms.online` (or tenant hosts) to Django `ALLOWED_HOSTS` — that only hides wrong routing.

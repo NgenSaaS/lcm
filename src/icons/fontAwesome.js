@@ -23,6 +23,7 @@ import {
   faFileLines,
   faGear,
   faHouse,
+  faHourglassHalf,
   faLock,
   faPencil,
   faPlane,
@@ -62,6 +63,7 @@ library.add(
   faFileLines,
   faGear,
   faHouse,
+  faHourglassHalf,
   faLock,
   faPencil,
   faPlane,
@@ -100,6 +102,7 @@ export const FA_NAV = {
   platform: 'lock',
   air: 'plane',
   sea: 'ship',
+  hourglass: 'hourglass-half',
 }
 
 export const FA_TABLE = {

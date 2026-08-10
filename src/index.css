@@ -396,7 +396,7 @@ body::-webkit-scrollbar-corner,
 /* Sidebar scroller — muted thumb so collapse toggle stays visible */
 .lcm-scrollbar-sidebar {
   scrollbar-width: thin;
-  scrollbar-color: var(--lcm-sidebar-text-muted) var(--lcm-sidebar-border);
+  scrollbar-color: var(--lcm-sidebar-brand) var(--lcm-sidebar);
   padding-right: 0.25rem;
 }
 
@@ -406,18 +406,18 @@ body::-webkit-scrollbar-corner,
 }
 
 .lcm-scrollbar-sidebar::-webkit-scrollbar-track {
-  background: var(--lcm-sidebar-border);
+  background: var(--lcm-sidebar);
   border-radius: 0;
 }
 
 .lcm-scrollbar-sidebar::-webkit-scrollbar-thumb {
-  background: var(--lcm-sidebar-text-muted);
+  background: var(--lcm-sidebar-brand);
   border-radius: 0;
   border: 1px solid var(--lcm-sidebar);
 }
 
 .lcm-scrollbar-sidebar::-webkit-scrollbar-thumb:hover {
-  background: var(--lcm-sidebar-text);
+  background: var(--lcm-primary-hover, var(--lcm-primary));
 }
 
 .lcm-scrollbar-sidebar::-webkit-scrollbar-corner {
