@@ -239,7 +239,11 @@ jobs:
           - image: logistics-crm-web
             context: .
             dockerfile: Dockerfile.web
-            build_args: "VITE_API_BASE_URL=,VITE_ROOT_DOMAIN=saas.tsvhrms.online"
+            # Multiline only — build-push-action ignores commas, so
+            # "VITE_API_BASE_URL=,VITE_ROOT_DOMAIN=…" baked the second key into the URL.
+            build_args: |
+              VITE_API_BASE_URL=
+              VITE_ROOT_DOMAIN=saas.tsvhrms.online
           - image: logistics-crm-weasyprint
             context: docker/weasyprint_service
             dockerfile: docker/weasyprint_service/Dockerfile

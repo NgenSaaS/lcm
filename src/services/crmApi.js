@@ -3,13 +3,45 @@ import { withRequestLoading } from './requestLoading'
 
 /** @returns {Promise<object>} */
 export async function apiLogin(email, password, { mfaCode, mfaToken } = {}) {
-  const { data } = await apiClient.post('/api/auth/login', {
-    email,
-    ...(password ? { password } : {}),
-    ...(mfaCode ? { mfaCode } : {}),
-    ...(mfaToken ? { mfaToken } : {}),
-  })
-  return data
+  try {
+    const { data } = await apiClient.post('/api/auth/login', {
+      email,
+      ...(password ? { password } : {}),
+      ...(mfaCode ? { mfaCode } : {}),
+      ...(mfaToken ? { mfaToken } : {}),
+    })
+    return data
+  } catch (e) {
+    // #region agent log
+    fetch('http://127.0.0.1:7338/ingest/df649b97-c6d1-43b9-a602-67d41f9c9d7a', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '5c26bc' },
+      body: JSON.stringify({
+        sessionId: '5c26bc',
+        runId: 'pre-fix',
+        hypothesisId: 'D',
+        location: 'crmApi.js:apiLogin',
+        message: 'login request failed',
+        data: {
+          status: e?.response?.status ?? null,
+          method: 'POST',
+          url: String(e?.config?.url || '/api/auth/login'),
+          baseURL: String(e?.config?.baseURL ?? getEffectiveApiBaseUrlForLog()),
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {})
+    // #endregion
+    throw e
+  }
+}
+
+function getEffectiveApiBaseUrlForLog() {
+  try {
+    return String(apiClient.defaults?.baseURL ?? '')
+  } catch {
+    return ''
+  }
 }
 
 export async function apiLogout() {
@@ -32,6 +64,32 @@ export async function apiFetchMe({ signal, headers, timeout = 10_000 } = {}) {
     timeout,
     ...(headers ? { headers } : {}),
   })
+  // Axios leaves non-JSON 200 bodies as strings (SPA HTML on a bad base URL).
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !(data.id || data.email)) {
+    // #region agent log
+    fetch('http://127.0.0.1:7338/ingest/df649b97-c6d1-43b9-a602-67d41f9c9d7a', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '5c26bc' },
+      body: JSON.stringify({
+        sessionId: '5c26bc',
+        runId: 'pre-fix',
+        hypothesisId: 'A',
+        location: 'crmApi.js:apiFetchMe',
+        message: 'rejected non-user /me body',
+        data: {
+          dataType: typeof data,
+          hasId: Boolean(data && data.id),
+          hasEmail: Boolean(data && data.email),
+          baseURL: String(apiClient.defaults?.baseURL || ''),
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {})
+    // #endregion
+    const err = new Error('Invalid session response')
+    err.code = 'ERR_INVALID_ME'
+    throw err
+  }
   return data
 }
 

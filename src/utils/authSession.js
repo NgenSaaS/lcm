@@ -1,7 +1,14 @@
-/** True when a session user is present. Token alone is not enough (login used to
- * set Bearer before `/me`, which made Login redirect into “Checking session…”). */
+/** True when a real session user is present (id or email). Token alone is not
+ * enough, and incomplete objects (SPA HTML misread as `/me`) must not count. */
 export function selectIsAuthenticated(state) {
-  return Boolean(state?.auth?.user)
+  const user = state?.auth?.user
+  if (!user || typeof user !== 'object') return false
+  return Boolean(user.id || user.email)
+}
+
+/** Reject axios HTML/string bodies and partial `/me` payloads. */
+export function isCompleteAuthUser(user) {
+  return Boolean(user && typeof user === 'object' && (user.id || user.email))
 }
 
 /** SaaS tenant id from `/me` (null for platform operators). */

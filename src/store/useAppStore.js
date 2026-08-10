@@ -15,6 +15,7 @@ import {
 import { createDefaultEmailTemplates, mergeEmailTemplatesWithDefaults } from '../services/defaultEmailTemplates'
 import { clearLastActivityAt } from '../services/sessionIdle'
 import { isApiMode } from '../services/apiMode'
+import { isCompleteAuthUser } from '../utils/authSession'
 import { resetRequestLoading } from '../services/requestLoading'
 import * as crmApi from '../services/crmApi'
 import { clientToApiWrite } from '../services/clientApiWrite'
@@ -689,6 +690,40 @@ export const useAppStore = create(
                 ? me.enabled_modules
                 : [],
           }
+          if (!isCompleteAuthUser(userObj)) {
+            // #region agent log
+            fetch('http://127.0.0.1:7338/ingest/df649b97-c6d1-43b9-a602-67d41f9c9d7a', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '5c26bc' },
+              body: JSON.stringify({
+                sessionId: '5c26bc',
+                runId: 'pre-fix',
+                hypothesisId: 'A',
+                location: 'useAppStore.js:restoreSessionFromCookie',
+                message: 'incomplete /me user rejected',
+                data: { hasId: Boolean(userObj.id), hasEmail: Boolean(userObj.email) },
+                timestamp: Date.now(),
+              }),
+            }).catch(() => {})
+            // #endregion
+            if (epoch === authSessionEpoch) set({ auth: initialAuth() })
+            return false
+          }
+          // #region agent log
+          fetch('http://127.0.0.1:7338/ingest/df649b97-c6d1-43b9-a602-67d41f9c9d7a', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '5c26bc' },
+            body: JSON.stringify({
+              sessionId: '5c26bc',
+              runId: 'pre-fix',
+              hypothesisId: 'E',
+              location: 'useAppStore.js:restoreSessionFromCookie',
+              message: 'session restored',
+              data: { hasId: Boolean(userObj.id), isPlatformAdmin: Boolean(userObj.isPlatformAdmin) },
+              timestamp: Date.now(),
+            }),
+          }).catch(() => {})
+          // #endregion
           set({ auth: { token: null, user: userObj } })
           return true
         } catch (e) {
@@ -698,6 +733,25 @@ export const useAppStore = create(
             e?.name === 'CanceledError' ||
             e?.name === 'AbortError' ||
             opts.signal?.aborted
+          // #region agent log
+          fetch('http://127.0.0.1:7338/ingest/df649b97-c6d1-43b9-a602-67d41f9c9d7a', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '5c26bc' },
+            body: JSON.stringify({
+              sessionId: '5c26bc',
+              runId: 'pre-fix',
+              hypothesisId: 'A',
+              location: 'useAppStore.js:restoreSessionFromCookie',
+              message: 'restore failed',
+              data: {
+                canceled: Boolean(canceled),
+                code: e?.code || null,
+                status: e?.response?.status ?? null,
+              },
+              timestamp: Date.now(),
+            }),
+          }).catch(() => {})
+          // #endregion
           if (canceled) {
             // Aborted probe must not treat a persisted profile as an authenticated session.
             return false
@@ -1274,13 +1328,14 @@ export const useAppStore = create(
     }),
     {
       name: STORAGE_KEY,
-      version: 15,
+      version: 16,
       partialize: (state) => {
         const api = isApiMode()
         // Never persist JWT — cookie session + user profile only
+        const rawUser = state.auth?.user || null
         const authSafe = {
           token: null,
-          user: state.auth?.user || null,
+          user: isCompleteAuthUser(rawUser) ? rawUser : null,
         }
         const base = {
           auth: authSafe,
@@ -1387,6 +1442,13 @@ export const useAppStore = create(
         if (version < 15) {
           next.fontPairId = normalizeFontPairId(next.fontPairId)
         }
+        if (version < 16) {
+          // Drop incomplete auth.user blobs (SPA HTML misread as `/me`).
+          const u = next.auth?.user
+          if (u && !isCompleteAuthUser(u)) {
+            next.auth = { token: null, user: null }
+          }
+        }
         return next
       },
       onRehydrateStorage: () => (state) => {
@@ -1406,7 +1468,11 @@ export const useAppStore = create(
           animationSpeed: normalizeAnimationSpeed(state?.animationSpeed),
           themeOverrides: sanitizeOverrides(state?.themeOverrides),
         }
-        useAppStore.setState(appearance)
+        const scrubAuth =
+          state?.auth?.user && !isCompleteAuthUser(state.auth.user)
+            ? { auth: { token: null, user: null } }
+            : {}
+        useAppStore.setState({ ...appearance, ...scrubAuth })
         applyThemeToDocument({ ...appearance, overrides: appearance.themeOverrides })
         queueMicrotask(() => {
           useAppStore.getState().hydrateUsersFromJson()

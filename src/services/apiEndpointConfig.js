@@ -6,6 +6,24 @@ function normalizeBaseUrl(url) {
     .replace(/\/+$/, '')
 }
 
+/**
+ * Same-origin CRM expects empty base. Absolute http(s) is for cross-origin APIs.
+ * Reject corrupt bake-ins like `,VITE_ROOT_DOMAIN=…` from CSV build-args.
+ */
+function isUsableApiBaseUrl(url) {
+  if (!url) return true
+  if (/^https?:\/\//i.test(url)) {
+    try {
+      // eslint-disable-next-line no-new
+      new URL(url)
+      return true
+    } catch {
+      return false
+    }
+  }
+  return false
+}
+
 /** Absolute http(s) URL whose origin differs from the page (different host or port). */
 function isCrossOriginAbsolute(url) {
   if (!url || !/^https?:\/\//i.test(url)) return false
@@ -51,9 +69,37 @@ export function setRuntimeApiBaseUrl(url) {
  * previously only the override was filtered, so a populated `.env` still broke cookie auth.
  */
 export function getEffectiveApiBaseUrl() {
-  const buildTime = normalizeBaseUrl(import.meta.env.VITE_API_BASE_URL)
-  const runtime = getRuntimeApiBaseUrl()
+  const buildTimeRaw = normalizeBaseUrl(import.meta.env.VITE_API_BASE_URL)
+  const runtimeRaw = getRuntimeApiBaseUrl()
+  const buildTime = isUsableApiBaseUrl(buildTimeRaw) ? buildTimeRaw : ''
+  const runtime = isUsableApiBaseUrl(runtimeRaw) ? runtimeRaw : ''
+  if (runtimeRaw && !runtime) {
+    setRuntimeApiBaseUrl('')
+  }
   const candidate = buildTime || runtime
+
+  // #region agent log
+  if (typeof fetch !== 'undefined' && (buildTimeRaw || runtimeRaw || candidate)) {
+    fetch('http://127.0.0.1:7338/ingest/df649b97-c6d1-43b9-a602-67d41f9c9d7a', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '5c26bc' },
+      body: JSON.stringify({
+        sessionId: '5c26bc',
+        runId: 'pre-fix',
+        hypothesisId: 'C',
+        location: 'apiEndpointConfig.js:getEffectiveApiBaseUrl',
+        message: 'resolved api base',
+        data: {
+          buildTimeRaw: buildTimeRaw || null,
+          buildTimeUsable: isUsableApiBaseUrl(buildTimeRaw),
+          runtimeRaw: runtimeRaw || null,
+          candidate: candidate || '(same-origin)',
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {})
+  }
+  // #endregion
 
   if (import.meta.env.DEV && isCrossOriginAbsolute(candidate)) {
     if (runtime && isCrossOriginAbsolute(runtime)) {
