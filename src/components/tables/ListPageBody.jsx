@@ -3,6 +3,7 @@
  * Page chrome (title + actions) stays mounted so the shell never looks blank.
  */
 import { Button } from '../ui/Button'
+import { Alert } from '../ui/Alert'
 import { ListPageLoading } from './ListPageLoading'
 
 export function ListPageBody({
@@ -24,18 +25,14 @@ export function ListPageBody({
         ? error.response.data.detail
         : error?.message || 'Could not load this list from the server.'
     return (
-      <div
-        className="border border-[var(--lcm-danger)] bg-[var(--lcm-danger-soft)] px-4 py-6 text-sm text-[var(--lcm-danger-ink,#991b1b)]"
-        role="alert"
-      >
-        <p className="font-semibold">Could not load data</p>
-        <p className="mt-1 opacity-90">{message}</p>
+      <Alert variant="danger" title="Could not load data">
+        <p>{message}</p>
         {onRetry ? (
           <Button type="button" variant="outline" className="mt-4" onClick={() => void onRetry()}>
             Retry
           </Button>
         ) : null}
-      </div>
+      </Alert>
     )
   }
   return children

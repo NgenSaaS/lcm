@@ -63,23 +63,23 @@
   --lcm-accent-contrast: #ffffff;
   --lcm-accent-ink: #0c5f58;
 
-  --lcm-success: #15803d;
-  --lcm-success-soft: #edfaf1;
+  --lcm-success: #16a34a;
+  --lcm-success-soft: #dcfce7;
   --lcm-success-contrast: #ffffff;
-  --lcm-success-ink: #116632;
-  --lcm-warning: #b45309;
-  --lcm-warning-soft: #fdf6ec;
+  --lcm-success-ink: #14532d;
+  --lcm-warning: #d97706;
+  --lcm-warning-soft: #fef3c7;
   --lcm-warning-contrast: #ffffff;
-  --lcm-warning-ink: #904207;
-  --lcm-danger: #dc2626;
-  --lcm-danger-hover: #b91c1c;
-  --lcm-danger-soft: #fdeeee;
+  --lcm-warning-ink: #92400e;
+  --lcm-danger: #ef4444;
+  --lcm-danger-hover: #dc2626;
+  --lcm-danger-soft: #fee2e2;
   --lcm-danger-contrast: #ffffff;
-  --lcm-danger-ink: #a51d1d;
-  --lcm-info: #0369a1;
-  --lcm-info-soft: #eef6fb;
+  --lcm-danger-ink: #991b1b;
+  --lcm-info: #0284c7;
+  --lcm-info-soft: #e0f2fe;
   --lcm-info-contrast: #ffffff;
-  --lcm-info-ink: #025481;
+  --lcm-info-ink: #075985;
 
   --lcm-bg: #eef1f6;
   --lcm-surface: #ffffff;
@@ -391,6 +391,62 @@ body::-webkit-scrollbar-corner,
 .crm-table-scroll::-webkit-scrollbar-corner,
 .crm-data-table__scroll::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* Sidebar scroller — muted thumb so collapse toggle stays visible */
+.lcm-scrollbar-sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--lcm-sidebar-text-muted) var(--lcm-sidebar-border);
+  padding-right: 0.25rem;
+}
+
+.lcm-scrollbar-sidebar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.lcm-scrollbar-sidebar::-webkit-scrollbar-track {
+  background: var(--lcm-sidebar-border);
+  border-radius: 0;
+}
+
+.lcm-scrollbar-sidebar::-webkit-scrollbar-thumb {
+  background: var(--lcm-sidebar-text-muted);
+  border-radius: 0;
+  border: 1px solid var(--lcm-sidebar);
+}
+
+.lcm-scrollbar-sidebar::-webkit-scrollbar-thumb:hover {
+  background: var(--lcm-sidebar-text);
+}
+
+.lcm-scrollbar-sidebar::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Sonner — sharp edges + theme tokens (zero-radius law already applies) */
+[data-sonner-toaster] {
+  --normal-bg: var(--lcm-surface);
+  --normal-border: var(--lcm-border-strong);
+  --normal-text: var(--lcm-text);
+  --success-bg: var(--lcm-success-soft);
+  --success-border: var(--lcm-success);
+  --success-text: var(--lcm-success-ink);
+  --error-bg: var(--lcm-danger-soft);
+  --error-border: var(--lcm-danger);
+  --error-text: var(--lcm-danger-ink);
+  --warning-bg: var(--lcm-warning-soft);
+  --warning-border: var(--lcm-warning);
+  --warning-text: var(--lcm-warning-ink);
+  --info-bg: var(--lcm-info-soft);
+  --info-border: var(--lcm-info);
+  --info-text: var(--lcm-info-ink);
+}
+
+[data-sonner-toast] {
+  border-width: 1px !important;
+  border-style: solid !important;
+  box-shadow: var(--lcm-shadow-md) !important;
 }
 
 /* Module pages (create/edit forms) — full width of main column */

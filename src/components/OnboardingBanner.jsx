@@ -8,6 +8,7 @@ import { canEditSettings } from '../utils/permissions'
 import { useAppStore } from '../store/useAppStore'
 import { selectIsPlatformAdmin } from '../utils/authSession'
 import { Button } from './ui/Button'
+import { Alert } from './ui/Alert'
 
 const STEPS = [
   { key: 'brandingDone', label: 'Set branding', href: '/settings' },
@@ -48,34 +49,24 @@ export function OnboardingBanner() {
   const pending = STEPS.filter((s) => !state[s.key])
 
   return (
-    <div className="mb-4 border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="font-semibold">Finish workspace setup</p>
-          <ul className="mt-1 list-inside list-disc text-xs opacity-90">
-            {pending.slice(0, 4).map((s) => (
-              <li key={s.key}>
-                <Link className="underline" to={s.href}>
-                  {s.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-xs"
-            onClick={() => {
-              setDismissed(true)
-              void apiPatchOnboarding({}).catch(() => {})
-            }}
-          >
-            Dismiss
-          </Button>
-        </div>
-      </div>
-    </div>
+    <Alert
+      variant="info"
+      className="mb-4"
+      title="Finish workspace setup"
+      onDismiss={() => {
+        setDismissed(true)
+        void apiPatchOnboarding({}).catch(() => {})
+      }}
+    >
+      <ul className="list-inside list-disc text-xs">
+        {pending.slice(0, 4).map((s) => (
+          <li key={s.key}>
+            <Link className="cursor-pointer underline" to={s.href}>
+              {s.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Alert>
   )
 }

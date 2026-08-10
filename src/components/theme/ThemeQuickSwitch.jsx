@@ -49,7 +49,7 @@ export function ThemeQuickSwitch() {
         aria-label="Theme settings"
         data-testid="theme-quick-switch"
         onClick={() => setOpen((v) => !v)}
-        className="lcm-transition flex items-center gap-2 border px-2.5 text-xs font-semibold"
+        className="lcm-transition flex cursor-pointer items-center gap-2 border px-2.5 text-xs font-semibold"
         style={{
           minHeight: 'var(--lcm-density-control-h)',
           borderColor: open ? 'var(--lcm-primary)' : 'var(--lcm-border)',

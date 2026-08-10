@@ -16,7 +16,7 @@ const actionStyles = {
 }
 
 const base =
-  'lcm-transition inline-flex h-9 w-9 shrink-0 items-center justify-center border text-sm font-medium disabled:pointer-events-none disabled:opacity-40'
+  'lcm-transition inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center border text-sm font-medium disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-40'
 
 export function IconButton({ action = 'view', title, className = '', type = 'button', disabled, onClick, children }) {
   return (

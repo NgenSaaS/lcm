@@ -11,13 +11,14 @@ import { LocationSelectWithAdd } from '../../components/locations/LocationSelect
 import { CityInputWithAdd } from '../../components/locations/CityInputWithAdd'
 import { useLocationRegistry } from '../../hooks/useLocationRegistry'
 import {
-  addCustomCity,
+  addCustomCityAsync,
   addCustomCountry,
-  addCustomState,
+  addCustomStateAsync,
   getMergedCitiesForCountry,
   getMergedCountries,
   getMergedStatesForCountry,
 } from '../../services/locationRegistry'
+import { toast } from 'sonner'
 import { validateClient, cloneForm } from './clientShared'
 import { validateGstin, validateIec } from '../../utils/complianceIds'
 import { apiValidateComplianceIds } from '../../services/crmApi'
@@ -25,7 +26,6 @@ import { isApiMode } from '../../services/apiMode'
 import { useAppStore } from '../../store/useAppStore'
 import { selectEnabledModules } from '../../utils/authSession'
 import { isModuleEnabled } from '../../utils/tenantModules'
-import { toast } from 'sonner'
 
 export function ClientForm({
   defaultValues,
@@ -185,11 +185,20 @@ export function ClientForm({
           onAddCustom={
             form.country
               ? async (name) => {
-                  const r = addCustomState(form.country, name)
-                  if (!r) return false
-                  refresh()
-                  setField('state', r.name)
-                  return true
+                  try {
+                    const r = await addCustomStateAsync(form.country, name)
+                    if (!r) {
+                      toast.error('Could not add state (empty, missing country, or duplicate)')
+                      return false
+                    }
+                    refresh()
+                    setField('state', r.name)
+                    toast.success('State added')
+                    return true
+                  } catch (e) {
+                    toast.error(e?.response?.data?.detail || e?.message || 'Failed to add state')
+                    return false
+                  }
                 }
               : undefined
           }
@@ -204,11 +213,20 @@ export function ClientForm({
           onAddCustom={
             form.country
               ? async (cityName) => {
-                  const r = addCustomCity(form.country, cityName)
-                  if (!r) return false
-                  refresh()
-                  setField('city', cityName)
-                  return true
+                  try {
+                    const r = await addCustomCityAsync(form.country, cityName)
+                    if (!r) {
+                      toast.error('Could not add city (empty, missing country, or duplicate)')
+                      return false
+                    }
+                    refresh()
+                    setField('city', cityName)
+                    toast.success('City added')
+                    return true
+                  } catch (e) {
+                    toast.error(e?.response?.data?.detail || e?.message || 'Failed to add city')
+                    return false
+                  }
                 }
               : undefined
           }

@@ -6,10 +6,11 @@ import { Select } from '../../components/ui/Select'
 import { Textarea } from '../../components/ui/Textarea'
 import { PICKUP_DELIVERY_TYPES } from './enquiryShared'
 import {
-  addCustomCity,
+  addCustomCityAsync,
   addCustomCountry,
-  addCustomState,
+  addCustomStateAsync,
 } from '../../services/locationRegistry'
+import { toast } from 'sonner'
 
 /** Origin + destination fields (formerly §4), embedded in Cargo details. */
 export function FreightOriginDestinationSection({
@@ -72,11 +73,20 @@ export function FreightOriginDestinationSection({
             onAddCustom={
               form.originCountry
                 ? async (name) => {
-                    const r = addCustomState(form.originCountry, name)
-                    if (!r) return false
-                    refresh()
-                    setField('originState', r.name)
-                    return true
+                    try {
+                      const r = await addCustomStateAsync(form.originCountry, name)
+                      if (!r) {
+                        toast.error('Could not add state (empty, missing country, or duplicate)')
+                        return false
+                      }
+                      refresh()
+                      setField('originState', r.name)
+                      toast.success('State added')
+                      return true
+                    } catch (e) {
+                      toast.error(e?.response?.data?.detail || e?.message || 'Failed to add state')
+                      return false
+                    }
                   }
                 : undefined
             }
@@ -91,11 +101,20 @@ export function FreightOriginDestinationSection({
             onAddCustom={
               form.originCountry
                 ? async (cityName) => {
-                    const r = addCustomCity(form.originCountry, cityName)
-                    if (!r) return false
-                    refresh()
-                    setField('originCity', cityName)
-                    return true
+                    try {
+                      const r = await addCustomCityAsync(form.originCountry, cityName)
+                      if (!r) {
+                        toast.error('Could not add city (empty, missing country, or duplicate)')
+                        return false
+                      }
+                      refresh()
+                      setField('originCity', cityName)
+                      toast.success('City added')
+                      return true
+                    } catch (e) {
+                      toast.error(e?.response?.data?.detail || e?.message || 'Failed to add city')
+                      return false
+                    }
                   }
                 : undefined
             }
@@ -167,11 +186,20 @@ export function FreightOriginDestinationSection({
             onAddCustom={
               form.destCountry
                 ? async (name) => {
-                    const r = addCustomState(form.destCountry, name)
-                    if (!r) return false
-                    refresh()
-                    setField('destState', r.name)
-                    return true
+                    try {
+                      const r = await addCustomStateAsync(form.destCountry, name)
+                      if (!r) {
+                        toast.error('Could not add state (empty, missing country, or duplicate)')
+                        return false
+                      }
+                      refresh()
+                      setField('destState', r.name)
+                      toast.success('State added')
+                      return true
+                    } catch (e) {
+                      toast.error(e?.response?.data?.detail || e?.message || 'Failed to add state')
+                      return false
+                    }
                   }
                 : undefined
             }
@@ -186,11 +214,20 @@ export function FreightOriginDestinationSection({
             onAddCustom={
               form.destCountry
                 ? async (name) => {
-                    const r = addCustomCity(form.destCountry, name)
-                    if (!r) return false
-                    refresh()
-                    setField('destCity', name)
-                    return true
+                    try {
+                      const r = await addCustomCityAsync(form.destCountry, name)
+                      if (!r) {
+                        toast.error('Could not add city (empty, missing country, or duplicate)')
+                        return false
+                      }
+                      refresh()
+                      setField('destCity', name)
+                      toast.success('City added')
+                      return true
+                    } catch (e) {
+                      toast.error(e?.response?.data?.detail || e?.message || 'Failed to add city')
+                      return false
+                    }
                   }
                 : undefined
             }

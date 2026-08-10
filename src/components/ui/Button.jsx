@@ -39,7 +39,7 @@ const variants = {
  * per-call-site overrides (`!py-1`, `!px-3`) still produce compact buttons.
  */
 const baseClass =
-  'lcm-transition inline-flex items-center justify-center gap-2 px-[var(--lcm-density-pad-x)] py-[var(--lcm-density-pad-y)] text-sm font-semibold disabled:opacity-45 disabled:pointer-events-none'
+  'lcm-transition inline-flex cursor-pointer items-center justify-center gap-2 px-[var(--lcm-density-pad-x)] py-[var(--lcm-density-pad-y)] text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45 disabled:pointer-events-none'
 
 export const Button = forwardRef(function Button(
   { className = '', variant = 'primary', type = 'button', disabled, to, ...props },

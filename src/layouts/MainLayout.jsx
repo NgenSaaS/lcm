@@ -6,6 +6,7 @@ import { useEffectiveRole } from '../hooks/useEffectiveRole'
 import { useIsSuperUser } from '../hooks/useIsSuperUser'
 import { canAccessSettings, canAccessBulkImport } from '../utils/permissions'
 import { Button } from '../components/ui/Button'
+import { FaIcon } from '../components/ui/FaIcon'
 import { navIcons } from '../components/ui/NavIcons'
 import { toast } from 'sonner'
 import { isApiMode } from '../services/apiMode'
@@ -134,7 +135,7 @@ function NavItems({ onNavigate, collapsed }) {
   )
 
   const navItemBase =
-    'lcm-transition group flex items-center gap-3 border-l-[3px] px-3 text-sm font-medium'
+    'lcm-transition group flex cursor-pointer items-center gap-3 border-l-[3px] px-3 text-sm font-medium'
   const navItemSizing = { minHeight: 'var(--lcm-density-control-h)' }
   const navItemState = (active) =>
     active
@@ -254,7 +255,7 @@ export function MainLayout() {
             <AppBrandMark size="compact" className="mx-auto" />
           )}
         </div>
-        <div className="lcm-scrollbar flex-1 overflow-y-auto px-2 py-4">
+        <div className="lcm-scrollbar-sidebar flex-1 overflow-y-auto px-2 py-4">
           <NavItems collapsed={collapsed} />
         </div>
       </aside>
@@ -289,11 +290,11 @@ export function MainLayout() {
                     Menu
                   </span>
                 </div>
-                <Button type="button" variant="ghost" onClick={() => setMobileOpen(false)}>
-                  ✕
+                <Button type="button" variant="ghost" onClick={() => setMobileOpen(false)} aria-label="Close menu">
+                  <FaIcon icon="xmark" />
                 </Button>
               </div>
-              <div className="lcm-scrollbar min-h-0 flex-1 overflow-y-auto">
+              <div className="lcm-scrollbar-sidebar min-h-0 flex-1 overflow-y-auto">
                 <NavItems onNavigate={() => setMobileOpen(false)} collapsed={false} />
               </div>
             </motion.aside>
@@ -311,7 +312,7 @@ export function MainLayout() {
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
             >
-              ☰
+              <FaIcon icon="bars" />
             </Button>
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--lcm-primary)]">

@@ -4,6 +4,8 @@ import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { Select } from '../ui/Select'
 import { FormField } from '../forms/FormField'
+import { FaIcon } from '../ui/FaIcon'
+import { toast } from 'sonner'
 
 /**
  * Select with options plus “+” to append a custom entry (persisted via parent onAddCustom).
@@ -36,6 +38,8 @@ export function LocationSelectWithAdd({
         setOpen(false)
         setDraft('')
       }
+    } catch (e) {
+      toast.error(e?.message || 'Could not add entry')
     } finally {
       setBusy(false)
     }
@@ -69,7 +73,7 @@ export function LocationSelectWithAdd({
               onClick={() => setOpen(true)}
               disabled={disabled}
             >
-              +
+              <FaIcon icon="plus" />
             </Button>
           ) : null}
         </div>

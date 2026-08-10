@@ -9,6 +9,7 @@ pub mod health;
 pub mod import_jobs;
 pub mod invoices;
 pub mod json_util;
+pub mod locations;
 pub mod mfa;
 pub mod oidc;
 pub mod payments;
@@ -40,6 +41,7 @@ pub fn router() -> Router<AppState> {
         .merge(enquiries::router())
         .merge(quotations::router())
         .merge(invoices::router())
+        .merge(locations::router())
         .merge(shipments::router())
         .merge(settings::router())
         .merge(billing::router())

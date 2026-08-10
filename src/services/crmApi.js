@@ -390,6 +390,25 @@ export async function apiValidateComplianceIds(body) {
   return data
 }
 
+export async function apiListLocationOverrides() {
+  const { data } = await apiClient.get('/api/locations/overrides', { skipGlobalLoader: true })
+  return data
+}
+
+export async function apiCreateLocationOverride({ kind, countryCode, name }) {
+  const { data } = await apiClient.post('/api/locations/overrides', {
+    kind,
+    countryCode,
+    name,
+  })
+  return data
+}
+
+export async function apiDeleteLocationOverride(id) {
+  const { data } = await apiClient.delete(`/api/locations/overrides/${encodeURIComponent(id)}`)
+  return data
+}
+
 export async function apiSearchHsCodes(q = '') {
   const { data } = await apiClient.get('/api/compliance/hs-codes', {
     params: { q: q || undefined, limit: 20 },

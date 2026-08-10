@@ -30,6 +30,7 @@ pub fn router() -> Router<AppState> {
         )
         .route("/api/compliance/hs-codes", get(hs_codes))
         .route("/api/compliance/readiness", get(compliance_readiness))
+        .route("/api/compliance/validate", post(compliance_validate))
         .route(
             "/api/app/onboarding",
             get(get_onboarding).patch(patch_onboarding),
@@ -215,6 +216,10 @@ async fn demo_data_status(
     Json(json!({
         "installed": installed,
         "version": ver.unwrap_or_else(|| if has_sample { "lcm-seed".into() } else { String::new() }),
+        "supported": false,
+        "mode": "cli_only",
+        "code": "seed_cli_only",
+        "detail": "Demo seed is provisioned via deploy seed profiles (compose --profile seed / seed-full), not over HTTP.",
     }))
     .into_response()
 }
@@ -227,13 +232,18 @@ async fn demo_data_seed(
     if let Err(e) = require_staff(&state, &headers, &jar).await {
         return e.into_response();
     }
-    // Full curated seed is Python DEMO_BULK_COUNT (compose profile seed-full).
-    Json(json!({
-        "ok": false,
-        "detail": "Use: docker compose --profile seed-full run --rm -e DEMO_BULK_COUNT=75 demo-seed-full  (or --profile seed for thin lcm-seed)",
-        "staffUsersCreated": 0
-    }))
-    .into_response()
+    (
+        StatusCode::NOT_IMPLEMENTED,
+        Json(json!({
+            "ok": false,
+            "code": "seed_cli_only",
+            "supported": false,
+            "mode": "cli_only",
+            "detail": "Demo seed is provisioned via deploy seed profiles, not over HTTP.",
+            "staffUsersCreated": 0
+        })),
+    )
+        .into_response()
 }
 
 async fn demo_data_remove(
@@ -308,6 +318,137 @@ const HS_SAMPLE: &[(&str, &str)] = &[
     ("3824.99", "Prepared binders; chemical products nes"),
     ("4202.92", "Travel bags and similar containers"),
 ];
+
+const GSTIN_CHARS: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+fn gstin_checksum_char(body14: &str) -> Option<char> {
+    let upper = body14.to_uppercase();
+    if upper.len() != 14 {
+        return None;
+    }
+    let mut factor: u32 = 2;
+    let mut total: u32 = 0;
+    for ch in upper.chars().rev() {
+        let code = GSTIN_CHARS.iter().position(|&c| c as char == ch)? as u32;
+        let product = code * factor;
+        total += (product / 36) + (product % 36);
+        factor = if factor == 2 { 1 } else { 2 };
+    }
+    let check = (36 - (total % 36)) % 36;
+    Some(GSTIN_CHARS[check as usize] as char)
+}
+
+fn validate_gstin(value: Option<&str>) -> serde_json::Value {
+    let raw = value.unwrap_or("").trim().to_uppercase().replace(' ', "");
+    if raw.is_empty() {
+        return json!({"ok": true, "empty": true, "normalized": "", "message": null});
+    }
+    if raw.len() != 15 {
+        return json!({"ok": false, "empty": false, "normalized": raw, "message": "GSTIN must be 15 characters"});
+    }
+    let re_ok = raw.len() == 15
+        && raw.chars().take(2).all(|c| c.is_ascii_digit())
+        && raw.chars().skip(2).take(5).all(|c| c.is_ascii_uppercase())
+        && raw.chars().skip(7).take(4).all(|c| c.is_ascii_digit())
+        && raw
+            .chars()
+            .nth(11)
+            .map(|c| c.is_ascii_uppercase())
+            .unwrap_or(false)
+        && raw
+            .chars()
+            .nth(12)
+            .map(|c| c.is_ascii_alphanumeric() && c != '0')
+            .unwrap_or(false)
+        && raw.chars().nth(13) == Some('Z')
+        && raw
+            .chars()
+            .nth(14)
+            .map(|c| c.is_ascii_alphanumeric())
+            .unwrap_or(false);
+    if !re_ok {
+        return json!({"ok": false, "empty": false, "normalized": raw, "message": "GSTIN format is invalid"});
+    }
+    let expected = match gstin_checksum_char(&raw[..14]) {
+        Some(c) => c,
+        None => {
+            return json!({"ok": false, "empty": false, "normalized": raw, "message": "GSTIN format is invalid"});
+        }
+    };
+    if raw.chars().nth(14) != Some(expected) {
+        return json!({
+            "ok": false,
+            "empty": false,
+            "normalized": raw,
+            "message": format!("GSTIN checksum mismatch (expected …{expected})")
+        });
+    }
+    json!({"ok": true, "empty": false, "normalized": raw, "message": null})
+}
+
+fn validate_iec(value: Option<&str>) -> serde_json::Value {
+    let raw = value.unwrap_or("").trim().to_uppercase().replace(' ', "");
+    if raw.is_empty() {
+        return json!({"ok": true, "empty": true, "normalized": "", "message": null});
+    }
+    if raw.len() != 10 || !raw.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return json!({
+            "ok": false,
+            "empty": false,
+            "normalized": raw,
+            "message": "IEC must be 10 alphanumeric characters"
+        });
+    }
+    json!({"ok": true, "empty": false, "normalized": raw, "message": null})
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ValidateBody {
+    gstin: Option<String>,
+    iec: Option<String>,
+}
+
+async fn compliance_validate(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    Json(body): Json<ValidateBody>,
+) -> impl IntoResponse {
+    let user = match require_staff(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
+    };
+    let gst = validate_gstin(body.gstin.as_deref());
+    let iec = validate_iec(body.iec.as_deref());
+    let strict: bool = if user.tenant_id.is_empty() {
+        false
+    } else {
+        sqlx::query_scalar(
+            "SELECT COALESCE(strict_compliance_validation, false) FROM ui_settings WHERE tenant_id = $1",
+        )
+        .bind(&user.tenant_id)
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(false)
+    };
+    let gst_ok = gst.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+    let iec_ok = iec.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+    let gst_empty = gst.get("empty").and_then(|v| v.as_bool()).unwrap_or(true);
+    let iec_empty = iec.get("empty").and_then(|v| v.as_bool()).unwrap_or(true);
+    let blocks = strict
+        && ((!gst_empty && !gst_ok && body.gstin.as_ref().is_some_and(|s| !s.trim().is_empty()))
+            || (!iec_empty && !iec_ok && body.iec.as_ref().is_some_and(|s| !s.trim().is_empty())));
+    Json(json!({
+        "gstin": gst,
+        "iec": iec,
+        "strict": strict,
+        "blocksSave": blocks,
+    }))
+    .into_response()
+}
 
 async fn hs_codes(
     State(state): State<AppState>,

@@ -6,6 +6,7 @@ import { useIsSuperUser } from '../hooks/useIsSuperUser'
 import { canEditSettings } from '../utils/permissions'
 import { Button } from './ui/Button'
 import { Input } from './ui/Input'
+import { Alert } from './ui/Alert'
 
 const DISMISS_KEY = 'lcm_nps_dismissed_quarter'
 
@@ -23,8 +24,15 @@ export function NpsBanner() {
   if (!isApiMode() || !can || !open || sent) return null
 
   return (
-    <div className="mb-4 border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
-      <p className="font-semibold">How likely are you to recommend this workspace? (0–10)</p>
+    <Alert
+      variant="warning"
+      className="mb-4"
+      title="How likely are you to recommend this workspace? (0–10)"
+      onDismiss={() => {
+        localStorage.setItem(DISMISS_KEY, quarterKey())
+        setOpen(false)
+      }}
+    >
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <Input
           type="number"
@@ -51,18 +59,8 @@ export function NpsBanner() {
         >
           Submit
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => {
-            localStorage.setItem(DISMISS_KEY, quarterKey())
-            setOpen(false)
-          }}
-        >
-          Dismiss
-        </Button>
       </div>
-    </div>
+    </Alert>
   )
 }
 

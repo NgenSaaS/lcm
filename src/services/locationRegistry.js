@@ -4,8 +4,39 @@ import statesByCountryData from '../data/locations/statesByCountry.json'
 import citiesByCountryData from '../data/locations/citiesByCountry.json'
 import airportsData from '../data/locations/airports.json'
 import seaPortsData from '../data/locations/seaPorts.json'
+import { isApiMode } from './apiMode'
+import { apiCreateLocationOverride, apiListLocationOverrides } from './crmApi'
 
 const STORAGE_KEY = 'logistics-crm-location-overrides-v1'
+
+/** In-memory server overrides merged into getters (tenant-scoped). */
+let serverOverrides = { states: {}, cities: {} }
+
+export function setServerLocationOverrides(payload) {
+  const states = {}
+  const cities = {}
+  const rawStates = payload?.states && typeof payload.states === 'object' ? payload.states : {}
+  const rawCities = payload?.cities && typeof payload.cities === 'object' ? payload.cities : {}
+  for (const [cc, list] of Object.entries(rawStates)) {
+    states[cc] = Array.isArray(list)
+      ? list.map((s) => (typeof s === 'string' ? { code: s, name: s } : { code: s.code || s.name, name: s.name }))
+      : []
+  }
+  for (const [cc, list] of Object.entries(rawCities)) {
+    cities[cc] = Array.isArray(list) ? list.map((c) => String(c)) : []
+  }
+  serverOverrides = { states, cities }
+}
+
+export async function hydrateLocationOverridesFromApi() {
+  if (!isApiMode()) return
+  try {
+    const data = await apiListLocationOverrides()
+    setServerLocationOverrides(data || {})
+  } catch {
+    /* offline / 401 — keep last known */
+  }
+}
 
 function defaultOverrides() {
   return {
@@ -56,21 +87,28 @@ export function getMergedCountries() {
 
 export function getMergedStatesForCountry(countryCode) {
   if (!countryCode) return []
+  const cc = resolveCountryCode(countryCode) || countryCode
   const o = loadOverrides()
-  const base = statesByCountryData[countryCode] || []
-  const extra = o.states[countryCode] || []
+  const base = statesByCountryData[cc] || []
+  const extraLocal = o.states[cc] || []
+  const extraServer = serverOverrides.states[cc] || []
   const byName = new Map()
   for (const s of base) byName.set(s.name.toLowerCase(), s)
-  for (const s of extra) byName.set(s.name.toLowerCase(), s)
+  for (const s of extraLocal) byName.set(s.name.toLowerCase(), s)
+  for (const s of extraServer) byName.set(s.name.toLowerCase(), s)
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
 export function getMergedCitiesForCountry(countryCode) {
   if (!countryCode) return []
+  const cc = resolveCountryCode(countryCode) || countryCode
   const o = loadOverrides()
-  const base = citiesByCountryData[countryCode] || []
-  const extra = o.cities[countryCode] || []
-  const set = new Set([...base, ...extra].map((x) => String(x).trim()).filter(Boolean))
+  const base = citiesByCountryData[cc] || []
+  const extraLocal = o.cities[cc] || []
+  const extraServer = serverOverrides.cities[cc] || []
+  const set = new Set(
+    [...base, ...extraLocal, ...extraServer].map((x) => String(x).trim()).filter(Boolean),
+  )
   return [...set].sort((a, b) => a.localeCompare(b))
 }
 
@@ -88,7 +126,6 @@ export function getMergedSeaPorts(filterCountryCode) {
   return merged.filter((p) => p.countryCode === filterCountryCode).sort((a, b) => a.code.localeCompare(b.code))
 }
 
-/** For enquiry: suggest IATA + UNLOCODE labels filtered by country and mode. */
 export function getAirportSelectOptions(countryCode) {
   return getMergedAirports(countryCode).map((a) => ({
     value: a.iata,
@@ -161,7 +198,7 @@ export function addCustomCountry(name) {
 
 export function addCustomState(countryCode, stateName) {
   const n = String(stateName || '').trim()
-  const cc = String(countryCode || '').trim()
+  const cc = resolveCountryCode(countryCode) || String(countryCode || '').trim()
   if (!n || !cc) return null
   const o = loadOverrides()
   if (!o.states[cc]) o.states[cc] = []
@@ -174,7 +211,7 @@ export function addCustomState(countryCode, stateName) {
 
 export function addCustomCity(countryCode, cityName) {
   const n = String(cityName || '').trim()
-  const cc = String(countryCode || '').trim()
+  const cc = resolveCountryCode(countryCode) || String(countryCode || '').trim()
   if (!n || !cc) return null
   const o = loadOverrides()
   if (!o.cities[cc]) o.cities[cc] = []
@@ -182,6 +219,40 @@ export function addCustomCity(countryCode, cityName) {
   o.cities[cc].push(n)
   saveOverrides(o)
   return n
+}
+
+export async function addCustomStateAsync(countryCode, stateName) {
+  const n = String(stateName || '').trim()
+  const cc = resolveCountryCode(countryCode) || String(countryCode || '').trim().toUpperCase()
+  if (!n || !cc) return null
+  if (isApiMode()) {
+    try {
+      const data = await apiCreateLocationOverride({ kind: 'state', countryCode: cc, name: n })
+      await hydrateLocationOverridesFromApi()
+      return { code: data?.id || `S${nanoid(4)}`, name: n }
+    } catch (e) {
+      if (e?.response?.status === 409) return null
+      throw e
+    }
+  }
+  return addCustomState(cc, n)
+}
+
+export async function addCustomCityAsync(countryCode, cityName) {
+  const n = String(cityName || '').trim()
+  const cc = resolveCountryCode(countryCode) || String(countryCode || '').trim().toUpperCase()
+  if (!n || !cc) return null
+  if (isApiMode()) {
+    try {
+      await apiCreateLocationOverride({ kind: 'city', countryCode: cc, name: n })
+      await hydrateLocationOverridesFromApi()
+      return n
+    } catch (e) {
+      if (e?.response?.status === 409) return null
+      throw e
+    }
+  }
+  return addCustomCity(cc, n)
 }
 
 export function addCustomAirport(iata, name, city, countryCode) {

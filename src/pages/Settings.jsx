@@ -8,6 +8,7 @@ import {
 import { clearStorageKey } from '../services/storageService'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
+import { Alert } from '../components/ui/Alert'
 import { Input } from '../components/ui/Input'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { toast } from 'sonner'
@@ -305,7 +306,7 @@ export function SettingsPage() {
       {isApiMode() && canViewDemoStatus ? (
         <Card
           title="Demo data (database)"
-          subtitle="Adds or removes sample clients, enquiries, quotations, invoices, and templates (row ids prefixed with sample_). Super admin only can change."
+          subtitle="Sample CRM rows (ids prefixed with sample_). In-app seeding is disabled on SaaS — use deploy seed profiles."
           accent="from-violet-600 to-indigo-900"
         >
           <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
@@ -318,6 +319,15 @@ export function SettingsPage() {
                   : 'Not installed'}
             </strong>
           </p>
+          {demoStatus && demoStatus.supported === false ? (
+            <Alert variant="info" className="mb-4" title="HTTP seed unavailable">
+              <p>
+                {demoStatus.detail ||
+                  'Demo seed is provisioned via deploy seed profiles (compose --profile seed / seed-full).'}
+              </p>
+            </Alert>
+          ) : (
+            <>
           <p className="mb-4 text-xs text-slate-500 dark:text-slate-500">
             Replace removes existing <code className="text-[11px]">sample_*</code> rows first, then re-inserts fresh demo
             records. Remove deletes only demo rows and clears the marker — your own data is untouched. Brevo settings you
@@ -378,6 +388,20 @@ export function SettingsPage() {
               Remove demo data
             </Button>
           </div>
+            </>
+          )}
+          {demoStatus && demoStatus.supported === false && demoStatus?.installed ? (
+            <div className="mt-3">
+              <Button
+                type="button"
+                variant="danger"
+                disabled={demoBusy || settingsReadOnly}
+                onClick={() => setConfirmRemoveDemo(true)}
+              >
+                Clear demo marker
+              </Button>
+            </div>
+          ) : null}
         </Card>
       ) : null}
 
