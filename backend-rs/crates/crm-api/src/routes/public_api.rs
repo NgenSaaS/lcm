@@ -162,7 +162,10 @@ pub async fn create_public_contact(
         .filter(|p| !p.is_empty());
     let message = body.message.trim().to_string();
 
-    if company_name.is_empty() || contact_name.is_empty() || contact_email.is_empty() || message.is_empty()
+    if company_name.is_empty()
+        || contact_name.is_empty()
+        || contact_email.is_empty()
+        || message.is_empty()
     {
         return (
             StatusCode::BAD_REQUEST,
@@ -192,10 +195,7 @@ pub async fn create_public_contact(
             .into_response();
     }
 
-    let id = format!(
-        "ci_{}",
-        &uuid::Uuid::new_v4().simple().to_string()[..12]
-    );
+    let id = format!("ci_{}", &uuid::Uuid::new_v4().simple().to_string()[..12]);
     let res = sqlx::query(
         r#"INSERT INTO contact_inquiries (
              id, company_name, contact_name, contact_email, phone, message, status, created_at
