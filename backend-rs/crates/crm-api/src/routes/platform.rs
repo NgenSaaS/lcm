@@ -818,12 +818,7 @@ async fn list_contact_inquiries(
     if let Err(e) = require_platform_admin(&state, &jar, &headers).await {
         return e;
     }
-    let status_f = q
-        .status
-        .as_deref()
-        .unwrap_or("")
-        .trim()
-        .to_lowercase();
+    let status_f = q.status.as_deref().unwrap_or("").trim().to_lowercase();
     let rows: Vec<(
         String,
         String,
@@ -902,12 +897,7 @@ async fn patch_contact_inquiry(
     if let Err(e) = require_platform_admin(&state, &jar, &headers).await {
         return e;
     }
-    let status = body
-        .status
-        .as_deref()
-        .unwrap_or("")
-        .trim()
-        .to_lowercase();
+    let status = body.status.as_deref().unwrap_or("").trim().to_lowercase();
     if status != "pending" && status != "closed" {
         return (
             StatusCode::BAD_REQUEST,
@@ -935,7 +925,9 @@ async fn patch_contact_inquiry(
         .await
     };
     match res {
-        Ok(r) if r.rows_affected() > 0 => Json(json!({"ok": true, "id": id, "status": status})).into_response(),
+        Ok(r) if r.rows_affected() > 0 => {
+            Json(json!({"ok": true, "id": id, "status": status})).into_response()
+        }
         Ok(_) => (
             StatusCode::NOT_FOUND,
             Json(json!({"detail":"Contact inquiry not found"})),
