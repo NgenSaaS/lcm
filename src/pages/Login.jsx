@@ -35,32 +35,44 @@ export function LoginPage() {
   }, [idleLogout])
 
   const fromLoc = location.state?.from
+  const platformRequired = Boolean(location.state?.platformRequired)
   const from = fromLoc
     ? `${fromLoc.pathname || '/'}${fromLoc.search || ''}${fromLoc.hash || ''}`
     : '/dashboard'
 
+  useEffect(() => {
+    if (platformRequired) {
+      toast.info('Platform admin sign-in required for the console.', { duration: 7000 })
+    }
+  }, [platformRequired])
+
   if (isAuthed && !submitting) {
-    const deep =
-      fromLoc &&
-      typeof fromLoc.pathname === 'string' &&
-      fromLoc.pathname !== '/login' &&
-      `${fromLoc.pathname}${fromLoc.search || ''}${fromLoc.hash || ''}`
-    const dest =
-      authUser?.role === 'client_portal'
-        ? authUser.mustChangePassword
-          ? '/portal/change-password'
-          : '/portal/enquiries'
-        : authUser?.isPlatformAdmin
-          ? deep &&
-              (String(deep).startsWith('/platform') || String(deep).startsWith('/console'))
-            ? String(deep).startsWith('/console')
-              ? '/platform'
-              : deep
-            : '/platform'
-          : deep && deep !== '/'
-            ? deep
-            : '/dashboard'
-    return <Navigate to={dest} replace />
+    // Visiting /platform|/console without platform rights must not bounce into tenant CRM.
+    if (platformRequired && !authUser?.isPlatformAdmin) {
+      /* fall through to login form — PlatformAdminRoute already cleared the session */
+    } else {
+      const deep =
+        fromLoc &&
+        typeof fromLoc.pathname === 'string' &&
+        fromLoc.pathname !== '/login' &&
+        `${fromLoc.pathname}${fromLoc.search || ''}${fromLoc.hash || ''}`
+      const dest =
+        authUser?.role === 'client_portal'
+          ? authUser.mustChangePassword
+            ? '/portal/change-password'
+            : '/portal/enquiries'
+          : authUser?.isPlatformAdmin
+            ? deep &&
+                (String(deep).startsWith('/platform') || String(deep).startsWith('/console'))
+              ? String(deep).startsWith('/console')
+                ? '/platform'
+                : deep
+              : '/platform'
+            : deep && deep !== '/' && !String(deep).startsWith('/platform')
+              ? deep
+              : '/dashboard'
+      return <Navigate to={dest} replace />
+    }
   }
 
   function validate() {
@@ -95,8 +107,17 @@ export function LoginPage() {
         toast.error(res.error)
         return
       }
-      toast.success('Welcome back!')
       const u = useAppStore.getState().auth.user
+      if (platformRequired && !u?.isPlatformAdmin) {
+        toast.error('This account is not a platform admin.')
+        try {
+          await useAppStore.getState().logout()
+        } catch {
+          /* ignore */
+        }
+        return
+      }
+      toast.success('Welcome back!')
       const dest =
         u?.role === 'client_portal'
           ? u.mustChangePassword
@@ -106,7 +127,9 @@ export function LoginPage() {
             ? from && String(from).startsWith('/platform')
               ? from
               : '/platform'
-            : from
+            : from && !String(from).startsWith('/platform')
+              ? from
+              : '/dashboard'
       navigate(dest, { replace: true })
     } finally {
       setSubmitting(false)

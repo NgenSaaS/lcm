@@ -495,8 +495,10 @@ export function PlatformPage() {
     [busy],
   )
 
-  if (!isAuthed) return <Navigate to="/login" replace />
-  if (!isPlatformAdmin) return <Navigate to="/dashboard" replace />
+  if (!isAuthed) return <Navigate to="/login" replace state={{ from: { pathname: '/platform' }, platformRequired: true }} />
+  if (!isPlatformAdmin) {
+    return <Navigate to="/login" replace state={{ from: { pathname: '/platform' }, platformRequired: true }} />
+  }
 
   return (
     <div className="space-y-8">

@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router'
 import { useEffect } from 'react'
 import { useAppStore } from './store/useAppStore'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { PlatformAdminRoute } from './components/PlatformAdminRoute'
 import { RoleRoute, SalesPipelineRoute, SettingsRoute, BulkImportRoute, StaffOnlyRoute, ClientPortalRoute } from './components/RoleRoute'
 import { ModuleRoute, PortalModuleGate } from './components/ModuleRoute'
 import { MainLayout } from './layouts/MainLayout'
@@ -112,13 +113,17 @@ export default function App() {
         <Route path="/activate" element={<ActivatePage />} />
         <Route path="/workspace-not-found" element={<WorkspaceNotFoundPage />} />
         <Route path="/respond/quotation/:id" element={<QuoteRespondPage />} />
-        {/* Platform console alias — unauth hits /platform → login with from=/platform */}
+        {/* Platform console — platform-admin only (never fall through to tenant CRM) */}
         <Route path="/console" element={<Navigate to="/platform" replace />} />
+        <Route element={<PlatformAdminRoute />}>
+          <Route element={<MainLayout />}>
+            <Route path="platform" element={<PlatformPage />} />
+          </Route>
+        </Route>
+
         <Route element={<ProtectedRoute />}>
           <Route element={<StaffOnlyRoute />}>
             <Route element={<MainLayout />}>
-            <Route path="platform" element={<PlatformPage />} />
-            <Route path="console" element={<Navigate to="/platform" replace />} />
             <Route path="dashboard" element={<DashboardPage />} />
             <Route element={<RoleRoute roles={['admin', 'boss']} />}>
               <Route element={<ModuleRoute module="reports" />}>

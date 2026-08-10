@@ -18,10 +18,12 @@ export function ProtectedRoute() {
   const isAuthed = useAppStore(selectIsAuthenticated)
   const location = useLocation()
   const [sessionChecked, setSessionChecked] = useState(() => !isApiMode())
+  const [sessionOk, setSessionOk] = useState(() => !isApiMode())
 
   useEffect(() => {
     if (!isApiMode()) {
       setSessionChecked(true)
+      setSessionOk(true)
       return undefined
     }
 
@@ -31,9 +33,10 @@ export function ProtectedRoute() {
 
     void (async () => {
       try {
-        await useAppStore.getState().restoreSessionFromCookie({ signal: ac.signal })
+        const ok = await useAppStore.getState().restoreSessionFromCookie({ signal: ac.signal })
+        if (alive) setSessionOk(Boolean(ok && useAppStore.getState().auth?.user))
       } catch {
-        /* restoreSessionFromCookie already clears auth on failure */
+        if (alive) setSessionOk(false)
       } finally {
         window.clearTimeout(timer)
         if (alive) setSessionChecked(true)
@@ -60,7 +63,7 @@ export function ProtectedRoute() {
     )
   }
 
-  if (!isAuthed) {
+  if (!sessionOk || !isAuthed) {
     return <Navigate to="/login" replace state={{ from: location }} />
   }
 

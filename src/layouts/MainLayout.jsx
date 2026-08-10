@@ -336,11 +336,15 @@ export function MainLayout() {
                   : ''}
               </span>
             ) : null}
-            {import.meta.env.VITE_API_BASE_URL ? (
-              <span className="hidden border border-[var(--lcm-border)] bg-[var(--lcm-table-header)] px-2 py-1 font-mono text-[10px] text-[var(--lcm-text-muted)] lg:inline">
-                {import.meta.env.VITE_API_BASE_URL}
-              </span>
-            ) : null}
+            {(() => {
+              const apiBase = String(import.meta.env.VITE_API_BASE_URL || '').trim()
+              if (!apiBase || !/^https?:\/\//i.test(apiBase)) return null
+              return (
+                <span className="hidden border border-[var(--lcm-border)] bg-[var(--lcm-table-header)] px-2 py-1 font-mono text-[10px] text-[var(--lcm-text-muted)] lg:inline">
+                  {apiBase}
+                </span>
+              )
+            })()}
             <TrialTimer />
             {!isDemoMode() ? <ThemeQuickSwitch /> : null}
           </div>

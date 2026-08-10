@@ -699,7 +699,8 @@ export const useAppStore = create(
             e?.name === 'AbortError' ||
             opts.signal?.aborted
           if (canceled) {
-            return Boolean(get().auth?.user)
+            // Aborted probe must not treat a persisted profile as an authenticated session.
+            return false
           }
           if (epoch === authSessionEpoch) {
             set({ auth: initialAuth() })
