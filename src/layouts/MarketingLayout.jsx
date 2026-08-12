@@ -13,6 +13,7 @@ const NAV = [
   { href: '/#workspace', label: 'Product' },
   { href: '/#security', label: 'Security' },
   { href: '/#pricing', label: 'Pricing' },
+  { href: '/#resources', label: 'Resources' },
   { href: '/#faq', label: 'FAQ' },
   { href: '/#contact', label: 'Contact' },
 ]
@@ -44,7 +45,10 @@ export function MarketingLayout({ children, transparentHeader = false }) {
     >
       <MarketingBrandingSync />
       {!transparentHeader ? (
-        <div className="h-1 bg-[var(--lcm-danger,#dc2626)]" aria-hidden />
+        <div className="flex h-1.5 w-full" aria-hidden>
+          <div className="h-full w-1/2 bg-[var(--lcm-danger,#dc2626)]" />
+          <div className="h-full w-1/2 bg-[var(--lcm-primary,#2563eb)]" />
+        </div>
       ) : null}
 
       <header
@@ -57,7 +61,10 @@ export function MarketingLayout({ children, transparentHeader = false }) {
         }`}
       >
         {transparentHeader ? (
-          <div className="h-1 bg-[var(--lcm-danger,#dc2626)]" aria-hidden />
+          <div className="flex h-1.5 w-full" aria-hidden>
+            <div className="h-full w-1/2 bg-[var(--lcm-danger,#dc2626)]" />
+            <div className="h-full w-1/2 bg-[var(--lcm-primary,#2563eb)]" />
+          </div>
         ) : null}
 
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-8">

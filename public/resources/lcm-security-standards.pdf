@@ -1,0 +1,253 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+3 0 obj
+<< /Length 3751 >>
+stream
+0.863 0.149 0.149 rg
+0.00 782.00 306.00 10.00 re f
+0.145 0.388 0.922 rg
+306.00 782.00 306.00 10.00 re f
+0.145 0.388 0.922 rg
+54.00 728.00 28.00 28.00 re f
+BT
+/F2 14 Tf
+1 1 1 rg
+62.00 736.00 Td
+(■) Tj
+ET
+BT
+/F2 9 Tf
+0.145 0.388 0.922 rg
+94.00 748.00 Td
+(LOGISTICS CRM  ·  RESOURCE) Tj
+ET
+BT
+/F2 20 Tf
+0.059 0.09 0.165 rg
+94.00 730.00 Td
+(Security Standards) Tj
+ET
+BT
+/F1 11 Tf
+0.28 0.33 0.41 rg
+54.00 704.00 Td
+(Isolation, sessions, and operational controls) Tj
+ET
+0.145 0.388 0.922 rg
+54.00 686.00 48.00 3.00 re f
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+54.00 664.00 Td
+(Honest security posture for multi-tenant freight SaaS — tenant isolation, auth/session) Tj
+ET
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+54.00 651.00 Td
+(model, data handling, and hardening controls.) Tj
+ET
+BT
+/F2 13 Tf
+0.059 0.09 0.165 rg
+54.00 628.00 Td
+(Tenant isolation) Tj
+ET
+0.145 0.388 0.922 rg
+54.00 620.00 36.00 2.00 re f
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+54.00 604.00 Td
+(Each forwarder operates in a separate workspace. Staff APIs resolve the active tenant) Tj
+ET
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+54.00 591.00 Td
+(so enquiries, quotes, invoices, and related records stay inside that company boundary.) Tj
+ET
+BT
+/F2 13 Tf
+0.059 0.09 0.165 rg
+54.00 562.00 Td
+(Authentication & sessions) Tj
+ET
+0.145 0.388 0.922 rg
+54.00 554.00 36.00 2.00 re f
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+54.00 538.00 Td
+(Cookie and JWT session patterns with MFA support and idle timeout. Platform operators) Tj
+ET
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+54.00 525.00 Td
+(and tenant staff follow separate privilege paths; client-portal users see only) Tj
+ET
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+54.00 512.00 Td
+(portal-scoped surfaces.) Tj
+ET
+BT
+/F2 13 Tf
+0.059 0.09 0.165 rg
+54.00 483.00 Td
+(Application hardening) Tj
+ET
+0.145 0.388 0.922 rg
+54.00 475.00 36.00 2.00 re f
+BT
+/F1 10 Tf
+0.145 0.388 0.922 rg
+54.00 459.00 Td
+(—) Tj
+ET
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+68.00 459.00 Td
+(CSRF protection on state-changing requests) Tj
+ET
+BT
+/F1 10 Tf
+0.145 0.388 0.922 rg
+54.00 444.00 Td
+(—) Tj
+ET
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+68.00 444.00 Td
+(Request rate limits and security headers) Tj
+ET
+BT
+/F1 10 Tf
+0.145 0.388 0.922 rg
+54.00 429.00 Td
+(—) Tj
+ET
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+68.00 429.00 Td
+(CORS allowlist on the API) Tj
+ET
+BT
+/F1 10 Tf
+0.145 0.388 0.922 rg
+54.00 414.00 Td
+(—) Tj
+ET
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+68.00 414.00 Td
+(Controlled demo provisioning — no unlimited open registration) Tj
+ET
+BT
+/F2 13 Tf
+0.059 0.09 0.165 rg
+54.00 389.00 Td
+(Data handling) Tj
+ET
+0.145 0.388 0.922 rg
+54.00 381.00 36.00 2.00 re f
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+54.00 365.00 Td
+(Demo and contact submissions are reviewed manually. Do not send passwords, API keys,) Tj
+ET
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+54.00 352.00 Td
+(or secrets via public forms. Production workspaces store operational CRM data scoped) Tj
+ET
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+54.00 339.00 Td
+(to the tenant.) Tj
+ET
+BT
+/F2 13 Tf
+0.059 0.09 0.165 rg
+54.00 310.00 Td
+(What we claim — and what we do not) Tj
+ET
+0.145 0.388 0.922 rg
+54.00 302.00 36.00 2.00 re f
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+54.00 286.00 Td
+(We describe engineering controls we operate as multi-tenant SaaS. We do not claim) Tj
+ET
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+54.00 273.00 Td
+(third-party certifications we have not completed. Ask during the demo for the current) Tj
+ET
+BT
+/F1 10 Tf
+0.28 0.33 0.41 rg
+54.00 260.00 Td
+(compliance roadmap.) Tj
+ET
+0.059 0.09 0.165 rg
+54.00 181.00 504.00 56.00 re f
+BT
+/F2 9 Tf
+0.145 0.388 0.922 rg
+68.00 213.00 Td
+(NEXT STEP) Tj
+ET
+BT
+/F1 10 Tf
+1 1 1 rg
+68.00 197.00 Td
+(Request a guided demo at saas.tsvhrms.online — trials after review.) Tj
+ET
+BT
+/F1 8 Tf
+0.28 0.33 0.41 rg
+54.00 46.00 Td
+(Security Standards  ·  Logistics CRM  ·  Confidential for prospects) Tj
+ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 5 0 R /MediaBox [0 0 612 792] /Contents 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+endobj
+5 0 obj
+<< /Type /Pages /Kids [ 4 0 R ] /Count 1 >>
+endobj
+6 0 obj
+<< /Type /Catalog /Pages 5 0 R >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000079 00000 n 
+0000000154 00000 n 
+0000003957 00000 n 
+0000004093 00000 n 
+0000004152 00000 n 
+trailer
+<< /Size 7 /Root 6 0 R >>
+startxref
+4201
+%%EOF

@@ -9,7 +9,7 @@ const FAQS = [
   },
   {
     q: 'Can I upload an RFP with my demo request?',
-    a: 'Yes. The request-demo form accepts PDF, DOC, DOCX, or XLSX (up to 10MB). Our team reviews the file in the platform console before provisioning.',
+    a: 'Yes. The request-demo form accepts PDF, DOC, DOCX, or XLSX (up to 10MB). Our team reviews attachments manually before provisioning a trial.',
   },
   {
     q: 'Is my data isolated from other companies?',
@@ -20,8 +20,8 @@ const FAQS = [
     a: 'Seat tiers (Starter, Growth, Business) describe entitlements. Commercial pricing is confirmed during the demo conversation — we do not run self-serve Stripe checkout from this page yet.',
   },
   {
-    q: 'Who can access the Platform console?',
-    a: 'Only platform administrators. Prospects use Request demo / Contact. Operators sign in via /console or /platform after credentials are issued.',
+    q: 'How do we get support during a trial?',
+    a: 'After your demo is approved and a sandbox is provisioned, our team shares onboarding guidance with your named contacts. Use the Contact form for pre-sales questions — we reply manually and do not publish operator tooling paths on this site.',
   },
 ]
 

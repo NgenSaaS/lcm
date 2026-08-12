@@ -17,7 +17,8 @@ function isMarketingDocumentPath() {
     p.startsWith('/contact') ||
     p.startsWith('/request-demo') ||
     p.startsWith('/privacy') ||
-    p.startsWith('/terms')
+    p.startsWith('/terms') ||
+    p.startsWith('/resources')
   )
 }
 

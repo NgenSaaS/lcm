@@ -9,6 +9,7 @@ import { MarketingCtaBand } from '../../components/marketing/MarketingCtaBand'
 import { MarketingContactSection } from '../../components/marketing/MarketingContactSection'
 import { MarketingPricing } from '../../components/marketing/MarketingPricing'
 import { MarketingFaqSection } from '../../components/marketing/MarketingFaqSection'
+import { MarketingResourcesSection } from '../../components/marketing/MarketingResourcesSection'
 import { MarketingDocumentMeta } from '../../components/marketing/MarketingDocumentMeta'
 import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from '../../components/marketing/MarketingReveal'
 import { MARKETING_HERO } from '../../config/marketingImages'
@@ -81,10 +82,6 @@ export function LandingPage() {
             background:
               'linear-gradient(105deg, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.78) 48%, rgba(37,99,235,0.55) 100%)',
           }}
-          aria-hidden
-        />
-        <div
-          className="absolute bottom-0 left-0 h-1.5 w-full bg-[var(--lcm-danger,#dc2626)]"
           aria-hidden
         />
         <div className="relative mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-center px-4 py-24 sm:px-8">
@@ -219,6 +216,7 @@ export function LandingPage() {
 
       <MarketingPricing />
       <MarketingFaqSection />
+      <MarketingResourcesSection />
       <MarketingCtaBand />
       <MarketingContactSection />
     </MarketingLayout>

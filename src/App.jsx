@@ -14,6 +14,7 @@ import { RequestDemoPage } from './pages/marketing/RequestDemoPage'
 import { ContactPage } from './pages/marketing/ContactPage'
 import { PrivacyPage } from './pages/marketing/PrivacyPage'
 import { TermsPage } from './pages/marketing/TermsPage'
+import { MarketingResourcePage } from './pages/marketing/MarketingResourcePage'
 import { LoginPage } from './pages/Login'
 import { WorkspaceNotFoundPage } from './pages/WorkspaceNotFound'
 import { ActivatePage } from './pages/Activate'
@@ -107,6 +108,7 @@ export default function App() {
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
+        <Route path="/resources/:slug" element={<MarketingResourcePage />} />
         <Route path="/request-audit" element={<Navigate to="/request-demo" replace />} />
         {/* legacy form kept for deep links during transition */}
         <Route path="/request-audit-legacy" element={<RequestAuditPage />} />
