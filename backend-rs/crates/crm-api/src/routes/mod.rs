@@ -7,6 +7,7 @@ pub mod clients;
 pub mod enquiries;
 pub mod health;
 pub mod import_jobs;
+pub mod inbound_webhooks;
 pub mod invoices;
 pub mod json_util;
 pub mod locations;
@@ -51,6 +52,7 @@ pub fn router() -> Router<AppState> {
         .merge(accounting::router())
         .merge(reports::router())
         .merge(carrier_intel::router())
+        .merge(inbound_webhooks::router())
         .merge(spa_missing::router())
         .merge(stubs::router())
 }

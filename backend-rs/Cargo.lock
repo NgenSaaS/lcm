@@ -622,6 +622,7 @@ dependencies = [
  "lcm-db",
  "lcm-documents",
  "lcm-domain",
+ "lcm-inbound",
  "lcm-integrations",
  "lcm-kafka",
  "lcm-openapi",
@@ -1737,6 +1738,29 @@ dependencies = [
  "utoipa",
  "uuid",
  "validator",
+]
+
+[[package]]
+name = "lcm-inbound"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "hex",
+ "hmac",
+ "lcm-tenant",
+ "once_cell",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "thiserror 2.0.19",
+ "tokio",
+ "tracing",
+ "urlencoding",
+ "uuid",
 ]
 
 [[package]]
@@ -4407,6 +4431,22 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "worker-inbound"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dotenvy",
+ "lcm-db",
+ "lcm-inbound",
+ "lcm-kafka",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

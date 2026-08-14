@@ -23,6 +23,7 @@ fn redis_value_to_string(v: &redis::Value) -> String {
 pub const TOPIC_BULK_IMPORT: &str = "lcm.bulk-import";
 pub const TOPIC_WEBHOOKS: &str = "lcm.webhooks.outbound";
 pub const TOPIC_ACCOUNTING: &str = "lcm.accounting.sync";
+pub const TOPIC_INBOUND: &str = "lcm.inbound.parse";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct KafkaEnvelope {
