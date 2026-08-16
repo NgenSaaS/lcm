@@ -42,13 +42,13 @@ jobs:
         run: |
           set -euo pipefail
           for i in 1 2 3 4 5 6; do
-            if curl -fsS --max-time 20 https://saas.tsvhrms.online/api/health | grep -q '"status"'; then
-              curl -fsS --max-time 20 https://saas.tsvhrms.online/api/health
+            if curl -fsS --max-time 20 https://ngensaas.shop/api/health | grep -q '"status"'; then
+              curl -fsS --max-time 20 https://ngensaas.shop/api/health
               echo
               exit 0
             fi
             sleep 5
           done
           echo "Public health still not CRM JSON"
-          curl -sS --max-time 20 https://saas.tsvhrms.online/api/health | head -c 500 || true
+          curl -sS --max-time 20 https://ngensaas.shop/api/health | head -c 500 || true
           exit 1

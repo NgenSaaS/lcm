@@ -9,7 +9,7 @@ Workflow: [`.github/workflows/ci-cd.yml`](workflows/ci-cd.yml)
 | Pull request → `main` / `develop` / `feature/rust-backend-rewrite` | Yes | No | No |
 | Push to `develop` | Yes | Yes (`:staging` + `:sha`) | **staging** environment |
 | Push to `main` (e.g. after PR merge) | Yes | Yes (`:latest` + `:sha`) | **production** environment |
-| Push to `feature/rust-backend-rewrite` | Yes | Yes (`:saas` + `:sha`) | **saas** → [https://saas.tsvhrms.online](https://saas.tsvhrms.online) |
+| Push to `feature/rust-backend-rewrite` | Yes | Yes (`:saas` + `:sha`) | **saas** → [https://ngensaas.shop](https://ngensaas.shop) |
 
 Deploy runs only if tests pass and images are pushed successfully. Deploy always uses the **immutable commit SHA** (`github.sha`) as `IMAGE_TAG`, not the floating `:saas` / `:staging` / `:latest` alias.
 
@@ -40,9 +40,9 @@ Any push to `feature/rust-backend-rewrite` runs the full pipeline (tests → bui
 
 Before relying on a green deploy:
 
-1. VPS `~/logistics-crm-saas/.env` exists with `ROOT_DOMAIN=saas.tsvhrms.online`, `WEB_PORT=8081`, and DB/Redis/JWT secrets (see [`vps/.env.saas.example`](../vps/.env.saas.example)).
+1. VPS `~/logistics-crm-saas/.env` exists with `ROOT_DOMAIN=ngensaas.shop`, `CORS_ORIGINS=https://ngensaas.shop,http://ngensaas.shop`, `WEB_PORT=8081`, and DB/Redis/JWT secrets (see [`vps/.env.saas.example`](../vps/.env.saas.example)). **Do not set `VITE_*` in this file.**
 2. GitHub Environment **`saas`** has `PLATFORM_ADMIN_PASSWORD` and `DEMO_TENANT_ADMIN_PASSWORD` (plus VPS/Docker Hub secrets).
-3. Nginx + DNS + cert already accept `saas.tsvhrms.online` and `*.saas.tsvhrms.online` (see [`vps/README.md`](../vps/README.md)).
+3. Nginx + DNS + cert already accept `ngensaas.shop` and `*.ngensaas.shop` (see [`vps/README.md`](../vps/README.md)).
 4. Greenfield DB: CD runs **Alembic** (`logistics-crm-migrate` / profile `migrate`) before `demo-seed`. sqlx alone does not create `users` / `tenants`.
 
 ### CD gates (no Python)
@@ -94,7 +94,7 @@ After each successful deploy, CD runs `lcm-seed` (image `logistics-crm-seed`) an
    - No required reviewers (fast branch CD) unless you want a manual pause.
    - Use a dedicated deploy SSH key with access to the deploy user / docker group only.
 
-### Environment: `saas` (Hostinger → saas.tsvhrms.online)
+### Environment: `saas` (Hostinger → ngensaas.shop)
 
 **Parallel stack:** Rust SaaS is a **new** Compose project. The existing FastAPI stack (`logistics-crm-deploy` on host **:8080**) must stay untouched.
 
@@ -132,7 +132,7 @@ ssh -i .\deploy_saas -o IdentitiesOnly=yes root@YOUR_VPS_HOST "echo ok"
 | FastAPI (legacy) | `~/logistics-crm-deploy` | **8080** | leave as-is (`:staging`); do not `pull`/`up` from SaaS CD |
 | Rust SaaS | `~/logistics-crm-saas` (`-p logistics-crm-saas`) | **8081** | new builds `:sha` + `:saas` |
 
-CI forces `WEB_PORT=8081` and refuses a deploy path containing `logistics-crm-deploy`. HRMS nginx terminates TLS on **:443** and proxies `saas.tsvhrms.online` **and** `*.saas.tsvhrms.online` → SaaS web (`logistics-crm-saas-web-1:80`, Option A). See [`vps/README.md`](../vps/README.md).
+CI forces `WEB_PORT=8081` and refuses a deploy path containing `logistics-crm-deploy`. HRMS nginx terminates TLS on **:443**. Exact hosts `app` / `connect` → HRMS, `ngenfreight` → FastAPI; `ngensaas.shop` and remaining `*.ngensaas.shop` → SaaS web. See [`vps/README.md`](../vps/README.md).
 
 ## One-time VPS setup
 
@@ -180,9 +180,9 @@ CI sets `IMAGE_TAG` to the commit SHA (`github.sha`) on each deploy and forces `
 2. **Create** `~/logistics-crm-saas/.env` from [`vps/.env.saas.example`](../vps/.env.saas.example) (never commit). This file is **required** for CD — GitHub Environment secrets do not replace DB/JWT/Redis. Minimum:
 
 ```bash
-CORS_ORIGINS=https://saas.tsvhrms.online,http://saas.tsvhrms.online
-# Apex host = platform control plane; tenants at {slug}.saas.tsvhrms.online
-ROOT_DOMAIN=saas.tsvhrms.online
+CORS_ORIGINS=https://ngensaas.shop,http://ngensaas.shop
+# Apex host = platform control plane; tenants at {slug}.ngensaas.shop
+ROOT_DOMAIN=ngensaas.shop
 DEFAULT_TENANT_SLUG=default
 WEB_PORT=8081
 ENVIRONMENT=production
@@ -196,15 +196,18 @@ JWT_SECRET=<openssl-rand-hex-32>
 ```
 
 3. **DNS (Cloudflare)**:
-   - `saas.tsvhrms.online` A/AAAA → VPS IP (platform apex).
-   - `*.saas.tsvhrms.online` → **same origin** (demo tenants `alpha` / `bravo` / `charlie`).
-4. **HRMS nginx (Option A)**: `server_name saas.tsvhrms.online *.saas.tsvhrms.online` → upstream `logistics-crm-saas-web-1:80` on network `logistics-crm-saas_default`. Keep `Host $host`. Cert: wildcard or SANs covering those names. See [`vps/nginx-saas.tsvhrms.online.example.conf`](../vps/nginx-saas.tsvhrms.online.example.conf) and [`vps/README.md`](../vps/README.md).
+   - `ngensaas.shop` A/AAAA → VPS IP (Rust marketing + platform; `ROOT_DOMAIN`).
+   - `*.ngensaas.shop` → **same IP** (tenant CRM: `alpha` / `bravo` / `charlie`, …).
+   - Same wildcard also covers `app`, `connect`, `ngenfreight`, `saas` — nginx exact `server_name`s send those to HRMS / FastAPI / apex redirect, not Rust SaaS.
+   - Do **not** seed tenants named `app`, `connect`, `ngenfreight`, or `www`.
+4. **HRMS nginx**: sync [`vps/nginx.conf`](../vps/nginx.conf) to `/home/hrms/nginx.conf` (exact hosts before the SaaS wildcard). Cert: `ngensaas.shop` + `*.ngensaas.shop`. Keep `Host $host`.
 5. GitHub Environment `saas` → `VPS_DEPLOY_PATH=/home/<user>/logistics-crm-saas` plus bootstrap secrets (`PLATFORM_ADMIN_PASSWORD`, `DEMO_TENANT_ADMIN_PASSWORD`, …).
-6. Post-deploy smoke (also run by CI): `curl -fsS https://saas.tsvhrms.online/api/health` and `curl -fsS http://127.0.0.1:8081/api/health`.
-7. Tenant smoke (after DNS/nginx/cert): `curl -fsS https://alpha.saas.tsvhrms.online/api/health` then login as `admin@alpha.demo`.
+6. Post-deploy smoke (also run by CI): `curl -fsS https://ngensaas.shop/api/health` and `curl -fsS http://127.0.0.1:8081/api/health`.
+7. Tenant smoke (after DNS/nginx/cert): `curl -fsS https://alpha.ngensaas.shop/api/health` then login as `admin@alpha.demo`. Confirm `https://app.ngensaas.shop` is HRMS (not CRM) and `https://ngenfreight.ngensaas.shop` is FastAPI.
 8. **Logins after green deploy:**
-   - Platform: `https://saas.tsvhrms.online/login` → lands on `/platform`.
-   - Tenant: `https://alpha.saas.tsvhrms.online/login` as `admin@alpha.demo`.
+   - Platform: `https://ngensaas.shop/login` → lands on `/platform`.
+   - Tenant: `https://alpha.ngensaas.shop/login` as `admin@alpha.demo`.
+   - FastAPI (legacy): `https://ngenfreight.ngensaas.shop` — CORS on `~/logistics-crm-deploy/.env` must include that origin (not the SaaS `.env`).
    - Passwords: `cat ~/logistics-crm-saas/BOOTSTRAP_CREDENTIALS.txt` on the VPS.
 
 ### Bootstrap credentials file (example)
@@ -212,10 +215,10 @@ JWT_SECRET=<openssl-rand-hex-32>
 ```text
 # Generated … IMAGE_TAG=…
 ---BOOTSTRAP_CREDENTIALS_BEGIN---
-platform_url=https://saas.tsvhrms.online/login
+platform_url=https://ngensaas.shop/login
 platform_email=reachpraburaj@gmail.com
 platform_password=…
-tenant_alpha_url=https://alpha.saas.tsvhrms.online/login
+tenant_alpha_url=https://alpha.ngensaas.shop/login
 tenant_alpha_admin_email=admin@alpha.demo
 …
 ---BOOTSTRAP_CREDENTIALS_END---
@@ -226,7 +229,7 @@ Re-deploys upsert the same users (idempotent); passwords refresh only when you c
 
 - **`develop`** → QA/staging images (`:staging`) and staging deploy.
 - **`main`** → production images (`:latest`) and production deploy.
-- **`feature/rust-backend-rewrite`** → SaaS preview/prod-on-Hostinger (`:saas` + `:sha`) → [https://saas.tsvhrms.online](https://saas.tsvhrms.online).
+- **`feature/rust-backend-rewrite`** → SaaS preview/prod-on-Hostinger (`:saas` + `:sha`) → [https://ngensaas.shop](https://ngensaas.shop).
 
 Create `develop` if it does not exist: `git checkout -b develop && git push -u origin develop`.
 
@@ -243,7 +246,7 @@ export IMAGE_TAG=<previous_sha>
 docker compose -p logistics-crm-saas -f docker-compose.deploy.yml pull
 docker compose -p logistics-crm-saas -f docker-compose.deploy.yml up -d
 curl -fsS http://127.0.0.1:8081/api/health
-curl -fsS https://saas.tsvhrms.online/api/health
+curl -fsS https://ngensaas.shop/api/health
 ```
 
 PgBouncer auth is generated inside the container from `POSTGRES_PASSWORD` / `DB_*` (do **not** bind-mount `pgbouncer-userlist.txt` — that caused Permission denied crash loops on Hostinger).

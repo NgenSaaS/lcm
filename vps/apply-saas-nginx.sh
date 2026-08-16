@@ -13,8 +13,18 @@ if [[ ! -f "$NGINX_CONF" ]]; then
   exit 1
 fi
 
-if ! grep -q 'server_name saas.tsvhrms.online' "$NGINX_CONF"; then
-  echo "ERROR: $NGINX_CONF has no saas.tsvhrms.online server_name"
+if ! grep -q 'server_name ngensaas.shop' "$NGINX_CONF"; then
+  echo "ERROR: $NGINX_CONF has no ngensaas.shop server_name"
+  exit 1
+fi
+
+if ! grep -q 'server_name app.ngensaas.shop connect.ngensaas.shop' "$NGINX_CONF"; then
+  echo "ERROR: HRMS hosts app.ngensaas.shop / connect.ngensaas.shop missing (wildcard would steal them)"
+  exit 1
+fi
+
+if ! grep -q 'server_name ngenfreight.ngensaas.shop' "$NGINX_CONF"; then
+  echo "ERROR: FastAPI host ngenfreight.ngensaas.shop missing"
   exit 1
 fi
 
@@ -23,39 +33,29 @@ if ! grep -q 'proxy_pass http://logistics_crm_saas' "$NGINX_CONF"; then
   exit 1
 fi
 
-if ! grep -q 'host.docker.internal:8081\|172.17.0.1:8081' "$NGINX_CONF"; then
-  echo "ERROR: logistics_crm_saas upstream must target host :8081"
-  exit 1
-fi
+echo "OK: $NGINX_CONF has HRMS + FastAPI exact hosts + SaaS apex/wildcard"
+grep -n 'server_name ' "$NGINX_CONF" | head -40
 
-echo "OK: $NGINX_CONF has saas → :8081"
-grep -n -A8 'logistics_crm_saas\|saas.tsvhrms' "$NGINX_CONF" | head -40
-
-echo "Probing CRM from host..."
+echo "Probing Rust SaaS from host..."
 curl -fsS --max-time 10 http://127.0.0.1:8081/api/health
 echo
 
-echo "Probing CRM from $CONTAINER..."
+echo "Probing SaaS web from $CONTAINER..."
 REACHED=0
-if docker exec "$CONTAINER" wget -qO- --timeout=5 http://host.docker.internal:8081/api/health 2>/dev/null; then
+if docker exec "$CONTAINER" wget -qO- --timeout=5 http://logistics-crm-saas-web-1/api/health 2>/dev/null; then
+  REACHED=1
+  echo
+elif docker exec "$CONTAINER" wget -qO- --timeout=5 http://host.docker.internal:8081/api/health 2>/dev/null; then
   REACHED=1
   echo
 elif docker exec "$CONTAINER" wget -qO- --timeout=5 http://172.17.0.1:8081/api/health 2>/dev/null; then
   REACHED=1
   echo
-  echo "Switching upstream to 172.17.0.1:8081 (host.docker.internal unreachable)"
-  sed -i 's|server host.docker.internal:8081;|# server host.docker.internal:8081;|' "$NGINX_CONF"
-  sed -i 's|# server 172.17.0.1:8081;|server 172.17.0.1:8081;|' "$NGINX_CONF"
-  if ! grep -q 'server 172.17.0.1:8081;' "$NGINX_CONF"; then
-    sed -i 's|server host.docker.internal:8081;|server 172.17.0.1:8081;|' "$NGINX_CONF"
-  fi
 fi
 
 if [[ "$REACHED" != "1" ]]; then
-  echo "ERROR: nginx container cannot reach host :8081"
-  echo "Add to hrms-nginx service and recreate:"
-  echo "  extra_hosts:"
-  echo "    - \"host.docker.internal:host-gateway\""
+  echo "ERROR: nginx container cannot reach SaaS web (logistics-crm-saas-web-1 or host :8081)"
+  echo "  docker network connect logistics-crm-saas_default $CONTAINER"
   exit 1
 fi
 
@@ -64,6 +64,6 @@ docker exec "$CONTAINER" nginx -t
 docker exec "$CONTAINER" nginx -s reload
 
 echo "Public smoke..."
-curl -fsS --max-time 20 https://saas.tsvhrms.online/api/health
+curl -fsS --max-time 20 https://ngensaas.shop/api/health
 echo
 echo "Done."

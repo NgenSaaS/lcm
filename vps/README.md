@@ -12,26 +12,39 @@
 
 Removing PgBouncer was a shortcut; the fix is **correct PgBouncer config + generated userlist**.
 
-## SaaS hostname (`saas.tsvhrms.online`) — parallel Rust stack
+## SaaS hostname (`ngensaas.shop`) — parallel Rust stack
 
 GitHub Actions deploys **every push** to `feature/rust-backend-rewrite` to a **new** Hostinger Compose project (environment **`saas`**). The legacy FastAPI stack stays on **:8080**. See [`.github/DEPLOY.md`](../.github/DEPLOY.md).
 
 | Stack | Path / project | Port | Notes |
 |-------|----------------|------|--------|
-| FastAPI (keep) | `~/logistics-crm-deploy` | **8080** | Do not pull/up from SaaS CD |
-| Rust SaaS (new) | `~/logistics-crm-saas` (`logistics-crm-saas`) | **8081** | Built images `:sha` + `:saas` |
+| FastAPI (keep) | `~/logistics-crm-deploy` | **8080** | Public host `ngenfreight.ngensaas.shop` |
+| Rust SaaS (new) | `~/logistics-crm-saas` (`logistics-crm-saas`) | **8081** | Apex `ngensaas.shop` + tenant slugs |
+| HRMS | django `web:8000` | via nginx | `app.ngensaas.shop`, `connect.ngensaas.shop` |
+
+| Host | App |
+|------|-----|
+| `ngensaas.shop` | Rust marketing + platform (`ROOT_DOMAIN`) |
+| `{slug}.ngensaas.shop` except reserved | Rust tenant CRM |
+| `app.ngensaas.shop`, `connect.ngensaas.shop` | HRMS |
+| `ngenfreight.ngensaas.shop` | FastAPI LCM |
+
+Reserved slugs (do **not** seed as tenants): `app`, `connect`, `ngenfreight`, `www`.
 
 | Check | Value |
 |-------|--------|
-| Public URL | `https://saas.tsvhrms.online` (platform apex) |
-| Demo tenants | `https://{alpha,bravo,charlie}.saas.tsvhrms.online` |
+| Public URL | `https://ngensaas.shop` (platform apex) |
+| Demo tenants | `https://{alpha,bravo,charlie}.ngensaas.shop` |
 | CRM host port | `WEB_PORT=8081` (CI forces this; local curls) |
-| CORS | `CORS_ORIGINS=https://saas.tsvhrms.online,http://saas.tsvhrms.online` (never glue keys like `defaultCORS_ORIGINS`) |
-| Tenancy apex | `ROOT_DOMAIN=saas.tsvhrms.online` (apex host string — not the parent `tsvhrms.online`) |
+| CORS (SaaS `.env` only) | `CORS_ORIGINS=https://ngensaas.shop,http://ngensaas.shop` |
+| FastAPI CORS | `~/logistics-crm-deploy/.env` must allow `https://ngenfreight.ngensaas.shop` |
+| Tenancy apex | `ROOT_DOMAIN=ngensaas.shop` |
 | Bootstrap file | `~/logistics-crm-saas/BOOTSTRAP_CREDENTIALS.txt` (`chmod 600`, written by CD) |
 | Cookies / proxy | `AUTH_COOKIE_SECURE=true`, `TRUST_FORWARDED_FOR=true` |
-| Nginx | [`nginx.conf`](nginx.conf) / [`nginx-saas.tsvhrms.online.example.conf`](nginx-saas.tsvhrms.online.example.conf) → `logistics-crm-saas-web-1:80` |
+| Nginx | [`nginx.conf`](nginx.conf) — exact hosts before `*.ngensaas.shop` |
 | GitHub `VPS_DEPLOY_PATH` | Must be `…/logistics-crm-saas` (CI errors if path contains `logistics-crm-deploy`) |
+
+**VPS (not git):** edit `~/logistics-crm-saas/.env` — keep passwords; set `ROOT_DOMAIN=ngensaas.shop` and `CORS_ORIGINS=https://ngensaas.shop,http://ngensaas.shop`. Do not set `VITE_*` there. Sync `/home/hrms/nginx.conf` from [`nginx.conf`](nginx.conf) and reload `hrms-nginx`.
 
 ```bash
 mkdir -p ~/logistics-crm-saas
@@ -42,7 +55,7 @@ Smoke after deploy:
 
 ```bash
 curl -fsS http://127.0.0.1:8081/api/health
-curl -fsS https://saas.tsvhrms.online/api/health
+curl -fsS https://ngensaas.shop/api/health
 # FastAPI still:
 curl -fsS http://127.0.0.1:8080/api/health || true
 ```
@@ -84,37 +97,37 @@ curl -sS http://127.0.0.1:8080/api/health
 
 ## HRMS nginx
 
-Checked-in full template (connect + ngenfreight + **saas**): [`nginx.conf`](nginx.conf) — keep `/home/hrms/nginx.conf` in sync with this file.
+Checked-in full template (HRMS + FastAPI + Rust SaaS): [`nginx.conf`](nginx.conf) — keep `/home/hrms/nginx.conf` in sync with this file.
 
-- Legacy example: [`nginx-hrms-integration.example.conf`](nginx-hrms-integration.example.conf) (`ngenfreight.tsvhrms.online`)
-- SaaS example: [`nginx-saas.tsvhrms.online.example.conf`](nginx-saas.tsvhrms.online.example.conf)
+- Legacy FastAPI-only example: [`nginx-hrms-integration.example.conf`](nginx-hrms-integration.example.conf)
+- SaaS-only snippet: [`nginx-saas.tsvhrms.online.example.conf`](nginx-saas.tsvhrms.online.example.conf)
 
-### DNS + nginx for alpha / bravo / charlie (`ROOT_DOMAIN=saas.tsvhrms.online`)
+### DNS + nginx (`ROOT_DOMAIN=ngensaas.shop`)
 
-Seed creates tenants in the DB; the browser still needs public hostnames that hit the same CRM and keep the real `Host` header (API derives slug from `Host`).
+Seed creates tenants in the DB; the browser still needs public hostnames that hit the right stack and keep the real `Host` header (API derives slug from `Host`).
 
 1. **DNS (Cloudflare)**
-   - `saas.tsvhrms.online` → VPS (apex / platform).
-   - `*.saas.tsvhrms.online` → **same origin** as apex (covers `alpha` / `bravo` / `charlie`).
-   - Match proxy mode carefully: Universal SSL covers `*.tsvhrms.online` (so apex `saas…` works orange-clouded) but **not** `*.saas.tsvhrms.online`. For tenant hosts either grey-cloud the wildcard (browser uses origin LE cert) or order a Cloudflare Advanced Certificate for `*.saas.tsvhrms.online`.
+   - `ngensaas.shop` → VPS (apex / platform).
+   - `*.ngensaas.shop` → **same IP** (covers tenants **and** `app` / `connect` / `ngenfreight`).
+   - Keep the wildcard **grey-cloud (DNS only)** unless you have a matching Advanced Certificate; origin Let’s Encrypt for `ngensaas.shop` + `*.ngensaas.shop`.
 
-2. **HRMS nginx (Option A)**
-   - `server_name saas.tsvhrms.online *.saas.tsvhrms.online;` (or explicit tenant names).
-   - Upstream: `logistics-crm-saas-web-1:80` on Docker network `logistics-crm-saas_default`.
+2. **HRMS nginx**
+   - Exact `server_name`s first: `app`+`connect` → django; `ngenfreight` → FastAPI.
+   - Then `ngensaas.shop *.ngensaas.shop` → `logistics-crm-saas-web-1:80`.
    - Attach nginx: `docker network connect logistics-crm-saas_default <nginx-container>`.
    - Keep `proxy_set_header Host $host;` (do not rewrite to apex).
 
 3. **TLS**
-   - Wildcard `*.saas.tsvhrms.online` + apex, or SANs for apex + the three demo hosts.
+   - Wildcard `*.ngensaas.shop` + apex (covers every one-label host in the table).
    - Point `ssl_certificate` / `ssl_certificate_key` at that cert.
 
-Without the above, seed still works but only apex platform login works in the browser.
+Without the exact-host blocks, `*.ngensaas.shop` would send HRMS and FastAPI traffic to Rust SaaS.
 
 ### Apply / reload SaaS routing
 
 ```bash
 # Confirm SaaS proxies to logistics_crm_saas (not Django)
-grep -n -A20 'logistics_crm_saas\|saas.tsvhrms' /home/hrms/nginx.conf
+grep -n -A20 'logistics_crm_saas\|ngensaas.shop' /home/hrms/nginx.conf
 
 # Option A: nginx must resolve the SaaS web container
 docker network connect logistics-crm-saas_default hrms-nginx-1 2>/dev/null || true
@@ -126,16 +139,18 @@ docker exec hrms-nginx-1 nginx -t && docker exec hrms-nginx-1 nginx -s reload
 ### Verify tenant hostnames
 
 ```bash
-dig +short saas.tsvhrms.online
-dig +short alpha.saas.tsvhrms.online   # must match apex IP
-dig +short bravo.saas.tsvhrms.online
-dig +short charlie.saas.tsvhrms.online
+dig +short ngensaas.shop
+dig +short alpha.ngensaas.shop   # must match apex IP
+dig +short bravo.ngensaas.shop
+dig +short charlie.ngensaas.shop
 
-curl -fsS --connect-timeout 5 https://saas.tsvhrms.online/api/health
-curl -fsS --connect-timeout 5 https://alpha.saas.tsvhrms.online/api/health   # CRM health, not Django
+curl -fsS --connect-timeout 5 https://ngensaas.shop/api/health
+curl -fsS --connect-timeout 5 https://alpha.ngensaas.shop/api/health   # CRM health, not Django
 curl -fsS http://127.0.0.1:8081/api/health   # local SaaS stack on VPS
-# Browser: https://alpha.saas.tsvhrms.online/login  → admin@alpha.demo
-# Browser: https://saas.tsvhrms.online/login       → platform admin → /platform
+# Browser: https://alpha.ngensaas.shop/login  → admin@alpha.demo
+# Browser: https://ngensaas.shop/login       → platform admin → /platform
+# Browser: https://app.ngensaas.shop         → HRMS
+# Browser: https://ngenfreight.ngensaas.shop → FastAPI LCM
 ```
 
 ### Tenant connection timeout (`alpha` / `bravo` / `charlie`)
@@ -144,25 +159,25 @@ Browser **“connection timed out”** is not an SSL cipher mismatch and is not 
 
 | Symptom | Likely cause |
 |---------|----------------|
-| `dig` empty or different IP than apex | Missing/wrong `*.saas.tsvhrms.online` DNS |
+| `dig` empty or different IP than apex | Missing/wrong `*.ngensaas.shop` DNS |
 | Apex OK, tenants timeout | Wildcard grey-cloud flipped to orange, or Advanced Cert missing |
 | `--resolve` to VPS IP also times out | Host firewall / nothing on :443 / nginx down |
 | Connects but 502 | Wrong upstream (must be `logistics-crm-saas-web-1`, not FastAPI :8080) |
 
-**Cloudflare:** keep `*.saas.tsvhrms.online` **DNS only (grey cloud)** unless you have an Advanced Certificate for that multi-level wildcard (Universal SSL does **not** cover it). Apex `saas.tsvhrms.online` may stay orange.
+**Cloudflare:** keep `*.ngensaas.shop` **DNS only (grey cloud)** unless you have an Advanced Certificate that covers it. Apex `ngensaas.shop` may stay orange.
 
 ```bash
 # Bypass CF hostname: hit origin by IP (replace VPS_IP)
-curl -vk --connect-timeout 5 --resolve alpha.saas.tsvhrms.online:443:VPS_IP \
-  https://alpha.saas.tsvhrms.online/api/health
+curl -vk --connect-timeout 5 --resolve alpha.ngensaas.shop:443:VPS_IP \
+  https://alpha.ngensaas.shop/api/health
 
-grep -n 'saas.tsvhrms\|logistics_crm_saas' /home/hrms/nginx.conf
+grep -n 'ngensaas.shop\|logistics_crm_saas' /home/hrms/nginx.conf
 docker ps --filter name=logistics-crm-saas
 docker network connect logistics-crm-saas_default hrms-nginx-1 2>/dev/null || true
 ss -lntp | grep -E ':443|:80'
 ```
 
-Do **not** add `saas.tsvhrms.online` (or tenant hosts) to Django `ALLOWED_HOSTS` — that only hides wrong routing.
+Do **not** add tenant CRM hosts to Django `ALLOWED_HOSTS`. Do add `app.ngensaas.shop` and `connect.ngensaas.shop` there (HRMS).
 
 ## Post-deploy bootstrap
 

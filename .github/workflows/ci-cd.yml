@@ -3,7 +3,7 @@
 # when a PR tracks the same branch).
 #   main                         → production
 #   develop                      → staging
-#   feature/rust-backend-rewrite → saas (https://saas.tsvhrms.online)
+#   feature/rust-backend-rewrite → saas (https://ngensaas.shop)
 # Legacy Python (pytest / bandit / pip-audit) is no longer a CD gate — runtime is Rust.
 name: CI/CD
 
@@ -20,7 +20,7 @@ concurrency:
 env:
   NODE_VERSION: "22"
   REGISTRY: docker.io
-  SAAS_PUBLIC_URL: https://saas.tsvhrms.online
+  SAAS_PUBLIC_URL: https://ngensaas.shop
 
 jobs:
   frontend-test:
@@ -243,7 +243,7 @@ jobs:
             # "VITE_API_BASE_URL=,VITE_ROOT_DOMAIN=…" baked the second key into the URL.
             build_args: |
               VITE_API_BASE_URL=
-              VITE_ROOT_DOMAIN=saas.tsvhrms.online
+              VITE_ROOT_DOMAIN=ngensaas.shop
           - image: logistics-crm-weasyprint
             context: docker/weasyprint_service
             dockerfile: docker/weasyprint_service/Dockerfile
@@ -418,7 +418,7 @@ jobs:
   # Parallel Rust SaaS stack (does NOT touch FastAPI logistics-crm-deploy on :8080).
   # VPS_DEPLOY_PATH must be ~/logistics-crm-saas (or similar). Host port forced to 8081.
   deploy-saas:
-    name: Deploy (saas.tsvhrms.online)
+    name: Deploy (ngensaas.shop)
     needs: [build-and-push-rust, build-and-push]
     if: github.event_name == 'push' && github.ref == 'refs/heads/feature/rust-backend-rewrite'
     runs-on: ubuntu-latest
