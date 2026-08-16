@@ -13,6 +13,27 @@ Workflow: [`.github/workflows/ci-cd.yml`](workflows/ci-cd.yml)
 
 Deploy runs only if tests pass and images are pushed successfully. Deploy always uses the **immutable commit SHA** (`github.sha`) as `IMAGE_TAG`, not the floating `:saas` / `:staging` / `:latest` alias.
 
+## Env ownership (VPS `.env` vs GitHub Environments)
+
+**You cannot drop the VPS `.env` and rely only on GitHub Environments with the current pipeline.** Ownership is split on purpose:
+
+| Store | Owns | Examples |
+|-------|------|----------|
+| **VPS** `$VPS_DEPLOY_PATH/.env` | Durable runtime / volume-bound secrets + domain posture | `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET`, `ROOT_DOMAIN`, `CORS_ORIGINS`, `WEB_PORT`, `ENVIRONMENT`, auth cookie / HSTS flags; optional `STRIPE_*` / `BREVO_*` / `RAZORPAY_*` |
+| **GitHub Environment** (`saas` / `staging` / `production`) | CD credentials + bootstrap/seed only | `DOCKERHUB_*`, `VPS_*`, `PLATFORM_ADMIN_PASSWORD`, `DEMO_TENANT_ADMIN_PASSWORD`, optional `PLATFORM_ADMIN_EMAIL` / `DEMO_PORTAL_PASSWORD` / `DEMO_STAFF_PASSWORD` |
+| **CI web image build** | Frontend bake-ins (not runtime `.env`) | `VITE_API_BASE_URL=` (empty), `VITE_ROOT_DOMAIN` — **never** put `VITE_*` on the VPS |
+
+Why keep DB/JWT/Redis on the host:
+
+- SaaS deploy **requires** `$VPS_DEPLOY_PATH/.env` ([`scripts/deploy-saas-remote.sh`](../scripts/deploy-saas-remote.sh)); staging/production SSH still sources `.env` before `compose up`.
+- Compose interpolates `${POSTGRES_PASSWORD:?}`, `${JWT_SECRET:?}`, `${CORS_ORIGINS:?}`, `${REDIS_PASSWORD:?}`.
+- Postgres/Redis passwords are tied to Docker volumes — rotating them casually from GitHub without volume recreate breaks the data plane.
+- Manual rollback on the VPS needs those values without opening Actions.
+
+Do **not** duplicate bootstrap passwords into VPS `.env` for CD (CI injects them). Keep generating VPS secrets once (`openssl rand -hex 16` / `32`) and rotate rarely on purpose.
+
+Templates: [`vps/.env.saas.example`](../vps/.env.saas.example) (Hostinger SaaS), [`vps/.env.example`](../vps/.env.example) (generic).
+
 ### Trigger a full SaaS deploy
 
 Any push to `feature/rust-backend-rewrite` runs the full pipeline (tests → build/push `:sha` + `:saas` → `deploy-saas` → health → `demo-seed` bootstrap).
@@ -156,7 +177,7 @@ CI sets `IMAGE_TAG` to the commit SHA (`github.sha`) on each deploy and forces `
 ### SaaS Hostinger checklist (before first `feature/rust-backend-rewrite` deploy)
 
 1. **Leave FastAPI alone** — do not stop `logistics-crm-deploy-*` containers; optional backup of the old DB is fine but SaaS uses its **own** Postgres volume.
-2. **Create** `~/logistics-crm-saas/.env` (never commit):
+2. **Create** `~/logistics-crm-saas/.env` from [`vps/.env.saas.example`](../vps/.env.saas.example) (never commit). This file is **required** for CD — GitHub Environment secrets do not replace DB/JWT/Redis. Minimum:
 
 ```bash
 CORS_ORIGINS=https://saas.tsvhrms.online,http://saas.tsvhrms.online
