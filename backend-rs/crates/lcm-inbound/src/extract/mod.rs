@@ -104,7 +104,14 @@ fn heuristic_conversational(text: &str) -> ParsedEnquiryFields {
     let mut fields = ParsedEnquiryFields::empty("heuristic");
     fields.notes = Some(text.chars().take(2000).collect());
 
-    let urgency_words = ["asap", "urgent", "immediately", "today", "tonight", "priority"];
+    let urgency_words = [
+        "asap",
+        "urgent",
+        "immediately",
+        "today",
+        "tonight",
+        "priority",
+    ];
     if urgency_words.iter().any(|w| lower.contains(w)) {
         fields.urgency = Some("high".into());
         fields.confidence += 0.15;
@@ -137,9 +144,11 @@ fn heuristic_conversational(text: &str) -> ParsedEnquiryFields {
         fields.confidence += 0.15;
     }
 
-    if let Some(cap) = regex::Regex::new(r"(?i)\b(\d+\s*x\s*\d{2}\s*(?:gp|hc|hq|rf)?|\d+\s*(?:teu|mt|kg|tons?|cbm))\b")
-        .ok()
-        .and_then(|re| re.captures(text))
+    if let Some(cap) = regex::Regex::new(
+        r"(?i)\b(\d+\s*x\s*\d{2}\s*(?:gp|hc|hq|rf)?|\d+\s*(?:teu|mt|kg|tons?|cbm))\b",
+    )
+    .ok()
+    .and_then(|re| re.captures(text))
     {
         fields.quantity = Some(cap[1].trim().to_string());
         fields.confidence += 0.15;

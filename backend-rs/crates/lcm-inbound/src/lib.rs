@@ -12,7 +12,5 @@ pub use persist::{
     claim_and_parse_message, ingest_raw_message, mark_parse_failed, resolve_tenant_id,
     IngestOutcome,
 };
-pub use schema::{
-    Channel, InboundChannelMessage, ParsedEnquiryFields, SourceChannel,
-};
+pub use schema::{Channel, InboundChannelMessage, ParsedEnquiryFields, SourceChannel};
 pub use security::{verify_inbound_request, InboundAuthConfig};

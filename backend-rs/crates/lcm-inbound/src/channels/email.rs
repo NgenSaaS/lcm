@@ -81,10 +81,14 @@ pub fn parse_email_payload(payload: &Value) -> anyhow::Result<InboundChannelMess
     .unwrap_or_default();
     let (mut sender_name, mut sender_email) = parse_from(&from_raw);
     if sender_name.is_none() {
-        sender_name = json_str(item, &["From.Name", "from.Name", "fromName", "senderName", "name"]);
+        sender_name = json_str(
+            item,
+            &["From.Name", "from.Name", "fromName", "senderName", "name"],
+        );
     }
     if sender_email.is_empty() {
-        sender_email = json_str(item, &["From.Address", "from.address", "ReplyTo"]).unwrap_or_default();
+        sender_email =
+            json_str(item, &["From.Address", "from.address", "ReplyTo"]).unwrap_or_default();
     }
 
     let subject = json_str(item, &["subject", "Subject"]);
@@ -113,14 +117,7 @@ pub fn parse_email_payload(payload: &Value) -> anyhow::Result<InboundChannelMess
 
     let provider_message_id = json_str(
         item,
-        &[
-            "messageId",
-            "MessageId",
-            "Message-Id",
-            "Uuid",
-            "uuid",
-            "id",
-        ],
+        &["messageId", "MessageId", "Message-Id", "Uuid", "uuid", "id"],
     )
     .or_else(|| json_str(payload, &["messageId", "MessageId"]));
 
@@ -138,12 +135,9 @@ pub fn parse_email_payload(payload: &Value) -> anyhow::Result<InboundChannelMess
     )
     .map(|s| parse_from(&s).1);
 
-    let tenant_slug_hint = json_str(
-        payload,
-        &["tenantSlug", "tenant_slug", "slug"],
-    )
-    .or_else(|| json_str(item, &["tenantSlug", "tenant_slug", "slug"]))
-    .map(|s| s.to_lowercase());
+    let tenant_slug_hint = json_str(payload, &["tenantSlug", "tenant_slug", "slug"])
+        .or_else(|| json_str(item, &["tenantSlug", "tenant_slug", "slug"]))
+        .map(|s| s.to_lowercase());
 
     if sender_email.is_empty() && body_text.is_empty() {
         anyhow::bail!("email payload missing sender and body");

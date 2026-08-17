@@ -53,21 +53,15 @@ fn authorize(headers: &HeaderMap, query: &TokenQuery) -> Result<(), (StatusCode,
     let authz = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok());
-    let inbound = headers
-        .get("x-inbound-token")
-        .and_then(|v| v.to_str().ok());
+    let inbound = headers.get("x-inbound-token").and_then(|v| v.to_str().ok());
     let webhook = headers
         .get("x-webhook-token")
         .or_else(|| headers.get("x-brevo-signature"))
         .or_else(|| headers.get("x-exotel-signature"))
         .and_then(|v| v.to_str().ok());
     let presented = extract_presented_token(authz, inbound, webhook, query.token.as_deref());
-    verify_inbound_request(auth_config(), &ip, presented.as_deref()).map_err(|e| {
-        (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail": e})),
-        )
-    })
+    verify_inbound_request(auth_config(), &ip, presented.as_deref())
+        .map_err(|e| (StatusCode::UNAUTHORIZED, Json(json!({"detail": e}))))
 }
 
 fn parse_body(headers: &HeaderMap, body: &Bytes) -> Result<Value, (StatusCode, Json<Value>)> {

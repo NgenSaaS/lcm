@@ -72,7 +72,10 @@ fn normalize_routing_key(key: &str) -> String {
     if t.contains('@') {
         return t;
     }
-    let digits: String = t.chars().filter(|c| c.is_ascii_digit() || *c == '+').collect();
+    let digits: String = t
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '+')
+        .collect();
     if digits.starts_with('+') {
         digits
     } else if digits.len() >= 10 {
@@ -83,11 +86,12 @@ fn normalize_routing_key(key: &str) -> String {
 }
 
 async fn lookup_tenant_by_slug(db: &PgPool, slug: &str) -> Result<Option<String>> {
-    let row: Option<(String,)> = sqlx::query_as("SELECT id FROM tenants WHERE lower(slug) = lower($1) LIMIT 1")
-        .bind(slug)
-        .fetch_optional(db)
-        .await
-        .context("tenant slug lookup")?;
+    let row: Option<(String,)> =
+        sqlx::query_as("SELECT id FROM tenants WHERE lower(slug) = lower($1) LIMIT 1")
+            .bind(slug)
+            .fetch_optional(db)
+            .await
+            .context("tenant slug lookup")?;
     Ok(row.map(|r| r.0))
 }
 

@@ -20,8 +20,10 @@ impl LlmExtractConfig {
         let enabled_flag = std::env::var("INBOUND_LLM_ENABLED")
             .or_else(|_| std::env::var("AI_DOC_EXTRACT_ENABLED"))
             .unwrap_or_else(|_| "false".into());
-        let enabled = matches!(enabled_flag.to_lowercase().as_str(), "1" | "true" | "yes" | "on")
-            && !api_url.trim().is_empty();
+        let enabled = matches!(
+            enabled_flag.to_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        ) && !api_url.trim().is_empty();
         Self {
             enabled,
             api_url,
@@ -77,7 +79,11 @@ pub async fn extract_with_llm(msg: &InboundChannelMessage) -> Result<ParsedEnqui
     if !resp.status().is_success() {
         let status = resp.status();
         let text = resp.text().await.unwrap_or_default();
-        bail!("LLM HTTP {}: {}", status, text.chars().take(200).collect::<String>());
+        bail!(
+            "LLM HTTP {}: {}",
+            status,
+            text.chars().take(200).collect::<String>()
+        );
     }
     let v: Value = resp.json().await.context("inbound LLM json")?;
     let content = v
@@ -89,9 +95,7 @@ pub async fn extract_with_llm(msg: &InboundChannelMessage) -> Result<ParsedEnqui
             if v.get("customerName").is_some() || v.get("customer_name").is_some() {
                 Some(v.to_string())
             } else {
-                v.get("result")
-                    .cloned()
-                    .map(|r| r.to_string())
+                v.get("result").cloned().map(|r| r.to_string())
             }
         })
         .ok_or_else(|| anyhow::anyhow!("LLM response missing content"))?;

@@ -95,7 +95,10 @@ pub fn normalize_phone(raw: &str) -> String {
         .trim_start_matches("whatsapp:")
         .trim_start_matches("tel:")
         .trim();
-    let digits: String = s.chars().filter(|c| c.is_ascii_digit() || *c == '+').collect();
+    let digits: String = s
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '+')
+        .collect();
     if digits.starts_with('+') {
         return digits;
     }

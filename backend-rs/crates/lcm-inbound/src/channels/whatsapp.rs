@@ -54,7 +54,10 @@ pub fn parse_whatsapp_payload(payload: &Value) -> anyhow::Result<InboundChannelM
             "virtualNumber",
         ],
     );
-    let routing_key = to_raw.as_deref().map(normalize_phone).filter(|s| !s.is_empty());
+    let routing_key = to_raw
+        .as_deref()
+        .map(normalize_phone)
+        .filter(|s| !s.is_empty());
 
     let provider_message_id = json_str(
         payload,
@@ -71,15 +74,18 @@ pub fn parse_whatsapp_payload(payload: &Value) -> anyhow::Result<InboundChannelM
         ],
     );
 
-    let tenant_slug_hint = json_str(payload, &["tenantSlug", "tenant_slug", "slug"])
-        .map(|s| s.to_lowercase());
+    let tenant_slug_hint =
+        json_str(payload, &["tenantSlug", "tenant_slug", "slug"]).map(|s| s.to_lowercase());
 
     Ok(InboundChannelMessage {
         channel: SourceChannel::WhatsApp,
         provider: "exotel".into(),
         provider_message_id,
         sender_identifier: sender,
-        sender_name: json_str(payload, &["ProfileName", "profileName", "CustomerName", "name"]),
+        sender_name: json_str(
+            payload,
+            &["ProfileName", "profileName", "CustomerName", "name"],
+        ),
         subject: None,
         body_text: body,
         routing_key,

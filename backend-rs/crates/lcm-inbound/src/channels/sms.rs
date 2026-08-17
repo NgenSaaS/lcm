@@ -9,7 +9,10 @@ fn collect_sms_body(payload: &Value) -> String {
     if let Some(parts) = payload.get("SmsParts").and_then(|v| v.as_array()) {
         let joined: String = parts
             .iter()
-            .filter_map(|p| p.as_str().or_else(|| p.get("Body").and_then(|b| b.as_str())))
+            .filter_map(|p| {
+                p.as_str()
+                    .or_else(|| p.get("Body").and_then(|b| b.as_str()))
+            })
             .collect();
         if !joined.is_empty() {
             return joined;
@@ -17,7 +20,10 @@ fn collect_sms_body(payload: &Value) -> String {
     }
 
     let mut chunks = Vec::new();
-    if let Some(b) = json_str(payload, &["Body", "body", "SmsBody", "Text", "text", "Message"]) {
+    if let Some(b) = json_str(
+        payload,
+        &["Body", "body", "SmsBody", "Text", "text", "Message"],
+    ) {
         chunks.push(b);
     }
     // Body0..BodyN
@@ -76,7 +82,10 @@ pub fn parse_sms_payload(payload: &Value) -> anyhow::Result<InboundChannelMessag
             "virtualNumber",
         ],
     );
-    let routing_key = to_raw.as_deref().map(normalize_phone).filter(|s| !s.is_empty());
+    let routing_key = to_raw
+        .as_deref()
+        .map(normalize_phone)
+        .filter(|s| !s.is_empty());
 
     let provider_message_id = json_str(
         payload,
@@ -93,8 +102,8 @@ pub fn parse_sms_payload(payload: &Value) -> anyhow::Result<InboundChannelMessag
         ],
     );
 
-    let tenant_slug_hint = json_str(payload, &["tenantSlug", "tenant_slug", "slug"])
-        .map(|s| s.to_lowercase());
+    let tenant_slug_hint =
+        json_str(payload, &["tenantSlug", "tenant_slug", "slug"]).map(|s| s.to_lowercase());
 
     Ok(InboundChannelMessage {
         channel: SourceChannel::Sms,
