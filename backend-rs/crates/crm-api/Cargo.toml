@@ -20,6 +20,7 @@ lcm-db = { path = "../lcm-db" }
 lcm-domain = { path = "../lcm-domain" }
 lcm-integrations = { path = "../lcm-integrations" }
 lcm-documents = { path = "../lcm-documents" }
+lcm-inbound = { path = "../lcm-inbound" }
 lcm-kafka = { path = "../lcm-kafka" }
 lcm-openapi = { path = "../lcm-openapi" }
 lcm-tenant = { path = "../lcm-tenant" }

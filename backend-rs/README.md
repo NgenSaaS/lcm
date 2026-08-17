@@ -11,6 +11,7 @@ Workspace implementing the FastAPI → Rust cloud-native rewrite (strangler).
 | `worker-bulk-import` | — | Consumes `lcm.bulk-import` |
 | `worker-webhooks` | — | Consumes `lcm.webhooks.outbound` |
 | `worker-accounting` | — | Outbox poll + `lcm.accounting.sync` |
+| `worker-inbound` | — | Consumes `lcm.inbound.parse` (deep enquiry extraction) |
 
 ## Local run
 
@@ -43,5 +44,6 @@ Alembic remains source of truth through `033_carrier_intel`. sqlx owns additive 
 - Migrations: `cargo run -p lcm-migrate -- run` (Alembic-equivalent sqlx; see `docs/rust-rewrite/migrations.md`)
 - Tests: unit libs (~70%), ignored integration tests, OpenAPI contract CI
 - Events: Redis Streams cross-process (`stream:lcm.*`); outbox table for accounting
+- Inbound: Brevo/Exotel webhooks → `lcm-inbound` parse engine → enquiry drafts (see `docs/integrations/inbound-message-parsing.md`)
 - Docs/simulator: `/docs` (non-prod)
 - Cutover: `docs/rust-rewrite/cutover.md` + ASVS L2 checklist

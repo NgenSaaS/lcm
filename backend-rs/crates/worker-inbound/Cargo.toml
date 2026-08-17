@@ -1,0 +1,20 @@
+[package]
+name = "worker-inbound"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "worker-inbound"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+dotenvy.workspace = true
+lcm-db = { path = "../lcm-db" }
+lcm-inbound = { path = "../lcm-inbound" }
+lcm-kafka = { path = "../lcm-kafka" }
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

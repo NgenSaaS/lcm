@@ -9,6 +9,7 @@ members = [
     "crates/lcm-integrations",
     "crates/lcm-documents",
     "crates/lcm-kafka",
+    "crates/lcm-inbound",
     "crates/lcm-migrate",
     "crates/lcm-seed",
     "crates/crm-api",
@@ -16,6 +17,7 @@ members = [
     "crates/worker-bulk-import",
     "crates/worker-webhooks",
     "crates/worker-accounting",
+    "crates/worker-inbound",
 ]
 
 [workspace.package]
@@ -41,6 +43,7 @@ metrics = "0.24"
 metrics-exporter-prometheus = "0.16"
 once_cell = "1"
 rand = "0.8"
+regex = "1"
 redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
