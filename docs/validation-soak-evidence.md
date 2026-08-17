@@ -8,7 +8,7 @@
 Command:
 
 ```text
-docker compose -p lcm-prod … --profile seed-full run --rm demo-seed-full
+docker compose -p lcm-prod … --profile seed run --rm demo-seed
 ```
 
 Result: alpha / bravo / charlie **re-seeded** with `BULK_COUNT=75`.

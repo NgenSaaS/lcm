@@ -1,6 +1,6 @@
 # Load testing (k6)
 
-Industry-standard HTTP load tests for Logistics CRM. Prefer **Bearer** tokens (same as [`backend/scripts/load_test.py`](../backend/scripts/load_test.py)) so CSRF is not required.
+Industry-standard HTTP load tests for Logistics CRM. Prefer **Bearer** tokens (CSRF not required).
 
 **Target:** staging / production-posture only — see [docs/security-roe-load-pen.md](../docs/security-roe-load-pen.md).
 

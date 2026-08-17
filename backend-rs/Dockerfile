@@ -10,6 +10,7 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock* ./
 COPY crates ./crates
 COPY migrations ./migrations
+COPY schema ./schema
 
 # Cache mounts keep registry + target across rebuilds. Copy artifacts to /out
 # because /app/target lives only in the cache mount and is not in the image layer.
@@ -23,6 +24,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
       -p worker-accounting \
       -p worker-webhooks \
       -p lcm-seed \
+      -p lcm-migrate \
     && mkdir -p /out \
     && cp /app/target/release/crm-api \
           /app/target/release/portal-api \
@@ -30,6 +32,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
           /app/target/release/worker-accounting \
           /app/target/release/worker-webhooks \
           /app/target/release/lcm-seed \
+          /app/target/release/lcm-migrate \
           /out/
 
 FROM debian:bookworm-slim

@@ -218,28 +218,6 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # Full Python curated + DEMO_BULK_COUNT seed (product visualization / certification)
-  demo-seed-full:
-    profiles: ["seed-full"]
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    environment:
-      DATABASE_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
-      DATABASE_DIRECT_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
-      ENVIRONMENT: development
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
-      DEMO_TENANT_ADMIN_PASSWORD: ${DEMO_TENANT_ADMIN_PASSWORD:-Demo#Verify2026!}
-      DEMO_BULK_COUNT: ${DEMO_BULK_COUNT:-75}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    user: root
-    command: >
-      sh -c "pip install --no-cache-dir -q -r requirements.txt &&
-      alembic upgrade head &&
-      python scripts/provision_and_seed_demo_tenants.py --force --bulk-count $${DEMO_BULK_COUNT:-75}"
-
   bulk-import-worker:
     build:
       context: ./backend-rs

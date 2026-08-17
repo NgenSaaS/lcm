@@ -130,23 +130,15 @@ const vitestData = JSON.parse(readFileSync(jsonPath, 'utf8'))
 writeFileSync(join(outDir, 'vitest-report.html'), vitestJsonToHtml(vitestData), 'utf8')
 console.log('→ Wrote test-reports/vitest-report.html')
 
-console.log('→ pytest + pytest-html…')
+console.log('→ cargo test (backend-rs libs/bins)…')
 try {
-  execSync('python -m pip install "pytest-html>=4.1" -q', { cwd: join(root, 'backend'), stdio: 'inherit' })
-  execSync(
-    'python -m pytest --html=../test-reports/pytest-report.html --self-contained-html -v --tb=short',
-    {
-      cwd: join(root, 'backend'),
-      stdio: 'inherit',
-      env: {
-        ...process.env,
-        TESTING: 'true',
-      },
-    },
-  )
-  console.log('→ Wrote test-reports/pytest-report.html')
+  execSync('cargo test --workspace --lib --bins', {
+    cwd: join(root, 'backend-rs'),
+    stdio: 'inherit',
+  })
+  console.log('→ Rust unit tests finished')
 } catch {
-  console.warn('⚠ pytest exited non-zero (e.g. failures or no PostgreSQL). HTML may still exist if pytest-html ran.')
+  console.warn('⚠ cargo test exited non-zero (toolchain/DB).')
 }
 
 writeIndex()

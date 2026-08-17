@@ -100,8 +100,8 @@ async fn main() -> Result<()> {
 
     let cfg = DbConfig::from_env();
     if std::env::var("RUN_MIGRATIONS").ok().as_deref() == Some("true") {
-        tracing::info!("running sqlx migrations via DATABASE_DIRECT_URL");
-        lcm_db::migrate(&cfg).await?;
+        tracing::info!("bootstrap + sqlx migrate via DATABASE_DIRECT_URL");
+        lcm_db::upgrade(&cfg).await?;
     }
 
     let state = AppState::from_env(cfg).await?;

@@ -1,7 +1,9 @@
-//! lcm-migrate — sqlx migrate CLI (Alembic equivalent).
+//! lcm-migrate — schema bootstrap + sqlx migrate (Alembic replacement).
 //!
 //! Usage:
-//!   DATABASE_DIRECT_URL=postgres://... lcm-migrate
+//!   DATABASE_DIRECT_URL=postgres://... lcm-migrate upgrade
+//!   lcm-migrate bootstrap
+//!   lcm-migrate run
 //!   lcm-migrate info
 
 use anyhow::{bail, Result};
@@ -11,7 +13,7 @@ use lcm_db::{looks_like_pgbouncer, normalize_pg_url, DbConfig};
 async fn main() -> Result<()> {
     dotenvy::dotenv().ok();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let cmd = args.first().map(String::as_str).unwrap_or("run");
+    let cmd = args.first().map(String::as_str).unwrap_or("upgrade");
 
     let cfg = DbConfig::from_env();
     let direct = cfg
@@ -24,16 +26,26 @@ async fn main() -> Result<()> {
     }
 
     match cmd {
-        "run" | "upgrade" | "up" => {
-            println!("Migrating via {direct}");
+        "upgrade" | "all" => {
+            println!("Bootstrap + sqlx migrate via {direct}");
+            lcm_db::upgrade(&cfg).await?;
+            println!("Upgrade complete.");
+        }
+        "bootstrap" => {
+            println!("Bootstrap baseline via {direct}");
+            lcm_db::bootstrap(&cfg).await?;
+            println!("Bootstrap complete.");
+        }
+        "run" | "up" => {
+            println!("sqlx migrate via {direct}");
             lcm_db::migrate(&cfg).await?;
             println!("Migrations applied.");
         }
         "info" | "current" => {
             println!("DATABASE_URL={}", normalize_pg_url(&cfg.database_url));
             println!("DATABASE_DIRECT_URL={direct}");
-            println!("Migrations dir: backend-rs/migrations");
-            println!("Note: baseline schema through Alembic 033; sqlx owns additive revisions.");
+            println!("Baseline: backend-rs/schema/baseline_033.sql (if public.users missing)");
+            println!("Migrations dir: backend-rs/migrations (sqlx)");
         }
         "add" => {
             let name = args.get(1).map(String::as_str).unwrap_or("change");
@@ -42,7 +54,7 @@ async fn main() -> Result<()> {
             );
             println!("Or: sqlx migrate add {name}");
         }
-        other => bail!("unknown command: {other} (run|info|add)"),
+        other => bail!("unknown command: {other} (upgrade|bootstrap|run|info|add)"),
     }
     Ok(())
 }

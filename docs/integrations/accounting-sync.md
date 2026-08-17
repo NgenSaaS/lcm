@@ -72,7 +72,7 @@ Webhook behaviour is **status enrichment only** (e.g. mark paid) — never overw
 Use this path for internal validation without live books.
 
 1. Start stack with `worker-accounting` (prod compose includes it by default).
-2. Seed volume: `docker compose … --profile seed-full run --rm demo-seed-full` (`DEMO_BULK_COUNT=75`).
+2. Seed: `docker compose … --profile seed run --rm demo-seed`.
 3. As tenant admin (e.g. alpha): `PUT /api/integrations/accounting/settings`  
    `{ "provider": "fake", "enabled": true, "syncMode": "manual" }`
 4. Confirm `GET /api/integrations/accounting/health` → `ok: true`, `provider: fake`, `connected: true`.

@@ -61,8 +61,8 @@ jobs:
           -A clippy::too_many_arguments
       - name: Unit tests
         run: cargo test --workspace --lib --bins
-      - name: Migrate (sqlx)
-        run: cargo run -p lcm-migrate -- run
+      - name: Bootstrap baseline + sqlx migrate
+        run: cargo run -p lcm-migrate -- upgrade
       - name: Install cargo-audit
         uses: taiki-e/install-action@v2
         with:

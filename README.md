@@ -9,7 +9,7 @@ Multi-tenant SaaS: each workspace is `{slug}.{ROOT_DOMAIN}` with Postgres row-le
 | Layer | Technology |
 |-------|------------|
 | Frontend | React 19, Vite 8, Tailwind 4, TanStack Query/Table, Zustand, React Router |
-| API | Rust (Axum + sqlx), OpenAPI via utoipa; Alembic retained for base schema; `lcm-seed` for demo tenants |
+| API | Rust (Axum + sqlx), OpenAPI via utoipa; `lcm-migrate` baseline + sqlx; `lcm-seed` for demo tenants |
 | Data | PostgreSQL 16, Redis, PgBouncer (prod) |
 | Auth | JWT in **httpOnly cookies** + CSRF double-submit (not localStorage) |
 | Workers | Rust bulk-import / webhooks / accounting (Redis Streams; optional Kafka via Redpanda overlay) |
@@ -19,7 +19,6 @@ Multi-tenant SaaS: each workspace is `{slug}.{ROOT_DOMAIN}` with Postgres row-le
 
 - Node.js 18+
 - Rust 1.84+ (local API) or Docker
-- Python 3.12+ (optional: Alembic / legacy seed scripts only)
 - Docker (recommended for full stack)
 - PostgreSQL + Redis (or use Compose)
 
@@ -44,7 +43,7 @@ cargo run -p crm-api
 # optional: cargo run -p portal-api
 ```
 
-Base schema (first time): run Alembic from `backend/` once, then sqlx migrations via `RUN_MIGRATIONS=true` or `cargo run -p lcm-migrate`.
+Base schema (first time): `cargo run -p lcm-migrate -- upgrade` (or `RUN_MIGRATIONS=true` on crm-api).
 
 ```bash
 npm install
@@ -70,7 +69,7 @@ npm run dev
 | `VITE_DEV_TENANT_SLUG` | Dev tenant slug (default `default`) |
 | `VITE_APP_VERSION` / `GIT_SHA` | Build metadata for support |
 
-Examples: [`backend/.env.example`](backend/.env.example), [`.env.deploy.example`](.env.deploy.example).
+Examples: [`vps/.env.saas.example`](vps/.env.saas.example), [`.env.deploy.example`](.env.deploy.example).
 
 ## Features
 
@@ -132,4 +131,5 @@ CI/CD: [`.github/DEPLOY.md`](.github/DEPLOY.md). Cutover: [docs/multitenancy.md]
 | `npm run test:e2e:api` | Playwright against Vite + FastAPI (`@api`) |
 | `npm run test:e2e:staging` | Playwright against `E2E_BASE_URL` |
 | `npm run test:e2e:ui` | Playwright UI mode |
-| `cd backend && pytest` | API tests (needs Postgres) |
+| `cd backend-rs && cargo test --workspace --lib --bins` | Rust unit tests |
+| `cargo run -p lcm-migrate -- upgrade` | Baseline + sqlx migrate |

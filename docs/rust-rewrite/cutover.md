@@ -10,7 +10,7 @@
 ## Goals (met)
 
 - SPA unchanged (`VITE_API_BASE_URL=""`, `/api/*` paths, cookies + CSRF).
-- Same Postgres (Alembic base schema + sqlx additive migrations via `RUN_MIGRATIONS` / `lcm-migrate`).
+- Same Postgres (baseline SQL + sqlx additive migrations via `lcm-migrate upgrade` / `RUN_MIGRATIONS`).
 - Compose/nginx/Vite/CI point at Rust.
 - Bulk Excel import (upload + calamine worker), Razorpay payment-links, portal invoice PDF (WeasyPrint), MFA/OIDC, accounting/Xero OAuth + settings.
 

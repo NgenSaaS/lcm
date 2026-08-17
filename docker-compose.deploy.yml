@@ -205,17 +205,17 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # Greenfield: Alembic 001–033 (creates users/tenants). Run before demo-seed.
-  # sqlx (RUN_MIGRATIONS on api) only applies additive patches after this baseline.
+  # Greenfield: baseline_033.sql if public.users missing, then sqlx migrate.
+  # Image is Rust lcm-migrate (backend-rs BIN=lcm-migrate), not Python Alembic.
   schema-migrate:
     profiles: ["migrate"]
     image: ${DOCKERHUB_USER}/logistics-crm-migrate:${IMAGE_TAG}
     environment:
       ENVIRONMENT: development
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
-      # Prefer URL-encoded ALEMBIC_DATABASE_URL from deploy script (handles @:# in passwords).
-      DATABASE_URL: ${ALEMBIC_DATABASE_URL:-postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
-      DATABASE_DIRECT_URL: ${ALEMBIC_DATABASE_URL:-postgresql+psycopg://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
+      DATABASE_URL: ${DATABASE_DIRECT_URL:-postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
+      DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
+    command: ["/usr/local/bin/app", "upgrade"]
     depends_on:
       postgres:
         condition: service_healthy

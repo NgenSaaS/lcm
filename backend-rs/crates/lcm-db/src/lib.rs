@@ -109,6 +109,33 @@ pub async fn connect_direct_pool(cfg: &DbConfig) -> Result<PgPool> {
         .context("connect DATABASE_DIRECT_URL")
 }
 
+/// Frozen Alembic-era schema (001→head). Applied only when `public.users` is missing.
+pub const BASELINE_SQL: &str = include_str!("../../../schema/baseline_033.sql");
+
+/// True when greenfield bootstrap is required (no `public.users` relation).
+pub async fn baseline_needed(pool: &PgPool) -> Result<bool> {
+    let missing: bool = sqlx::query_scalar("SELECT to_regclass('public.users') IS NULL")
+        .fetch_one(pool)
+        .await
+        .context("check public.users")?;
+    Ok(missing)
+}
+
+/// Apply [`BASELINE_SQL`] when the database has no `users` table; no-op otherwise.
+pub async fn bootstrap(cfg: &DbConfig) -> Result<()> {
+    let pool = connect_direct_pool(cfg).await?;
+    if !baseline_needed(&pool).await? {
+        tracing::info!("baseline skip: public.users already exists");
+        return Ok(());
+    }
+    tracing::info!("applying schema/baseline_033.sql (greenfield)");
+    sqlx::raw_sql(BASELINE_SQL)
+        .execute(&pool)
+        .await
+        .context("apply baseline_033.sql")?;
+    Ok(())
+}
+
 /// Run sqlx migrations against the **direct** Postgres URL only.
 pub async fn migrate(cfg: &DbConfig) -> Result<()> {
     let pool = connect_direct_pool(cfg).await?;
@@ -116,6 +143,13 @@ pub async fn migrate(cfg: &DbConfig) -> Result<()> {
         .run(&pool)
         .await
         .context("sqlx migrate")?;
+    Ok(())
+}
+
+/// Greenfield-safe: bootstrap baseline if needed, then sqlx migrate.
+pub async fn upgrade(cfg: &DbConfig) -> Result<()> {
+    bootstrap(cfg).await?;
+    migrate(cfg).await?;
     Ok(())
 }
 

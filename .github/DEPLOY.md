@@ -43,7 +43,7 @@ Before relying on a green deploy:
 1. VPS `~/logistics-crm-saas/.env` exists with `ROOT_DOMAIN=ngensaas.shop`, `CORS_ORIGINS=https://ngensaas.shop,http://ngensaas.shop`, `WEB_PORT=8081`, and DB/Redis/JWT secrets (see [`vps/.env.saas.example`](../vps/.env.saas.example)). **Do not set `VITE_*` in this file.**
 2. GitHub Environment **`saas`** has `PLATFORM_ADMIN_PASSWORD` and `DEMO_TENANT_ADMIN_PASSWORD` (plus VPS/Docker Hub secrets).
 3. Nginx + DNS + cert already accept `ngensaas.shop` and `*.ngensaas.shop` (see [`vps/README.md`](../vps/README.md)).
-4. Greenfield DB: CD runs **Alembic** (`logistics-crm-migrate` / profile `migrate`) before `demo-seed`. sqlx alone does not create `users` / `tenants`.
+4. Greenfield DB: CD runs **`lcm-migrate upgrade`** (`logistics-crm-migrate` / profile `migrate`: baseline SQL if `users` missing, then sqlx) before `demo-seed`.
 
 ### CD gates (no Python)
 
@@ -55,7 +55,7 @@ Before relying on a green deploy:
 | E2E smoke | Playwright `@smoke` excluding `@api` (`VITE_LOCAL_CRM_ONLY`) |
 | Rust backend | `cargo fmt` / clippy / tests / migrate (`backend-rs`) |
 
-Legacy FastAPI (`backend/`) pytest, Bandit, and pip-audit are **not** CD gates. Production API for this workflow is Rust (`crm-api` / `portal-api`).
+Legacy FastAPI (`backend/` on **`main`** / tag `archive/python-backend`) pytest, Bandit, and pip-audit are **not** CD gates on this branch. Production API for this workflow is Rust (`crm-api` / `portal-api`).
 
 ### Concurrency
 

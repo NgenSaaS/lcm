@@ -23,7 +23,7 @@ Curated `sample_*` plus bulk rows (default **75** per entity: clients, enquiries
 
 ```bash
 docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod \
-  --profile seed-full run --rm -e DEMO_BULK_COUNT=75 demo-seed-full
+  --profile seed run --rm demo-seed
 ```
 
 | Env | Purpose | Default |
@@ -136,7 +136,7 @@ Day-to-day Rust work: prefer host `cargo run -p crm-api` over Compose rebuilds. 
 # Thin smoke:
 docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod --profile seed run --rm -e DEMO_SEED_FORCE=1 demo-seed
 # Full visualization (75 bulk rows/entity):
-docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod --profile seed-full run --rm -e DEMO_BULK_COUNT=75 demo-seed-full
+docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local -p lcm-prod --profile seed run --rm demo-seed
 ```
 
 ### 7. Browser smoke matrix

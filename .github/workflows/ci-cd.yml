@@ -195,7 +195,7 @@ jobs:
           cache-from: type=gha,scope=backend-rs-multibin
           cache-to: type=gha,mode=max,scope=backend-rs-multibin
 
-      - name: Docker metadata (schema-migrate / Alembic)
+      - name: Docker metadata (schema-migrate / lcm-migrate)
         id: meta_migrate
         uses: docker/metadata-action@v5
         with:
@@ -208,13 +208,14 @@ jobs:
 
       - uses: docker/build-push-action@v6
         with:
-          context: backend
-          file: backend/Dockerfile.migrate
+          context: backend-rs
+          file: backend-rs/Dockerfile
           push: true
           tags: ${{ steps.meta_migrate.outputs.tags }}
           labels: ${{ steps.meta_migrate.outputs.labels }}
-          cache-from: type=gha,scope=backend-alembic-migrate
-          cache-to: type=gha,mode=max,scope=backend-alembic-migrate
+          build-args: BIN=lcm-migrate
+          cache-from: type=gha,scope=backend-rs-multibin
+          cache-to: type=gha,mode=max,scope=backend-rs-multibin
 
   build-and-push:
     name: Build & push web images
@@ -394,9 +395,10 @@ jobs:
               echo "Local /api/health failed after staging deploy"
               exit 1
             fi
-            # URL-encode for Alembic DSN (handles @:# in POSTGRES_PASSWORD)
+            # URL-encode for direct Postgres DSN (handles @:# in POSTGRES_PASSWORD)
             _pw_enc="$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$POSTGRES_PASSWORD")"
-            export ALEMBIC_DATABASE_URL="postgresql+psycopg://logistics:${_pw_enc}@postgres:5432/logistics"
+            export DATABASE_DIRECT_URL="postgres://logistics:${_pw_enc}@postgres:5432/logistics"
+            export DATABASE_URL="$DATABASE_DIRECT_URL"
             docker compose -f docker-compose.deploy.yml pull schema-migrate
             docker compose -f docker-compose.deploy.yml --profile migrate run --rm schema-migrate
             chmod +x "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
@@ -665,7 +667,8 @@ jobs:
               exit 1
             fi
             _pw_enc="$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$POSTGRES_PASSWORD")"
-            export ALEMBIC_DATABASE_URL="postgresql+psycopg://logistics:${_pw_enc}@postgres:5432/logistics"
+            export DATABASE_DIRECT_URL="postgres://logistics:${_pw_enc}@postgres:5432/logistics"
+            export DATABASE_URL="$DATABASE_DIRECT_URL"
             docker compose -f docker-compose.deploy.yml pull schema-migrate
             docker compose -f docker-compose.deploy.yml --profile migrate run --rm schema-migrate
             chmod +x "$DEPLOY_DIR/deploy-bootstrap-seed.sh"

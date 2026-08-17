@@ -184,7 +184,7 @@ Do **not** add tenant CRM hosts to Django `ALLOWED_HOSTS`. Do add `app.ngensaas.
 Every green SaaS/staging/production CD run:
 
 1. Health OK on local `WEB_PORT`.
-2. `docker compose --profile migrate run --rm schema-migrate` (Alembic 001–033 — creates `users` / `tenants`).
+2. `docker compose --profile migrate run --rm schema-migrate` (`lcm-migrate upgrade` — baseline SQL if needed, then sqlx).
 3. `docker compose --profile seed run --rm demo-seed` (`logistics-crm-seed` image).
 4. Writes `$DEPLOY_DIR/BOOTSTRAP_CREDENTIALS.txt` (`chmod 600`).
 5. Actions job summary lists URLs + emails (passwords only on the VPS).
