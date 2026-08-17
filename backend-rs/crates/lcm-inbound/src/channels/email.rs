@@ -23,6 +23,12 @@ static RE_HISTORY: Lazy<Regex> = Lazy::new(|| {
     .unwrap()
 });
 
+// rust-regex has no backreferences — match script/style close tags explicitly.
+static RE_SCRIPT_STYLE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(?is)<script[^>]*>.*?</script>|<style[^>]*>.*?</style>").unwrap());
+static RE_HTML_TAGS: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?is)<[^>]+>").unwrap());
+static RE_COLLAPSE_WS: Lazy<Regex> = Lazy::new(|| Regex::new(r"[ \t\f\v]+").unwrap());
+
 /// Strip email signature blocks and quoted reply history.
 pub fn cleanse_email_body(raw: &str) -> String {
     let normalized = raw.replace("\r\n", "\n").replace('\r', "\n");
@@ -158,9 +164,9 @@ pub fn parse_email_payload(payload: &Value) -> anyhow::Result<InboundChannelMess
 }
 
 fn strip_simple_html(html: &str) -> String {
-    let re_tags = Regex::new(r"(?is)<(script|style)[^>]*>.*?</\1>|<[^>]+>").unwrap();
-    let text = re_tags.replace_all(html, " ");
-    let collapsed = Regex::new(r"[ \t\f\v]+").unwrap().replace_all(&text, " ");
+    let without_blocks = RE_SCRIPT_STYLE.replace_all(html, " ");
+    let text = RE_HTML_TAGS.replace_all(&without_blocks, " ");
+    let collapsed = RE_COLLAPSE_WS.replace_all(&text, " ");
     collapsed
         .replace("&nbsp;", " ")
         .replace("&amp;", "&")
@@ -198,5 +204,14 @@ mod tests {
         assert_eq!(msg.provider_message_id.as_deref(), Some("brevo-abc-123"));
         assert_eq!(msg.tenant_slug_hint.as_deref(), Some("acme"));
         assert!(msg.body_text.contains("Chennai"));
+    }
+
+    #[test]
+    fn strips_script_style_and_tags() {
+        let html = "<p>Need 2 TEU</p><script>alert(1)</script><style>body{}</style>";
+        let text = strip_simple_html(html);
+        assert!(text.contains("Need 2 TEU"));
+        assert!(!text.contains("alert"));
+        assert!(!text.contains("body{}"));
     }
 }
