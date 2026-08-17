@@ -1,5 +1,5 @@
 {
-  "name": "lcm-boss-console",
+  "name": "ngensaas-mobile-suite",
   "version": "1.0.0",
   "main": "expo-router/entry",
   "scripts": {
@@ -7,7 +7,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:self": "npx --yes tsx src/theme/mapAppearance.selftest.ts && npx --yes tsx src/auth/roles.selftest.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

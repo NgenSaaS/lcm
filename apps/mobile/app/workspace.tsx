@@ -15,16 +15,12 @@ import { Card } from '../src/components/Card'
 import { useAuth } from '../src/auth/AuthContext'
 import { resolveWorkspace } from '../src/api/auth'
 import { useTheme } from '../src/theme/ThemeProvider'
-import Constants from 'expo-constants'
+import { tenantHint } from '../src/api/tenantUrl'
 
 export default function WorkspaceScreen() {
   const { tokens } = useTheme()
   const { setWorkspace, workspace, deniedRole } = useAuth()
   const router = useRouter()
-  const rootDomain =
-    process.env.EXPO_PUBLIC_ROOT_DOMAIN ||
-    (Constants.expoConfig?.extra as { rootDomain?: string } | undefined)?.rootDomain ||
-    'exphosted.com'
   const [slug, setSlug] = useState(workspace?.slug || '')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -37,7 +33,7 @@ export default function WorkspaceScreen() {
       setWorkspace(w)
       router.push('/login')
     } catch (e: any) {
-      setError(e?.response?.data?.detail || e?.message || 'Workspace not found')
+      setError(e?.response?.data?.detail || e?.message || 'Tenant not found')
     } finally {
       setLoading(false)
     }
@@ -49,14 +45,18 @@ export default function WorkspaceScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.pad}>
-        <Text style={[styles.hero, { color: tokens.text }]}>Boss Console</Text>
+        <Text style={[styles.brand, { color: tokens.primary }]}>nGenSaaS</Text>
+        <Text style={[styles.hero, { color: tokens.text }]}>Mobile Suite</Text>
         <Text style={[styles.sub, { color: tokens.textMuted }]}>
-          Enter your workspace slug to load branding, then sign in as Boss.
+          Enter your tenant name to connect to{' '}
+          <Text style={{ fontWeight: '700', color: tokens.text }}>
+            {tenantHint(slug || 'tenant')}
+          </Text>
         </Text>
         {deniedRole ? (
           <Card style={{ marginBottom: 16 }}>
             <Text style={{ color: tokens.danger, fontWeight: '600' }}>
-              Desktop only — this account is not a Boss role.
+              This account role is not enabled for mobile. Use the desktop CRM.
             </Text>
           </Card>
         ) : null}
@@ -70,13 +70,13 @@ export default function WorkspaceScreen() {
           </View>
         ) : null}
         <Card>
-          <Text style={[styles.label, { color: tokens.textMuted }]}>WORKSPACE SLUG</Text>
+          <Text style={[styles.label, { color: tokens.textMuted }]}>TENANT NAME</Text>
           <TextInput
             value={slug}
             onChangeText={setSlug}
             autoCapitalize="none"
             autoCorrect={false}
-            placeholder="alpha"
+            placeholder="acme"
             placeholderTextColor={tokens.textMuted}
             style={[
               styles.input,
@@ -86,10 +86,10 @@ export default function WorkspaceScreen() {
                 backgroundColor: tokens.bg,
               },
             ]}
-            accessibilityLabel="Workspace slug"
+            accessibilityLabel="Tenant name"
           />
           <Text style={[styles.hint, { color: tokens.textMuted }]}>
-            Opens as {slug || 'slug'}.{rootDomain}
+            Dynamic base URL · Sales · Pricing · Client Portal · Boss Console
           </Text>
           {error ? <Text style={{ color: tokens.danger, marginTop: 8 }}>{error}</Text> : null}
           <Pressable
@@ -119,8 +119,9 @@ export default function WorkspaceScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   pad: { flex: 1, padding: 20, justifyContent: 'center' },
-  hero: { fontSize: 32, fontWeight: '800', letterSpacing: -0.5 },
-  sub: { marginTop: 8, marginBottom: 28, fontSize: 15, lineHeight: 22 },
+  brand: { fontSize: 14, fontWeight: '800', letterSpacing: 2, textTransform: 'uppercase' },
+  hero: { fontSize: 34, fontWeight: '800', letterSpacing: -0.6, marginTop: 4 },
+  sub: { marginTop: 10, marginBottom: 28, fontSize: 15, lineHeight: 22 },
   label: { fontSize: 10, fontWeight: '700', letterSpacing: 1.2, marginBottom: 8 },
   input: {
     borderWidth: StyleSheet.hairlineWidth,
@@ -129,7 +130,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     minHeight: 48,
   },
-  hint: { marginTop: 8, fontSize: 12 },
+  hint: { marginTop: 8, fontSize: 12, lineHeight: 18 },
   cta: {
     marginTop: 16,
     alignItems: 'center',

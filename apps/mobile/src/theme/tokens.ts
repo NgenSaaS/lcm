@@ -5,6 +5,7 @@ export type ColorMode = 'light' | 'dark' | 'system'
 export type ThemeTokens = {
   primary: string
   primaryContrast: string
+  secondary: string
   bg: string
   surface: string
   surfaceElevated: string
@@ -14,6 +15,7 @@ export type ThemeTokens = {
   success: string
   warning: string
   danger: string
+  editAction: string
   radius: number
   radiusSm: number
 }
@@ -21,8 +23,9 @@ export type ThemeTokens = {
 export const RADIUS = 2
 
 export const lightTokens: ThemeTokens = {
-  primary: '#2563eb',
+  primary: '#1A365D',
   primaryContrast: '#ffffff',
+  secondary: '#D69E2E',
   bg: '#eef1f6',
   surface: '#ffffff',
   surfaceElevated: '#ffffff',
@@ -32,6 +35,7 @@ export const lightTokens: ThemeTokens = {
   success: '#15803d',
   warning: '#b45309',
   danger: '#dc2626',
+  editAction: '#2563eb',
   radius: RADIUS,
   radiusSm: 0,
 }
@@ -39,6 +43,7 @@ export const lightTokens: ThemeTokens = {
 export const darkTokens: ThemeTokens = {
   primary: '#3b82f6',
   primaryContrast: '#0f172a',
+  secondary: '#D69E2E',
   bg: '#0b1220',
   surface: '#111827',
   surfaceElevated: '#1e293b',
@@ -48,6 +53,7 @@ export const darkTokens: ThemeTokens = {
   success: '#34d399',
   warning: '#fbbf24',
   danger: '#f87171',
+  editAction: '#60a5fa',
   radius: RADIUS,
   radiusSm: 0,
 }
@@ -59,6 +65,7 @@ export type AppearanceState = {
   density?: string
   animationSpeed?: 'fast' | 'normal' | 'slow'
   primaryOverride?: string | null
+  secondaryOverride?: string | null
 }
 
 export const defaultAppearance: AppearanceState = {
@@ -67,6 +74,7 @@ export const defaultAppearance: AppearanceState = {
   density: 'comfortable',
   animationSpeed: 'normal',
   primaryOverride: null,
+  secondaryOverride: null,
 }
 
 export function resolveTokens(
@@ -82,6 +90,9 @@ export function resolveTokens(
   const base = mode === 'dark' ? { ...darkTokens } : { ...lightTokens }
   if (appearance.primaryOverride) {
     base.primary = appearance.primaryOverride
+  }
+  if (appearance.secondaryOverride) {
+    base.secondary = appearance.secondaryOverride
   }
   return base
 }

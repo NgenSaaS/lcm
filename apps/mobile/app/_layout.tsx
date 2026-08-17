@@ -56,13 +56,15 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   const { tokens } = useTheme()
   return (
     <View style={[styles.center, { backgroundColor: tokens.bg }]}>
-      <Text style={[styles.lockTitle, { color: tokens.text }]}>Boss Console locked</Text>
+      <Text style={[styles.lockTitle, { color: tokens.text }]}>nGenSaaS locked</Text>
       <Pressable
         onPress={onUnlock}
         style={[styles.unlockBtn, { backgroundColor: tokens.primary }]}
         accessibilityRole="button"
       >
-        <Text style={{ color: tokens.primaryContrast, fontWeight: '700' }}>Unlock</Text>
+        <Text style={{ color: tokens.primaryContrast, fontWeight: '700' }}>
+          Unlock with biometrics
+        </Text>
       </Pressable>
     </View>
   )
@@ -82,7 +84,7 @@ function ThemedStack() {
           headerShadowVisible: false,
         }}
       >
-        <Stack.Screen name="workspace" options={{ title: 'Workspace' }} />
+        <Stack.Screen name="workspace" options={{ title: 'Tenant' }} />
         <Stack.Screen name="login" options={{ title: 'Sign in' }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="reports/[preset]" options={{ title: 'Report' }} />

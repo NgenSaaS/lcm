@@ -1,33 +1,33 @@
 {
   "expo": {
-    "name": "LCM Boss Console",
-    "slug": "lcm-boss-console",
+    "name": "nGenSaaS Mobile",
+    "slug": "ngensaas-mobile-suite",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "scheme": "lcm",
+    "scheme": "ngensaas",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0f172a"
+      "backgroundColor": "#1A365D"
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.exphosted.lcm.boss",
+      "bundleIdentifier": "shop.ngensaas.mobile",
       "infoPlist": {
-        "NSFaceIDUsageDescription": "Unlock Boss Console with Face ID after you sign in."
+        "NSFaceIDUsageDescription": "Unlock nGenSaaS Mobile with Face ID after you sign in."
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0f172a",
+        "backgroundColor": "#1A365D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.exphosted.lcm.boss",
+      "package": "shop.ngensaas.mobile",
       "predictiveBackGestureEnabled": true,
       "permissions": [
         "android.permission.USE_BIOMETRIC",
@@ -44,7 +44,7 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Allow LCM Boss Console to use Face ID."
+          "faceIDPermission": "Allow nGenSaaS Mobile to use Face ID."
         }
       ]
     ],
@@ -53,6 +53,8 @@
     },
     "extra": {
       "router": {},
+      "rootDomain": "ngensaas.shop",
+      "apiPrefix": "/api",
       "eas": {
         "projectId": "514b6343-070b-473c-9ad8-2ecabb24185f"
       }
