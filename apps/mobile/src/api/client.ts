@@ -1,26 +1,44 @@
-import axios, { AxiosInstance } from 'axios'
-import Constants from 'expo-constants'
+import axios, { AxiosInstance, AxiosRequestConfig } from 'axios'
 import { getAccessToken, getRefreshToken, saveTokens, clearTokens } from '../auth/secureTokens'
-
-const extraBase =
-  process.env.EXPO_PUBLIC_API_BASE_URL ||
-  (Constants.expoConfig?.extra as { apiBaseUrl?: string } | undefined)?.apiBaseUrl ||
-  ''
-
-export function getApiBaseUrl() {
-  return (extraBase || '').replace(/\/$/, '')
-}
+import { getApiPrefix, getFixedApiBaseUrl } from './tenantUrl'
 
 let client: AxiosInstance | null = null
+let activeBaseUrl = ''
 let refreshPromise: Promise<string | null> | null = null
+
+export type ConflictError = {
+  isConflict: true
+  status: 409
+  detail?: string
+  serverRecord?: unknown
+  clientPayload?: unknown
+}
+
+export function isConflictError(err: unknown): err is ConflictError {
+  return Boolean(err && typeof err === 'object' && (err as ConflictError).isConflict)
+}
+
+export function getActiveBaseUrl() {
+  return activeBaseUrl || getFixedApiBaseUrl()
+}
+
+/** Point the shared axios client at a tenant origin (no trailing slash). */
+export function configureApiBaseUrl(baseUrl: string) {
+  const next = (baseUrl || '').replace(/\/$/, '')
+  if (client && activeBaseUrl === next) return client
+  activeBaseUrl = next
+  client = null
+  return getApiClient()
+}
 
 async function refreshAccessToken(): Promise<string | null> {
   const refresh = await getRefreshToken()
   if (!refresh) return null
-  const base = getApiBaseUrl()
+  const base = getActiveBaseUrl()
+  const prefix = getApiPrefix()
   try {
     const { data } = await axios.post(
-      `${base}/api/auth/refresh`,
+      `${base}${prefix}/auth/refresh`,
       {},
       {
         headers: { Authorization: `Bearer ${refresh}` },
@@ -40,7 +58,7 @@ async function refreshAccessToken(): Promise<string | null> {
 
 export function getApiClient() {
   if (client) return client
-  const baseURL = getApiBaseUrl()
+  const baseURL = getActiveBaseUrl()
   client = axios.create({
     baseURL,
     timeout: 30000,
@@ -52,22 +70,35 @@ export function getApiClient() {
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
+    // Absolute paths already include /api — leave as-is.
     return config
   })
 
   client.interceptors.response.use(
     (r) => r,
     async (error) => {
-      const original = error.config as (typeof error.config & { _retry?: boolean }) | undefined
+      const original = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined
+      if (error.response?.status === 409) {
+        const conflict: ConflictError = {
+          isConflict: true,
+          status: 409,
+          detail: error.response?.data?.detail,
+          serverRecord: error.response?.data?.server || error.response?.data?.current,
+          clientPayload: original?.data,
+        }
+        return Promise.reject(conflict)
+      }
       if (error.response?.status === 401 && original && !original._retry) {
         original._retry = true
-        refreshPromise = refreshPromise || refreshAccessToken().finally(() => {
-          refreshPromise = null
-        })
+        refreshPromise =
+          refreshPromise ||
+          refreshAccessToken().finally(() => {
+            refreshPromise = null
+          })
         const access = await refreshPromise
         if (access) {
           original.headers = original.headers || {}
-          original.headers.Authorization = `Bearer ${access}`
+          ;(original.headers as Record<string, string>).Authorization = `Bearer ${access}`
           return client!.request(original)
         }
       }
@@ -76,4 +107,12 @@ export function getApiClient() {
   )
 
   return client
+}
+
+/** Join API prefix with a resource path (`/sales/leads` or `/enquiries`). */
+export function apiPath(resourcePath: string): string {
+  const prefix = getApiPrefix()
+  const path = resourcePath.startsWith('/') ? resourcePath : `/${resourcePath}`
+  if (path.startsWith(`${prefix}/`) || path === prefix) return path
+  return `${prefix}${path}`
 }

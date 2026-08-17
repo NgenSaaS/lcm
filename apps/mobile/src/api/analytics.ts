@@ -1,7 +1,8 @@
-import { getApiClient } from './client'
+import { getApiClient, apiPath } from './client'
 
+/** @deprecated Prefer executive.ts — kept for existing home/reports imports */
 export async function fetchDashboard() {
-  const { data } = await getApiClient().get('/api/analytics/dashboard')
+  const { data } = await getApiClient().get(apiPath('/analytics/dashboard'))
   return data
 }
 
@@ -10,7 +11,7 @@ export async function fetchReportsBundle(params: {
   from?: string
   to?: string
 } = {}) {
-  const { data } = await getApiClient().get('/api/analytics/reports', {
+  const { data } = await getApiClient().get(apiPath('/analytics/reports'), {
     params: {
       preset: params.preset || '30d',
       from: params.from,

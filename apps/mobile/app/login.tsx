@@ -17,7 +17,7 @@ import { useTheme } from '../src/theme/ThemeProvider'
 
 export default function LoginScreen() {
   const { tokens } = useTheme()
-  const { workspace, signIn } = useAuth()
+  const { workspace, signIn, branding } = useAuth()
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -58,12 +58,16 @@ export default function LoginScreen() {
     >
       <View style={styles.pad}>
         <BrandMark
-          name={workspace?.applicationName || workspace?.name}
-          logoUrl={workspace?.applicationLogoUrl}
+          name={
+            branding.applicationName ||
+            workspace?.applicationName ||
+            workspace?.name
+          }
+          logoUrl={branding.logoUrl || workspace?.applicationLogoUrl}
           large
         />
         <Text style={[styles.sub, { color: tokens.textMuted }]}>
-          Sign in with your Boss account for {workspace?.slug}
+          Sign in to {workspace?.slug} — Sales, Pricing, Client Portal, or Boss Console
         </Text>
         <Card style={{ marginTop: 20 }}>
           {!mfaToken ? (
@@ -75,7 +79,7 @@ export default function LoginScreen() {
                 autoCapitalize="none"
                 keyboardType="email-address"
                 autoComplete="email"
-                placeholder="boss@company.com"
+                placeholder="you@company.com"
                 placeholderTextColor={tokens.textMuted}
                 style={[styles.input, inputStyle(tokens)]}
                 accessibilityLabel="Email"
@@ -128,7 +132,7 @@ export default function LoginScreen() {
             )}
           </Pressable>
           <Pressable onPress={() => router.back()} style={{ marginTop: 14, minHeight: 44 }}>
-            <Text style={{ color: tokens.textMuted }}>Change workspace</Text>
+            <Text style={{ color: tokens.textMuted }}>Change tenant</Text>
           </Pressable>
         </Card>
       </View>

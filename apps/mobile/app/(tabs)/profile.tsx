@@ -18,17 +18,22 @@ import {
   setBiometricEnabled,
 } from '../../src/auth/secureTokens'
 import { canUseBiometrics } from '../../src/auth/biometric'
+import { moduleTitle } from '../../src/auth/roles'
+import { getActiveBaseUrl } from '../../src/api/client'
+import { listStagedMutations, flushMutationQueue } from '../../src/offline/mutationQueue'
 
 export default function ProfileScreen() {
   const { tokens } = useTheme()
-  const { user, workspace, appearance, signOut } = useAuth()
+  const { user, workspace, appearance, branding, signOut } = useAuth()
   const [bio, setBio] = useState(false)
   const [bioAvailable, setBioAvailable] = useState(false)
+  const [queued, setQueued] = useState(0)
 
   React.useEffect(() => {
     void (async () => {
       setBioAvailable(await canUseBiometrics())
       setBio(await isBiometricEnabled())
+      setQueued((await listStagedMutations()).length)
     })()
   }, [])
 
@@ -38,8 +43,12 @@ export default function ProfileScreen() {
       contentContainerStyle={styles.pad}
     >
       <BrandMark
-        name={workspace?.applicationName || workspace?.name}
-        logoUrl={workspace?.applicationLogoUrl}
+        name={
+          branding.applicationName ||
+          workspace?.applicationName ||
+          workspace?.name
+        }
+        logoUrl={branding.logoUrl || workspace?.applicationLogoUrl}
         large
       />
       <SectionHeader title="Account" subtitle={user?.email || ''} />
@@ -47,28 +56,58 @@ export default function ProfileScreen() {
         <Text style={[styles.rowLabel, { color: tokens.textMuted }]}>Name</Text>
         <Text style={[styles.rowValue, { color: tokens.text }]}>{user?.name}</Text>
         <Text style={[styles.rowLabel, { color: tokens.textMuted, marginTop: 14 }]}>Role</Text>
-        <Text style={[styles.rowValue, { color: tokens.text }]}>{user?.role}</Text>
+        <Text style={[styles.rowValue, { color: tokens.text }]}>
+          {moduleTitle(user?.role || '')} ({user?.role})
+        </Text>
         <Text style={[styles.rowLabel, { color: tokens.textMuted, marginTop: 14 }]}>
-          Workspace
+          Tenant
         </Text>
         <Text style={[styles.rowValue, { color: tokens.text }]}>{workspace?.slug}</Text>
+        <Text style={[styles.rowLabel, { color: tokens.textMuted, marginTop: 14 }]}>
+          API target
+        </Text>
+        <Text style={[styles.rowValue, { color: tokens.text, fontSize: 13 }]}>
+          {getActiveBaseUrl() || '—'}
+        </Text>
       </Card>
 
-      <SectionHeader title="Appearance" subtitle="Synced from workspace Theme Manager" />
+      <SectionHeader title="Brand" subtitle="Injected from tenant login / shell" />
       <Card>
-        <Text style={{ color: tokens.text }}>
-          Theme {appearance.themeId} · {appearance.colorMode} · {appearance.animationSpeed}
+        <View style={styles.swatches}>
+          <View style={[styles.swatch, { backgroundColor: branding.primaryColor }]} />
+          <View style={[styles.swatch, { backgroundColor: branding.secondaryColor }]} />
+        </View>
+        <Text style={{ color: tokens.textMuted, marginTop: 8, fontSize: 12 }}>
+          Primary {branding.primaryColor} · Secondary {branding.secondaryColor}
         </Text>
-        {appearance.primaryOverride ? (
-          <Text style={{ color: tokens.textMuted, marginTop: 8 }}>
-            Primary override {appearance.primaryOverride}
-          </Text>
-        ) : null}
+        <Text style={{ color: tokens.text, marginTop: 8 }}>
+          Theme {appearance.themeId} · {appearance.colorMode}
+        </Text>
+      </Card>
+
+      <SectionHeader title="Offline sync" subtitle="Staged writes when the network drops" />
+      <Card>
+        <Text style={{ color: tokens.text, fontWeight: '600' }}>
+          {queued} mutation{queued === 1 ? '' : 's'} queued
+        </Text>
+        <Pressable
+          onPress={() =>
+            void flushMutationQueue().then(async () =>
+              setQueued((await listStagedMutations()).length),
+            )
+          }
+          style={{ marginTop: 12, minHeight: 44, justifyContent: 'center' }}
+        >
+          <Text style={{ color: tokens.primary, fontWeight: '700' }}>Flush queue now</Text>
+        </Pressable>
       </Card>
 
       {bioAvailable ? (
         <>
-          <SectionHeader title="Security" subtitle="Optional biometric lock when returning" />
+          <SectionHeader
+            title="Security"
+            subtitle="Bypass multi-field login after first entry via Face ID / fingerprint"
+          />
           <Card>
             <View style={styles.switchRow}>
               <Text style={{ color: tokens.text, fontWeight: '600' }}>Biometric unlock</Text>
@@ -87,7 +126,7 @@ export default function ProfileScreen() {
 
       <Card style={{ marginTop: 16 }}>
         <Text style={{ color: tokens.textMuted, fontSize: 12 }}>
-          Version {Constants.expoConfig?.version || '1.0.0'} · LCM Boss Console
+          Version {Constants.expoConfig?.version || '1.0.0'} · nGenSaaS Mobile Suite
         </Text>
       </Card>
 
@@ -112,6 +151,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: 44,
   },
+  swatches: { flexDirection: 'row', gap: 8 },
+  swatch: { width: 36, height: 36, borderRadius: 2 },
   signOut: {
     marginTop: 24,
     borderWidth: 1,
