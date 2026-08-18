@@ -179,9 +179,10 @@ fn multipart(files: &[(&str, &[u8])]) -> (String, Vec<u8>) {
     let boundary = "----dxBoundary7MA4YWxkTrZu0gW";
     let mut body = Vec::new();
     for (filename, bytes) in files {
+        let part_ct = guess_upload_ct(filename);
         body.extend_from_slice(
             format!(
-                "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\nContent-Type: {part_ct}\r\n\r\n"
             )
             .as_bytes(),
         );
@@ -190,6 +191,23 @@ fn multipart(files: &[(&str, &[u8])]) -> (String, Vec<u8>) {
     }
     body.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
     (format!("multipart/form-data; boundary={boundary}"), body)
+}
+
+fn guess_upload_ct(name: &str) -> &'static str {
+    let l = name.to_lowercase();
+    if l.ends_with(".png") {
+        "image/png"
+    } else if l.ends_with(".pdf") {
+        "application/pdf"
+    } else if l.ends_with(".zip") {
+        "application/zip"
+    } else if l.ends_with(".jpg") || l.ends_with(".jpeg") {
+        "image/jpeg"
+    } else if l.ends_with(".webp") {
+        "image/webp"
+    } else {
+        "application/octet-stream"
+    }
 }
 
 fn zip_named(name: &str, payload: &[u8]) -> Vec<u8> {
@@ -738,10 +756,14 @@ async fn security_zip_bomb_cookie_csrf_oversize() {
         .layer(RequestBodyLimitLayer::new(80))
         .with_state(AppState::for_tests(ctx.pool.clone()));
     let (ct, body) = multipart(&[("invoice.pdf", TINY_PDF)]);
-    let (st, _, _) = send(
-        limited,
-        auth_post("/api/doc-extract/jobs", &ctx.token_a, &ct, body),
-    )
-    .await;
+    let oversize = Request::builder()
+        .method("POST")
+        .uri("/api/doc-extract/jobs")
+        .header("authorization", format!("Bearer {}", ctx.token_a))
+        .header("content-type", &ct)
+        .header("content-length", body.len())
+        .body(Body::from(body))
+        .unwrap();
+    let (st, _, _) = send(limited, oversize).await;
     assert_eq!(st, StatusCode::PAYLOAD_TOO_LARGE);
 }
