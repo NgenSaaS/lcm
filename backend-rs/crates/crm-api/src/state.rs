@@ -1,9 +1,8 @@
 use lcm_auth::AuthConfig;
 use lcm_db::{connect_pool, DbConfig};
-use lcm_kafka::{bus_from_env, Bus, LocalBus};
+use lcm_kafka::{bus_from_env, Bus};
 use redis::aio::ConnectionManager;
 use sqlx::PgPool;
-use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -48,7 +47,10 @@ impl AppState {
         })
     }
 
+    #[cfg(test)]
     pub fn for_tests(db: PgPool) -> Self {
+        use lcm_kafka::LocalBus;
+        use std::sync::Arc;
         Self {
             db,
             auth: AuthConfig::from_env(),

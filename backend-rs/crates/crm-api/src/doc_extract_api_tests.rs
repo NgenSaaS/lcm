@@ -166,7 +166,7 @@ fn install_env(upload_dir: &std::path::Path) {
     std::env::set_var("DOC_EXTRACT_MAX_ZIP_ENTRIES", "8");
     std::env::set_var("INBOUND_LLM_API_KEY", LLM_KEY);
     std::env::set_var("INBOUND_LLM_ENABLED", "false");
-    let _ = std::env::remove_var("DOC_EXTRACT_FAKE_LLM_ERROR");
+    std::env::remove_var("DOC_EXTRACT_FAKE_LLM_ERROR");
 }
 
 fn app(state: AppState) -> Router {
