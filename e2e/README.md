@@ -103,6 +103,7 @@ npm run test:e2e:users
 npm run test:e2e:email-templates
 npm run test:e2e:accounting
 npm run test:e2e:bulk-import   # admin + superUser; soft-skips if nav hidden
+npm run test:e2e:ingest        # sales; API + stub/seeded LLM; not on every PR
 npm run test:e2e:help
 npm run test:e2e:security
 npm run test:e2e:audit-logs
@@ -276,6 +277,7 @@ e2e/
 | `@demo` | Stakeholder video chapters (demo mode only) |
 | `@staging` / `@remote` | Safe to run against remote when env is set |
 | `@portal` | Client portal |
+| `@ingest-actions` | Document ingest (API/staging; sales; stub LLM) |
 
 ## Reports
 
@@ -288,3 +290,33 @@ Chromium only in v1. To add Firefox/WebKit, extend `projects` in `playwright.con
 ## MFA
 
 OTP flows are out of scope unless a test hook exists; skip MFA-gated accounts for automation.
+
+## Document ingest (`@ingest-actions`)
+
+Staff AI extract → verify enquiry → commit. **Not** on every PR (same as other host `@*-actions` suites). Extraction must not insert `enquiries` until Commit.
+
+Requires API mode (`E2E_BASE_URL`), a **sales** user, and a **stub LLM** (or a seeded `needs_review` job). Do not point CI at a paid model.
+
+```powershell
+New-Item -ItemType Directory -Force -Path "D:\E2E-Reports\ingest" | Out-Null
+$env:E2E_REPORTS_DIR = "D:/E2E-Reports"
+$env:E2E_BASE_URL = "https://alpha.exphosted.com:8443"
+$env:E2E_TENANT_SLUG = "alpha"
+npm run test:e2e:ingest
+npm run test:e2e:ingest:report
+```
+
+Specs: `e2e/specs/ingest/*.spec.js` · POM: `e2e/pages/crm/IngestPages.js` · evidence: `D:/E2E-Reports/ingest/`
+
+Soft-skips if `nav-ingest` is hidden or `doc_ingest` is disabled.
+
+### Ingest go / no-go (release)
+
+Ship ingest behind the module flag until:
+
+- [ ] `cargo test -p lcm-doc-extract` and crm-api ingest tests green in CI
+- [ ] `npm test` green including ingest Vitest files
+- [ ] `npm run test:e2e:ingest` green on staging (sales user, stub/seeded extract)
+- [ ] Zip-bomb / zip-slip / tenant isolation tests green
+- [ ] k6 `doc_extract_smoke.js`: no 5xx
+- [ ] No enquiry rows created in extract-only tests

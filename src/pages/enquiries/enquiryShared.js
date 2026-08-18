@@ -429,6 +429,11 @@ export function emptyEnquiry() {
   }
 }
 
+/** Prefill enquiry form from AI extract JSON (EnquiryWrite-shaped `fields`). */
+export function formFromExtracted(extracted) {
+  return mapEnquiryToForm({ ...emptyEnquiry(), ...(extracted || {}) })
+}
+
 export function mapEnquiryToForm(e) {
   const cargoLines =
     e.cargoLines?.length > 0

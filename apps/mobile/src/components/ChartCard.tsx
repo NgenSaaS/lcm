@@ -24,5 +24,5 @@ export function ChartCard({
 const styles = StyleSheet.create({
   wrap: { marginBottom: 12, paddingBottom: 8 },
   title: { fontSize: 14, fontWeight: '700', marginBottom: 12 },
-  body: { minHeight: 160 },
+  body: { minHeight: 160, overflow: 'hidden' },
 })

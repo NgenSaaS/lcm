@@ -16,7 +16,7 @@ import {
   fetchTariffs,
   updateTariff,
 } from '../../src/api/pricing'
-import { isConflictError } from '../../src/api/client'
+import { isConflictError, apiPath } from '../../src/api/client'
 import { BottomSheet } from '../../src/components/BottomSheet'
 import { ConflictModal } from '../../src/components/ConflictModal'
 import { EmptyState } from '../../src/components/EmptyState'
@@ -92,13 +92,14 @@ export default function PricingScreen() {
       )
       return { prev }
     },
-    onError: (e, _v, ctx) => {
+    onError: (e, vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(['pricing-tariffs'], ctx.prev)
       if (isConflictError(e)) {
         setConflict({
-          id: 'conflict',
+          id: `conflict_${vars.id}`,
           method: 'PUT',
-          path: '',
+          path: apiPath(`/pricing/tariffs/${vars.id}`),
+          body: { ...vars.patch, forceOverwrite: true },
           createdAt: new Date().toISOString(),
           retries: 0,
         })
@@ -200,7 +201,7 @@ export default function PricingScreen() {
           <View key={q.id} style={{ marginBottom: 10 }}>
             <SwipeableRecordCard
               index={i}
-              icon="◈"
+              icon="envelope"
               title={q.clientName}
               fields={[
                 { label: 'LANE', value: q.lane },
@@ -211,6 +212,7 @@ export default function PricingScreen() {
                 },
               ]}
               readOnly
+              viewOnlyHint="View only · awaiting pricing response"
             />
           </View>
         ))}
@@ -230,7 +232,7 @@ export default function PricingScreen() {
           <View key={t.id} style={{ marginBottom: 10 }}>
             <SwipeableRecordCard
               index={i}
-              icon="▣"
+              icon="tag"
               title={`${t.originPort} → ${t.destinationPort}`}
               fields={[
                 { label: 'CARRIER', value: t.carrier },

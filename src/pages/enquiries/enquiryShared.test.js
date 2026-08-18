@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formFromExtracted,
   pricingLinesFromForm,
   routeBannerLabel,
   linePrimaryPricingUserId,
@@ -74,5 +75,31 @@ describe('syncFormPricingLines', () => {
     expect(out.lineItems).toHaveLength(2)
     expect(out.lineItems[0].description).toBe('Electronics')
     expect(out.lineItems[1].description).toBe('Cargo Insurance')
+  })
+})
+
+describe('formFromExtracted', () => {
+  it('overlays extract JSON onto empty enquiry defaults', () => {
+    const form = formFromExtracted({
+      customerCompanyName: 'Acme Freight',
+      originCountry: 'IN',
+      destCountry: 'United States',
+      commodityDescription: 'Widgets',
+      hsCode: '8708.99',
+      cargoLines: [{ description: 'Widgets', quantity: 4, grossWeightKg: 12 }],
+      internalNotes: 'BL: ABC123\nAWB: 999\nCNTR: MSKU1',
+      unknownKeyShouldDrop: 'nope',
+    })
+    expect(form.customerCompanyName).toBe('Acme Freight')
+    expect(form.originCountry).toBe('IN')
+    expect(form.destCountry).toBe('US')
+    expect(form.commodityDescription).toBe('Widgets')
+    expect(form.hsCode).toBe('8708.99')
+    expect(form.cargoLines[0].description).toBe('Widgets')
+    expect(form.cargoLines[0].quantity).toBe('4')
+    expect(form.internalNotes).toContain('BL: ABC123')
+    expect(form.internalNotes).toContain('AWB: 999')
+    expect(form.unknownKeyShouldDrop).toBeUndefined()
+    expect(form.clientId).toBe('')
   })
 })

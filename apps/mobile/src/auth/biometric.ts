@@ -9,12 +9,16 @@ export async function canUseBiometrics() {
 
 /** Soft lock gate — returns true if unlocked or biometric not enabled. */
 export async function unlockWithBiometrics(prompt = 'Unlock Boss Console') {
-  if (!(await isBiometricEnabled())) return true
-  if (!(await canUseBiometrics())) return true
-  const result = await LocalAuthentication.authenticateAsync({
-    promptMessage: prompt,
-    cancelLabel: 'Cancel',
-    disableDeviceFallback: false,
-  })
-  return result.success
+  try {
+    if (!(await isBiometricEnabled())) return true
+    if (!(await canUseBiometrics())) return true
+    const result = await LocalAuthentication.authenticateAsync({
+      promptMessage: prompt,
+      cancelLabel: 'Cancel',
+      disableDeviceFallback: false,
+    })
+    return result.success
+  } catch {
+    return true
+  }
 }

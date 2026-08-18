@@ -1,6 +1,7 @@
 import React from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput } from 'react-native'
 import { useTheme } from '../theme/ThemeProvider'
+import { AppIcon } from './AppIcon'
 
 export function FormLabel({ children }: { children: string }) {
   const { tokens } = useTheme()
@@ -19,6 +20,7 @@ export function FormInput(props: React.ComponentProps<typeof TextInput>) {
           color: tokens.text,
           borderColor: tokens.border,
           backgroundColor: tokens.bg,
+          borderRadius: tokens.radius,
         },
         props.style,
       ]}
@@ -46,6 +48,7 @@ export function PrimaryButton({
         styles.cta,
         {
           backgroundColor: tokens.primary,
+          borderRadius: tokens.radius,
           opacity: disabled || loading ? 0.5 : 1,
         },
       ]}
@@ -65,12 +68,13 @@ export function Fab({ label, onPress }: { label: string; onPress: () => void }) 
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.fab, { backgroundColor: tokens.primary }]}
+      style={[styles.fab, { backgroundColor: tokens.primary, borderRadius: tokens.radius }]}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Text style={{ color: tokens.primaryContrast, fontWeight: '800', fontSize: 16 }}>
-        {label}
+      <AppIcon name="plus" size={16} color={tokens.primaryContrast} />
+      <Text style={{ color: tokens.primaryContrast, fontWeight: '800', fontSize: 15 }}>
+        {label.replace(/^\+\s*/, '')}
       </Text>
     </Pressable>
   )
@@ -98,7 +102,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 14,
     minHeight: 52,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     elevation: 4,
     shadowColor: '#0f172a',
     shadowOpacity: 0.2,

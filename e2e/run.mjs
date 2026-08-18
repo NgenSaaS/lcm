@@ -21,6 +21,7 @@ const REPORT_SUITE_NAMES = [
   'compliance',
   'accounting',
   'bulk-import',
+  'ingest',
   'security',
   'audit-logs',
   'settings',

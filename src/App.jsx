@@ -67,6 +67,8 @@ import { PortalChangePasswordRedirect } from './components/PortalChangePasswordR
 import { ShipmentsAdminList } from './pages/shipments/ShipmentsAdminList'
 import { BulkImportPage } from './pages/import/BulkImportPage'
 import { ImportJobsPage } from './pages/import/ImportJobsPage'
+import { IngestPage } from './pages/ingest/IngestPage'
+import { IngestReviewPage } from './pages/ingest/IngestReviewPage'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { BrandingHead } from './components/branding/BrandingHead'
 import { PublicBrandingBootstrap } from './components/branding/PublicBrandingBootstrap'
@@ -172,6 +174,13 @@ export default function App() {
               </Route>
               <Route element={<ModuleRoute module="accounting_sync" />}>
                 <Route path="accounting/settings" element={<AccountingSyncSettingsPage />} />
+              </Route>
+            </Route>
+
+            <Route element={<RoleRoute roles={['admin', 'sales', 'boss']} />}>
+              <Route element={<ModuleRoute module="doc_ingest" />}>
+                <Route path="ingest" element={<IngestPage />} />
+                <Route path="ingest/:jobId" element={<IngestReviewPage />} />
               </Route>
             </Route>
 

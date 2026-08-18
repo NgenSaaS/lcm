@@ -24,6 +24,7 @@ pub const TOPIC_BULK_IMPORT: &str = "lcm.bulk-import";
 pub const TOPIC_WEBHOOKS: &str = "lcm.webhooks.outbound";
 pub const TOPIC_ACCOUNTING: &str = "lcm.accounting.sync";
 pub const TOPIC_INBOUND: &str = "lcm.inbound.parse";
+pub const TOPIC_DOC_EXTRACT: &str = "lcm.doc-extract";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct KafkaEnvelope {

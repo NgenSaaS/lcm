@@ -23,6 +23,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
       -p worker-bulk-import \
       -p worker-accounting \
       -p worker-webhooks \
+      -p worker-doc-extract \
       -p lcm-seed \
       -p lcm-migrate \
     && mkdir -p /out \
@@ -31,12 +32,13 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
           /app/target/release/worker-bulk-import \
           /app/target/release/worker-accounting \
           /app/target/release/worker-webhooks \
+          /app/target/release/worker-doc-extract \
           /app/target/release/lcm-seed \
           /app/target/release/lcm-migrate \
           /out/
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 curl \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 curl poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 # ARG after apt so BIN changes only invalidate the COPY layer.
 ARG BIN=crm-api

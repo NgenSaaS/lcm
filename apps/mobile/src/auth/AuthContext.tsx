@@ -93,30 +93,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     let nextAppearance = fromApi
     let nextBranding = brandFromShell || defaultBranding
+    const ab = shell?.appBranding
+    const abPrimary = String(ab?.primaryColor ?? ab?.primary_color ?? '').trim()
+    const abSecondary = String(ab?.secondaryColor ?? ab?.secondary_color ?? '').trim()
 
-    if (shell?.appBranding) {
-      const ab = shell.appBranding
+    if (ab) {
       nextBranding = {
-        primaryColor:
-          brandFromShell?.primaryColor ||
-          ab.primaryColor ||
-          ab.primary_color ||
-          defaultBranding.primaryColor,
+        primaryColor: brandFromShell?.primaryColor || abPrimary || defaultBranding.primaryColor,
         secondaryColor:
-          brandFromShell?.secondaryColor ||
-          ab.secondaryColor ||
-          ab.secondary_color ||
-          defaultBranding.secondaryColor,
-        logoUrl:
-          brandFromShell?.logoUrl ??
-          ab.applicationLogoUrl ??
-          ab.logoUrl ??
-          null,
+          brandFromShell?.secondaryColor || abSecondary || defaultBranding.secondaryColor,
+        logoUrl: brandFromShell?.logoUrl ?? ab.applicationLogoUrl ?? ab.logoUrl ?? null,
         applicationName: ab.applicationName || brandFromShell?.applicationName || null,
       }
     }
 
-    if (nextBranding.primaryColor) {
+    const hasTenantColors = Boolean(brandFromShell?.primaryColor || abPrimary)
+    if (hasTenantColors) {
       nextAppearance = appearanceFromBranding(nextBranding, nextAppearance)
     }
 
@@ -163,7 +155,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(null)
         return
       }
-      const unlocked = await unlockWithBiometrics('Unlock nGenSaaS Mobile')
+      const unlocked = await unlockWithBiometrics('Unlock nGenSaaS Mobile').catch(() => true)
       if (!unlocked) {
         setLocked(true)
         return
@@ -225,9 +217,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active' && user) {
         void (async () => {
-          const ok = await unlockWithBiometrics('Unlock nGenSaaS Mobile')
-          setLocked(!ok)
-          if (ok) void flushMutationQueue()
+          try {
+            const ok = await unlockWithBiometrics('Unlock nGenSaaS Mobile')
+            setLocked(!ok)
+            if (ok) void flushMutationQueue()
+          } catch {
+            setLocked(false)
+          }
         })()
       }
     })
@@ -262,7 +258,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setDeniedRole(false)
 
       // REQ-1.3 / REQ-1.4 — inject branding immediately when present on login
-      if (result.tenantBranding) {
+      if (result.tenantBranding?.primaryColor) {
         setBranding(result.tenantBranding)
         setAppearance((prev) => appearanceFromBranding(result.tenantBranding!, prev))
         await saveBrandingJson(workspace.slug, JSON.stringify(result.tenantBranding))
@@ -322,9 +318,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const unlock = useCallback(async () => {
-    const ok = await unlockWithBiometrics('Unlock nGenSaaS Mobile')
-    setLocked(!ok)
-    return ok
+    try {
+      const ok = await unlockWithBiometrics('Unlock nGenSaaS Mobile')
+      setLocked(!ok)
+      return ok
+    } catch {
+      setLocked(false)
+      return true
+    }
   }, [])
 
   const value = useMemo(

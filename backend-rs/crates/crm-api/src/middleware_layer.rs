@@ -479,8 +479,33 @@ mod tests {
         let mut headers = HeaderMap::new();
         headers.insert(
             header::AUTHORIZATION,
-            HeaderValue::from_static("Bearer tok"),
+            HeaderValue::from_static("Bearer abc"),
         );
         assert!(csrf_request_ok(&Method::POST, "/api/clients", &headers));
+        assert!(csrf_request_ok(
+            &Method::POST,
+            "/api/doc-extract/jobs",
+            &headers
+        ));
+    }
+
+    #[test]
+    fn csrf_cookie_post_requires_header() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_static("lcm_access=tok; lcm_csrf=csrfval"),
+        );
+        assert!(!csrf_request_ok(
+            &Method::POST,
+            "/api/doc-extract/jobs",
+            &headers
+        ));
+        headers.insert("x-csrf-token", HeaderValue::from_static("csrfval"));
+        assert!(csrf_request_ok(
+            &Method::POST,
+            "/api/doc-extract/jobs",
+            &headers
+        ));
     }
 }

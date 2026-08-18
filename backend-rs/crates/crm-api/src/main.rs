@@ -45,6 +45,9 @@ static PROM_HANDLE: OnceLock<PrometheusHandle> = OnceLock::new();
         routes::billing::my_subscription,
         routes::platform::list_tenants,
         routes::import_jobs::list_import_jobs,
+        routes::doc_extract::list_jobs,
+        routes::doc_extract::upload_jobs,
+        routes::doc_extract::get_job,
     ),
     components(schemas(
         lcm_domain::HealthResponse,
@@ -73,6 +76,7 @@ static PROM_HANDLE: OnceLock<PrometheusHandle> = OnceLock::new();
         (name = "billing", description = "Billing"),
         (name = "platform", description = "Platform admin"),
         (name = "import-jobs", description = "Bulk import"),
+        (name = "doc-extract", description = "AI document ingest"),
     )
 )]
 struct ApiDoc;
@@ -181,3 +185,6 @@ pub fn metrics_render() -> String {
         .map(|h| h.render())
         .unwrap_or_else(|| "# HELP lcm_up 1\nlcm_up 1\n".into())
 }
+
+#[cfg(test)]
+mod doc_extract_api_tests;

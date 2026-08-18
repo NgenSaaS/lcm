@@ -36,6 +36,7 @@ pub const TOGGLEABLE_MODULES: &[&str] = &[
     "client_portal",
     "reports",
     "bulk_import",
+    "doc_ingest",
     "email_templates",
     "customs_partner",
     "compliance_toolkit",

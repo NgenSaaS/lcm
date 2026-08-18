@@ -1,13 +1,13 @@
 import React from 'react'
 import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native'
-import Animated, { FadeInDown } from 'react-native-reanimated'
 import { useTheme } from '../theme/ThemeProvider'
+import { AppIcon, AppIconName } from './AppIcon'
 
 type Field = { label?: string; value: string }
 
 type Props = {
-  /** Icon glyph / short emoji-free mark */
-  icon?: string
+  icon?: AppIconName
+  badge?: string
   title: string
   /** Max 3 primary fields (card anatomy §4.1) */
   fields: Field[]
@@ -21,21 +21,20 @@ type Props = {
 
 export function RecordCard({
   icon,
+  badge,
   title,
   fields,
   onEdit,
   onDelete,
   footer,
   style,
-  index = 0,
   readOnly,
 }: Props) {
-  const { tokens, motion } = useTheme()
+  const { tokens } = useTheme()
   const shown = fields.slice(0, 3)
 
   return (
-    <Animated.View
-      entering={FadeInDown.delay(index * 50 * motion).springify().damping(18)}
+    <View
       style={[
         styles.card,
         {
@@ -46,9 +45,11 @@ export function RecordCard({
         style,
       ]}
     >
+      <View style={[styles.accent, { backgroundColor: tokens.primary }]} />
       <View style={styles.header}>
-        {icon ? (
-          <Text style={[styles.icon, { color: tokens.secondary }]}>{icon}</Text>
+        {icon ? <AppIcon name={icon} size={16} color={tokens.secondary} /> : null}
+        {badge ? (
+          <Text style={[styles.badge, { color: tokens.secondary }]}>{badge}</Text>
         ) : null}
         <Text style={[styles.title, { color: tokens.text }]} numberOfLines={1}>
           {title}
@@ -72,26 +73,28 @@ export function RecordCard({
           {!readOnly && onEdit ? (
             <Pressable
               onPress={onEdit}
-              style={[styles.action, { borderColor: tokens.editAction }]}
+              style={[styles.action, { backgroundColor: tokens.primarySoft }]}
               accessibilityRole="button"
               accessibilityLabel="Edit"
             >
-              <Text style={{ color: tokens.editAction, fontWeight: '700' }}>Edit</Text>
+              <AppIcon name="pencil" size={14} color={tokens.primary} />
+              <Text style={{ color: tokens.primary, fontWeight: '700' }}>Edit</Text>
             </Pressable>
           ) : null}
           {!readOnly && onDelete ? (
             <Pressable
               onPress={onDelete}
-              style={[styles.action, { borderColor: tokens.danger }]}
+              style={[styles.action, { borderColor: tokens.danger, borderWidth: 1 }]}
               accessibilityRole="button"
               accessibilityLabel="Delete"
             >
+              <AppIcon name="trash" size={14} color={tokens.danger} />
               <Text style={{ color: tokens.danger, fontWeight: '700' }}>Delete</Text>
             </Pressable>
           ) : null}
         </View>
       ) : null}
-    </Animated.View>
+    </View>
   )
 }
 
@@ -100,6 +103,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
+  accent: { height: 2, width: '100%' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -108,7 +112,7 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 8,
   },
-  icon: { fontSize: 16, fontWeight: '800' },
+  badge: { fontSize: 13, fontWeight: '800' },
   title: { flex: 1, fontSize: 15, fontWeight: '800', letterSpacing: -0.2 },
   body: { paddingHorizontal: 16, paddingBottom: 14, gap: 10 },
   field: { gap: 2 },
@@ -124,10 +128,13 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   action: {
-    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    minHeight: 40,
+    minHeight: 44,
+    minWidth: 44,
     justifyContent: 'center',
   },
 })

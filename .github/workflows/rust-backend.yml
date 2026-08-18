@@ -42,6 +42,7 @@ jobs:
       ENVIRONMENT: development
       RATE_LIMIT_ENABLED: "false"
       CARGO_TERM_COLOR: always
+      INBOUND_LLM_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -63,6 +64,12 @@ jobs:
         run: cargo test --workspace --lib --bins
       - name: Bootstrap baseline + sqlx migrate
         run: cargo run -p lcm-migrate -- upgrade
+      - name: Ingest integration tests
+        env:
+          INBOUND_LLM_ENABLED: "false"
+          DOC_EXTRACT_FAKE_LLM: "true"
+          DOC_EXTRACT_TEXT_DENSITY_MIN: "0"
+        run: cargo test -p lcm-doc-extract -p crm-api --lib --bins --tests
       - name: Install cargo-audit
         uses: taiki-e/install-action@v2
         with:

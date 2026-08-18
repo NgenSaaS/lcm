@@ -112,6 +112,12 @@ services:
       DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
       WEASYPRINT_SERVICE_URL: ${WEASYPRINT_SERVICE_URL:-http://weasyprint:8080}
       BULK_IMPORT_UPLOAD_DIR: /app/uploads/imports
+      DOC_EXTRACT_UPLOAD_DIR: /app/uploads/doc-extract
+      DOC_EXTRACT_LLM_TIMEOUT_SECS: "25"
+      INBOUND_LLM_ENABLED: ${INBOUND_LLM_ENABLED:-false}
+      INBOUND_LLM_API_URL: ${INBOUND_LLM_API_URL:-}
+      INBOUND_LLM_API_KEY: ${INBOUND_LLM_API_KEY:-}
+      INBOUND_LLM_MODEL: ${INBOUND_LLM_MODEL:-gpt-4o-mini}
       DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
       LIST_PAGE_CACHE_TTL_SECONDS: ${LIST_PAGE_CACHE_TTL_SECONDS:-90}
       TRUST_FORWARDED_FOR: "true"
@@ -133,6 +139,7 @@ services:
     volumes:
       - import_uploads:/app/uploads/imports
       - demo_request_uploads:/app/uploads/demo-requests
+      - doc_extract_uploads:/app/uploads/doc-extract
     expose:
       - "8080"
     healthcheck:
@@ -239,6 +246,32 @@ services:
       - postgres
     restart: unless-stopped
 
+  doc-extract-worker:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: worker-doc-extract
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
+      DOC_EXTRACT_UPLOAD_DIR: /app/uploads/doc-extract
+      DOC_EXTRACT_LLM_TIMEOUT_SECS: "25"
+      INBOUND_LLM_ENABLED: ${INBOUND_LLM_ENABLED:-false}
+      INBOUND_LLM_API_URL: ${INBOUND_LLM_API_URL:-}
+      INBOUND_LLM_API_KEY: ${INBOUND_LLM_API_KEY:-}
+      INBOUND_LLM_MODEL: ${INBOUND_LLM_MODEL:-gpt-4o-mini}
+    volumes:
+      - doc_extract_uploads:/app/uploads/doc-extract
+    depends_on:
+      - api
+      - pgbouncer
+      - redis
+      - postgres
+    restart: unless-stopped
+
   worker-accounting:
     build:
       context: ./backend-rs
@@ -264,3 +297,4 @@ volumes:
   redis_data_prod:
   import_uploads:
   demo_request_uploads:
+  doc_extract_uploads:

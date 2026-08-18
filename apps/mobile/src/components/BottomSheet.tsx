@@ -13,6 +13,7 @@ import { useTheme } from '../theme/ThemeProvider'
 
 /**
  * Bottom sheet for Create / Update — never navigates away (§4.2).
+ * Backdrop is a sibling Pressable so sheet controls receive taps on Android.
  */
 export function BottomSheet({
   visible,
@@ -34,16 +35,17 @@ export function BottomSheet({
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Pressable style={styles.backdrop} onPress={onClose}>
-          <Pressable
+        <View style={styles.backdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" />
+          <View
             style={[
               styles.sheet,
               {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.border,
+                borderRadius: tokens.radius,
               },
             ]}
-            onPress={(e) => e.stopPropagation()}
           >
             <View style={[styles.handle, { backgroundColor: tokens.border }]} />
             <Text style={[styles.title, { color: tokens.text }]}>{title}</Text>
@@ -54,8 +56,8 @@ export function BottomSheet({
               {children}
             </ScrollView>
             {footer ? <View style={styles.footer}>{footer}</View> : null}
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   )
@@ -79,7 +81,6 @@ const styles = StyleSheet.create({
     height: 4,
     marginTop: 10,
     marginBottom: 8,
-    borderRadius: 2,
   },
   title: {
     fontSize: 18,

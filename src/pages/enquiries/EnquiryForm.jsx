@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { Textarea } from '../../components/ui/Textarea'
-import { FormField } from '../../components/forms/FormField'
+import { FormField, FieldConfidenceContext } from '../../components/forms/FormField'
 import { FormActions } from '../../components/forms/FormActions'
 import { Card } from '../../components/ui/Card'
 import { useLocationRegistry } from '../../hooks/useLocationRegistry'
@@ -59,6 +59,8 @@ export function EnquiryForm({
   accent,
   listPath = '/enquiries',
   isCreate: isCreateProp,
+  confidenceByField,
+  submitTestId,
 }) {
   const navigate = useNavigate()
   const isCreate = isCreateProp ?? submitLabel === 'Create enquiry'
@@ -288,6 +290,7 @@ export function EnquiryForm({
   const sec = { compliance: 4, mode: 5, timeline: 6, commercial: 7, attachments: 8, internal: 9, linkages: 10 }
 
   return (
+    <FieldConfidenceContext.Provider value={confidenceByField || null}>
     <div className={rootClass}>
       {showPageHeader ? (
         <div className="border-b border-slate-200 pb-5 dark:border-slate-700">
@@ -791,11 +794,12 @@ export function EnquiryForm({
         />
 
         <FormActions onReset={reset} onCancel={() => navigate(listPath)}>
-          <Button type="submit" variant="primary">
+          <Button type="submit" variant="primary" data-testid={submitTestId}>
             {submitLabel}
           </Button>
         </FormActions>
       </form>
     </div>
+    </FieldConfidenceContext.Provider>
   )
 }

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import {
   Alert,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -16,7 +17,7 @@ import {
   fetchPipeline,
   updateLead,
 } from '../../src/api/sales'
-import { isConflictError } from '../../src/api/client'
+import { isConflictError, apiPath } from '../../src/api/client'
 import { BottomSheet } from '../../src/components/BottomSheet'
 import { ConflictModal } from '../../src/components/ConflictModal'
 import { EmptyState } from '../../src/components/EmptyState'
@@ -110,9 +111,10 @@ export default function SalesScreen() {
       if (ctx?.prev) qc.setQueryData(['sales-pipeline'], ctx.prev)
       if (isConflictError(e)) {
         setConflict({
-          id: 'conflict',
+          id: `conflict_${_v.id}`,
           method: 'PUT',
-          path: '',
+          path: apiPath(`/enquiries/${_v.id}`),
+          body: { ..._v.patch, forceOverwrite: true },
           createdAt: new Date().toISOString(),
           retries: 0,
         })
@@ -222,7 +224,7 @@ export default function SalesScreen() {
                       <View key={lead.id} style={{ marginTop: 10 }}>
                         <SwipeableRecordCard
                           index={i}
-                          icon="◆"
+                          icon="briefcase"
                           title={lead.companyName}
                           fields={[
                             { label: 'CONTACT', value: lead.contactPerson },
@@ -254,12 +256,15 @@ export default function SalesScreen() {
                             ])
                           }
                         />
-                        <Text
+                        <Pressable
                           onPress={() => advanceStage(lead)}
-                          style={[styles.advance, { color: tokens.primary }]}
+                          style={styles.advance}
+                          accessibilityRole="button"
                         >
-                          Advance stage →
-                        </Text>
+                          <Text style={{ color: tokens.primary, fontWeight: '700', fontSize: 13 }}>
+                            Advance stage
+                          </Text>
+                        </Pressable>
                       </View>
                     ))
                   )}
@@ -333,5 +338,5 @@ export default function SalesScreen() {
 const styles = StyleSheet.create({
   pad: { padding: 16, paddingBottom: 100 },
   stage: { fontSize: 11, fontWeight: '800', letterSpacing: 1.4 },
-  advance: { marginTop: 6, fontWeight: '700', fontSize: 13 },
+  advance: { marginTop: 6, minHeight: 44, justifyContent: 'center' },
 })

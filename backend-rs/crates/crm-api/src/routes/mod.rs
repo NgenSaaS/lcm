@@ -4,7 +4,9 @@ pub mod auth;
 pub mod billing;
 pub mod carrier_intel;
 pub mod clients;
+pub mod doc_extract;
 pub mod enquiries;
+pub mod enquiry_persist;
 pub mod health;
 pub mod import_jobs;
 pub mod inbound_webhooks;
@@ -40,6 +42,7 @@ pub fn router() -> Router<AppState> {
         .merge(users_analytics::router())
         .merge(clients::router())
         .merge(enquiries::router())
+        .merge(doc_extract::router())
         .merge(quotations::router())
         .merge(invoices::router())
         .merge(locations::router())

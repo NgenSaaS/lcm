@@ -294,6 +294,16 @@
     box-shadow: 0 0 0 2px var(--lcm-danger-soft);
   }
 
+  .lcm-field[data-confidence='low'] {
+    border-color: var(--lcm-warning);
+    box-shadow: 0 0 0 2px var(--lcm-warning-soft);
+  }
+
+  .lcm-field[data-confidence='low']:focus {
+    border-color: var(--lcm-warning);
+    box-shadow: 0 0 0 2px var(--lcm-warning-soft);
+  }
+
   /* ---- Motion: one easing, timing from the animation-speed setting ---- */
   .lcm-transition {
     transition-property: color, background-color, border-color, box-shadow, opacity, transform;

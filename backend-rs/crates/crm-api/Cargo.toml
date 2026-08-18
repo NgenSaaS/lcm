@@ -21,6 +21,7 @@ lcm-domain = { path = "../lcm-domain" }
 lcm-integrations = { path = "../lcm-integrations" }
 lcm-documents = { path = "../lcm-documents" }
 lcm-inbound = { path = "../lcm-inbound" }
+lcm-doc-extract = { path = "../lcm-doc-extract" }
 lcm-kafka = { path = "../lcm-kafka" }
 lcm-openapi = { path = "../lcm-openapi" }
 lcm-tenant = { path = "../lcm-tenant" }
@@ -49,4 +50,8 @@ base64.workspace = true
 bytes.workspace = true
 tokio = { workspace = true, features = ["full"] }
 rand.workspace = true
+
+[dev-dependencies]
+http-body-util = "0.1"
+zip.workspace = true
 

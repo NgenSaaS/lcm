@@ -8,15 +8,19 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test:self": "npx --yes tsx src/theme/mapAppearance.selftest.ts && npx --yes tsx src/auth/roles.selftest.ts"
+    "test:self": "npx --yes tsx src/theme/mapAppearance.selftest.ts && npx --yes tsx src/auth/roles.selftest.ts",
+    "build:preview:android": "eas build -p android --profile preview",
+    "build:production:android": "eas build -p android --profile production"
   },
   "dependencies": {
+    "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@tanstack/react-query": "^5.101.4",
     "axios": "^1.19.0",
     "babel-preset-expo": "~57.0.0",
     "expo": "~57.0.9",
     "expo-constants": "~57.0.8",
+    "expo-linear-gradient": "~57.0.1",
     "expo-linking": "~57.0.4",
     "expo-local-authentication": "~57.0.2",
     "expo-router": "~57.0.9",

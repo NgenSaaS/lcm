@@ -21,6 +21,7 @@ const reportSuiteModes = new Set([
   'compliance',
   'accounting',
   'bulk-import',
+  'ingest',
   'security',
   'audit-logs',
   'settings',

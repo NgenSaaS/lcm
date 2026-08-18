@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import {
   Alert,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -28,6 +29,7 @@ import { SkeletonCard } from '../../src/components/SkeletonCard'
 import { SwipeableRecordCard } from '../../src/components/SwipeableRecordCard'
 import { useAuth } from '../../src/auth/AuthContext'
 import { useTheme } from '../../src/theme/ThemeProvider'
+import { asArray } from '../../src/utils/safe'
 
 export default function ClientPortalScreen() {
   const { tokens } = useTheme()
@@ -134,7 +136,7 @@ export default function ClientPortalScreen() {
           <View key={q.id} style={{ marginBottom: 10 }}>
             <SwipeableRecordCard
               index={i}
-              icon="◇"
+              icon="envelope"
               title={`${q.origin} → ${q.destination}`}
               fields={[
                 {
@@ -160,12 +162,15 @@ export default function ClientPortalScreen() {
           </View>
         ))}
 
-        <Text
+        <Pressable
           onPress={() => setProfileSheet(true)}
-          style={[styles.profileLink, { color: tokens.primary }]}
+          style={styles.profileLink}
+          accessibilityRole="button"
         >
-          Update profile & notifications →
-        </Text>
+          <Text style={{ color: tokens.primary, fontWeight: '700', fontSize: 14 }}>
+            Update profile & notifications
+          </Text>
+        </Pressable>
       </ScrollView>
 
       <Fab label="+ Quote request" onPress={() => setQuoteSheet(true)} />
@@ -274,11 +279,14 @@ export default function ClientPortalScreen() {
 
 function ShipmentCard({ shipment, index }: { shipment: ActiveShipment; index: number }) {
   const { tokens } = useTheme()
+  const milestones = asArray<{ label: string; done: boolean; at?: string | null }>(
+    shipment.milestones,
+  )
   return (
     <View style={{ marginBottom: 12 }}>
       <RecordCard
         index={index}
-        icon="◎"
+        icon="ship"
         title={shipment.trackingId}
         fields={[
           { label: 'LOCATION', value: shipment.location },
@@ -287,7 +295,7 @@ function ShipmentCard({ shipment, index }: { shipment: ActiveShipment; index: nu
         readOnly
         footer={
           <View style={{ flex: 1, gap: 6 }}>
-            {shipment.milestones.map((m) => (
+            {milestones.map((m) => (
               <View key={m.label} style={styles.milestone}>
                 <View
                   style={[
@@ -317,7 +325,7 @@ function ShipmentCard({ shipment, index }: { shipment: ActiveShipment; index: nu
 
 const styles = StyleSheet.create({
   pad: { padding: 16, paddingBottom: 100 },
-  profileLink: { marginTop: 20, fontWeight: '700', fontSize: 14 },
+  profileLink: { marginTop: 20, minHeight: 44, justifyContent: 'center' },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',

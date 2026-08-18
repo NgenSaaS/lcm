@@ -10,6 +10,7 @@ import {
   canAccessSales,
   primaryModule,
 } from '../../src/auth/roles'
+import { AppIcon, AppIconName } from '../../src/components/AppIcon'
 
 function TabLabel({ label, focused }: { label: string; focused: boolean }) {
   const { tokens } = useTheme()
@@ -24,6 +25,12 @@ function TabLabel({ label, focused }: { label: string; focused: boolean }) {
       {label}
     </Text>
   )
+}
+
+function tabIcon(name: AppIconName) {
+  return function TabBarGlyph({ color, size }: { color: string | object; size: number }) {
+    return <AppIcon name={name} color={String(color)} size={size} />
+  }
 }
 
 export default function TabsLayout() {
@@ -61,7 +68,7 @@ export default function TabsLayout() {
           borderTopWidth: 1,
         },
         tabBarActiveTintColor: tokens.primary,
-        tabBarInactiveTintColor: tokens.textMuted,
+        tabBarInactiveTintColor: tokens.icon,
       }}
     >
       <Tabs.Screen
@@ -77,6 +84,7 @@ export default function TabsLayout() {
           title: 'Sales',
           href: showSales ? undefined : null,
           tabBarLabel: ({ focused }) => <TabLabel label="Sales" focused={focused} />,
+          tabBarIcon: tabIcon('briefcase'),
         }}
       />
       <Tabs.Screen
@@ -85,6 +93,7 @@ export default function TabsLayout() {
           title: 'Pricing',
           href: showPricing ? undefined : null,
           tabBarLabel: ({ focused }) => <TabLabel label="Pricing" focused={focused} />,
+          tabBarIcon: tabIcon('tag'),
         }}
       />
       <Tabs.Screen
@@ -93,6 +102,7 @@ export default function TabsLayout() {
           title: 'Portal',
           href: showClient ? undefined : null,
           tabBarLabel: ({ focused }) => <TabLabel label="Portal" focused={focused} />,
+          tabBarIcon: tabIcon('truck'),
         }}
       />
       <Tabs.Screen
@@ -101,6 +111,7 @@ export default function TabsLayout() {
           title: 'Boss',
           href: showBoss ? undefined : null,
           tabBarLabel: ({ focused }) => <TabLabel label="Boss" focused={focused} />,
+          tabBarIcon: tabIcon('line-chart'),
         }}
       />
       <Tabs.Screen
@@ -109,6 +120,7 @@ export default function TabsLayout() {
           title: 'Reports',
           href: showBoss ? undefined : null,
           tabBarLabel: ({ focused }) => <TabLabel label="Reports" focused={focused} />,
+          tabBarIcon: tabIcon('bar-chart'),
         }}
       />
       <Tabs.Screen
@@ -116,6 +128,7 @@ export default function TabsLayout() {
         options={{
           title: 'Profile',
           tabBarLabel: ({ focused }) => <TabLabel label="Profile" focused={focused} />,
+          tabBarIcon: tabIcon('user'),
         }}
       />
     </Tabs>

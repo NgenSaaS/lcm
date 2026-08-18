@@ -1,3 +1,4 @@
+use crate::routes::enquiry_persist::{persist_cargo_lines, persist_enquiry_columns};
 use crate::routes::json_util::{flatten_view, with_field};
 use crate::routes::staff::require_staff;
 use crate::state::AppState;
@@ -26,13 +27,14 @@ pub struct ListQuery {
 }
 
 fn jstr(v: &Value, key: &str) -> Option<String> {
-    v.get(key)
-        .and_then(|x| x.as_str())
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
+    crate::routes::enquiry_persist::jstr(v, key).filter(|s| !s.is_empty())
 }
 
-async fn fetch_enquiry_json(state: &AppState, tenant_id: &str, id: &str) -> Option<Value> {
+pub(crate) async fn fetch_enquiry_json(
+    state: &AppState,
+    tenant_id: &str,
+    id: &str,
+) -> Option<Value> {
     let row = sqlx::query_as::<_, (String, Value, Option<String>)>(
         r#"SELECT e.id, e.data, COALESCE(c.company_name, c.client_name)
            FROM v_enquiries e
@@ -53,7 +55,7 @@ async fn fetch_enquiry_json(state: &AppState, tenant_id: &str, id: &str) -> Opti
     Some(item)
 }
 
-async fn persist_line_items(
+pub(crate) async fn persist_line_items(
     tx: &mut Transaction<'_, Postgres>,
     tenant_id: &str,
     enquiry_id: &str,
@@ -344,6 +346,24 @@ pub async fn create_enquiry(
             .into_response();
     }
 
+    if let Err(e) = persist_enquiry_columns(&mut tx, &user.tenant_id, &id, &body).await {
+        let _ = tx.rollback().await;
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": e.to_string()})),
+        )
+            .into_response();
+    }
+
+    if let Err(e) = persist_cargo_lines(&mut tx, &user.tenant_id, &id, &body).await {
+        let _ = tx.rollback().await;
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": e.to_string()})),
+        )
+            .into_response();
+    }
+
     if let Err(e) = persist_line_items(&mut tx, &user.tenant_id, &id, &body).await {
         let _ = tx.rollback().await;
         return (
@@ -437,6 +457,26 @@ pub async fn update_enquiry(
             Json(json!({"detail":"Enquiry not found"})),
         )
             .into_response();
+    }
+
+    if let Err(e) = persist_enquiry_columns(&mut tx, &user.tenant_id, &id, &body).await {
+        let _ = tx.rollback().await;
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"detail": e.to_string()})),
+        )
+            .into_response();
+    }
+
+    if body.get("cargoLines").is_some() {
+        if let Err(e) = persist_cargo_lines(&mut tx, &user.tenant_id, &id, &body).await {
+            let _ = tx.rollback().await;
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"detail": e.to_string()})),
+            )
+                .into_response();
+        }
     }
 
     // Full replace of children when lineItems present; pricing-only updates are common.

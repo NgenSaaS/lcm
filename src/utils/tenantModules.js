@@ -7,6 +7,7 @@
 export const PATH_MODULE_MAP = [
   { prefix: '/clients', module: 'clients' },
   { prefix: '/enquiries', module: 'enquiries' },
+  { prefix: '/ingest', module: 'doc_ingest' },
   { prefix: '/quotations', module: 'quotations' },
   { prefix: '/invoices', module: 'invoices' },
   { prefix: '/shipments', module: 'shipments' },

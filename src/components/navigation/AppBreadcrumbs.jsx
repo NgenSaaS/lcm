@@ -29,6 +29,7 @@ const SECTION = {
     viewKey: 'breadcrumb.viewEnquiry',
     pricingKey: 'breadcrumb.linePricing',
   },
+  ingest: { list: '/ingest', listKey: 'breadcrumb.ingest' },
   quotations: {
     list: '/quotations',
     listKey: 'breadcrumb.quotations',

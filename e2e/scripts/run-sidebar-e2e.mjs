@@ -24,6 +24,7 @@ const remaining = [
   'email-templates',
   'accounting',
   'bulk-import',
+  'ingest',
   'help',
   'security',
   'audit-logs',

@@ -7,6 +7,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider, useAuth } from '../src/auth/AuthContext'
 import { ThemeProvider } from '../src/theme/ThemeProvider'
 import { useTheme } from '../src/theme/ThemeProvider'
+import { ErrorBoundary } from '../src/components/ErrorBoundary'
+import { AppIcon } from '../src/components/AppIcon'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -31,9 +33,9 @@ function RootNavigator() {
 
   if (!ready) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
+      <ThemeProvider appearance={appearance} onAppearanceChange={setAppearance}>
+        <BootSplash />
+      </ThemeProvider>
     )
   }
 
@@ -52,14 +54,24 @@ function RootNavigator() {
   )
 }
 
+function BootSplash() {
+  const { tokens } = useTheme()
+  return (
+    <View style={[styles.center, { backgroundColor: tokens.bg }]}>
+      <ActivityIndicator color={tokens.primary} />
+    </View>
+  )
+}
+
 function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   const { tokens } = useTheme()
   return (
     <View style={[styles.center, { backgroundColor: tokens.bg }]}>
+      <AppIcon name="lock" size={28} color={tokens.primary} />
       <Text style={[styles.lockTitle, { color: tokens.text }]}>nGenSaaS locked</Text>
       <Pressable
         onPress={onUnlock}
-        style={[styles.unlockBtn, { backgroundColor: tokens.primary }]}
+        style={[styles.unlockBtn, { backgroundColor: tokens.primary, borderRadius: tokens.radius }]}
         accessibilityRole="button"
       >
         <Text style={{ color: tokens.primaryContrast, fontWeight: '700' }}>
@@ -87,7 +99,7 @@ function ThemedStack() {
         <Stack.Screen name="workspace" options={{ title: 'Tenant' }} />
         <Stack.Screen name="login" options={{ title: 'Sign in' }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="reports/[preset]" options={{ title: 'Report' }} />
+        <Stack.Screen name="report/[preset]" options={{ title: 'Report' }} />
       </Stack>
     </>
   )
@@ -96,11 +108,13 @@ function ThemedStack() {
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <RootNavigator />
-        </AuthProvider>
-      </QueryClientProvider>
+      <ErrorBoundary>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <RootNavigator />
+          </AuthProvider>
+        </QueryClientProvider>
+      </ErrorBoundary>
     </GestureHandlerRootView>
   )
 }

@@ -6,6 +6,7 @@ const NAV_TESTID_BY_LABEL = {
   'Accounting sync': 'nav-accounting-settings',
   'Bulk import': 'nav-import-upload',
   'Import jobs': 'nav-import-jobs',
+  'Doc ingest': 'nav-ingest',
 }
 
 /** Click sidebar link by visible label (i18n English). */

@@ -3,10 +3,11 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useTheme } from '../theme/ThemeProvider'
 
 const PRESETS = [
-  { id: '7d', label: 'Last 7 days' },
-  { id: '30d', label: 'Last 30 days' },
-  { id: 'qtd', label: 'Quarter to date' },
+  { id: 'this_month', label: 'This month' },
+  { id: 'last_month', label: 'Last month' },
+  { id: 'this_quarter', label: 'This quarter' },
   { id: 'ytd', label: 'Year to date' },
+  { id: 'last_12', label: 'Last 12 months' },
 ]
 
 export function FilterSheet({
@@ -23,10 +24,17 @@ export function FilterSheet({
   const { tokens } = useTheme()
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable
-          style={[styles.sheet, { backgroundColor: tokens.surface, borderColor: tokens.border }]}
-          onPress={(e) => e.stopPropagation()}
+      <View style={styles.backdrop}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" />
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: tokens.surface,
+              borderColor: tokens.border,
+              borderRadius: tokens.radius,
+            },
+          ]}
         >
           <Text style={[styles.title, { color: tokens.text }]}>Date range</Text>
           {PRESETS.map((p) => {
@@ -42,7 +50,8 @@ export function FilterSheet({
                   styles.row,
                   {
                     borderColor: active ? tokens.primary : tokens.border,
-                    backgroundColor: active ? tokens.bg : tokens.surface,
+                    backgroundColor: active ? tokens.primarySoft : tokens.surface,
+                    borderRadius: tokens.radius,
                   },
                 ]}
                 accessibilityRole="button"
@@ -54,8 +63,8 @@ export function FilterSheet({
               </Pressable>
             )
           })}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   )
 }

@@ -31,6 +31,7 @@ export LOAD_PASSWORD='your-strong-password'
 | Script | Purpose |
 |--------|---------|
 | `k6/smoke.js` | 5 VU, 2 min — gate before larger runs |
+| `k6/doc_extract_smoke.js` | Document ingest: 5 VU, 2 min upload (LLM **disabled**) + zip-bomb 400. **Not** part of peak/soak. Gate: no 5xx; p95 &lt; 2s on the upload tag |
 | `k6/average.js` | Ramp 0→50 VU, 15 min |
 | `k6/peak.js` | Ramp to 120 VU, 10 min |
 | `k6/spike.js` | 10→200 VU spike |
@@ -78,6 +79,8 @@ Persona defaults: `sales@{slug}.demo` / `demo`, `portal@{slug}.demo` / `Demo#Por
 ```bash
 cd loadtest
 k6 run -e BASE_URL="$BASE_URL" -e LOAD_EMAIL="$LOAD_EMAIL" -e LOAD_PASSWORD="$LOAD_PASSWORD" k6/smoke.js
+k6 run -e BASE_URL="$BASE_URL" -e LOAD_EMAIL="$LOAD_EMAIL" -e LOAD_PASSWORD="$LOAD_PASSWORD" k6/doc_extract_smoke.js
+
 
 # Docker equivalent:
 docker run --rm -v "${PWD}:/scripts" -e BASE_URL -e LOAD_EMAIL -e LOAD_PASSWORD \

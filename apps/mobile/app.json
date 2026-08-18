@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "nGenSaaS Mobile",
-    "slug": "ngensaas-mobile-suite",
+    "slug": "lcm-boss-console",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

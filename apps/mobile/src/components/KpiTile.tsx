@@ -16,7 +16,7 @@ export function KpiTile({ label, value, hint, index, onPress }: Props) {
   return (
     <Card index={index} onPress={onPress} style={styles.tile}>
       <Text
-        style={[styles.label, { color: tokens.textMuted }]}
+        style={[styles.label, { color: tokens.primary }]}
         accessibilityLabel={`${label}, ${value}`}
       >
         {label.toUpperCase()}
@@ -31,17 +31,17 @@ const styles = StyleSheet.create({
   tile: {
     minHeight: 108,
     justifyContent: 'flex-end',
+    width: '100%',
   },
   label: {
     fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 1.2,
+    letterSpacing: 1.8,
     marginBottom: 8,
   },
   value: {
     fontSize: 28,
     fontWeight: '700',
-    fontVariant: ['tabular-nums'],
   },
   hint: {
     marginTop: 6,

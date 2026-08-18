@@ -1,6 +1,5 @@
 import React from 'react'
 import { Pressable, StyleSheet, View, ViewStyle } from 'react-native'
-import Animated, { FadeInDown } from 'react-native-reanimated'
 import { useTheme } from '../theme/ThemeProvider'
 
 type Props = {
@@ -11,11 +10,10 @@ type Props = {
   elevated?: boolean
 }
 
-export function Card({ children, style, onPress, index = 0, elevated }: Props) {
-  const { tokens, motion } = useTheme()
+export function Card({ children, style, onPress, elevated }: Props) {
+  const { tokens } = useTheme()
   const body = (
-    <Animated.View
-      entering={FadeInDown.delay(index * 60 * motion).springify().damping(18)}
+    <View
       style={[
         styles.card,
         {
@@ -26,8 +24,9 @@ export function Card({ children, style, onPress, index = 0, elevated }: Props) {
         style,
       ]}
     >
+      <View style={[styles.accent, { backgroundColor: tokens.primary }]} />
       {children}
-    </Animated.View>
+    </View>
   )
   if (onPress) {
     return (
@@ -43,5 +42,14 @@ const styles = StyleSheet.create({
   card: {
     borderWidth: StyleSheet.hairlineWidth,
     padding: 16,
+    paddingTop: 14,
+    overflow: 'hidden',
+  },
+  accent: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 2,
   },
 })

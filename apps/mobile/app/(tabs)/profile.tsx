@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native'
 import Constants from 'expo-constants'
+import { AppIcon } from '../../src/components/AppIcon'
 import { BrandMark } from '../../src/components/BrandMark'
 import { Card } from '../../src/components/Card'
 import { SectionHeader } from '../../src/components/SectionHeader'
@@ -96,8 +97,10 @@ export default function ProfileScreen() {
               setQueued((await listStagedMutations()).length),
             )
           }
-          style={{ marginTop: 12, minHeight: 44, justifyContent: 'center' }}
+          style={{ marginTop: 12, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+          accessibilityRole="button"
         >
+          <AppIcon name="refresh" size={14} color={tokens.primary} />
           <Text style={{ color: tokens.primary, fontWeight: '700' }}>Flush queue now</Text>
         </Pressable>
       </Card>
@@ -135,6 +138,7 @@ export default function ProfileScreen() {
         style={[styles.signOut, { borderColor: tokens.danger }]}
         accessibilityRole="button"
       >
+        <AppIcon name="sign-out" size={16} color={tokens.danger} />
         <Text style={{ color: tokens.danger, fontWeight: '700' }}>Sign out</Text>
       </Pressable>
     </ScrollView>
@@ -152,11 +156,14 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   swatches: { flexDirection: 'row', gap: 8 },
-  swatch: { width: 36, height: 36, borderRadius: 2 },
+  swatch: { width: 36, height: 36 },
   signOut: {
     marginTop: 24,
     borderWidth: 1,
     alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
     paddingVertical: 14,
     minHeight: 48,
   },

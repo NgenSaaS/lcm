@@ -10,6 +10,7 @@ members = [
     "crates/lcm-documents",
     "crates/lcm-kafka",
     "crates/lcm-inbound",
+    "crates/lcm-doc-extract",
     "crates/lcm-migrate",
     "crates/lcm-seed",
     "crates/crm-api",
@@ -18,6 +19,7 @@ members = [
     "crates/worker-webhooks",
     "crates/worker-accounting",
     "crates/worker-inbound",
+    "crates/worker-doc-extract",
 ]
 
 [workspace.package]
@@ -75,4 +77,6 @@ bytes = "1"
 urlencoding = "2"
 tera = "1"
 docx-rs = "0.4"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+pdf-extract = "0.8"
 

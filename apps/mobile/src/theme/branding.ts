@@ -8,11 +8,17 @@ export type TenantBranding = {
   applicationName?: string | null
 }
 
+/** FreightDesk defaults — never the old navy/gold splash palette. */
 export const defaultBranding: TenantBranding = {
-  primaryColor: '#1A365D',
-  secondaryColor: '#D69E2E',
+  primaryColor: '#2563eb',
+  secondaryColor: '#475569',
   logoUrl: null,
   applicationName: null,
+}
+
+function asColor(raw: unknown): string {
+  const s = String(raw ?? '').trim()
+  return s.startsWith('#') || s.startsWith('rgb') ? s : ''
 }
 
 export function mapTenantBranding(raw: unknown): TenantBranding | null {
@@ -23,12 +29,8 @@ export function mapTenantBranding(raw: unknown): TenantBranding | null {
     (r.tenantBranding as Record<string, unknown> | undefined) ||
     r
 
-  const primary = String(
-    nested.primary_color ?? nested.primaryColor ?? nested.primary ?? '',
-  ).trim()
-  const secondary = String(
-    nested.secondary_color ?? nested.secondaryColor ?? nested.secondary ?? '',
-  ).trim()
+  const primary = asColor(nested.primary_color ?? nested.primaryColor ?? nested.primary)
+  const secondary = asColor(nested.secondary_color ?? nested.secondaryColor ?? nested.secondary)
   const logo = (nested.logo_url ?? nested.logoUrl ?? null) as string | null
 
   if (!primary && !secondary && !logo) return null

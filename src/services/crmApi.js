@@ -799,15 +799,7 @@ export async function apiEnqueueNotification({ channel, templateCode, toAddress,
   return data
 }
 
-/** Upload BL/AWB for AI / heuristic extract. */
-export async function apiDocExtractUpload(file) {
-  const form = new FormData()
-  form.append('file', file)
-  const { data } = await apiClient.post('/api/integrations/doc-extract', form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  })
-  return data
-}
+export { apiDocExtractUpload } from './docExtractApi'
 
 export async function apiFetchQuotation(id) {
   const { data } = await apiClient.get(`/api/quotations/${encodeURIComponent(id)}`)

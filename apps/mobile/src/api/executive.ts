@@ -27,25 +27,34 @@ export async function fetchExecutiveAnalytics(): Promise<ExecutiveAnalytics> {
   }
 }
 
+function asList(raw: unknown): any[] {
+  return Array.isArray(raw) ? raw : []
+}
+
 function normalize(data: any): ExecutiveAnalytics {
   const rankingsSrc = data?.branchRankings || data?.branch_rankings || data?.topBranches || []
-  const rankings = (Array.isArray(rankingsSrc) ? rankingsSrc : []).map((b: any, i: number) => ({
+  const rankings = asList(rankingsSrc).map((b: any, i: number) => ({
     name: String(b.name || b.branch || b.label || `Branch ${i + 1}`),
-    revenue: Number(b.revenue ?? b.total ?? 0),
-    rank: Number(b.rank ?? i + 1),
+    revenue: Number(b.revenue ?? b.total ?? 0) || 0,
+    rank: Number(b.rank ?? i + 1) || i + 1,
   }))
+
+  const counts = (data?.counts && typeof data.counts === 'object' ? data.counts : {}) as Record<
+    string,
+    number
+  >
 
   return {
     totalNetworkRevenue: Number(
       data?.totalNetworkRevenue ?? data?.revenuePaid ?? data?.revenue_paid ?? data?.revenue ?? 0,
-    ),
-    volumeTeu: Number(data?.volumeTeu ?? data?.teu ?? data?.volume_teu ?? data?.counts?.teu ?? 0),
+    ) || 0,
+    volumeTeu: Number(data?.volumeTeu ?? data?.teu ?? data?.volume_teu ?? counts.teu ?? 0) || 0,
     volumeTonnage: Number(
-      data?.volumeTonnage ?? data?.tonnage ?? data?.volume_tonnage ?? data?.counts?.tonnage ?? 0,
-    ),
+      data?.volumeTonnage ?? data?.tonnage ?? data?.volume_tonnage ?? counts.tonnage ?? 0,
+    ) || 0,
     branchRankings: rankings,
-    counts: data?.counts || {},
-    revenueTrend: data?.revenueTrend || data?.revenue_trend || [],
+    counts,
+    revenueTrend: asList(data?.revenueTrend || data?.revenue_trend),
     enquiryByStatus: data?.enquiryByStatus || data?.enquiry_by_status || {},
     raw: data,
   }
@@ -62,7 +71,7 @@ export async function fetchReportsBundle(params: {
 } = {}) {
   const { data } = await getApiClient().get(apiPath('/analytics/reports'), {
     params: {
-      preset: params.preset || '30d',
+      preset: params.preset || 'ytd',
       from: params.from,
       to: params.to,
     },

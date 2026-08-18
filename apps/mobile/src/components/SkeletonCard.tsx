@@ -33,15 +33,24 @@ export function SkeletonCard({ height = 100 }: { height?: number }) {
 export function SkeletonGrid() {
   return (
     <View style={styles.grid}>
-      <SkeletonCard height={108} />
-      <SkeletonCard height={108} />
-      <SkeletonCard height={108} />
-      <SkeletonCard height={108} />
+      <View style={styles.half}>
+        <SkeletonCard height={108} />
+      </View>
+      <View style={styles.half}>
+        <SkeletonCard height={108} />
+      </View>
+      <View style={styles.half}>
+        <SkeletonCard height={108} />
+      </View>
+      <View style={styles.half}>
+        <SkeletonCard height={108} />
+      </View>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  box: { marginBottom: 12 },
-  grid: { gap: 12 },
+  box: { marginBottom: 0 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  half: { width: '48%', marginBottom: 12 },
 })

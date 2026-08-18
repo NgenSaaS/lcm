@@ -152,6 +152,85 @@
         "operationId": "portalListShipments",
         "responses": { "200": { "description": "Portal shipments" } }
       }
+    },
+    "/api/doc-extract/jobs": {
+      "get": {
+        "tags": ["doc-extract"],
+        "operationId": "listDocExtractJobs",
+        "responses": { "200": { "description": "Recent ingest batches" } }
+      },
+      "post": {
+        "tags": ["doc-extract"],
+        "operationId": "uploadDocExtractJobs",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": { "type": "array", "items": { "type": "string", "format": "binary" } }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Sync extract finished (≤3 files)" },
+          "202": { "description": "Queued (ZIP or more than 3 files)" }
+        }
+      }
+    },
+    "/api/doc-extract/jobs/{id}": {
+      "get": {
+        "tags": ["doc-extract"],
+        "operationId": "getDocExtractJob",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Batch with per-file extract JSON" }, "404": { "description": "Not found" } }
+      }
+    },
+    "/api/doc-extract/jobs/{id}/files/{fileId}/content": {
+      "get": {
+        "tags": ["doc-extract"],
+        "operationId": "getDocExtractFileContent",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "fileId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "Original file bytes" }, "404": { "description": "Not found" } }
+      }
+    },
+    "/api/doc-extract/jobs/{id}/files/{fileId}/commit": {
+      "post": {
+        "tags": ["doc-extract"],
+        "operationId": "commitDocExtractFile",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "fileId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enquiry": { "type": "object" },
+                  "clientId": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Enquiry created" }, "400": { "description": "Validation" } }
+      }
+    },
+    "/api/integrations/doc-extract": {
+      "post": {
+        "tags": ["doc-extract"],
+        "operationId": "uploadDocExtractAlias",
+        "responses": { "200": { "description": "Alias of POST /api/doc-extract/jobs" }, "202": { "description": "Queued" } }
+      }
     }
   }
 }

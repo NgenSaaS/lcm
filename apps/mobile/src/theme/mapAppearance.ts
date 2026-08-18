@@ -1,5 +1,11 @@
 import { AppearanceState, defaultAppearance, resolveTokens } from './tokens'
 
+function asColor(raw: unknown): string | null {
+  const s = String(raw ?? '').trim()
+  if (!s) return null
+  return s.startsWith('#') || s.startsWith('rgb') ? s : null
+}
+
 /** Map API / shell appearance payload onto RN appearance state. */
 export function mapAppearanceFromApi(raw: unknown): AppearanceState {
   if (!raw || typeof raw !== 'object') return { ...defaultAppearance }
@@ -13,7 +19,8 @@ export function mapAppearanceFromApi(raw: unknown): AppearanceState {
     animationSpeed: (['fast', 'normal', 'slow'].includes(speed)
       ? speed
       : 'normal') as AppearanceState['animationSpeed'],
-    primaryOverride: (r.primaryOverride ?? r.primary_override ?? null) as string | null,
+    primaryOverride: asColor(r.primaryOverride ?? r.primary_override),
+    secondaryOverride: asColor(r.secondaryOverride ?? r.secondary_override),
   }
 }
 

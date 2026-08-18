@@ -10,14 +10,20 @@
     },
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" },
+      "android": {
+        "buildType": "apk"
+      },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://alpha.exphosted.com:8443",
-        "EXPO_PUBLIC_ROOT_DOMAIN": "exphosted.com"
+        "EXPO_PUBLIC_ROOT_DOMAIN": "ngensaas.shop",
+        "EXPO_PUBLIC_API_PREFIX": "/api"
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_ROOT_DOMAIN": "ngensaas.shop",
+        "EXPO_PUBLIC_API_PREFIX": "/api"
+      }
     }
   },
   "submit": {

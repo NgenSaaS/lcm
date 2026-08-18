@@ -1,17 +1,20 @@
-/** CRED-inspired FreightDesk tokens (sharp edges, number-first hierarchy). */
+/** FreightDesk tokens — match the Alpha web CRM (zero radius, blue primary). */
 
 export type ColorMode = 'light' | 'dark' | 'system'
 
 export type ThemeTokens = {
   primary: string
   primaryContrast: string
+  primarySoft: string
   secondary: string
+  accent: string
   bg: string
   surface: string
   surfaceElevated: string
   border: string
   text: string
   textMuted: string
+  icon: string
   success: string
   warning: string
   danger: string
@@ -20,18 +23,21 @@ export type ThemeTokens = {
   radiusSm: number
 }
 
-export const RADIUS = 2
+export const RADIUS = 0
 
 export const lightTokens: ThemeTokens = {
-  primary: '#1A365D',
+  primary: '#2563eb',
   primaryContrast: '#ffffff',
-  secondary: '#D69E2E',
+  primarySoft: '#eff6ff',
+  secondary: '#475569',
+  accent: '#0f766e',
   bg: '#eef1f6',
   surface: '#ffffff',
   surfaceElevated: '#ffffff',
   border: '#e2e8f0',
   text: '#0f172a',
   textMuted: '#556174',
+  icon: '#64748b',
   success: '#15803d',
   warning: '#b45309',
   danger: '#dc2626',
@@ -43,13 +49,16 @@ export const lightTokens: ThemeTokens = {
 export const darkTokens: ThemeTokens = {
   primary: '#3b82f6',
   primaryContrast: '#0f172a',
-  secondary: '#D69E2E',
-  bg: '#0b1220',
-  surface: '#111827',
-  surfaceElevated: '#1e293b',
-  border: '#334155',
-  text: '#f8fafc',
-  textMuted: '#94a3b8',
+  primarySoft: '#1e293b',
+  secondary: '#94a3b8',
+  accent: '#2dd4bf',
+  bg: '#13161b',
+  surface: '#191d24',
+  surfaceElevated: '#1f242d',
+  border: '#2a2f3d',
+  text: '#f0f2f7',
+  textMuted: '#8891a8',
+  icon: '#8891a8',
   success: '#34d399',
   warning: '#fbbf24',
   danger: '#f87171',
@@ -90,6 +99,7 @@ export function resolveTokens(
   const base = mode === 'dark' ? { ...darkTokens } : { ...lightTokens }
   if (appearance.primaryOverride) {
     base.primary = appearance.primaryOverride
+    base.editAction = appearance.primaryOverride
   }
   if (appearance.secondaryOverride) {
     base.secondary = appearance.secondaryOverride

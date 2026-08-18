@@ -15,6 +15,7 @@ pub mod tags {
     pub const PLATFORM: &str = "platform";
     pub const SETTINGS: &str = "settings";
     pub const IMPORT: &str = "import-jobs";
+    pub const DOC_EXTRACT: &str = "doc-extract";
 }
 
 #[cfg(test)]
@@ -32,5 +33,15 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
         assert!(v.get("paths").unwrap().get("/api/health").is_some());
         assert!(v.get("paths").unwrap().get("/api/auth/login").is_some());
+        assert!(v
+            .get("paths")
+            .unwrap()
+            .get("/api/doc-extract/jobs")
+            .is_some());
+        assert!(v
+            .get("paths")
+            .unwrap()
+            .get("/api/doc-extract/jobs/{id}/files/{fileId}/commit")
+            .is_some());
     }
 }

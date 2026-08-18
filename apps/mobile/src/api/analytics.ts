@@ -13,7 +13,7 @@ export async function fetchReportsBundle(params: {
 } = {}) {
   const { data } = await getApiClient().get(apiPath('/analytics/reports'), {
     params: {
-      preset: params.preset || '30d',
+      preset: params.preset || 'ytd',
       from: params.from,
       to: params.to,
     },
