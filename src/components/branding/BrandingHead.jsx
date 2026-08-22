@@ -35,7 +35,9 @@ export function BrandingHead() {
 
   useEffect(() => {
     if (typeof document === 'undefined') return
-    const href = faviconUrl || BRAND_FAVICON
+    // Kit favicon only on apex; tenants without a custom favicon keep the document default.
+    const href = faviconUrl || (isMarketingHost() ? BRAND_FAVICON : '')
+    if (!href) return
     let link = document.querySelector('link[rel="icon"]')
     if (!link) {
       link = document.createElement('link')

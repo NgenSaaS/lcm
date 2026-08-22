@@ -1,6 +1,6 @@
 /**
  * NgenSaaS static brand assets (same-origin under /public).
- * Apex marketing defaults + new-tenant provision seed URLs.
+ * Apex / marketing host only (ngensaas.shop) — not used as tenant defaults.
  */
 
 export const BRAND_COLORS = {
@@ -16,7 +16,9 @@ export const BRAND_LOGO_STACKED = '/images/brand/logo-stacked.png'
 export const BRAND_LOGO_WORDMARK = '/images/brand/logo-wordmark.png'
 export const BRAND_LOGO_ON_DARK = '/images/brand/logo-on-dark.png'
 export const BRAND_LOGO_ON_LIGHT = '/images/brand/logo-on-light.png'
-export const BRAND_LOGO_TRANSPARENT = '/images/brand/logo-transparent.png'
+/** Clean cropped horizontal mark (no kit labels) — preferred for light chrome / header. */
+export const BRAND_LOGO_HEADER = '/images/brand/logo-header.png'
+export const BRAND_LOGO_TRANSPARENT = '/images/brand/logo-header.png'
 export const BRAND_ICON = '/images/brand/icon-mark.png'
 export const BRAND_BANNER = '/images/brand/banner-header.png'
 
@@ -27,8 +29,8 @@ export const BRAND_FAVICON_180 = '/favicon-256x256.png'
 
 export const BRAND_TAGLINE = 'A Custom Built Logistics Specific Multitenant CRM'
 
-/** Default logo when marketing host or tenant has no applicationLogoUrl. */
+/** Default logo for apex/marketing host when no applicationLogoUrl is set. */
 export function defaultBrandLogoUrl({ onDark = false } = {}) {
   if (onDark) return BRAND_LOGO_ON_DARK
-  return BRAND_LOGO_TRANSPARENT
+  return BRAND_LOGO_HEADER
 }

@@ -2,7 +2,7 @@ import { useMarketingBrand } from '../../hooks/useMarketingBrand'
 import { getSidebarInitials, splitAppNameForSidebar } from '../../services/appBranding'
 import {
   BRAND_FAVICON,
-  BRAND_LOGO_TRANSPARENT,
+  BRAND_LOGO_HEADER,
   defaultBrandLogoUrl,
 } from '../../config/brandAssets'
 import { isMarketingHost } from '../../utils/marketingHost'
@@ -31,13 +31,8 @@ export function AppBrandMark({ size = 'sidebar', showName = true, className = ''
 
   const initial = (name || 'N').trim().charAt(0).toUpperCase() || 'N'
   const marketing = onMarketing || (typeof window !== 'undefined' && isMarketingHost())
-  const useKitDefault =
-    marketing ||
-    size === 'login' ||
-    size === 'loginPanel' ||
-    size === 'loginCorner' ||
-    (size === 'portal' && marketing)
-  const effectiveLogo = logoUrl || (useKitDefault ? defaultBrandLogoUrl({ onDark: false }) : '')
+  // Kit logo only on apex/marketing host — never as a fallback on tenant CRM hosts.
+  const effectiveLogo = logoUrl || (marketing ? defaultBrandLogoUrl({ onDark: false }) : '')
 
   const fullLogoNode = effectiveLogo ? (
     <img src={effectiveLogo} alt="" className={imgClass} />
@@ -48,22 +43,31 @@ export function AppBrandMark({ size = 'sidebar', showName = true, className = ''
   )
 
   if (size === 'compact') {
-    const faviconSrc = faviconUrl || (marketing ? BRAND_FAVICON : BRAND_FAVICON)
+    const faviconSrc = faviconUrl || (marketing ? BRAND_FAVICON : '')
     return (
       <div className={`flex flex-col items-center gap-1.5 text-center ${className}`} aria-label={name}>
-        <img
-          src={faviconSrc}
-          alt=""
-          className="h-8 w-8 shrink-0 object-contain"
-          width={32}
-          height={32}
-          onError={(e) => {
-            const el = e.currentTarget
-            if (el.src.includes('icon-mark') || el.src.includes('favicon-32')) return
-            el.onerror = null
-            el.src = BRAND_FAVICON
-          }}
-        />
+        {faviconSrc ? (
+          <img
+            src={faviconSrc}
+            alt=""
+            className="h-8 w-8 shrink-0 object-contain"
+            width={32}
+            height={32}
+            onError={(e) => {
+              const el = e.currentTarget
+              if (!marketing || el.src.includes('favicon-32')) {
+                el.style.display = 'none'
+                return
+              }
+              el.onerror = null
+              el.src = BRAND_FAVICON
+            }}
+          />
+        ) : (
+          <div className={monogramClass} aria-hidden>
+            {initial}
+          </div>
+        )}
         <p className="whitespace-nowrap text-sm font-bold leading-none tracking-tight">
           <span className="text-[var(--color-va-brand-word-1)]">{initial1}</span>
           <span className="text-[var(--color-va-brand-word-2)]">{initial2}</span>
@@ -107,7 +111,7 @@ export function AppBrandMark({ size = 'sidebar', showName = true, className = ''
       ? 'text-xl font-bold leading-tight text-slate-900 dark:text-slate-100'
       : 'text-base font-bold leading-tight text-slate-900 dark:text-slate-100 truncate max-w-[160px]'
 
-  const showInlineName = showName && !(marketing && effectiveLogo === BRAND_LOGO_TRANSPARENT)
+  const showInlineName = showName && !(marketing && effectiveLogo === BRAND_LOGO_HEADER)
 
   return (
     <div className={`flex min-w-0 items-center gap-3 ${className}`}>

@@ -168,8 +168,8 @@ pub async fn provision_tenant(pool: &PgPool, input: ProvisionInput<'_>) -> Resul
     )
     .bind(&tenant_id)
     .bind(&name)
-    .bind("/images/brand/logo-transparent.png")
-    .bind("/favicon-32x32.png")
+    .bind(None::<String>)
+    .bind(None::<String>)
     .execute(&mut *tx)
     .await;
 
