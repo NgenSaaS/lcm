@@ -63,6 +63,7 @@ pub fn router() -> Router<AppState> {
         )
 }
 
+#[allow(clippy::result_large_err)] // axum Response Err is intentionally large
 async fn require_platform_admin(
     state: &AppState,
     jar: &CookieJar,
