@@ -31,11 +31,13 @@ export function AppBrandMark({ size = 'sidebar', showName = true, className = ''
 
   const initial = (name || 'N').trim().charAt(0).toUpperCase() || 'N'
   const marketing = onMarketing || (typeof window !== 'undefined' && isMarketingHost())
-  // Kit logo only on apex/marketing host — never as a fallback on tenant CRM hosts.
-  const effectiveLogo = logoUrl || (marketing ? defaultBrandLogoUrl({ onDark: false }) : '')
+  // Apex marketing chrome always uses the clean kit mark (ignore DB logos that may be old kit boards).
+  const effectiveLogo = marketing
+    ? defaultBrandLogoUrl({ onDark: false })
+    : logoUrl || ''
 
   const fullLogoNode = effectiveLogo ? (
-    <img src={effectiveLogo} alt="" className={imgClass} />
+    <img src={effectiveLogo} alt="" className={`${imgClass} border-0 outline-none shadow-none`} />
   ) : (
     <div className={monogramClass} aria-hidden>
       {initial}

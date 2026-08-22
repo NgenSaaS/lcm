@@ -31,7 +31,7 @@ function AppNameHeading({ appName, className = '' }) {
         <img
           src={BRAND_LOGO_HEADER}
           alt={appName || 'NgenSaaS'}
-          className="h-12 w-auto max-w-[280px] object-contain sm:h-14 xl:h-16"
+          className="h-12 w-auto max-w-[280px] border-0 object-contain outline-none shadow-none sm:h-14 xl:h-16"
         />
       </div>
     )
