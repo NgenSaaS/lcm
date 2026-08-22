@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CTA band color options — NgenSaaS</title>
+  <style>
+    :root {
+      --primary: #1E90FF;
+      --primary-hover: #1873CC;
+      --danger: #FF1E2A;
+      --navy: #0B2B5B;
+      --light: #E6F4FF;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Poppins, system-ui, sans-serif;
+      background: #F2F6FB;
+      color: #0f172a;
+      padding: 2rem 1.25rem 3rem;
+    }
+    h1 { font-size: 1.35rem; margin: 0 0 0.35rem; }
+    .sub { color: #64748b; margin: 0 0 1.75rem; font-size: 0.95rem; }
+    .option { margin-bottom: 1.75rem; }
+    .label {
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+    .label strong { font-size: 1rem; }
+    .label span { font-size: 0.85rem; color: #64748b; }
+    .band {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+      padding: 1.75rem 1.5rem;
+      color: #fff;
+      max-width: 960px;
+    }
+    .band .copy { position: relative; z-index: 1; max-width: 28rem; }
+    .band .eyebrow {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #dbeafe;
+      margin: 0 0 0.35rem;
+    }
+    .band h2 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+    .band p {
+      margin: 0.5rem 0 0;
+      font-size: 0.85rem;
+      color: #dbeafe;
+      line-height: 1.45;
+    }
+    .actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 0.75rem; }
+    .btn {
+      display: inline-block;
+      padding: 0.75rem 1.15rem;
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-decoration: none;
+      border: none;
+    }
+    .btn-white { background: #fff; color: var(--primary); }
+    .btn-red { background: var(--danger); color: #fff; border: 1px solid rgba(255,255,255,0.4); }
+    .panel { pointer-events: none; position: absolute; inset: 0 0 0 auto; width: 33%; }
+    /* Current (problem) */
+    .opt-current { background: var(--primary); }
+    .opt-current .panel { background: color-mix(in srgb, var(--danger) 25%, transparent); }
+    /* 1 flat */
+    .opt-1 { background: var(--primary); }
+    /* 2 navy */
+    .opt-2 { background: var(--primary); }
+    .opt-2 .panel { background: var(--navy); }
+    /* 3 darker primary */
+    .opt-3 { background: var(--primary); }
+    .opt-3 .panel { background: var(--primary-hover); }
+    /* 4 white wash */
+    .opt-4 { background: var(--primary); }
+    .opt-4 .panel { background: rgba(255,255,255,0.12); }
+    /* 5 solid red */
+    .opt-5 { background: var(--primary); }
+    .opt-5 .panel { background: var(--danger); }
+    /* 6 flat primary — same as 1, emphasized as button-only */
+    .opt-6 { background: var(--primary); }
+    /* 7 full navy stripe — white button, dodger blue lettering */
+    .opt-7 { background: var(--navy); }
+    .opt-7 .eyebrow,
+    .opt-7 p { color: #B8D4F0; }
+    .opt-7 .btn-white { background: #fff; color: var(--primary); }
+    .opt-7 .btn-outline {
+      background: transparent;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.5);
+    }
+    .pick {
+      margin-top: 0.4rem;
+      font-size: 0.8rem;
+      color: #475569;
+    }
+  </style>
+</head>
+<body>
+  <h1>CTA band — color options</h1>
+  <p class="sub">Brand: dodger <code>#1E90FF</code>, red <code>#FF1E2A</code>, navy <code>#0B2B5B</code>. Options 1–6 vary the right panel; Option 7 is a full navy band.</p>
+
+  <div class="option">
+    <div class="label"><strong>Current</strong><span>red @ 25% over blue → purple cast (the odd one)</span></div>
+    <div class="band opt-current">
+      <div class="panel" aria-hidden></div>
+      <div class="copy">
+        <p class="eyebrow">Ready when you are</p>
+        <h2>Request a guided sandbox trial for your freight desk.</h2>
+        <p>We usually review every request within one business day.</p>
+      </div>
+      <div class="actions">
+        <span class="btn btn-white">Request a demo</span>
+        <span class="btn btn-red">Contact sales</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="option">
+    <div class="label"><strong>Option 1</strong><span>Remove overlay — flat dodger blue</span></div>
+    <div class="band opt-1">
+      <div class="copy">
+        <p class="eyebrow">Ready when you are</p>
+        <h2>Request a guided sandbox trial for your freight desk.</h2>
+        <p>We usually review every request within one business day.</p>
+      </div>
+      <div class="actions">
+        <span class="btn btn-white">Request a demo</span>
+        <span class="btn btn-red">Contact sales</span>
+      </div>
+    </div>
+    <p class="pick">Best for consistency with the rest of the site.</p>
+  </div>
+
+  <div class="option">
+    <div class="label"><strong>Option 2</strong><span>Navy right panel <code>#0B2B5B</code></span></div>
+    <div class="band opt-2">
+      <div class="panel" aria-hidden></div>
+      <div class="copy">
+        <p class="eyebrow">Ready when you are</p>
+        <h2>Request a guided sandbox trial for your freight desk.</h2>
+        <p>We usually review every request within one business day.</p>
+      </div>
+      <div class="actions">
+        <span class="btn btn-white">Request a demo</span>
+        <span class="btn btn-red">Contact sales</span>
+      </div>
+    </div>
+    <p class="pick">Subtle split, still in the brand blue family.</p>
+  </div>
+
+  <div class="option">
+    <div class="label"><strong>Option 3</strong><span>Darker primary right <code>#1873CC</code></span></div>
+    <div class="band opt-3">
+      <div class="panel" aria-hidden></div>
+      <div class="copy">
+        <p class="eyebrow">Ready when you are</p>
+        <h2>Request a guided sandbox trial for your freight desk.</h2>
+        <p>We usually review every request within one business day.</p>
+      </div>
+      <div class="actions">
+        <span class="btn btn-white">Request a demo</span>
+        <span class="btn btn-red">Contact sales</span>
+      </div>
+    </div>
+    <p class="pick">Same hue, just depth behind the buttons.</p>
+  </div>
+
+  <div class="option">
+    <div class="label"><strong>Option 4</strong><span>Soft white wash on the right</span></div>
+    <div class="band opt-4">
+      <div class="panel" aria-hidden></div>
+      <div class="copy">
+        <p class="eyebrow">Ready when you are</p>
+        <h2>Request a guided sandbox trial for your freight desk.</h2>
+        <p>We usually review every request within one business day.</p>
+      </div>
+      <div class="actions">
+        <span class="btn btn-white">Request a demo</span>
+        <span class="btn btn-red">Contact sales</span>
+      </div>
+    </div>
+    <p class="pick">Keeps primary; light lift for the CTA cluster.</p>
+  </div>
+
+  <div class="option">
+    <div class="label"><strong>Option 5</strong><span>Solid red right third</span></div>
+    <div class="band opt-5">
+      <div class="panel" aria-hidden></div>
+      <div class="copy">
+        <p class="eyebrow">Ready when you are</p>
+        <h2>Request a guided sandbox trial for your freight desk.</h2>
+        <p>We usually review every request within one business day.</p>
+      </div>
+      <div class="actions">
+        <span class="btn btn-white">Request a demo</span>
+        <span class="btn btn-red">Contact sales</span>
+      </div>
+    </div>
+    <p class="pick">Bold blue/red split — strongest contrast.</p>
+  </div>
+
+  <div class="option">
+    <div class="label"><strong>Option 6</strong><span>Flat primary (same as 1) — rely on white + red buttons only</span></div>
+    <div class="band opt-6">
+      <div class="copy">
+        <p class="eyebrow">Ready when you are</p>
+        <h2>Request a guided sandbox trial for your freight desk.</h2>
+        <p>We usually review every request within one business day.</p>
+      </div>
+      <div class="actions">
+        <span class="btn btn-white">Request a demo</span>
+        <span class="btn btn-red">Contact sales</span>
+      </div>
+    </div>
+    <p class="pick">Identical look to Option 1; included as the “no panel” choice.</p>
+  </div>
+
+  <div class="option">
+    <div class="label"><strong>Option 7</strong><span>Full navy stripe <code>#0B2B5B</code> — white button, dodger blue text</span></div>
+    <div class="band opt-7">
+      <div class="copy">
+        <p class="eyebrow">Ready when you are</p>
+        <h2>Request a guided sandbox trial for your freight desk.</h2>
+        <p>We usually review every request within one business day.</p>
+      </div>
+      <div class="actions">
+        <span class="btn btn-white">Request a demo</span>
+        <span class="btn btn-outline">Contact sales</span>
+      </div>
+    </div>
+    <p class="pick">Full brand navy band; primary CTA is white with blue lettering. Contact = outline white.</p>
+  </div>
+</body>
+</html>
