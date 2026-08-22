@@ -19,7 +19,7 @@ export function MarketingResourcesSection() {
           </h2>
           <p className="mt-3 text-sm text-slate-600 sm:text-base">
             Brochure, use cases, security posture, and cost conservation guides — themed for
-            Logistics CRM and available to read online or download as PDF.
+            NgenSaaS and available to read online or download as PDF.
           </p>
         </MarketingReveal>
 

@@ -4,37 +4,41 @@ import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from './
 
 const SERVICES = [
   {
-    category: 'Air freight',
-    title: 'Air freight desk',
-    href: '/request-demo',
+    category: 'Capture',
+    title: 'Capture RFQ',
+    href: '#workspace',
     image: MARKETING_SERVICE_IMAGES[0],
     tone: 'blue',
+    blurb: 'Freight-native enquiry intake with modes and lanes.',
   },
   {
-    category: 'Ocean & sea',
-    title: 'Ocean & containers',
-    href: '/request-demo',
+    category: 'Quote',
+    title: 'Price & quote',
+    href: '#workspace',
     image: MARKETING_SERVICE_IMAGES[1],
     tone: 'red',
+    blurb: 'Quote lines that match how forwarders actually sell.',
   },
   {
-    category: 'Road transport',
-    title: 'Road & last mile',
+    category: 'Collect',
+    title: 'Invoice & collect',
+    href: '#workspace',
+    image: MARKETING_SERVICE_IMAGES[3],
+    tone: 'blue',
+    blurb: 'Commercial docs and status in one desk pipeline.',
+  },
+  {
+    category: 'Portal',
+    title: 'Shipper portal',
     href: '/request-demo',
     image: MARKETING_SERVICE_IMAGES[2],
-    tone: 'blue',
-  },
-  {
-    category: 'Commercial',
-    title: 'Quote → invoice',
-    href: '/request-demo',
-    image: MARKETING_SERVICE_IMAGES[3],
     tone: 'red',
+    blurb: 'Client self-serve without email archaeology.',
   },
 ]
 
 /**
- * Service cards — photo tile + overlapping sharp panel (blue / red / blue / red).
+ * Workflow outcome cards — enquiry → quote → invoice → portal.
  */
 export function MarketingServicesGrid() {
   return (
@@ -46,7 +50,7 @@ export function MarketingServicesGrid() {
               What we deliver
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              Freight sales capabilities
+              Freight sales workflow
             </h2>
             <p className="mt-3 text-sm text-slate-600 sm:text-base">
               Multimodal commercial CRM for forwarders: enquiry intake, quotation, invoicing, and a
@@ -67,6 +71,7 @@ export function MarketingServicesGrid() {
               s.tone === 'red'
                 ? 'bg-[var(--lcm-danger,#dc2626)]'
                 : 'bg-[var(--lcm-primary,#2563eb)]'
+            const isHash = s.href.startsWith('#')
             return (
               <MarketingRevealItem as="li" key={s.title} className="group flex flex-col pb-2">
                 <div className="relative">
@@ -87,15 +92,28 @@ export function MarketingServicesGrid() {
                     <h3 className="mt-2 text-lg font-bold leading-snug tracking-tight text-white sm:text-xl">
                       {s.title}
                     </h3>
-                    <Link
-                      to={s.href}
-                      className="mt-4 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-                    >
-                      View Details
-                      <span className="text-base leading-none" aria-hidden>
-                        ↗
-                      </span>
-                    </Link>
+                    <p className="mt-2 text-xs leading-relaxed text-white/85">{s.blurb}</p>
+                    {isHash ? (
+                      <a
+                        href={s.href}
+                        className="mt-4 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                      >
+                        See workspace
+                        <span className="text-base leading-none" aria-hidden>
+                          ↓
+                        </span>
+                      </a>
+                    ) : (
+                      <Link
+                        to={s.href}
+                        className="mt-4 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                      >
+                        Request demo
+                        <span className="text-base leading-none" aria-hidden>
+                          ↗
+                        </span>
+                      </Link>
+                    )}
                   </div>
                 </div>
               </MarketingRevealItem>

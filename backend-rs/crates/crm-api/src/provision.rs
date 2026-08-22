@@ -160,11 +160,16 @@ pub async fn provision_tenant(pool: &PgPool, input: ProvisionInput<'_>) -> Resul
         .await;
 
     let _ = sqlx::query(
-        r#"INSERT INTO crm_branding_settings (tenant_id, application_name, document_header)
-           VALUES ($1, $2, $2) ON CONFLICT DO NOTHING"#,
+        r#"INSERT INTO crm_branding_settings (
+             tenant_id, application_name, document_header,
+             application_logo_url, favicon_url
+           )
+           VALUES ($1, $2, $2, $3, $4) ON CONFLICT DO NOTHING"#,
     )
     .bind(&tenant_id)
     .bind(&name)
+    .bind("/images/brand/logo-transparent.png")
+    .bind("/favicon-32x32.png")
     .execute(&mut *tx)
     .await;
 

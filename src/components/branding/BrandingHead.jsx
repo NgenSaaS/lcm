@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { useAppBranding } from '../../hooks/useAppBranding'
+import { useMarketingBrand } from '../../hooks/useMarketingBrand'
 import { isMarketingHost } from '../../utils/marketingHost'
+import { BRAND_FAVICON } from '../../config/brandAssets'
 
 function faviconMime(url) {
   const u = String(url || '').toLowerCase()
@@ -23,7 +24,7 @@ function isMarketingDocumentPath() {
 }
 
 export function BrandingHead() {
-  const { name, faviconUrl } = useAppBranding()
+  const { name, faviconUrl } = useMarketingBrand()
 
   useEffect(() => {
     if (typeof document === 'undefined') return
@@ -34,7 +35,7 @@ export function BrandingHead() {
 
   useEffect(() => {
     if (typeof document === 'undefined') return
-    const href = faviconUrl || '/favicon.svg'
+    const href = faviconUrl || BRAND_FAVICON
     let link = document.querySelector('link[rel="icon"]')
     if (!link) {
       link = document.createElement('link')

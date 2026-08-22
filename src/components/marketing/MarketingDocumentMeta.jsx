@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { MARKETING_META } from '../../config/marketingContact'
-import { useAppBranding } from '../../hooks/useAppBranding'
+import { useMarketingBrand } from '../../hooks/useMarketingBrand'
 import { isMarketingHost } from '../../utils/marketingHost'
 
 function upsertMeta(attr, key, content) {
@@ -16,12 +16,11 @@ function upsertMeta(attr, key, content) {
 
 /**
  * Apex / marketing routes — title, description, Open Graph for share cards.
- * Brand name comes from platform/public branding when set; otherwise Logistics CRM.
+ * Apex forces NgenSaaS; tenant hosts keep store branding.
  */
 export function MarketingDocumentMeta({ title, description = MARKETING_META.description }) {
-  const { name } = useAppBranding()
-  const resolvedTitle =
-    title || `${name} — Freight sales CRM for forwarders`
+  const { name } = useMarketingBrand()
+  const resolvedTitle = title || MARKETING_META.title || `${name} — Freight sales CRM for forwarders`
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined

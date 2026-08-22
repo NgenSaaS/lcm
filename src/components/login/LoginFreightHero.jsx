@@ -1,6 +1,8 @@
 import { motion } from 'framer-motion'
 import { splitAppNameForSidebar } from '../../services/appBranding'
 import { LOGIN_FREIGHT_IMAGES } from '../../config/loginFreightImages'
+import { BRAND_LOGO_ON_DARK, BRAND_COLORS } from '../../config/brandAssets'
+import { isMarketingHost } from '../../utils/marketingHost'
 
 function ImageTile({ image, className = '' }) {
   return (
@@ -22,6 +24,18 @@ function ImageTile({ image, className = '' }) {
 
 function AppNameHeading({ appName, className = '' }) {
   const { line1, line2 } = splitAppNameForSidebar(appName)
+  const showKitLogo = typeof window !== 'undefined' && isMarketingHost()
+  if (showKitLogo) {
+    return (
+      <div className={className}>
+        <img
+          src={BRAND_LOGO_ON_DARK}
+          alt={appName || 'NgenSaaS'}
+          className="h-12 w-auto max-w-[280px] object-contain sm:h-14 xl:h-16"
+        />
+      </div>
+    )
+  }
   return (
     <h1
       className={`login-freight-hero-brand text-2xl font-bold leading-tight tracking-tight sm:text-3xl xl:text-4xl ${className}`}
@@ -43,7 +57,7 @@ export function LoginFreightHeroMobile({ appName }) {
         {LOGIN_FREIGHT_IMAGES.map((img) => (
           <div key={img.mode} className="relative aspect-[4/3] overflow-hidden">
             <img src={img.src} alt="" className="h-full w-full object-cover" />
-            <div className="absolute inset-0 bg-[var(--color-va-blue)]/35" aria-hidden />
+            <div className="absolute inset-0 bg-[var(--lcm-primary,#1E90FF)]/35" aria-hidden />
             <span className="absolute bottom-1.5 left-2 text-[9px] font-bold uppercase tracking-wide text-white drop-shadow">
               {img.label}
             </span>
@@ -51,7 +65,7 @@ export function LoginFreightHeroMobile({ appName }) {
         ))}
       </div>
       <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent to-[var(--color-va-blue)]/40"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent to-[var(--lcm-primary,#1E90FF)]/40"
         aria-hidden
       />
     </div>
@@ -71,8 +85,7 @@ export function LoginFreightHeroDesktop({ appName }) {
       <div
         className="absolute inset-0"
         style={{
-          background:
-            'linear-gradient(180deg, rgba(15,23,42,0.75) 0%, rgba(37,99,235,0.55) 28%, rgba(29,78,216,0.72) 55%, rgba(15,23,42,0.7) 100%)',
+          background: `linear-gradient(180deg, rgba(11,43,91,0.85) 0%, rgba(30,144,255,0.55) 28%, rgba(24,115,204,0.72) 55%, rgba(11,43,91,0.75) 100%)`,
         }}
         aria-hidden
       />
@@ -104,19 +117,17 @@ export function LoginFreightHeroDesktop({ appName }) {
                 key={img.mode}
                 className="flex items-center gap-2 border border-white/20 bg-white/10 px-3 py-2 backdrop-blur-sm"
               >
-                <span className="h-1.5 w-1.5 shrink-0 bg-[var(--color-va-brand-word-2)]" aria-hidden />
+                <span
+                  className="h-1.5 w-1.5 shrink-0"
+                  style={{ background: BRAND_COLORS.danger }}
+                  aria-hidden
+                />
                 {img.label}
               </li>
             ))}
           </ul>
         </motion.div>
-
-        <p className="relative z-10 shrink-0 text-xs text-white/55">
-          Placeholder photos in <code className="rounded-none bg-white/10 px-1">public/images/login</code> — replace
-          for production branding
-        </p>
       </div>
     </div>
   )
 }
-

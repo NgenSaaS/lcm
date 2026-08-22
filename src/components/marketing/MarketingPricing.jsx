@@ -1,54 +1,14 @@
 import { Link } from 'react-router'
 import { FaIcon } from '../ui/FaIcon'
+import {
+  MARKETING_PLANS,
+  MARKETING_PRICING_NOTE,
+  formatMarketingPriceInr,
+} from '../../config/marketingPricing'
 import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from './MarketingReveal'
 
-const PLANS = [
-  {
-    id: 'starter',
-    name: 'Starter',
-    seats: 5,
-    featured: false,
-    features: [
-      'Enquiry → quote → invoice pipeline',
-      'Client portal',
-      'Branding',
-      'Bulk import',
-      'Audit log',
-      '5 team seats',
-    ],
-  },
-  {
-    id: 'growth',
-    name: 'Growth',
-    seats: 20,
-    featured: true,
-    features: [
-      'Everything in Starter',
-      'Reports & dashboards',
-      'Branding',
-      'Bulk import',
-      'Audit log',
-      '20 team seats',
-    ],
-  },
-  {
-    id: 'business',
-    name: 'Business',
-    seats: 100,
-    featured: false,
-    features: [
-      'Everything in Growth',
-      'API access',
-      'SSO options',
-      'Reports & dashboards',
-      'Audit log',
-      '100 team seats',
-    ],
-  },
-]
-
 /**
- * Fexo-style pricing table — large seat display, checklists, Popular plan, stagger enter.
+ * Seat tiers with provisional From ₹ list prices.
  */
 export function MarketingPricing() {
   return (
@@ -62,13 +22,13 @@ export function MarketingPricing() {
             Choose the seat tier for your desk
           </h2>
           <p className="mt-3 text-sm text-slate-600 sm:text-base">
-            Transparent entitlements from our plan catalog. Request a demo for commercial pricing —
-            we provision a guided trial when approved.
+            Transparent seat entitlements with list prices. Request a demo to confirm commercial
+            terms — we provision a guided trial when approved, usually within one business day.
           </p>
         </MarketingReveal>
 
         <MarketingRevealStagger className="mt-14 grid gap-6 sm:grid-cols-3 sm:items-stretch">
-          {PLANS.map((p) => (
+          {MARKETING_PLANS.map((p) => (
             <MarketingRevealItem
               key={p.id}
               className={
@@ -91,29 +51,38 @@ export function MarketingPricing() {
                 {p.name}
               </div>
 
-              <div className="mt-5 flex items-end gap-2">
-                <span
-                  className={`text-5xl font-bold tabular-nums tracking-tight sm:text-6xl ${
-                    p.featured ? 'text-white' : 'text-slate-900'
+              <div className="mt-5">
+                <div className="flex items-baseline gap-2">
+                  <span
+                    className={`text-sm font-semibold ${
+                      p.featured ? 'text-blue-100' : 'text-slate-500'
+                    }`}
+                  >
+                    From
+                  </span>
+                  <span
+                    className={`text-4xl font-bold tabular-nums tracking-tight sm:text-5xl ${
+                      p.featured ? 'text-white' : 'text-slate-900'
+                    }`}
+                  >
+                    {formatMarketingPriceInr(p.fromPriceInr)}
+                  </span>
+                </div>
+                <p
+                  className={`mt-1 text-xs font-medium ${
+                    p.featured ? 'text-blue-100' : 'text-slate-500'
                   }`}
                 >
-                  {p.seats}
-                </span>
-                <span
-                  className={`mb-2 text-sm font-semibold ${
+                  {MARKETING_PRICING_NOTE}
+                </p>
+                <p
+                  className={`mt-2 text-sm font-semibold ${
                     p.featured ? 'text-red-200' : 'text-[var(--lcm-danger,#dc2626)]'
                   }`}
                 >
-                  / seats
-                </span>
+                  {p.seats} seats included
+                </p>
               </div>
-              <p
-                className={`mt-1 text-xs font-medium uppercase tracking-wide ${
-                  p.featured ? 'text-blue-100' : 'text-slate-500'
-                }`}
-              >
-                Request demo for pricing
-              </p>
 
               <ul className="mt-8 flex-1 space-y-3">
                 {p.features.map((f) => (

@@ -7,7 +7,7 @@ export function MarketingProofBand() {
   return (
     <section
       className="border-b border-[var(--lcm-border,#e2e8f0)] bg-white"
-      aria-label="Why teams evaluate Logistics CRM"
+      aria-label="Why teams evaluate NgenSaaS"
     >
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-14">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--lcm-primary,#2563eb)]">

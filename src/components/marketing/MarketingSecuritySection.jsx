@@ -6,27 +6,27 @@ const CARDS = [
   {
     icon: 'table-cells-large',
     title: 'Tenant isolation',
-    body: 'Each forwarder gets an isolated workspace. Staff queries are scoped to the active tenant so sales data stays inside the right company boundary.',
+    body: 'Each forwarder gets a separate workspace so sales data stays inside the right company boundary.',
   },
   {
     icon: 'lock',
     title: 'Auth & sessions',
-    body: 'JWT and cookie-based sessions with MFA support and idle timeout. Platform admins and tenant staff follow separate privilege paths.',
+    body: 'Signed-in sessions with MFA support and idle timeout. Staff and portal users follow separate access paths.',
   },
   {
     icon: 'shield-halved',
     title: 'Platform hardening',
-    body: 'CSRF protection, request rate limits, security headers, and a CORS allowlist on the API — the same controls we run in production SaaS.',
+    body: 'Protections against common web abuse, rate limits, and a locked-down API allowlist — the same controls we run in production.',
   },
   {
     icon: 'clipboard-check',
     title: 'Auditability',
-    body: 'Plan tiers include audit logging. Demo and contact submissions are reviewed manually in the platform console before any sandbox is created.',
+    body: 'Plan tiers include audit logging. Demo and contact submissions are reviewed manually before any sandbox is created.',
   },
   {
     icon: 'gear',
     title: 'Controlled provisioning',
-    body: 'Trials are not open self-serve: we approve demos, then provision a sandbox with a visible countdown so access stays intentional.',
+    body: 'Trials are not open self-serve: we approve demos (usually within one business day), then provision a sandbox with a visible countdown.',
   },
   {
     icon: 'users',

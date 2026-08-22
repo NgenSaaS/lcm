@@ -49,7 +49,7 @@ export function RequestAuditPage() {
   return (
     <div className="mx-auto max-w-md px-4 py-12">
       <Link to="/" className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-        ← Logistics CRM
+        ← NgenSaaS
       </Link>
       <h1 className="mt-3 text-2xl font-bold">Request audit box</h1>
       <p className="mt-1 text-sm text-slate-600">

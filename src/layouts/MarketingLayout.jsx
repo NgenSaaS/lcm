@@ -4,9 +4,9 @@ import { AppBrandMark } from '../components/branding/AppBrandMark'
 import { FaIcon } from '../components/ui/FaIcon'
 import { MarketingBrandingSync } from '../components/marketing/MarketingBrandingSync'
 import { MARKETING_CONTACT } from '../config/marketingContact'
-import { useAppBranding } from '../hooks/useAppBranding'
+import { useMarketingBrand } from '../hooks/useMarketingBrand'
 
-const font = "font-[family-name:var(--font-lcm-sans,'IBM_Plex_Sans',system-ui,sans-serif)]"
+const font = "font-[family-name:var(--font-lcm-sans,'Poppins',system-ui,sans-serif)]"
 
 const NAV = [
   { href: '/#features', label: 'Capabilities' },
@@ -26,7 +26,7 @@ const NAV = [
 export function MarketingLayout({ children, transparentHeader = false }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  const { name: brandName } = useAppBranding()
+  const { name: brandName } = useMarketingBrand()
 
   useEffect(() => {
     if (!transparentHeader) return
@@ -164,6 +164,9 @@ export function MarketingLayout({ children, transparentHeader = false }) {
             <p className="mt-3 max-w-xs text-sm text-slate-400">
               Freight sales workspace — enquiry to invoice to client portal. Not a customs/WMS suite.
             </p>
+            <p className="mt-2 text-xs font-medium uppercase tracking-[0.12em] text-slate-500">
+              {MARKETING_CONTACT.company} · A Custom Built Logistics Specific Multitenant CRM
+            </p>
             <p className="mt-3 text-xs text-slate-500">{brandName}</p>
           </div>
           <div className="text-sm">
@@ -201,12 +204,6 @@ export function MarketingLayout({ children, transparentHeader = false }) {
               Demo and contact submissions are reviewed manually. Do not send secrets via public
               forms.
             </p>
-            <Link
-              to="/console"
-              className="mt-4 inline-block text-xs text-slate-500 hover:text-slate-300"
-            >
-              Platform console
-            </Link>
           </div>
         </div>
       </footer>

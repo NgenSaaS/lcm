@@ -13,9 +13,24 @@ import { MarketingResourcesSection } from '../../components/marketing/MarketingR
 import { MarketingDocumentMeta } from '../../components/marketing/MarketingDocumentMeta'
 import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from '../../components/marketing/MarketingReveal'
 import { MARKETING_HERO } from '../../config/marketingImages'
-import { MARKETING_PROOF } from '../../config/marketingContact'
+import { MARKETING_PROOF, MARKETING_BRAND_NAME } from '../../config/marketingContact'
 import { splitAppNameForSidebar } from '../../services/appBranding'
-import { useAppBranding } from '../../hooks/useAppBranding'
+import { useMarketingBrand } from '../../hooks/useMarketingBrand'
+
+const PROBLEMS = [
+  {
+    title: 'Spreadsheet versions',
+    body: 'Quotes live in email attachments and “final_v7” workbooks — nobody trusts the latest file.',
+  },
+  {
+    title: 'WhatsApp-only pipeline',
+    body: 'Deals and follow-ups sit on personal phones. When a rep leaves, the relationship leaves with them.',
+  },
+  {
+    title: 'Generic CRM rebuild',
+    body: 'Modes, lanes, and quote lines become six months of custom objects that still fight how forwarders quote.',
+  },
+]
 
 const ADVANTAGES = [
   {
@@ -28,7 +43,7 @@ const ADVANTAGES = [
   },
   {
     title: 'vs ERP bolt-ons',
-    body: 'Sales-speed UX first. Connect accounting and customs partners when you are ready — do not start with a warehouse suite that slows quoting. Logistics CRM stays a freight sales workspace.',
+    body: 'Sales-speed UX first. Connect accounting and customs partners when you are ready — do not start with a warehouse suite that slows quoting. NgenSaaS stays a freight sales workspace.',
   },
 ]
 
@@ -42,23 +57,24 @@ const STEPS = [
   {
     n: '02',
     t: 'Approve',
-    d: 'Our platform team reviews the request manually and provisions a sandbox when it is a fit.',
-    points: ['Human review in Platform', 'No auto open signup', 'Credentials issued once'],
+    d: 'Our team usually reviews within one business day and provisions a sandbox when it is a fit.',
+    points: ['Human review', 'Usually 1 business day', 'Credentials emailed once'],
   },
   {
     n: '03',
     t: 'Trial',
     d: 'A countdown in the app header shows remaining trial time; upgrade when you are ready.',
-    points: ['Isolated sandbox tenant', 'Full pipeline chrome', 'Upgrade path via sales'],
+    points: ['Isolated sandbox tenant', 'Full pipeline chrome', 'Sample freight desk data'],
   },
 ]
 
 /**
- * Fexo-inspired apex landing — strong motion, denser copy, security + FAQ.
+ * Cold-visitor landing — NgenSaaS freight sales CRM.
  */
 export function LandingPage() {
-  const { name } = useAppBranding()
-  const { line1, line2 } = splitAppNameForSidebar(name || 'Logistics CRM')
+  const { name } = useMarketingBrand()
+  const brand = name || MARKETING_BRAND_NAME
+  const { line1, line2 } = splitAppNameForSidebar(brand)
   const reduceMotion = useReducedMotion()
 
   return (
@@ -104,8 +120,8 @@ export function LandingPage() {
               Freight sales CRM for forwarders who need speed, not another ERP.
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-blue-100/95 sm:text-lg">
-              Enquiry → quote → invoice → client portal in one workspace. Request a guided demo —
-              we provision your trial when approved.
+              For 5–50 seat forwarders outgrowing Excel and WhatsApp quoting. Enquiry → quote →
+              invoice → client portal in one workspace.
             </p>
             <div className="mt-10 flex flex-wrap items-center gap-3">
               <Link
@@ -114,20 +130,38 @@ export function LandingPage() {
               >
                 Request a demo
               </Link>
-              <Link
-                to="/contact"
-                className="border border-white/50 bg-[var(--lcm-danger,#dc2626)] px-6 py-3.5 text-sm font-bold text-white hover:bg-[var(--lcm-danger-hover,#b91c1c)]"
-              >
-                Contact us
-              </Link>
               <a
-                href="#security"
-                className="px-3 py-3.5 text-sm font-semibold text-blue-100 underline-offset-4 hover:underline"
+                href="#workspace"
+                className="border border-white/50 bg-white/10 px-6 py-3.5 text-sm font-bold text-white backdrop-blur-sm hover:bg-white/20"
               >
-                Security & tech →
+                See how it works
               </a>
             </div>
           </motion.div>
+        </div>
+      </section>
+
+      <section id="problems" className="border-b border-[var(--lcm-border,#e2e8f0)] bg-white">
+        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-8 sm:py-16">
+          <MarketingReveal>
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--lcm-danger,#dc2626)]">
+              The desk problem
+            </p>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              Why freight sales stalls
+            </h2>
+          </MarketingReveal>
+          <MarketingRevealStagger className="mt-10 grid gap-6 sm:grid-cols-3">
+            {PROBLEMS.map((p) => (
+              <MarketingRevealItem
+                key={p.title}
+                className="border border-[var(--lcm-border,#e2e8f0)] border-t-[3px] border-t-[var(--lcm-primary,#2563eb)] bg-[var(--lcm-bg,#f8fafc)] p-5"
+              >
+                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-900">{p.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{p.body}</p>
+              </MarketingRevealItem>
+            ))}
+          </MarketingRevealStagger>
         </div>
       </section>
 
@@ -142,7 +176,7 @@ export function LandingPage() {
             <p className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--lcm-danger,#dc2626)]">
               Differentiation
             </p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Why {name}</h2>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Why {brand}</h2>
             <p className="mt-3 max-w-2xl text-sm text-slate-300 sm:text-base">
               Compared with the tools forwarders already wrestle with — and why a purpose-built
               freight sales workspace wins on day one.
@@ -159,14 +193,24 @@ export function LandingPage() {
               </MarketingRevealItem>
             ))}
           </MarketingRevealStagger>
-          <MarketingReveal
-            delay={0.15}
-            className="mt-12 border-l-4 border-[var(--lcm-primary,#2563eb)] bg-slate-900/80 px-6 py-5"
-          >
-            <p className="text-base font-medium leading-relaxed text-slate-100 sm:text-lg">
-              “{MARKETING_PROOF.quote}”
+          <MarketingReveal delay={0.15} className="mt-12 border-l-4 border-[var(--lcm-primary,#2563eb)] bg-slate-900/80 px-6 py-5">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--lcm-danger,#f87171)]">
+              {MARKETING_PROOF.eyebrow}
             </p>
-            <footer className="mt-3 text-sm text-slate-400">{MARKETING_PROOF.quoteAttrib}</footer>
+            <p className="mt-3 text-base font-medium leading-relaxed text-slate-100 sm:text-lg">
+              {MARKETING_PROOF.quote}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {MARKETING_PROOF.chips.map((c) => (
+                <span
+                  key={c.label}
+                  className="border border-white/15 bg-slate-950/60 px-3 py-1.5 text-xs font-semibold text-slate-200"
+                >
+                  {c.label}
+                  <span className="ml-1.5 font-normal text-slate-400">{c.detail}</span>
+                </span>
+              ))}
+            </div>
           </MarketingReveal>
         </div>
       </section>
@@ -181,8 +225,9 @@ export function LandingPage() {
               How it works
             </h2>
             <p className="mt-3 max-w-2xl text-sm text-slate-600 sm:text-base">
-              Assisted onboarding with optional RFP upload. No open self-serve signup — we review,
-              then provision.
+              Assisted onboarding with optional RFP upload. Demo requests are usually reviewed within{' '}
+              <strong className="font-semibold text-slate-800">one business day</strong>, then we
+              provision a timed sandbox — not open self-serve signup.
             </p>
           </MarketingReveal>
           <MarketingRevealStagger as="ol" className="mt-12 grid gap-6 sm:grid-cols-3">

@@ -1,13 +1,13 @@
 import { Link } from 'react-router'
 import { MarketingLayout } from '../../layouts/MarketingLayout'
 import { MarketingDocumentMeta } from '../../components/marketing/MarketingDocumentMeta'
-import { useAppBranding } from '../../hooks/useAppBranding'
+import { useMarketingBrand } from '../../hooks/useMarketingBrand'
 
 /**
  * Lightweight terms stub — expand to full ToS later without changing routes.
  */
 export function TermsPage() {
-  const { name } = useAppBranding()
+  const { name } = useMarketingBrand()
   return (
     <MarketingLayout>
       <MarketingDocumentMeta
@@ -22,7 +22,8 @@ export function TermsPage() {
         <div className="mt-6 space-y-4 text-sm leading-relaxed text-slate-600">
           <p>
             The marketing site and public forms are provided to help you evaluate {name}. Demo and
-            trial workspaces are provisioned at our discretion after review.
+            trial workspaces are provisioned at our discretion after review (usually within one
+            business day).
           </p>
           <p>
             You agree not to upload unlawful content, malware, or confidential third-party data you

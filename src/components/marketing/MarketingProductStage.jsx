@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useReducedMotion, motion, AnimatePresence } from 'framer-motion'
 import { FaIcon } from '../ui/FaIcon'
-import { MARKETING_ABOUT_IMAGE } from '../../config/marketingImages'
+import { MARKETING_ABOUT_IMAGE, MARKETING_PRODUCT_SHOTS } from '../../config/marketingImages'
 import { MarketingReveal } from './MarketingReveal'
-import { useAppBranding } from '../../hooks/useAppBranding'
+import { useMarketingBrand } from '../../hooks/useMarketingBrand'
 
 const SLIDES = [
   {
@@ -60,12 +60,12 @@ const SLIDES = [
 ]
 
 const BULLETS = [
-  { icon: 'file-invoice-dollar', text: 'Enquiry → quote → invoice in one desk' },
-  { icon: 'plane', text: 'Air, ocean, and road in the same pipeline' },
-  { icon: 'users', text: 'Client portal for shipper self-serve' },
-  { icon: 'table-cells-large', text: 'Isolated multi-tenant workspaces' },
+  { icon: 'file-invoice-dollar', text: 'Same quote status for sales and pricing' },
+  { icon: 'plane', text: 'Air, ocean, and road in one pipeline' },
+  { icon: 'users', text: 'Shippers see portal updates without email chains' },
+  { icon: 'table-cells-large', text: 'Isolated company workspaces' },
   { icon: 'clipboard-check', text: 'Audit trail on commercial activity' },
-  { icon: 'shield-halved', text: 'Compliance hooks without becoming a WMS' },
+  { icon: 'shield-halved', text: 'Sales desk first — not a warehouse suite' },
 ]
 
 function StatusPill({ tone, children }) {
@@ -130,13 +130,13 @@ function SlideTable({ slide }) {
 }
 
 /**
- * About / product split — copy + multi-page workspace slider.
+ * About / product split — copy + multi-page workspace slider + UI previews.
  */
 export function MarketingProductStage() {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const reduceMotion = useReducedMotion()
-  const { name } = useAppBranding()
+  const { name } = useMarketingBrand()
   const slide = SLIDES[index]
   const count = SLIDES.length
 
@@ -183,11 +183,22 @@ export function MarketingProductStage() {
               </li>
             ))}
           </ul>
+          <div className="mt-6 hidden gap-2 lg:grid lg:grid-cols-3">
+            {MARKETING_PRODUCT_SHOTS.map((shot) => (
+              <img
+                key={shot.id}
+                src={shot.src}
+                alt={shot.alt}
+                loading="lazy"
+                className="h-20 w-full border border-[var(--lcm-border,#e2e8f0)] object-cover object-top"
+              />
+            ))}
+          </div>
           <img
             src={MARKETING_ABOUT_IMAGE.src}
             alt=""
             loading="lazy"
-            className="mt-6 hidden h-36 w-full object-cover lg:block"
+            className="mt-4 hidden h-28 w-full object-cover lg:block"
           />
           <Link
             to="/request-demo"

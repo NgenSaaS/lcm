@@ -3,11 +3,12 @@ import { useAppBranding } from '../../hooks/useAppBranding'
 import { useAppStore } from '../../store/useAppStore'
 import { resolveFontPair } from '../../theme/fontPairs'
 import { isMarketingHost } from '../../utils/marketingHost'
+import { BRAND_COLORS } from '../../config/brandAssets'
 
-const LCM_PRIMARY = '#2563eb'
-const LCM_PRIMARY_HOVER = '#1d4ed8'
-const LCM_DANGER = '#dc2626'
-const LCM_DANGER_HOVER = '#b91c1c'
+const LCM_PRIMARY = BRAND_COLORS.primary
+const LCM_PRIMARY_HOVER = '#1873CC'
+const LCM_DANGER = BRAND_COLORS.danger
+const LCM_DANGER_HOVER = '#D41924'
 
 function darkenHex(hex, amount = 0.12) {
   const raw = String(hex || '').replace('#', '')
@@ -21,7 +22,7 @@ function darkenHex(hex, amount = 0.12) {
 
 /**
  * Maps platform/public branding + appearance onto marketing CSS tokens.
- * When branding is empty, restores the shipped blue/red + IBM Plex look.
+ * When branding is empty, restores the NgenSaaS kit blue/red + Poppins look.
  */
 export function MarketingBrandingSync() {
   const { name, logoUrl, faviconUrl } = useAppBranding()
@@ -35,13 +36,17 @@ export function MarketingBrandingSync() {
     const root = document.documentElement
     const primary = String(primaryOverride || '').trim() || LCM_PRIMARY
     const hover = primaryOverride ? darkenHex(primary) : LCM_PRIMARY_HOVER
+    // Prefer Poppins for apex marketing; fall back to theme pair if overridden later.
     const pair = resolveFontPair(fontPairId)
+    const sans = `'Poppins', ${pair.sans}, system-ui, sans-serif`
 
     root.style.setProperty('--lcm-primary', primary)
     root.style.setProperty('--lcm-primary-hover', hover)
     root.style.setProperty('--lcm-danger', LCM_DANGER)
     root.style.setProperty('--lcm-danger-hover', LCM_DANGER_HOVER)
-    root.style.setProperty('--font-lcm-sans', `${pair.sans}, system-ui, sans-serif`)
+    root.style.setProperty('--lcm-navy', BRAND_COLORS.navy)
+    root.style.setProperty('--lcm-bg', BRAND_COLORS.gray)
+    root.style.setProperty('--font-lcm-sans', sans)
     root.style.setProperty('--color-va-brand-word-1', primary)
     root.style.setProperty('--color-va-brand-word-2', LCM_DANGER)
 
@@ -50,6 +55,8 @@ export function MarketingBrandingSync() {
       root.style.removeProperty('--lcm-primary-hover')
       root.style.removeProperty('--lcm-danger')
       root.style.removeProperty('--lcm-danger-hover')
+      root.style.removeProperty('--lcm-navy')
+      root.style.removeProperty('--lcm-bg')
       root.style.removeProperty('--font-lcm-sans')
       root.style.removeProperty('--color-va-brand-word-1')
       root.style.removeProperty('--color-va-brand-word-2')

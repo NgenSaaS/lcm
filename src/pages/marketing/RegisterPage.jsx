@@ -48,7 +48,7 @@ export function RegisterPage() {
   return (
     <div className="mx-auto max-w-md px-4 py-12">
       <Link to="/" className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-        ← Logistics CRM
+        ← NgenSaaS
       </Link>
       <h1 className="mt-3 text-2xl font-bold">Start free trial</h1>
       <p className="mt-1 text-sm text-slate-600">14-day sandbox on our production stack.</p>

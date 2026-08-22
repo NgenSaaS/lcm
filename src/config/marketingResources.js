@@ -16,7 +16,7 @@ export const MARKETING_RESOURCES = [
       {
         heading: 'Positioning',
         body: [
-          'Logistics CRM is a freight sales workspace built for forwarders who need speed — not another ERP or warehouse suite.',
+          'NgenSaaS is a freight sales workspace built for forwarders who need speed — not another ERP or warehouse suite.',
           'It connects enquiry intake, multimodal quoting, invoicing, and a client portal in one tenant-isolated SaaS product.',
         ],
       },
@@ -167,7 +167,7 @@ export const MARKETING_RESOURCES = [
         ],
       },
       {
-        heading: 'Efficiency levers in Logistics CRM',
+        heading: 'Efficiency levers in NgenSaaS',
         body: [
           'A single enquiry-to-invoice path reduces handoff friction. Shared status and portal visibility cut inbound “where is my quote?” volume. Role-aware modules keep licenses aligned to who actually needs each surface.',
         ],

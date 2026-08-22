@@ -13,8 +13,12 @@ const PLAN_LABELS = {
   business: 'Business',
 }
 
+const SEAT_BANDS = ['1–5', '6–20', '21–50', '51+']
+const CURRENT_TOOLS = ['Excel / spreadsheets', 'WhatsApp / email only', 'Generic CRM', 'Other TMS / FFMS']
+
 /**
  * Demo request + optional RFP/proposal upload (multipart → Rust /api/public/demo-requests).
+ * Extra qualification fields are folded into scopeNote (API schema is fixed).
  */
 export function RequestDemoPage() {
   const [searchParams] = useSearchParams()
@@ -24,6 +28,10 @@ export function RequestDemoPage() {
   const [companyName, setCompanyName] = useState('')
   const [contactName, setContactName] = useState('')
   const [contactEmail, setContactEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [country, setCountry] = useState('')
+  const [seatBand, setSeatBand] = useState('')
+  const [currentTool, setCurrentTool] = useState('')
   const [rfpDeadline, setRfpDeadline] = useState('')
   const [scopeNote, setScopeNote] = useState(() =>
     planLabel ? `Interested in ${planLabel} plan.` : '',
@@ -47,9 +55,18 @@ export function RequestDemoPage() {
       fd.append('contactEmail', contactEmail.trim())
       fd.append('ndaAccepted', ndaAccepted ? 'true' : 'false')
       if (rfpDeadline.trim()) fd.append('rfpDeadline', rfpDeadline.trim())
+
+      const extras = []
+      if (planHint) extras.push(`Plan interest: ${planHint}`)
+      if (seatBand) extras.push(`Seats band: ${seatBand}`)
+      if (country.trim()) extras.push(`Country / region: ${country.trim()}`)
+      if (currentTool) extras.push(`Current tools: ${currentTool}`)
+      if (phone.trim()) extras.push(`Phone / WhatsApp: ${phone.trim()}`)
+
       let note = scopeNote.trim()
-      if (planHint && !note.toLowerCase().includes(planHint.toLowerCase())) {
-        note = note ? `${note}\n\nPlan interest: ${planHint}` : `Plan interest: ${planHint}`
+      if (extras.length) {
+        const block = extras.join('\n')
+        note = note ? `${note}\n\n${block}` : block
       }
       if (note) fd.append('scopeNote', note)
       if (file) fd.append('proposal', file)
@@ -68,8 +85,8 @@ export function RequestDemoPage() {
   return (
     <MarketingLayout>
       <MarketingDocumentMeta
-        title="Request a demo — Logistics CRM"
-        description="Request a guided Logistics CRM demo. Optionally attach an RFP — we provision a sandbox trial when approved."
+        title="Request a demo — NgenSaaS"
+        description="Request a guided NgenSaaS demo. Optionally attach an RFP — we usually review within one business day and provision a sandbox when approved."
       />
       <div className="mx-auto max-w-lg px-4 py-14 sm:px-8">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--lcm-primary,#2563eb)]">
@@ -79,8 +96,9 @@ export function RequestDemoPage() {
           Request a demo
         </h1>
         <p className="mt-3 text-sm text-slate-600">
-          We review every request. When approved, you get a sandbox trial workspace with a
-          countdown timer in the app header. Optionally attach an RFP or proposal (PDF/DOCX).
+          We usually review every request within <strong>one business day</strong>. When approved,
+          you get a sandbox trial workspace with a countdown timer in the app header. Optionally
+          attach an RFP or proposal (PDF/DOCX).
         </p>
         {planHint ? (
           <p className="mt-3 border border-[var(--lcm-border,#e2e8f0)] bg-white px-3 py-2 text-sm text-slate-700">
@@ -92,8 +110,19 @@ export function RequestDemoPage() {
           <div className="mt-8 border border-[var(--lcm-border,#e2e8f0)] bg-white p-6 text-sm">
             <p className="font-semibold text-[var(--lcm-primary,#2563eb)]">Request received</p>
             <p className="mt-2 text-slate-600">
-              Thanks — we will email you when your trial workspace is ready.
+              Thanks — we usually review within one business day and email you when your trial
+              workspace is ready.
             </p>
+            <ul className="mt-4 list-inside list-disc space-y-1 text-slate-600">
+              <li>Watch for credentials from our team</li>
+              <li>Trial includes full sales pipeline chrome and a header countdown</li>
+              <li>
+                Questions sooner?{' '}
+                <a className="font-semibold text-[var(--lcm-primary,#2563eb)] underline" href="mailto:hello@ngensaas.shop">
+                  hello@ngensaas.shop
+                </a>
+              </li>
+            </ul>
             <Link to="/" className="mt-4 inline-block text-[var(--lcm-primary,#2563eb)] underline">
               Back to home
             </Link>
@@ -135,6 +164,56 @@ export function RequestDemoPage() {
               />
             </label>
             <label className="block text-sm font-medium">
+              Phone / WhatsApp (optional)
+              <input
+                type="tel"
+                className={field}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                autoComplete="tel"
+              />
+            </label>
+            <label className="block text-sm font-medium">
+              Country / region (optional)
+              <input
+                className={field}
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                placeholder="e.g. India · UAE · Singapore"
+                autoComplete="country-name"
+              />
+            </label>
+            <label className="block text-sm font-medium">
+              Team seats (optional)
+              <select
+                className={field}
+                value={seatBand}
+                onChange={(e) => setSeatBand(e.target.value)}
+              >
+                <option value="">Select a band</option>
+                {SEAT_BANDS.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm font-medium">
+              Current tools (optional)
+              <select
+                className={field}
+                value={currentTool}
+                onChange={(e) => setCurrentTool(e.target.value)}
+              >
+                <option value="">Select</option>
+                {CURRENT_TOOLS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm font-medium">
               RFP deadline (optional)
               <input
                 className={field}
@@ -171,7 +250,7 @@ export function RequestDemoPage() {
               />
               <span>
                 I agree that shared materials may be used to prepare a demo tenant and acknowledge
-                the privacy notice.
+                the privacy notice. We never ask for passwords on this form.
               </span>
             </label>
             {error ? (

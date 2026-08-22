@@ -40,6 +40,28 @@ export const MARKETING_ABOUT_IMAGE = {
   attribution: 'Pexels',
 }
 
+/** Product UI captures for the workspace stage (replace with live tenant screenshots as available). */
+export const MARKETING_PRODUCT_SHOTS = [
+  {
+    id: 'enquiries',
+    label: 'Enquiries',
+    src: '/images/marketing/product/enquiries.svg',
+    alt: 'Enquiry pipeline preview',
+  },
+  {
+    id: 'quotations',
+    label: 'Quotations',
+    src: '/images/marketing/product/quotations.svg',
+    alt: 'Quotation list preview',
+  },
+  {
+    id: 'portal',
+    label: 'Portal',
+    src: '/images/marketing/product/portal.svg',
+    alt: 'Client portal preview',
+  },
+]
+
 export const MARKETING_SECURITY_IMAGE = {
   src: '/images/marketing/security-datacenter.jpg',
   alt: 'Secure infrastructure',

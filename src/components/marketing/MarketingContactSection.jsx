@@ -24,7 +24,7 @@ export function MarketingContactSection() {
     {
       icon: 'hourglass-half',
       title: 'Response',
-      body: 'We reply on business days. Demo requests are reviewed manually.',
+      body: 'We reply on business days. Demo requests are usually reviewed within one business day.',
     },
   ]
 

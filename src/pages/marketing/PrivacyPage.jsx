@@ -1,13 +1,14 @@
 import { Link } from 'react-router'
 import { MarketingLayout } from '../../layouts/MarketingLayout'
 import { MarketingDocumentMeta } from '../../components/marketing/MarketingDocumentMeta'
-import { useAppBranding } from '../../hooks/useAppBranding'
+import { MARKETING_CONTACT } from '../../config/marketingContact'
+import { useMarketingBrand } from '../../hooks/useMarketingBrand'
 
 /**
  * Lightweight privacy stub — expand to full policy later without changing routes.
  */
 export function PrivacyPage() {
-  const { name } = useAppBranding()
+  const { name } = useMarketingBrand()
   return (
     <MarketingLayout>
       <MarketingDocumentMeta
@@ -30,15 +31,21 @@ export function PrivacyPage() {
             or other secrets in free-text fields.
           </p>
           <p>
-            For questions about your data, email our team from the contact page. This page is a
-            summary stub and will be expanded into a full privacy policy.
+            For questions about your data, email{' '}
+            <a
+              className="font-semibold text-[var(--lcm-primary,#2563eb)] hover:underline"
+              href={`mailto:${MARKETING_CONTACT.email}`}
+            >
+              {MARKETING_CONTACT.email}
+            </a>
+            . This page is a summary stub and will be expanded into a full privacy policy.
           </p>
         </div>
         <Link
           to="/"
           className="mt-10 inline-block text-sm font-semibold text-[var(--lcm-primary,#2563eb)] hover:underline"
         >
-          ← Back to home
+          Back to home
         </Link>
       </article>
     </MarketingLayout>

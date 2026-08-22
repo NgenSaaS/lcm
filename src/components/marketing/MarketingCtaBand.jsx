@@ -20,7 +20,8 @@ export function MarketingCtaBand() {
             Request a guided sandbox trial for your freight desk.
           </h2>
           <p className="mt-2 text-sm text-blue-100">
-            We review every request, then provision a trial workspace with a countdown in-app.
+            We usually review every request within one business day, then provision a trial workspace
+            with a countdown in-app.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">

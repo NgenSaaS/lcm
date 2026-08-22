@@ -6,14 +6,14 @@ import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { FormField } from '../components/forms/FormField'
 import { AppBrandMark } from '../components/branding/AppBrandMark'
-import { useAppBranding } from '../hooks/useAppBranding'
+import { useMarketingBrand } from '../hooks/useMarketingBrand'
 import { toast } from 'sonner'
 import { LoginFreightHeroDesktop, LoginFreightHeroMobile } from '../components/login/LoginFreightHero'
 
 import { selectIsAuthenticated } from '../utils/authSession'
 
 export function LoginPage() {
-  const { name } = useAppBranding()
+  const { name } = useMarketingBrand()
   const navigate = useNavigate()
   const location = useLocation()
   const isAuthed = useAppStore(selectIsAuthenticated)
