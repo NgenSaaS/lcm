@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useReducedMotion, motion, AnimatePresence } from 'framer-motion'
 import { FaIcon } from '../ui/FaIcon'
-import { MARKETING_ABOUT_IMAGE, MARKETING_PRODUCT_SHOTS } from '../../config/marketingImages'
+import { MARKETING_ABOUT_IMAGE } from '../../config/marketingImages'
 import { MarketingReveal } from './MarketingReveal'
 import { useMarketingBrand } from '../../hooks/useMarketingBrand'
 
@@ -183,22 +183,11 @@ export function MarketingProductStage() {
               </li>
             ))}
           </ul>
-          <div className="mt-6 hidden gap-2 lg:grid lg:grid-cols-3">
-            {MARKETING_PRODUCT_SHOTS.map((shot) => (
-              <img
-                key={shot.id}
-                src={shot.src}
-                alt={shot.alt}
-                loading="lazy"
-                className="h-20 w-full border border-[var(--lcm-border,#e2e8f0)] object-cover object-top"
-              />
-            ))}
-          </div>
           <img
             src={MARKETING_ABOUT_IMAGE.src}
-            alt=""
+            alt={MARKETING_ABOUT_IMAGE.alt}
             loading="lazy"
-            className="mt-4 hidden h-28 w-full object-cover lg:block"
+            className="mt-8 hidden h-36 w-full object-cover lg:block"
           />
           <Link
             to="/request-demo"
