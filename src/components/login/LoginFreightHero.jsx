@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { splitAppNameForSidebar } from '../../services/appBranding'
 import { LOGIN_FREIGHT_IMAGES } from '../../config/loginFreightImages'
-import { BRAND_LOGO_ON_DARK, BRAND_COLORS } from '../../config/brandAssets'
+import { BRAND_LOGO_HEADER, BRAND_COLORS } from '../../config/brandAssets'
 import { isMarketingHost } from '../../utils/marketingHost'
 
 function ImageTile({ image, className = '' }) {
@@ -29,7 +29,7 @@ function AppNameHeading({ appName, className = '' }) {
     return (
       <div className={className}>
         <img
-          src={BRAND_LOGO_ON_DARK}
+          src={BRAND_LOGO_HEADER}
           alt={appName || 'NgenSaaS'}
           className="h-12 w-auto max-w-[280px] object-contain sm:h-14 xl:h-16"
         />
@@ -91,7 +91,7 @@ export function LoginFreightHeroDesktop({ appName }) {
       />
 
       <div className="relative flex h-full min-h-svh flex-col p-10 xl:p-14">
-        <header className="relative z-10 shrink-0 border-b border-white/15 pb-6">
+        <header className="relative z-10 shrink-0 pb-6">
           <AppNameHeading appName={appName} />
           <p className="mt-3 max-w-md text-sm font-medium leading-snug text-blue-100/95">
             Quote faster, ship smarter — enquiries to invoices in one workspace.

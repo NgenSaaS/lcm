@@ -31,6 +31,7 @@ export const BRAND_TAGLINE = 'A Custom Built Logistics Specific Multitenant CRM'
 
 /** Default logo for apex/marketing host when no applicationLogoUrl is set. */
 export function defaultBrandLogoUrl({ onDark = false } = {}) {
-  if (onDark) return BRAND_LOGO_ON_DARK
+  // Always use the clean transparent header mark — on-dark kit card had a baked border.
+  void onDark
   return BRAND_LOGO_HEADER
 }
