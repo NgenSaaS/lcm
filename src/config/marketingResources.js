@@ -149,7 +149,7 @@ export const MARKETING_RESOURCES = [
   },
   {
     slug: 'cost-optimization',
-    title: 'Cost Optimization Guide',
+    title: 'Freight Cost Optimization Guide',
     subtitle: 'Reduce sales-process waste and protect margin',
     icon: 'chart-line',
     accent: 'danger',

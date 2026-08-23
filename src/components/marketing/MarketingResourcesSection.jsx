@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { FaIcon } from '../ui/FaIcon'
 import { MARKETING_RESOURCES } from '../../config/marketingResources'
 import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from './MarketingReveal'
+import { trackResourceDownload } from '../../utils/marketingAnalytics'
 
 /**
  * Landing resources grid — read online + download PDF for each document.
@@ -61,6 +62,7 @@ export function MarketingResourcesSection() {
                   <a
                     href={doc.pdfHref}
                     download
+                    onClick={() => trackResourceDownload(doc.slug)}
                     className="border border-[var(--lcm-border,#e2e8f0)] bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:border-[var(--lcm-danger,#dc2626)] hover:text-[var(--lcm-danger,#dc2626)]"
                   >
                     Download PDF

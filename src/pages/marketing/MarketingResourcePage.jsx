@@ -4,6 +4,7 @@ import { MarketingLayout } from '../../layouts/MarketingLayout'
 import { MarketingDocumentMeta } from '../../components/marketing/MarketingDocumentMeta'
 import { getMarketingResource } from '../../config/marketingResources'
 import { useAppBranding } from '../../hooks/useAppBranding'
+import { trackCtaClick, trackResourceDownload } from '../../utils/marketingAnalytics'
 
 /**
  * Themed in-app resource document — content shared with downloadable PDFs.
@@ -62,6 +63,7 @@ export function MarketingResourcePage() {
           <a
             href={doc.pdfHref}
             download
+            onClick={() => trackResourceDownload(doc.slug)}
             className="inline-flex items-center gap-2 bg-[var(--lcm-danger,#dc2626)] px-4 py-2.5 text-sm font-bold text-white hover:bg-[var(--lcm-danger-hover,#b91c1c)]"
           >
             <FaIcon icon="download" />
@@ -108,13 +110,14 @@ export function MarketingResourcePage() {
             Next step
           </p>
           <p className="mt-2 text-sm text-slate-300">
-            Ready to see the workspace? Request a guided demo — we provision sandboxes after review.
+            Ready to see the workspace? Schedule a free demo — we provision sandboxes after review.
           </p>
           <Link
             to="/request-demo"
+            onClick={() => trackCtaClick('Schedule a Free Demo', `resource_${doc.slug}`)}
             className="mt-4 inline-block bg-[var(--lcm-primary,#2563eb)] px-4 py-2.5 text-sm font-bold text-white hover:bg-[var(--lcm-primary-hover,#1d4ed8)]"
           >
-            Request a demo
+            Schedule a Free Demo
           </Link>
         </div>
 

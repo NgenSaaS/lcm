@@ -6,6 +6,7 @@ import {
   formatMarketingPriceInr,
 } from '../../config/marketingPricing'
 import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from './MarketingReveal'
+import { trackCtaClick } from '../../utils/marketingAnalytics'
 
 /**
  * Seat tiers with provisional From ₹ list prices.
@@ -22,8 +23,8 @@ export function MarketingPricing() {
             Choose the seat tier for your desk
           </h2>
           <p className="mt-3 text-sm text-slate-600 sm:text-base">
-            Transparent seat entitlements with list prices. Request a demo to confirm commercial
-            terms — we provision a guided trial when approved, usually within one business day.
+            Transparent From ₹ list prices per seat. Schedule a free demo to confirm commercial terms
+            — we provision a guided trial when approved, usually within one business day.
           </p>
         </MarketingReveal>
 
@@ -104,13 +105,22 @@ export function MarketingPricing() {
 
               <Link
                 to={`/request-demo?plan=${p.id}`}
+                onClick={() => trackCtaClick('Schedule a Free Demo', `pricing_${p.id}`)}
                 className={
                   p.featured
                     ? 'mt-8 block bg-white px-4 py-3.5 text-center text-sm font-bold text-[var(--lcm-primary,#2563eb)] transition-colors hover:bg-blue-50'
                     : 'mt-8 block border-2 border-[var(--lcm-primary,#2563eb)] bg-white px-4 py-3.5 text-center text-sm font-bold text-[var(--lcm-primary,#2563eb)] transition-colors hover:bg-[var(--lcm-primary,#2563eb)] hover:text-white'
                 }
               >
-                Request demo
+                Schedule a Free Demo
+              </Link>
+              <Link
+                to="/contact"
+                className={`mt-2 block text-center text-xs font-semibold ${
+                  p.featured ? 'text-blue-100 hover:text-white' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Contact sales for custom pricing
               </Link>
             </MarketingRevealItem>
           ))}

@@ -1,7 +1,7 @@
 import { MARKETING_PROOF } from '../../config/marketingContact'
 
 /**
- * Soft proof — one quote + compact chips (not another equal feature grid).
+ * Soft proof — attributed anonymized quote + chips near conversion path.
  */
 export function MarketingProofBand() {
   return (
@@ -10,14 +10,16 @@ export function MarketingProofBand() {
       aria-label="Why teams evaluate NgenSaaS"
     >
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-14">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--lcm-primary,#2563eb)]">
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--lcm-primary,#1E90FF)]">
           {MARKETING_PROOF.eyebrow}
         </p>
-        <blockquote className="mt-5 max-w-3xl border-l-2 border-[var(--lcm-danger,#dc2626)] pl-5">
+        <blockquote className="mt-5 max-w-3xl border-l-2 border-[var(--lcm-danger,#FF1E2A)] pl-5">
           <p className="text-lg font-medium leading-snug text-slate-900 sm:text-xl sm:leading-snug">
             “{MARKETING_PROOF.quote}”
           </p>
-          <footer className="mt-3 text-sm text-slate-500">{MARKETING_PROOF.quoteAttrib}</footer>
+          {MARKETING_PROOF.quoteAttrib ? (
+            <footer className="mt-3 text-sm text-slate-500">— {MARKETING_PROOF.quoteAttrib}</footer>
+          ) : null}
         </blockquote>
         <ul className="mt-8 flex flex-wrap gap-2">
           {MARKETING_PROOF.chips.map((p) => (

@@ -9,7 +9,7 @@ const SERVICES = [
     href: '#workspace',
     image: MARKETING_SERVICE_IMAGES[0],
     tone: 'blue',
-    blurb: 'Freight-native enquiry intake with modes and lanes.',
+    blurb: 'Stop reinventing intake — freight-native enquiries with modes and lanes built in.',
   },
   {
     category: 'Quote',
@@ -17,7 +17,7 @@ const SERVICES = [
     href: '#workspace',
     image: MARKETING_SERVICE_IMAGES[1],
     tone: 'red',
-    blurb: 'Quote lines that match how forwarders actually sell.',
+    blurb: 'Quote lines that match how forwarders sell — multimodal context on every deal.',
   },
   {
     category: 'Collect',
@@ -25,7 +25,7 @@ const SERVICES = [
     href: '#workspace',
     image: MARKETING_SERVICE_IMAGES[3],
     tone: 'blue',
-    blurb: 'Commercial docs and status in one desk pipeline.',
+    blurb: 'Commercial docs and status in one desk — no more lost email attachments.',
   },
   {
     category: 'Portal',
@@ -33,7 +33,7 @@ const SERVICES = [
     href: '/request-demo',
     image: MARKETING_SERVICE_IMAGES[2],
     tone: 'red',
-    blurb: 'Client self-serve without email archaeology.',
+    blurb: 'Impress customers with self-serve tracking and invoices — fewer support tickets.',
   },
 ]
 
@@ -78,7 +78,7 @@ export function MarketingServicesGrid() {
                   <div className="aspect-[4/5] overflow-hidden bg-slate-200">
                     <img
                       src={s.image.src}
-                      alt=""
+                      alt={s.image.label || s.title}
                       loading="lazy"
                       decoding="async"
                       className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -108,7 +108,7 @@ export function MarketingServicesGrid() {
                         to={s.href}
                         className="mt-4 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                       >
-                        Request demo
+                        Schedule a Free Demo
                         <span className="text-base leading-none" aria-hidden>
                           ↗
                         </span>

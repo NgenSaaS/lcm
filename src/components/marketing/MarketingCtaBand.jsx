@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { MarketingReveal } from './MarketingReveal'
+import { trackCtaClick } from '../../utils/marketingAnalytics'
 
 /**
  * Full-bleed CTA band — navy stripe, white primary CTA (dodger text), outline secondary.
@@ -23,9 +24,10 @@ export function MarketingCtaBand() {
         <div className="flex flex-wrap gap-3">
           <Link
             to="/request-demo"
+            onClick={() => trackCtaClick('Schedule a Free Demo', 'cta_band')}
             className="bg-white px-5 py-3 text-sm font-bold text-[var(--lcm-primary,#1E90FF)] hover:bg-blue-50"
           >
-            Request a demo
+            Schedule a Free Demo
           </Link>
           <Link
             to="/contact"

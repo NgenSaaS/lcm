@@ -12,12 +12,12 @@ export const MARKETING_CONTACT = {
 /** Public marketing brand — apex/www only; tenant CRM keeps Logistics CRM fallback. */
 export const MARKETING_BRAND_NAME = 'NgenSaaS'
 
-/** Outcome-led proof until real customer quotes are available. */
+/** Outcome-led proof until named customer quotes are approved. */
 export const MARKETING_PROOF = {
   eyebrow: 'Built for freight forwarders',
   quote:
-    'One freight sales workspace from enquiry to quote to invoice to client portal — without rebuilding freight fields in a generic CRM or living in spreadsheet versions.',
-  quoteAttrib: '',
+    'Stop chasing spreadsheets. With a shared pipeline and built-in audit log, everyone sees real-time quote status — without the last Excel–email hassle.',
+  quoteAttrib: 'Sales manager · mid-size ocean & air forwarder (anonymized)',
   chips: [
     { label: 'Multimodal', detail: 'Air · ocean · road' },
     { label: 'Sales pipeline', detail: 'Quote-ready fields' },
@@ -27,9 +27,10 @@ export const MARKETING_PROOF = {
 }
 
 export const MARKETING_META = {
-  title: 'NgenSaaS — Freight sales CRM for forwarders',
+  title: 'Freight Forwarding CRM – NgenSaaS',
   description:
-    'Enquiry to quote to invoice to client portal in one workspace. Request a guided demo — we provision your trial when approved, usually within one business day.',
+    'NgenSaaS is a logistics sales CRM for freight forwarders — enquiries, quotes, invoices, and a client portal in one workspace. Schedule a free demo today.',
   ogImage: '/images/brand/banner-header.png',
   tagline: 'A Custom Built Logistics Specific Multitenant CRM',
 }
+

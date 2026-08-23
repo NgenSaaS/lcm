@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { MarketingLayout } from '../../layouts/MarketingLayout'
 import { MarketingDocumentMeta } from '../../components/marketing/MarketingDocumentMeta'
+import { MARKETING_SEO } from '../../config/marketingSeo'
 import { useMarketingBrand } from '../../hooks/useMarketingBrand'
 
 /**
@@ -11,14 +12,14 @@ export function TermsPage() {
   return (
     <MarketingLayout>
       <MarketingDocumentMeta
-        title={`Terms — ${name}`}
-        description={`Terms of use for the ${name} marketing site and demo requests.`}
+        title={MARKETING_SEO.terms.title}
+        description={MARKETING_SEO.terms.description}
       />
       <article className="mx-auto max-w-2xl px-4 py-14 sm:px-8">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--lcm-primary,#2563eb)]">
           Legal
         </p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-900">Terms</h1>
+        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-900">Terms of Use</h1>
         <div className="mt-6 space-y-4 text-sm leading-relaxed text-slate-600">
           <p>
             The marketing site and public forms are provided to help you evaluate {name}. Demo and

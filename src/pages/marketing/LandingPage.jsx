@@ -11,39 +11,43 @@ import { MarketingPricing } from '../../components/marketing/MarketingPricing'
 import { MarketingFaqSection } from '../../components/marketing/MarketingFaqSection'
 import { MarketingResourcesSection } from '../../components/marketing/MarketingResourcesSection'
 import { MarketingDocumentMeta } from '../../components/marketing/MarketingDocumentMeta'
+import { MarketingJsonLd } from '../../components/marketing/MarketingJsonLd'
+import { MarketingProofBand } from '../../components/marketing/MarketingProofBand'
 import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from '../../components/marketing/MarketingReveal'
 import { MARKETING_HERO } from '../../config/marketingImages'
 import { MARKETING_PROOF, MARKETING_BRAND_NAME } from '../../config/marketingContact'
+import { MARKETING_SEO } from '../../config/marketingSeo'
 import { splitAppNameForSidebar } from '../../services/appBranding'
 import { useMarketingBrand } from '../../hooks/useMarketingBrand'
+import { trackCtaClick } from '../../utils/marketingAnalytics'
 
 const PROBLEMS = [
   {
     title: 'Spreadsheet versions',
-    body: 'Quotes live in email attachments and “final_v7” workbooks — nobody trusts the latest file.',
+    body: 'No more “final_v7” workbooks. One shared pipeline means everyone trusts the same quote status.',
   },
   {
     title: 'WhatsApp-only pipeline',
-    body: 'Deals and follow-ups sit on personal phones. When a rep leaves, the relationship leaves with them.',
+    body: 'Deals stay in the company workspace — not on personal phones that leave when a rep leaves.',
   },
   {
     title: 'Generic CRM rebuild',
-    body: 'Modes, lanes, and quote lines become six months of custom objects that still fight how forwarders quote.',
+    body: 'Skip six months of custom objects. Modes, lanes, and quote lines are native to how forwarders sell.',
   },
 ]
 
 const ADVANTAGES = [
   {
     title: 'vs generic CRM',
-    body: 'Freight fields, modes, and quote lines are native — not custom objects you rebuild for six months. Your desk quotes the way forwarders actually work, with multimodal context on every enquiry.',
+    body: 'Stop reinventing quotes. Use one dynamic pipeline for multimodal shipments so every enquiry reflects how forwarders actually work.',
   },
   {
     title: 'vs spreadsheets',
-    body: 'Shared pipeline, audit trail, and a client portal replace versioned Excel files and lost email attachments. Everyone sees the same status without chasing the “latest” workbook.',
+    body: 'Eliminate chasing email attachments. A shared pipeline with an audit trail means everyone sees the latest status without follow-ups.',
   },
   {
     title: 'vs ERP bolt-ons',
-    body: 'Sales-speed UX first. Connect accounting and customs partners when you are ready — do not start with a warehouse suite that slows quoting. NgenSaaS stays a freight sales workspace.',
+    body: 'Impress customers with a self-serve portal — shippers track shipments and invoices online, reducing support tickets. Connect accounting later; do not start in a warehouse suite.',
   },
 ]
 
@@ -79,12 +83,16 @@ export function LandingPage() {
 
   return (
     <MarketingLayout transparentHeader>
-      <MarketingDocumentMeta />
+      <MarketingDocumentMeta
+        title={MARKETING_SEO.home.title}
+        description={MARKETING_SEO.home.description}
+      />
+      <MarketingJsonLd />
 
       <section className="relative min-h-[100svh] overflow-hidden">
         <img
           src={MARKETING_HERO.src}
-          alt=""
+          alt={MARKETING_HERO.alt || 'Freight operations warehouse'}
           width={1920}
           height={1080}
           fetchPriority="high"
@@ -109,7 +117,10 @@ export function LandingPage() {
             <p className="text-xs font-bold uppercase tracking-[0.28em] text-[var(--lcm-danger,#dc2626)]">
               Freight sales CRM
             </p>
-            <p className="mt-4 text-4xl font-bold tracking-tight text-white sm:text-5xl md:text-6xl">
+            <p
+              className="mt-4 text-4xl font-bold tracking-tight text-white sm:text-5xl md:text-6xl"
+              aria-hidden
+            >
               <span className="text-[var(--color-va-brand-word-1,#60a5fa)]">{line1}</span>
               {line2 ? (
                 <span className="text-[var(--color-va-brand-word-2,#f87171)]"> {line2}</span>
@@ -117,18 +128,19 @@ export function LandingPage() {
             </p>
             <div className="mt-4 h-1 w-24 bg-[var(--lcm-danger,#dc2626)]" aria-hidden />
             <h1 className="mt-6 max-w-2xl text-2xl font-semibold leading-snug text-white sm:text-3xl md:text-[2.05rem] md:leading-snug">
-              Freight sales CRM for forwarders who need speed, not another ERP.
+              From Inquiry to Invoice: The CRM Built for Freight Forwarders.
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-blue-100/95 sm:text-lg">
-              For 5–50 seat forwarders outgrowing Excel and WhatsApp quoting. Enquiry → quote →
-              invoice → client portal in one workspace.
+              Manage enquiries, quotes, and invoices in one logistics sales workspace — then give
+              shippers a self-serve portal.
             </p>
             <div className="mt-10 flex flex-wrap items-center gap-3">
               <Link
                 to="/request-demo"
+                onClick={() => trackCtaClick('Schedule a Free Demo', 'hero')}
                 className="bg-[var(--lcm-primary,#2563eb)] px-6 py-3.5 text-sm font-bold text-white hover:bg-[var(--lcm-primary-hover,#1d4ed8)]"
               >
-                Request a demo
+                Schedule a Free Demo
               </Link>
               <a
                 href="#workspace"
@@ -165,6 +177,7 @@ export function LandingPage() {
         </div>
       </section>
 
+      <MarketingProofBand />
       <MarketingServicesGrid />
       <MarketingProductStage />
       <MarketingStatsStrip />
@@ -198,8 +211,11 @@ export function LandingPage() {
               {MARKETING_PROOF.eyebrow}
             </p>
             <p className="mt-3 text-base font-medium leading-relaxed text-slate-100 sm:text-lg">
-              {MARKETING_PROOF.quote}
+              “{MARKETING_PROOF.quote}”
             </p>
+            {MARKETING_PROOF.quoteAttrib ? (
+              <p className="mt-2 text-sm text-slate-400">— {MARKETING_PROOF.quoteAttrib}</p>
+            ) : null}
             <div className="mt-5 flex flex-wrap gap-2">
               {MARKETING_PROOF.chips.map((c) => (
                 <span

@@ -1,9 +1,8 @@
 /**
  * Apex marketing seat tiers — provisional list prices (INR / seat / month).
- * Edit before production if commercial terms differ.
  */
 
-export const MARKETING_PRICING_NOTE = 'per seat / month · billed via sales'
+export const MARKETING_PRICING_NOTE = 'list price · per seat / month · commercial terms confirmed on demo'
 
 export const MARKETING_PLANS = [
   {
@@ -31,8 +30,6 @@ export const MARKETING_PLANS = [
       'Everything in Starter',
       'Reports & dashboards',
       'Priority onboarding',
-      'Bulk import',
-      'Audit log',
       '20 team seats',
     ],
   },
@@ -46,8 +43,6 @@ export const MARKETING_PLANS = [
       'Everything in Growth',
       'API access',
       'SSO options',
-      'Reports & dashboards',
-      'Audit log',
       '100 team seats',
     ],
   },

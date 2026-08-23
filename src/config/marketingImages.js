@@ -4,29 +4,29 @@
  */
 export const MARKETING_HERO = {
   src: '/images/marketing/hero-ops.jpg',
-  alt: 'Warehouse freight operations',
+  alt: 'Warehouse freight operations — NgenSaaS logistics CRM backdrop',
   attribution: 'Pexels — warehouse logistics',
 }
 
 export const MARKETING_SERVICE_IMAGES = [
   {
     mode: 'air',
-    label: 'Air freight',
+    label: 'Air freight operations',
     src: '/images/marketing/svc-air.jpg',
   },
   {
     mode: 'ocean',
-    label: 'Ocean & containers',
+    label: 'Ocean containers at terminal',
     src: '/images/marketing/svc-ocean.jpg',
   },
   {
     mode: 'road',
-    label: 'Road transport',
+    label: 'Road transport trucks',
     src: '/images/marketing/svc-road.jpg',
   },
   {
     mode: 'pipeline',
-    label: 'Sales pipeline',
+    label: 'Freight sales pipeline workspace',
     src: '/images/marketing/svc-pipeline.jpg',
   },
 ]

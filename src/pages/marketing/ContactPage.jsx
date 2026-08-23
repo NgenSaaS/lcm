@@ -1,18 +1,17 @@
 import { MarketingLayout } from '../../layouts/MarketingLayout'
 import { MarketingContactSection } from '../../components/marketing/MarketingContactSection'
 import { MarketingDocumentMeta } from '../../components/marketing/MarketingDocumentMeta'
-import { useMarketingBrand } from '../../hooks/useMarketingBrand'
+import { MARKETING_SEO } from '../../config/marketingSeo'
 
 /**
  * Standalone contact page — same balanced contact block as landing.
  */
 export function ContactPage() {
-  const { name } = useMarketingBrand()
   return (
     <MarketingLayout>
       <MarketingDocumentMeta
-        title={`Contact — ${name}`}
-        description={`Contact ${name} about fit, migration, or enterprise rollout.`}
+        title={MARKETING_SEO.contact.title}
+        description={MARKETING_SEO.contact.description}
       />
       <MarketingContactSection />
     </MarketingLayout>

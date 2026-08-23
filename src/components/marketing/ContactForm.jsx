@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { apiClient } from '../../services/apiClient'
+import { trackContactSubmit } from '../../utils/marketingAnalytics'
 
 const field =
   'mt-1 w-full border border-[var(--lcm-border,#e2e8f0)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--lcm-primary,#2563eb)]'
@@ -13,6 +14,7 @@ export function ContactForm({ id = 'contact', className = '' }) {
   const [contactEmail, setContactEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [message, setMessage] = useState('')
+  const [honeypot, setHoneypot] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
   const [error, setError] = useState('')
@@ -20,6 +22,14 @@ export function ContactForm({ id = 'contact', className = '' }) {
   async function onSubmit(e) {
     e.preventDefault()
     setError('')
+    if (honeypot.trim()) {
+      setDone(true)
+      return
+    }
+    if (!contactEmail.trim().includes('@')) {
+      setError('Please enter your work email.')
+      return
+    }
     setBusy(true)
     try {
       await apiClient.post('/api/public/contact', {
@@ -29,10 +39,15 @@ export function ContactForm({ id = 'contact', className = '' }) {
         phone: phone.trim() || undefined,
         message: message.trim(),
       })
+      trackContactSubmit()
       setDone(true)
     } catch (err) {
       const d = err?.response?.data?.detail
-      setError(typeof d === 'string' ? d : err?.message || 'Request failed')
+      setError(
+        typeof d === 'string'
+          ? d
+          : `Oops, something went wrong. Please try again or email us at hello@ngensaas.shop.`,
+      )
     } finally {
       setBusy(false)
     }
@@ -46,9 +61,10 @@ export function ContactForm({ id = 'contact', className = '' }) {
       >
         <p className="font-semibold text-[var(--lcm-primary,#2563eb)]">Message received</p>
         <p className="mt-2 text-slate-600">
-          Thanks — our team will follow up by email. For a guided trial, you can also{' '}
+          Thanks — our team will follow up by email, usually within one business day. For a guided
+          trial, you can also{' '}
           <a href="/request-demo" className="text-[var(--lcm-primary,#2563eb)] underline">
-            request a demo
+            schedule a free demo
           </a>
           .
         </p>
@@ -60,8 +76,19 @@ export function ContactForm({ id = 'contact', className = '' }) {
     <form
       id={id}
       onSubmit={onSubmit}
-      className={`space-y-4 border border-[var(--lcm-border,#e2e8f0)] bg-white p-6 ${className}`}
+      className={`relative space-y-4 border border-[var(--lcm-border,#e2e8f0)] bg-white p-6 ${className}`}
     >
+      <div className="absolute -left-[9999px] h-0 w-0 overflow-hidden" aria-hidden>
+        <label>
+          Website
+          <input
+            tabIndex={-1}
+            autoComplete="off"
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
+          />
+        </label>
+      </div>
       <label className="block text-sm font-medium">
         Company
         <input
@@ -70,6 +97,7 @@ export function ContactForm({ id = 'contact', className = '' }) {
           value={companyName}
           onChange={(e) => setCompanyName(e.target.value)}
           autoComplete="organization"
+          placeholder="Your freight company"
         />
       </label>
       <label className="block text-sm font-medium">
@@ -91,6 +119,7 @@ export function ContactForm({ id = 'contact', className = '' }) {
           value={contactEmail}
           onChange={(e) => setContactEmail(e.target.value)}
           autoComplete="email"
+          placeholder="name@company.com"
         />
       </label>
       <label className="block text-sm font-medium">
@@ -111,6 +140,7 @@ export function ContactForm({ id = 'contact', className = '' }) {
           required
           value={message}
           onChange={(e) => setMessage(e.target.value)}
+          placeholder="How can we help?"
         />
       </label>
       {error ? (

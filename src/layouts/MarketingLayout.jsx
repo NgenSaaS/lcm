@@ -3,8 +3,10 @@ import { Link } from 'react-router'
 import { AppBrandMark } from '../components/branding/AppBrandMark'
 import { FaIcon } from '../components/ui/FaIcon'
 import { MarketingBrandingSync } from '../components/marketing/MarketingBrandingSync'
+import { MarketingCookieConsent } from '../components/marketing/MarketingCookieConsent'
 import { MARKETING_CONTACT } from '../config/marketingContact'
 import { useMarketingBrand } from '../hooks/useMarketingBrand'
+import { trackCtaClick } from '../utils/marketingAnalytics'
 
 const font = "font-[family-name:var(--font-lcm-sans,'Poppins',system-ui,sans-serif)]"
 
@@ -27,6 +29,7 @@ export function MarketingLayout({ children, transparentHeader = false }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const { name: brandName } = useMarketingBrand()
+  const year = new Date().getFullYear()
 
   useEffect(() => {
     if (!transparentHeader) return
@@ -103,8 +106,9 @@ export function MarketingLayout({ children, transparentHeader = false }) {
             <Link
               to="/request-demo"
               className="bg-[var(--lcm-primary,#2563eb)] px-3 py-2 font-bold text-white hover:bg-[var(--lcm-primary-hover,#1d4ed8)]"
+              onClick={() => trackCtaClick('Schedule a Free Demo', 'nav')}
             >
-              Request demo
+              Schedule a Free Demo
             </Link>
           </nav>
 
@@ -146,9 +150,12 @@ export function MarketingLayout({ children, transparentHeader = false }) {
               <Link
                 to="/request-demo"
                 className="bg-[var(--lcm-primary,#2563eb)] px-3 py-2 text-center font-bold text-white"
-                onClick={() => setMenuOpen(false)}
+                onClick={() => {
+                  trackCtaClick('Schedule a Free Demo', 'nav_mobile')
+                  setMenuOpen(false)
+                }}
               >
-                Request demo
+                Schedule a Free Demo
               </Link>
             </nav>
           </div>
@@ -167,7 +174,9 @@ export function MarketingLayout({ children, transparentHeader = false }) {
             <p className="mt-2 text-xs font-medium uppercase tracking-[0.12em] text-slate-500">
               {MARKETING_CONTACT.company} · A Custom Built Logistics Specific Multitenant CRM
             </p>
-            <p className="mt-3 text-xs text-slate-500">{brandName}</p>
+            <p className="mt-3 text-xs text-slate-500">
+              © {year} {MARKETING_CONTACT.company}
+            </p>
           </div>
           <div className="text-sm">
             <div className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--lcm-primary,#60a5fa)]">
@@ -194,10 +203,10 @@ export function MarketingLayout({ children, transparentHeader = false }) {
             </div>
             <div className="mt-3 flex flex-col gap-2">
               <Link to="/privacy" className="font-semibold text-white hover:text-blue-300">
-                Privacy
+                Privacy Policy
               </Link>
               <Link to="/terms" className="font-semibold text-white hover:text-blue-300">
-                Terms
+                Terms of Use
               </Link>
             </div>
             <p className="mt-4 text-xs text-slate-500">
@@ -207,6 +216,8 @@ export function MarketingLayout({ children, transparentHeader = false }) {
           </div>
         </div>
       </footer>
+
+      <MarketingCookieConsent />
     </div>
   )
 }

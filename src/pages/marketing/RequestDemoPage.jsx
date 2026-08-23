@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { MarketingLayout } from '../../layouts/MarketingLayout'
 import { MarketingDocumentMeta } from '../../components/marketing/MarketingDocumentMeta'
+import { MARKETING_SEO } from '../../config/marketingSeo'
 import { apiClient } from '../../services/apiClient'
+import { trackDemoSubmit } from '../../utils/marketingAnalytics'
 
 const field =
   'mt-1 w-full border border-[var(--lcm-border,#e2e8f0)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--lcm-primary,#2563eb)]'
@@ -18,7 +20,6 @@ const CURRENT_TOOLS = ['Excel / spreadsheets', 'WhatsApp / email only', 'Generic
 
 /**
  * Demo request + optional RFP/proposal upload (multipart → Rust /api/public/demo-requests).
- * Extra qualification fields are folded into scopeNote (API schema is fixed).
  */
 export function RequestDemoPage() {
   const [searchParams] = useSearchParams()
@@ -38,6 +39,7 @@ export function RequestDemoPage() {
   )
   const [ndaAccepted, setNdaAccepted] = useState(false)
   const [file, setFile] = useState(null)
+  const [honeypot, setHoneypot] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
   const [error, setError] = useState('')
@@ -47,6 +49,14 @@ export function RequestDemoPage() {
   async function onSubmit(e) {
     e.preventDefault()
     setError('')
+    if (honeypot.trim()) {
+      setDone(true)
+      return
+    }
+    if (!contactEmail.trim().includes('@')) {
+      setError('Please enter your work email.')
+      return
+    }
     setBusy(true)
     try {
       const fd = new FormData()
@@ -73,10 +83,15 @@ export function RequestDemoPage() {
       await apiClient.post('/api/public/demo-requests', fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
+      trackDemoSubmit()
       setDone(true)
     } catch (err) {
       const d = err?.response?.data?.detail
-      setError(typeof d === 'string' ? d : err?.message || 'Request failed')
+      setError(
+        typeof d === 'string'
+          ? d
+          : 'Oops, something went wrong. Please try again or email us at hello@ngensaas.shop.',
+      )
     } finally {
       setBusy(false)
     }
@@ -85,15 +100,15 @@ export function RequestDemoPage() {
   return (
     <MarketingLayout>
       <MarketingDocumentMeta
-        title="Request a demo — NgenSaaS"
-        description="Request a guided NgenSaaS demo. Optionally attach an RFP — we usually review within one business day and provision a sandbox when approved."
+        title={MARKETING_SEO.requestDemo.title}
+        description={MARKETING_SEO.requestDemo.description}
       />
       <div className="mx-auto max-w-lg px-4 py-14 sm:px-8">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--lcm-primary,#2563eb)]">
           Demo
         </p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-900">
-          Request a demo
+          Schedule a Free Demo
         </h1>
         <p className="mt-3 text-sm text-slate-600">
           We usually review every request within <strong>one business day</strong>. When approved,
@@ -118,7 +133,10 @@ export function RequestDemoPage() {
               <li>Trial includes full sales pipeline chrome and a header countdown</li>
               <li>
                 Questions sooner?{' '}
-                <a className="font-semibold text-[var(--lcm-primary,#2563eb)] underline" href="mailto:hello@ngensaas.shop">
+                <a
+                  className="font-semibold text-[var(--lcm-primary,#2563eb)] underline"
+                  href="mailto:hello@ngensaas.shop"
+                >
                   hello@ngensaas.shop
                 </a>
               </li>
@@ -130,8 +148,19 @@ export function RequestDemoPage() {
         ) : (
           <form
             onSubmit={onSubmit}
-            className="mt-8 space-y-4 border border-[var(--lcm-border,#e2e8f0)] bg-white p-6"
+            className="relative mt-8 space-y-4 border border-[var(--lcm-border,#e2e8f0)] bg-white p-6"
           >
+            <div className="absolute -left-[9999px] h-0 w-0 overflow-hidden" aria-hidden>
+              <label>
+                Website
+                <input
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                />
+              </label>
+            </div>
             <label className="block text-sm font-medium">
               Company
               <input
@@ -140,6 +169,7 @@ export function RequestDemoPage() {
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
                 autoComplete="organization"
+                placeholder="Your freight company"
               />
             </label>
             <label className="block text-sm font-medium">
@@ -161,6 +191,7 @@ export function RequestDemoPage() {
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
                 autoComplete="email"
+                placeholder="name@company.com"
               />
             </label>
             <label className="block text-sm font-medium">
@@ -250,7 +281,11 @@ export function RequestDemoPage() {
               />
               <span>
                 I agree that shared materials may be used to prepare a demo tenant and acknowledge
-                the privacy notice. We never ask for passwords on this form.
+                the{' '}
+                <Link to="/privacy" className="font-semibold text-[var(--lcm-primary,#2563eb)] underline">
+                  Privacy Policy
+                </Link>
+                . We never ask for passwords on this form.
               </span>
             </label>
             {error ? (
@@ -263,7 +298,7 @@ export function RequestDemoPage() {
               disabled={busy}
               className="w-full bg-[var(--lcm-primary,#2563eb)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--lcm-primary-hover,#1d4ed8)] disabled:opacity-60"
             >
-              {busy ? 'Submitting…' : 'Submit demo request'}
+              {busy ? 'Submitting…' : 'Schedule a Free Demo'}
             </button>
           </form>
         )}
