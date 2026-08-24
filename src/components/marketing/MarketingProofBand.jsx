@@ -1,9 +1,16 @@
-import { MARKETING_PROOF } from '../../config/marketingContact'
+import {
+  MARKETING_CLIENT_LOGOS,
+  MARKETING_PROOF,
+  MARKETING_TESTIMONIALS,
+} from '../../config/marketingContact'
 
 /**
  * Soft proof — attributed anonymized quote + chips near conversion path.
  */
 export function MarketingProofBand() {
+  const hasTestimonials = MARKETING_TESTIMONIALS.length > 0
+  const hasLogos = MARKETING_CLIENT_LOGOS.length > 0
+
   return (
     <section
       className="border-b border-[var(--lcm-border,#e2e8f0)] bg-white"
@@ -21,6 +28,52 @@ export function MarketingProofBand() {
             <footer className="mt-3 text-sm text-slate-500">— {MARKETING_PROOF.quoteAttrib}</footer>
           ) : null}
         </blockquote>
+
+        {hasTestimonials ? (
+          <div className="mt-10 grid gap-6 sm:grid-cols-2">
+            {MARKETING_TESTIMONIALS.map((t) => (
+              <blockquote
+                key={t.attrib || t.quote}
+                className="border border-[var(--lcm-border,#e2e8f0)] bg-[var(--lcm-bg,#f8fafc)] p-5"
+              >
+                <p className="text-sm leading-relaxed text-slate-800">“{t.quote}”</p>
+                {t.attrib ? (
+                  <footer className="mt-3 text-xs font-medium text-slate-500">— {t.attrib}</footer>
+                ) : null}
+              </blockquote>
+            ))}
+          </div>
+        ) : null}
+
+        {hasLogos ? (
+          <div className="mt-10">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
+              Trusted by forwarders
+            </p>
+            <ul className="mt-4 flex flex-wrap items-center gap-6">
+              {MARKETING_CLIENT_LOGOS.map((logo) => (
+                <li key={logo.name}>
+                  {logo.href ? (
+                    <a href={logo.href} target="_blank" rel="noopener noreferrer">
+                      <img
+                        src={logo.src}
+                        alt={logo.name}
+                        className="h-8 w-auto max-w-[120px] object-contain opacity-80 grayscale transition hover:opacity-100 hover:grayscale-0"
+                      />
+                    </a>
+                  ) : (
+                    <img
+                      src={logo.src}
+                      alt={logo.name}
+                      className="h-8 w-auto max-w-[120px] object-contain opacity-80 grayscale"
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         <ul className="mt-8 flex flex-wrap gap-2">
           {MARKETING_PROOF.chips.map((p) => (
             <li

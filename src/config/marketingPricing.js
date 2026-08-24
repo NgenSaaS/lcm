@@ -54,3 +54,30 @@ export function formatMarketingPriceInr(amount) {
   if (!Number.isFinite(n)) return ''
   return `₹${n.toLocaleString('en-IN')}`
 }
+
+/**
+ * Feature comparison matrix for pricing table (plan id → included or seat count label).
+ * @type {{ label: string, starter: boolean | string, growth: boolean | string, business: boolean | string }[]}
+ */
+export const MARKETING_PRICING_MATRIX = [
+  {
+    label: 'Enquiry → quote → invoice pipeline',
+    starter: true,
+    growth: true,
+    business: true,
+  },
+  { label: 'Client portal', starter: true, growth: true, business: true },
+  { label: 'Branding', starter: true, growth: true, business: true },
+  { label: 'Bulk import', starter: true, growth: true, business: true },
+  { label: 'Audit log', starter: true, growth: true, business: true },
+  { label: 'Reports & dashboards', starter: false, growth: true, business: true },
+  { label: 'Priority onboarding', starter: false, growth: true, business: true },
+  { label: 'API access', starter: false, growth: false, business: true },
+  { label: 'SSO options', starter: false, growth: false, business: true },
+  {
+    label: 'Team seats included',
+    starter: '5',
+    growth: '20',
+    business: '100',
+  },
+]

@@ -107,6 +107,7 @@ export default function App() {
         />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/request-demo" element={<RequestDemoPage />} />
+        <Route path="/pricing" element={<Navigate to="/#pricing" replace />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />

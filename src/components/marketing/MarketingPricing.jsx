@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { FaIcon } from '../ui/FaIcon'
 import {
   MARKETING_PLANS,
+  MARKETING_PRICING_MATRIX,
   MARKETING_PRICING_NOTE,
   formatMarketingPriceInr,
 } from '../../config/marketingPricing'
@@ -125,6 +126,78 @@ export function MarketingPricing() {
             </MarketingRevealItem>
           ))}
         </MarketingRevealStagger>
+
+        <MarketingReveal className="mt-16">
+          <h3 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+            Compare plans at a glance
+          </h3>
+          <p className="mt-2 text-sm text-slate-600">
+            Same entitlements as the cards above — use this table when sharing with your team.
+          </p>
+          <div className="mt-6 overflow-x-auto">
+            <table className="min-w-[640px] w-full border-collapse text-left text-sm">
+              <caption className="sr-only">
+                Feature comparison across Starter, Growth, and Business seat tiers
+              </caption>
+              <thead>
+                <tr className="border-b border-[var(--lcm-border,#e2e8f0)] bg-white">
+                  <th
+                    scope="col"
+                    className="sticky left-0 z-10 min-w-[220px] bg-white px-4 py-3 font-semibold text-slate-900"
+                  >
+                    Feature
+                  </th>
+                  {MARKETING_PLANS.map((p) => (
+                    <th
+                      key={p.id}
+                      scope="col"
+                      className="min-w-[120px] px-4 py-3 text-center font-semibold text-[var(--lcm-primary,#2563eb)]"
+                    >
+                      {p.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {MARKETING_PRICING_MATRIX.map((row) => (
+                  <tr
+                    key={row.label}
+                    className="border-b border-[var(--lcm-border,#e2e8f0)] bg-white even:bg-[var(--lcm-bg,#f8fafc)]"
+                  >
+                    <th
+                      scope="row"
+                      className="sticky left-0 z-10 bg-inherit px-4 py-3 font-medium text-slate-800"
+                    >
+                      {row.label}
+                    </th>
+                    {(['starter', 'growth', 'business']).map((planId) => {
+                      const cell = row[planId]
+                      return (
+                        <td key={planId} className="px-4 py-3 text-center text-slate-700">
+                          {cell === true ? (
+                            <span className="inline-flex items-center justify-center">
+                              <FaIcon
+                                icon="check"
+                                className="text-[var(--lcm-primary,#2563eb)]"
+                                aria-label="Included"
+                              />
+                            </span>
+                          ) : cell === false ? (
+                            <span className="text-slate-400" aria-label="Not included">
+                              —
+                            </span>
+                          ) : (
+                            <span className="font-semibold tabular-nums">{cell}</span>
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </MarketingReveal>
       </div>
     </section>
   )

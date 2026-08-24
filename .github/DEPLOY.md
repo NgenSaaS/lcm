@@ -20,8 +20,8 @@ Deploy runs only if tests pass and images are pushed successfully. Deploy always
 | Store | Owns | Examples |
 |-------|------|----------|
 | **VPS** `$VPS_DEPLOY_PATH/.env` | Durable runtime / volume-bound secrets + domain posture | `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET`, `ROOT_DOMAIN`, `CORS_ORIGINS`, `WEB_PORT`, `ENVIRONMENT`, auth cookie / HSTS flags; optional `STRIPE_*` / `BREVO_*` / `RAZORPAY_*` |
-| **GitHub Environment** (`saas` / `staging` / `production`) | CD credentials + bootstrap/seed only | `DOCKERHUB_*`, `VPS_*`, `PLATFORM_ADMIN_PASSWORD`, `DEMO_TENANT_ADMIN_PASSWORD`, optional `PLATFORM_ADMIN_EMAIL` / `DEMO_PORTAL_PASSWORD` / `DEMO_STAFF_PASSWORD` |
-| **CI web image build** | Frontend bake-ins (not runtime `.env`) | `VITE_API_BASE_URL=` (empty), `VITE_ROOT_DOMAIN` — **never** put `VITE_*` on the VPS |
+| **GitHub Environment** (`saas` / `staging` / `production`) | CD credentials + bootstrap/seed only | `DOCKERHUB_*`, `VPS_*`, `PLATFORM_ADMIN_PASSWORD`, `DEMO_TENANT_ADMIN_PASSWORD`, optional `PLATFORM_ADMIN_EMAIL` / `DEMO_PORTAL_PASSWORD` / `DEMO_STAFF_PASSWORD`, optional `VITE_GA_MEASUREMENT_ID` (baked into web image at build) |
+| **CI web image build** | Frontend bake-ins (not runtime `.env`) | `VITE_API_BASE_URL=` (empty), `VITE_ROOT_DOMAIN`, optional `VITE_GA_MEASUREMENT_ID` — **never** put `VITE_*` on the VPS |
 
 Why keep DB/JWT/Redis on the host:
 
@@ -41,7 +41,7 @@ Any push to `feature/rust-backend-rewrite` runs the full pipeline (tests → bui
 Before relying on a green deploy:
 
 1. VPS `~/logistics-crm-saas/.env` exists with `ROOT_DOMAIN=ngensaas.shop`, `CORS_ORIGINS=https://ngensaas.shop,http://ngensaas.shop`, `WEB_PORT=8081`, and DB/Redis/JWT secrets (see [`vps/.env.saas.example`](../vps/.env.saas.example)). **Do not set `VITE_*` in this file.**
-2. GitHub Environment **`saas`** has `PLATFORM_ADMIN_PASSWORD` and `DEMO_TENANT_ADMIN_PASSWORD` (plus VPS/Docker Hub secrets).
+2. GitHub Environment **`saas`** has `PLATFORM_ADMIN_PASSWORD` and `DEMO_TENANT_ADMIN_PASSWORD` (plus VPS/Docker Hub secrets). When ready for apex analytics, add **`VITE_GA_MEASUREMENT_ID=G-XXXXXXXX`** to the environment — it is baked into the web image at build time and loads only after cookie consent Accept on the marketing site.
 3. Nginx + DNS + cert already accept `ngensaas.shop` and `*.ngensaas.shop` (see [`vps/README.md`](../vps/README.md)).
 4. Greenfield DB: CD runs **`lcm-migrate upgrade`** (`logistics-crm-migrate` / profile `migrate`: baseline SQL if `users` missing, then sqlx) before `demo-seed`.
 

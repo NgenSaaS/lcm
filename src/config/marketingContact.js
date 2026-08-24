@@ -26,6 +26,12 @@ export const MARKETING_PROOF = {
   ],
 }
 
+/** Approved named testimonials — fill when customer quotes are cleared for publication. */
+export const MARKETING_TESTIMONIALS = []
+
+/** Client logo strip — fill when logo assets and usage rights are approved. */
+export const MARKETING_CLIENT_LOGOS = []
+
 export const MARKETING_META = {
   title: 'Freight Forwarding CRM – NgenSaaS',
   description:
