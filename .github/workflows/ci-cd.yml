@@ -245,7 +245,6 @@ jobs:
             build_args: |
               VITE_API_BASE_URL=
               VITE_ROOT_DOMAIN=ngensaas.shop
-              VITE_GA_MEASUREMENT_ID=${{ secrets.VITE_GA_MEASUREMENT_ID }}
           - image: logistics-crm-weasyprint
             context: docker/weasyprint_service
             dockerfile: docker/weasyprint_service/Dockerfile
@@ -281,6 +280,20 @@ jobs:
             type=raw,value=staging,enable=${{ github.ref == 'refs/heads/develop' }}
             type=raw,value=saas,enable=${{ github.ref == 'refs/heads/feature/rust-backend-rewrite' }}
 
+      - name: Web image build args (includes optional GA4)
+        if: matrix.image == 'logistics-crm-web'
+        id: web_build_args
+        env:
+          GA_ID: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
+        run: |
+          {
+            echo 'args<<EOF'
+            echo 'VITE_API_BASE_URL='
+            echo 'VITE_ROOT_DOMAIN=ngensaas.shop'
+            echo "VITE_GA_MEASUREMENT_ID=${GA_ID}"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
       - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
@@ -288,7 +301,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: ${{ matrix.build_args || '' }}
+          build-args: ${{ matrix.image == 'logistics-crm-web' && steps.web_build_args.outputs.args || matrix.build_args || '' }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
