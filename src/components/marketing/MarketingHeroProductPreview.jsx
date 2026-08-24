@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { MARKETING_PRODUCT_SHOTS } from '../../config/marketingImages'
+import { MarketingShotImage } from './MarketingShotImage'
 import { trackProductPreviewTab } from '../../utils/marketingAnalytics'
 
 /**
@@ -40,18 +41,11 @@ export function MarketingHeroProductPreview() {
           ))}
         </div>
         <div className="mt-2 overflow-hidden bg-white" role="tabpanel">
-          <img
-            src={current.src}
-            alt={current.alt}
-            width={480}
-            height={320}
-            loading="eager"
-            className="h-auto w-full"
-          />
+          <MarketingShotImage shot={current} loading="eager" fetchPriority="high" />
         </div>
       </div>
       <p className="mt-2 text-center text-xs text-blue-100/80">
-        Live workspace preview — enquiries, quotes & portal
+        Screenshots from the NgenSaaS workspace (demo data)
       </p>
     </div>
   )

@@ -1,18 +1,18 @@
-import { MARKETING_BANNER_IMAGES } from '../../config/marketingImages'
+import { MARKETING_FEATURE_IMAGES } from '../../config/marketingImages'
 
 /**
- * Slim multimodal strip — replaces the tall full-bleed slideshow.
+ * Slim product-shot strip — real app crops.
  */
 export function MarketingModeStrip() {
   return (
     <section
       className="border-b border-[var(--lcm-border,#e2e8f0)] bg-slate-900"
-      aria-label="Freight modes"
+      aria-label="Product screens"
     >
       <div className="mx-auto grid max-w-6xl grid-cols-2 sm:grid-cols-4">
-        {MARKETING_BANNER_IMAGES.map((img) => (
+        {MARKETING_FEATURE_IMAGES.map((img) => (
           <figure
-            key={img.mode}
+            key={img.id}
             className="relative aspect-[21/9] overflow-hidden border-r border-white/10 last:border-r-0 sm:aspect-[16/7]"
           >
             <img

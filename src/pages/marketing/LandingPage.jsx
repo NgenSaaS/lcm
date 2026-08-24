@@ -19,6 +19,7 @@ import { MarketingWhoForSection } from '../../components/marketing/MarketingWhoF
 import { MarketingReplaceSection } from '../../components/marketing/MarketingReplaceSection'
 import { MarketingIntegrationsSection } from '../../components/marketing/MarketingIntegrationsSection'
 import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from '../../components/marketing/MarketingReveal'
+import { MarketingShotImage } from '../../components/marketing/MarketingShotImage'
 import { MARKETING_HERO } from '../../config/marketingImages'
 import { MARKETING_BRAND_NAME } from '../../config/marketingContact'
 import { MARKETING_SEO } from '../../config/marketingSeo'
@@ -78,16 +79,14 @@ export function LandingPage() {
       <MarketingJsonLd />
 
       <section className="relative min-h-[100svh] overflow-hidden">
-        <img
-          src={MARKETING_HERO.src}
-          alt={MARKETING_HERO.alt || 'Freight operations warehouse'}
-          width={1920}
-          height={1080}
-          fetchPriority="high"
-          loading="eager"
-          decoding="async"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
+        <div className="absolute inset-0">
+          <MarketingShotImage
+            shot={MARKETING_HERO}
+            loading="eager"
+            fetchPriority="high"
+            className="h-full w-full object-cover object-top"
+          />
+        </div>
         <div
           className="absolute inset-0"
           style={{

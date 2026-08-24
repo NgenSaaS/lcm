@@ -1,66 +1,155 @@
 /**
- * Marketing landing photography — local JPEGs under /public/images/marketing.
- * Sources: Pexels (free license). Do not hotlink at runtime.
+ * Marketing images — real app captures under /public/images/marketing.
+ * Regenerate: npm run marketing:capture && npm run marketing:optimize-images
+ * See docs/marketing-screenshot-runbook.md
  */
+
+/** @typedef {{ id: string, label: string, src: string, src2x?: string, fallback?: string, width: number, height: number, alt: string }} MarketingShot */
+
+/** @typedef {{ id: string, label: string, src: string, alt: string }} MarketingFeatureImage */
+
+const SHOT_W = 1440
+const SHOT_H = 900
+
 export const MARKETING_HERO = {
-  src: '/images/marketing/hero-ops.jpg',
-  alt: 'Warehouse freight operations — NgenSaaS logistics CRM backdrop',
-  attribution: 'Pexels — warehouse logistics',
+  src: '/images/marketing/hero-app.webp',
+  src2x: '/images/marketing/hero-app@2x.webp',
+  fallback: '/images/marketing/hero-app.png',
+  width: SHOT_W,
+  height: SHOT_H,
+  alt: 'NgenSaaS freight sales workspace — enquiries and quotes',
 }
 
-export const MARKETING_SERVICE_IMAGES = [
-  {
-    mode: 'air',
-    label: 'Air freight operations',
-    src: '/images/marketing/svc-air.jpg',
-  },
-  {
-    mode: 'ocean',
-    label: 'Ocean containers at terminal',
-    src: '/images/marketing/svc-ocean.jpg',
-  },
-  {
-    mode: 'road',
-    label: 'Road transport trucks',
-    src: '/images/marketing/svc-road.jpg',
-  },
-  {
-    mode: 'pipeline',
-    label: 'Freight sales pipeline workspace',
-    src: '/images/marketing/svc-pipeline.jpg',
-  },
-]
-
-/** @deprecated Prefer MARKETING_SERVICE_IMAGES — kept for older imports */
-export const MARKETING_BANNER_IMAGES = MARKETING_SERVICE_IMAGES
-
-export const MARKETING_ABOUT_IMAGE = {
-  src: '/images/marketing/about-workspace.jpg',
-  alt: 'Operations team collaborating',
-  attribution: 'Pexels',
-}
-
-/** Product UI captures for the workspace stage (replace with live tenant screenshots as available). */
-export const MARKETING_PRODUCT_SHOTS = [
+/** Hero product tabs (subset — enquiries, quotations, portal). */
+export const MARKETING_PRODUCT_SHOTS = /** @type {MarketingShot[]} */ ([
   {
     id: 'enquiries',
     label: 'Enquiries',
-    src: '/images/marketing/product/enquiries.svg',
-    alt: 'Enquiry pipeline preview',
+    src: '/images/marketing/product/enquiries.webp',
+    src2x: '/images/marketing/product/enquiries@2x.webp',
+    fallback: '/images/marketing/product/enquiries.png',
+    width: SHOT_W,
+    height: SHOT_H,
+    alt: 'NgenSaaS enquiries list — freight sales pipeline',
   },
   {
     id: 'quotations',
     label: 'Quotations',
-    src: '/images/marketing/product/quotations.svg',
-    alt: 'Quotation list preview',
+    src: '/images/marketing/product/quotations.webp',
+    src2x: '/images/marketing/product/quotations@2x.webp',
+    fallback: '/images/marketing/product/quotations.png',
+    width: SHOT_W,
+    height: SHOT_H,
+    alt: 'NgenSaaS quotations list — commercial quotes for forwarders',
   },
   {
     id: 'portal',
     label: 'Portal',
-    src: '/images/marketing/product/portal.svg',
-    alt: 'Client portal preview',
+    src: '/images/marketing/product/portal.webp',
+    src2x: '/images/marketing/product/portal@2x.webp',
+    fallback: '/images/marketing/product/portal.png',
+    width: SHOT_W,
+    height: SHOT_H,
+    alt: 'NgenSaaS client portal — shipper self-serve quotes and status',
   },
-]
+])
+
+/** Workspace carousel — five app screens. */
+export const MARKETING_STAGE_SHOTS = /** @type {MarketingShot[]} */ ([
+  {
+    id: 'enquiries',
+    label: 'Enquiries',
+    src: '/images/marketing/product/enquiries.webp',
+    src2x: '/images/marketing/product/enquiries@2x.webp',
+    fallback: '/images/marketing/product/enquiries.png',
+    width: SHOT_W,
+    height: SHOT_H,
+    alt: 'Enquiries workspace',
+  },
+  {
+    id: 'quotations',
+    label: 'Quotations',
+    src: '/images/marketing/product/quotations.webp',
+    src2x: '/images/marketing/product/quotations@2x.webp',
+    fallback: '/images/marketing/product/quotations.png',
+    width: SHOT_W,
+    height: SHOT_H,
+    alt: 'Quotations workspace',
+  },
+  {
+    id: 'invoices',
+    label: 'Invoices',
+    src: '/images/marketing/product/invoices.webp',
+    src2x: '/images/marketing/product/invoices@2x.webp',
+    fallback: '/images/marketing/product/invoices.png',
+    width: SHOT_W,
+    height: SHOT_H,
+    alt: 'Invoices workspace',
+  },
+  {
+    id: 'clients',
+    label: 'Clients',
+    src: '/images/marketing/product/clients.webp',
+    src2x: '/images/marketing/product/clients@2x.webp',
+    fallback: '/images/marketing/product/clients.png',
+    width: SHOT_W,
+    height: SHOT_H,
+    alt: 'Clients workspace',
+  },
+  {
+    id: 'portal',
+    label: 'Portal',
+    src: '/images/marketing/product/portal.webp',
+    src2x: '/images/marketing/product/portal@2x.webp',
+    fallback: '/images/marketing/product/portal.png',
+    width: SHOT_W,
+    height: SHOT_H,
+    alt: 'Client portal workspace',
+  },
+])
+
+/** Workflow cards — real app crops (replaces stock air/ocean/road photos). */
+export const MARKETING_FEATURE_IMAGES = /** @type {MarketingFeatureImage[]} */ ([
+  {
+    id: 'capture-rfq',
+    label: 'Enquiry capture',
+    src: '/images/marketing/features/capture-rfq.webp',
+    alt: 'NgenSaaS enquiry list — freight-native RFQ capture',
+  },
+  {
+    id: 'price-quote',
+    label: 'Quotation desk',
+    src: '/images/marketing/features/price-quote.webp',
+    alt: 'NgenSaaS quotations — pricing and quote lines',
+  },
+  {
+    id: 'invoice-collect',
+    label: 'Invoices',
+    src: '/images/marketing/features/invoice-collect.webp',
+    alt: 'NgenSaaS invoices — commercial documents in one desk',
+  },
+  {
+    id: 'shipper-portal',
+    label: 'Client portal',
+    src: '/images/marketing/features/shipper-portal.webp',
+    alt: 'NgenSaaS shipper portal — self-serve status and quotes',
+  },
+])
+
+/** @deprecated Use MARKETING_FEATURE_IMAGES — kept for legacy imports */
+export const MARKETING_SERVICE_IMAGES = MARKETING_FEATURE_IMAGES
+
+/** @deprecated Prefer MARKETING_FEATURE_IMAGES */
+export const MARKETING_BANNER_IMAGES = MARKETING_FEATURE_IMAGES
+
+export const MARKETING_ABOUT_IMAGE = {
+  src: '/images/marketing/product/enquiries.webp',
+  src2x: '/images/marketing/product/enquiries@2x.webp',
+  fallback: '/images/marketing/product/enquiries.png',
+  width: SHOT_W,
+  height: SHOT_H,
+  alt: 'NgenSaaS workspace preview',
+}
 
 export const MARKETING_SECURITY_IMAGE = {
   src: '/images/marketing/security-datacenter.jpg',

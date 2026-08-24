@@ -62,7 +62,9 @@
     "test:e2e:focus:report": "npx playwright show-report artifacts/focus-group-e2e",
     "test:e2e:demo:concat": "node e2e/scripts/concat-demo-videos.mjs",
     "test:report": "node scripts/generate-test-reports.mjs",
-    "theme:audit": "node scripts/theme-audit.mjs"
+    "theme:audit": "node scripts/theme-audit.mjs",
+    "marketing:capture": "playwright test --config playwright.marketing.config.js",
+    "marketing:optimize-images": "node scripts/optimize-marketing-images.mjs"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^7.3.1",
@@ -98,6 +100,7 @@
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0",
     "jsdom": "^25.0.1",
+    "sharp": "^0.34.5",
     "tailwindcss": "^4.2.2",
     "vite": "^8.0.1",
     "vitest": "^3.0.5"
