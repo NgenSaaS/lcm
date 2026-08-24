@@ -1,26 +1,58 @@
 /**
- * Marketing images — real app captures under /public/images/marketing.
- * Regenerate: npm run marketing:capture && npm run marketing:optimize-images
+ * Marketing images — atmospheric photography + curated product captures.
+ * Product shots: npm run marketing:capture && npm run marketing:optimize-images
  * See docs/marketing-screenshot-runbook.md
  */
 
 /** @typedef {{ id: string, label: string, src: string, src2x?: string, fallback?: string, width: number, height: number, alt: string }} MarketingShot */
 
-/** @typedef {{ id: string, label: string, src: string, alt: string }} MarketingFeatureImage */
-
 const SHOT_W = 1440
 const SHOT_H = 900
 
+/** Full-bleed hero — atmosphere, not app chrome (product preview sits beside copy). */
 export const MARKETING_HERO = {
-  src: '/images/marketing/hero-app.webp',
-  src2x: '/images/marketing/hero-app@2x.webp',
-  fallback: '/images/marketing/hero-app.png',
-  width: SHOT_W,
-  height: SHOT_H,
-  alt: 'NgenSaaS freight sales workspace — enquiries and quotes',
+  src: '/images/marketing/hero-ops.jpg',
+  alt: 'Warehouse freight operations — NgenSaaS logistics CRM backdrop',
+  attribution: 'Pexels — warehouse logistics',
+  width: 1920,
+  height: 1080,
 }
 
-/** Hero product tabs (subset — enquiries, quotations, portal). */
+/** Workflow cards — atmospheric mode photography (not CRM screenshots). */
+export const MARKETING_SERVICE_IMAGES = [
+  {
+    mode: 'air',
+    label: 'Air freight operations',
+    src: '/images/marketing/svc-air.jpg',
+    alt: 'Air freight operations',
+  },
+  {
+    mode: 'ocean',
+    label: 'Ocean containers at terminal',
+    src: '/images/marketing/svc-ocean.jpg',
+    alt: 'Ocean containers at terminal',
+  },
+  {
+    mode: 'pipeline',
+    label: 'Freight sales pipeline workspace',
+    src: '/images/marketing/svc-pipeline.jpg',
+    alt: 'Freight sales pipeline workspace',
+  },
+  {
+    mode: 'road',
+    label: 'Road transport trucks',
+    src: '/images/marketing/svc-road.jpg',
+    alt: 'Road transport trucks',
+  },
+]
+
+/** @deprecated Prefer MARKETING_SERVICE_IMAGES */
+export const MARKETING_BANNER_IMAGES = MARKETING_SERVICE_IMAGES
+
+/**
+ * Hero product tabs — data-rich list captures only (no empty tables).
+ * Portal tab omitted until a real portal capture exists.
+ */
 export const MARKETING_PRODUCT_SHOTS = /** @type {MarketingShot[]} */ ([
   {
     id: 'enquiries',
@@ -42,19 +74,9 @@ export const MARKETING_PRODUCT_SHOTS = /** @type {MarketingShot[]} */ ([
     height: SHOT_H,
     alt: 'NgenSaaS quotations list — commercial quotes for forwarders',
   },
-  {
-    id: 'portal',
-    label: 'Portal',
-    src: '/images/marketing/product/portal.webp',
-    src2x: '/images/marketing/product/portal@2x.webp',
-    fallback: '/images/marketing/product/portal.png',
-    width: SHOT_W,
-    height: SHOT_H,
-    alt: 'NgenSaaS client portal — shipper self-serve quotes and status',
-  },
 ])
 
-/** Workspace carousel — five app screens. */
+/** Workspace carousel — four staff screens (portal omitted until real capture). */
 export const MARKETING_STAGE_SHOTS = /** @type {MarketingShot[]} */ ([
   {
     id: 'enquiries',
@@ -96,60 +118,7 @@ export const MARKETING_STAGE_SHOTS = /** @type {MarketingShot[]} */ ([
     height: SHOT_H,
     alt: 'Clients workspace',
   },
-  {
-    id: 'portal',
-    label: 'Portal',
-    src: '/images/marketing/product/portal.webp',
-    src2x: '/images/marketing/product/portal@2x.webp',
-    fallback: '/images/marketing/product/portal.png',
-    width: SHOT_W,
-    height: SHOT_H,
-    alt: 'Client portal workspace',
-  },
 ])
-
-/** Workflow cards — real app crops (replaces stock air/ocean/road photos). */
-export const MARKETING_FEATURE_IMAGES = /** @type {MarketingFeatureImage[]} */ ([
-  {
-    id: 'capture-rfq',
-    label: 'Enquiry capture',
-    src: '/images/marketing/features/capture-rfq.webp',
-    alt: 'NgenSaaS enquiry list — freight-native RFQ capture',
-  },
-  {
-    id: 'price-quote',
-    label: 'Quotation desk',
-    src: '/images/marketing/features/price-quote.webp',
-    alt: 'NgenSaaS quotations — pricing and quote lines',
-  },
-  {
-    id: 'invoice-collect',
-    label: 'Invoices',
-    src: '/images/marketing/features/invoice-collect.webp',
-    alt: 'NgenSaaS invoices — commercial documents in one desk',
-  },
-  {
-    id: 'shipper-portal',
-    label: 'Client portal',
-    src: '/images/marketing/features/shipper-portal.webp',
-    alt: 'NgenSaaS shipper portal — self-serve status and quotes',
-  },
-])
-
-/** @deprecated Use MARKETING_FEATURE_IMAGES — kept for legacy imports */
-export const MARKETING_SERVICE_IMAGES = MARKETING_FEATURE_IMAGES
-
-/** @deprecated Prefer MARKETING_FEATURE_IMAGES */
-export const MARKETING_BANNER_IMAGES = MARKETING_FEATURE_IMAGES
-
-export const MARKETING_ABOUT_IMAGE = {
-  src: '/images/marketing/product/enquiries.webp',
-  src2x: '/images/marketing/product/enquiries@2x.webp',
-  fallback: '/images/marketing/product/enquiries.png',
-  width: SHOT_W,
-  height: SHOT_H,
-  alt: 'NgenSaaS workspace preview',
-}
 
 export const MARKETING_SECURITY_IMAGE = {
   src: '/images/marketing/security-datacenter.jpg',

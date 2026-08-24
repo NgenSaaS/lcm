@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { MARKETING_FEATURE_IMAGES } from '../../config/marketingImages'
+import { MARKETING_SERVICE_IMAGES } from '../../config/marketingImages'
 import { MARKETING_CTA_PRIMARY } from '../../config/marketingCopy'
 import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from './MarketingReveal'
 
@@ -8,7 +8,7 @@ const SERVICES = [
     category: 'Capture',
     title: 'Capture RFQ',
     href: '#workspace',
-    image: MARKETING_FEATURE_IMAGES[0],
+    image: MARKETING_SERVICE_IMAGES[0],
     tone: 'blue',
     blurb: 'Stop reinventing intake — freight-native enquiries with modes and lanes built in.',
   },
@@ -16,7 +16,7 @@ const SERVICES = [
     category: 'Quote',
     title: 'Price & quote',
     href: '#workspace',
-    image: MARKETING_FEATURE_IMAGES[1],
+    image: MARKETING_SERVICE_IMAGES[1],
     tone: 'red',
     blurb: 'Quote lines that match how forwarders sell — multimodal context on every deal.',
   },
@@ -24,7 +24,7 @@ const SERVICES = [
     category: 'Collect',
     title: 'Invoice & collect',
     href: '#workspace',
-    image: MARKETING_FEATURE_IMAGES[2],
+    image: MARKETING_SERVICE_IMAGES[2],
     tone: 'blue',
     blurb: 'Commercial docs and status in one desk — no more lost email attachments.',
   },
@@ -32,14 +32,14 @@ const SERVICES = [
     category: 'Portal',
     title: 'Shipper portal',
     href: '/request-demo',
-    image: MARKETING_FEATURE_IMAGES[3],
+    image: MARKETING_SERVICE_IMAGES[3],
     tone: 'red',
     blurb: 'Impress customers with self-serve tracking and invoices — fewer support tickets.',
   },
 ]
 
 /**
- * Workflow outcome cards — enquiry → quote → invoice → portal.
+ * Workflow outcome cards — atmospheric photography + outcome copy.
  */
 export function MarketingServicesGrid() {
   return (

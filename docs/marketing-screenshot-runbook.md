@@ -32,14 +32,16 @@ Set tenant branding to NgenSaaS defaults in Platform if captures should match ap
 
 ## 2. Capture (Playwright)
 
-**Staff only (local JSON CRM — no portal):**
+**Staff shots with seeded demo rows (local JSON CRM):**
 
 ```bash
 npm run marketing:capture
 npm run marketing:optimize-images
 ```
 
-**Full capture (API + alpha + portal):**
+Creates sample clients/enquiries before screenshots so lists are never empty.
+
+**Full capture including portal (API + alpha):**
 
 ```bash
 set CAPTURE_USE_API=1
@@ -50,7 +52,15 @@ npm run marketing:capture
 npm run marketing:optimize-images
 ```
 
-Raw PNGs land in `artifacts/marketing-capture/`. Optimized assets land in `public/images/marketing/`.
+Without portal credentials, portal.png is **not** fabricated — the marketing site omits the portal product tab until a real capture exists.
+
+Raw PNGs: `artifacts/marketing-capture/`. Optimized: `public/images/marketing/product/` + `og-share.png`.
+
+**Placement rules (do not regress):**
+
+- Hero backdrop = atmospheric JPEG (`hero-ops.jpg`), not app chrome
+- Workflow cards = `svc-*.jpg` photography
+- Product UI only in hero tabs + `#workspace` carousel
 
 ## 3. Wire-up check
 

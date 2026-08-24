@@ -6,6 +6,14 @@ const localBase = String(process.env.CAPTURE_BASE_URL || 'http://127.0.0.1:5173'
 const useApi = String(process.env.CAPTURE_USE_API || '').trim() === '1'
 const tenantSlug = String(process.env.E2E_TENANT_SLUG || (useApi ? 'alpha' : 'default')).trim()
 
+// Ensure roles.js + resetLocalCrmStorage see local mode unless API capture.
+if (!useApi && !process.env.E2E_MODE) {
+  process.env.E2E_MODE = 'local'
+}
+if (!process.env.E2E_TENANT_SLUG) {
+  process.env.E2E_TENANT_SLUG = tenantSlug
+}
+
 const viteEnv = useApi
   ? {
       ...process.env,

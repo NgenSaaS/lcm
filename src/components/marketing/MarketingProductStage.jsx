@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useReducedMotion, motion, AnimatePresence } from 'framer-motion'
 import { FaIcon } from '../ui/FaIcon'
-import { MARKETING_ABOUT_IMAGE, MARKETING_STAGE_SHOTS } from '../../config/marketingImages'
+import { MARKETING_STAGE_SHOTS } from '../../config/marketingImages'
 import { MARKETING_CTA_PRIMARY } from '../../config/marketingCopy'
 import { MarketingReveal } from './MarketingReveal'
 import { MarketingShotImage } from './MarketingShotImage'
-import { useMarketingBrand } from '../../hooks/useMarketingBrand'
 
 const BULLETS = [
   { icon: 'file-invoice-dollar', text: 'Same quote status for sales and pricing' },
@@ -18,13 +17,12 @@ const BULLETS = [
 ]
 
 /**
- * About / product split — copy + real app screenshot carousel.
+ * Product section — copy + clean screenshot carousel (no double browser chrome).
  */
 export function MarketingProductStage() {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const reduceMotion = useReducedMotion()
-  const { name } = useMarketingBrand()
   const slides = MARKETING_STAGE_SHOTS
   const slide = slides[index] ?? slides[0]
   const count = slides.length
@@ -58,8 +56,8 @@ export function MarketingProductStage() {
             See the workspace
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-            Real screenshots from the freight sales desk — enquiries, quotations, invoices, clients,
-            and the shipper portal (demo data).
+            Screenshots from the freight sales desk — enquiries, quotations, invoices, and clients
+            (demo data).
           </p>
           <ul className="mt-6 space-y-3">
             {BULLETS.map((b) => (
@@ -74,12 +72,6 @@ export function MarketingProductStage() {
               </li>
             ))}
           </ul>
-          <div className="mt-8 hidden overflow-hidden lg:block">
-            <MarketingShotImage
-              shot={MARKETING_ABOUT_IMAGE}
-              className="h-36 w-full object-cover object-top"
-            />
-          </div>
           <Link
             to="/request-demo"
             className="mt-8 inline-block bg-[var(--lcm-primary,#2563eb)] px-5 py-3 text-sm font-bold text-white hover:bg-[var(--lcm-primary-hover,#1d4ed8)]"
@@ -100,37 +92,27 @@ export function MarketingProductStage() {
               if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false)
             }}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--lcm-border,#e2e8f0)] bg-slate-900 px-3 py-2.5 sm:px-4">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="h-2 w-2 shrink-0 bg-[var(--lcm-danger,#dc2626)]" aria-hidden />
-                <span className="h-2 w-2 shrink-0 bg-amber-400" aria-hidden />
-                <span className="h-2 w-2 shrink-0 bg-emerald-400" aria-hidden />
-                <span className="ml-1 truncate text-xs font-medium text-slate-300 sm:ml-2">
-                  {name}
-                </span>
-              </div>
-              <div
-                className="flex max-w-[65%] flex-wrap justify-end gap-0.5"
-                role="tablist"
-                aria-label="Preview pages"
-              >
-                {slides.map((t, i) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={index === i}
-                    className={`px-2 py-1 text-[0.65rem] font-semibold transition-colors sm:px-2.5 sm:text-xs ${
-                      index === i
-                        ? 'bg-white text-slate-900'
-                        : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                    }`}
-                    onClick={() => setIndex(i)}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
+            <div
+              className="flex flex-wrap items-center justify-end gap-0.5 border-b border-[var(--lcm-border,#e2e8f0)] bg-slate-50 px-3 py-2"
+              role="tablist"
+              aria-label="Preview pages"
+            >
+              {slides.map((t, i) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={index === i}
+                  className={`px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    index === i
+                      ? 'bg-[var(--lcm-primary,#2563eb)] text-white'
+                      : 'text-slate-600 hover:bg-slate-200'
+                  }`}
+                  onClick={() => setIndex(i)}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
 
             <div className="relative bg-slate-100">

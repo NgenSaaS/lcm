@@ -1,18 +1,18 @@
-import { MARKETING_FEATURE_IMAGES } from '../../config/marketingImages'
+import { MARKETING_SERVICE_IMAGES } from '../../config/marketingImages'
 
 /**
- * Slim product-shot strip — real app crops.
+ * Slim multimodal strip — atmospheric photography.
  */
 export function MarketingModeStrip() {
   return (
     <section
       className="border-b border-[var(--lcm-border,#e2e8f0)] bg-slate-900"
-      aria-label="Product screens"
+      aria-label="Freight modes"
     >
       <div className="mx-auto grid max-w-6xl grid-cols-2 sm:grid-cols-4">
-        {MARKETING_FEATURE_IMAGES.map((img) => (
+        {MARKETING_SERVICE_IMAGES.map((img) => (
           <figure
-            key={img.id}
+            key={img.mode}
             className="relative aspect-[21/9] overflow-hidden border-r border-white/10 last:border-r-0 sm:aspect-[16/7]"
           >
             <img
