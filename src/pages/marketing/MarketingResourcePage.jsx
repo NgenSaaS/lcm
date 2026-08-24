@@ -11,11 +11,12 @@ import { trackCtaClick, trackResourceDownload } from '../../utils/marketingAnaly
  */
 export function MarketingResourcePage() {
   const { slug } = useParams()
+  const { name } = useAppBranding()
+
   if (slug === 'cost-optimization') {
     return <Navigate to="/resources/freight-cost-optimization" replace />
   }
   const doc = getMarketingResource(slug)
-  const { name } = useAppBranding()
 
   if (!doc) {
     return <Navigate to="/" replace />
