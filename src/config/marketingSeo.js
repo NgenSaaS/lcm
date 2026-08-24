@@ -4,14 +4,14 @@
 
 export const MARKETING_SEO = {
   home: {
-    title: 'Freight Forwarding CRM – NgenSaaS',
+    title: 'NgenSaaS — Logistics CRM for Freight Forwarders',
     description:
-      'NgenSaaS is a logistics sales CRM for freight forwarders — enquiries, quotes, invoices, and a client portal in one workspace. Schedule a free demo today.',
+      'Freight sales CRM for 5–50 seat forwarders — enquiries, quotes, invoices, and a client portal in one workspace. Schedule a free demo today.',
   },
   requestDemo: {
     title: 'Schedule a Free Demo – NgenSaaS',
     description:
-      'Request a guided NgenSaaS demo. Optionally attach an RFP — we usually review within one business day and provision a sandbox when approved.',
+      'Request a guided NgenSaaS demo with optional RFP upload. We usually review within one business day and provision a 14-day sandbox when approved.',
   },
   contact: {
     title: 'Contact Sales – NgenSaaS Freight CRM',

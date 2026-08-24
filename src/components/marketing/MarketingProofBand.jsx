@@ -3,6 +3,7 @@ import {
   MARKETING_PROOF,
   MARKETING_TESTIMONIALS,
 } from '../../config/marketingContact'
+import { MARKETING_EARLY_ACCESS } from '../../config/marketingCopy'
 
 /**
  * Soft proof — attributed anonymized quote + chips near conversion path.
@@ -73,6 +74,14 @@ export function MarketingProofBand() {
             </ul>
           </div>
         ) : null}
+
+        <div className="mt-10 border border-[var(--lcm-border,#e2e8f0)] bg-[var(--lcm-bg,#f8fafc)] p-5">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--lcm-primary,#2563eb)]">
+            {MARKETING_EARLY_ACCESS.eyebrow}
+          </p>
+          <h3 className="mt-2 text-base font-bold text-slate-900">{MARKETING_EARLY_ACCESS.title}</h3>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">{MARKETING_EARLY_ACCESS.body}</p>
+        </div>
 
         <ul className="mt-8 flex flex-wrap gap-2">
           {MARKETING_PROOF.chips.map((p) => (

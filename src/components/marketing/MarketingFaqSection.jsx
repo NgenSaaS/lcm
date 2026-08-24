@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FaIcon } from '../ui/FaIcon'
 import { MARKETING_FAQS } from '../../config/marketingFaq'
+import { trackFaqExpand } from '../../utils/marketingAnalytics'
 import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from './MarketingReveal'
 
 /**
@@ -37,7 +38,11 @@ export function MarketingFaqSection() {
                   type="button"
                   className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
                   aria-expanded={isOpen}
-                  onClick={() => setOpen(isOpen ? -1 : i)}
+                  onClick={() => {
+                    const next = isOpen ? -1 : i
+                    setOpen(next)
+                    if (next >= 0) trackFaqExpand(item.q)
+                  }}
                 >
                   <span className="text-sm font-bold text-slate-900 sm:text-base">{item.q}</span>
                   <span

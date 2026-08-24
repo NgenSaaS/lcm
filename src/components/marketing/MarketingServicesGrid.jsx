@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { MARKETING_SERVICE_IMAGES } from '../../config/marketingImages'
+import { MARKETING_CTA_PRIMARY } from '../../config/marketingCopy'
 import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from './MarketingReveal'
 
 const SERVICES = [
@@ -61,7 +62,7 @@ export function MarketingServicesGrid() {
             to="/request-demo"
             className="text-sm font-semibold text-[var(--lcm-primary,#2563eb)] hover:underline"
           >
-            Request a demo →
+            {MARKETING_CTA_PRIMARY} →
           </Link>
         </MarketingReveal>
 
@@ -108,7 +109,7 @@ export function MarketingServicesGrid() {
                         to={s.href}
                         className="mt-4 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                       >
-                        Schedule a Free Demo
+                        {MARKETING_CTA_PRIMARY}
                         <span className="text-base leading-none" aria-hidden>
                           ↗
                         </span>

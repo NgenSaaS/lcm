@@ -33,10 +33,10 @@ export const MARKETING_TESTIMONIALS = []
 export const MARKETING_CLIENT_LOGOS = []
 
 export const MARKETING_META = {
-  title: 'Freight Forwarding CRM – NgenSaaS',
+  title: 'NgenSaaS — Logistics CRM for Freight Forwarders',
   description:
-    'NgenSaaS is a logistics sales CRM for freight forwarders — enquiries, quotes, invoices, and a client portal in one workspace. Schedule a free demo today.',
-  ogImage: '/images/brand/banner-header.png',
-  tagline: 'A Custom Built Logistics Specific Multitenant CRM',
+    'Freight sales CRM for 5–50 seat forwarders — enquiries, quotes, invoices, and a client portal in one workspace. Schedule a free demo today.',
+  ogImage: '/images/marketing/og-share.png',
+  tagline: 'Freight sales workspace — enquiry to invoice to client portal.',
 }
 

@@ -5,8 +5,9 @@ import { FaIcon } from '../components/ui/FaIcon'
 import { MarketingBrandingSync } from '../components/marketing/MarketingBrandingSync'
 import { MarketingCookieConsent } from '../components/marketing/MarketingCookieConsent'
 import { MARKETING_CONTACT } from '../config/marketingContact'
+import { MARKETING_CTA_PRIMARY, MARKETING_CTA_CONTACT } from '../config/marketingCopy'
 import { useMarketingBrand } from '../hooks/useMarketingBrand'
-import { trackCtaClick } from '../utils/marketingAnalytics'
+import { trackCtaClick, trackLoginClick } from '../utils/marketingAnalytics'
 
 const font = "font-[family-name:var(--font-lcm-sans,'Poppins',system-ui,sans-serif)]"
 
@@ -95,6 +96,7 @@ export function MarketingLayout({ children, transparentHeader = false }) {
             ))}
             <Link
               to="/login"
+              onClick={() => trackLoginClick('nav')}
               className={`ml-1 border px-3 py-2 font-semibold transition-colors ${
                 overHero
                   ? 'border-white/45 bg-transparent text-white hover:border-white hover:bg-white/10'
@@ -106,9 +108,9 @@ export function MarketingLayout({ children, transparentHeader = false }) {
             <Link
               to="/request-demo"
               className="bg-[var(--lcm-primary,#2563eb)] px-3 py-2 font-bold text-white hover:bg-[var(--lcm-primary-hover,#1d4ed8)]"
-              onClick={() => trackCtaClick('Schedule a Free Demo', 'nav')}
+              onClick={() => trackCtaClick(MARKETING_CTA_PRIMARY, 'nav')}
             >
-              Schedule a Free Demo
+              {MARKETING_CTA_PRIMARY}
             </Link>
           </nav>
 
@@ -143,7 +145,10 @@ export function MarketingLayout({ children, transparentHeader = false }) {
               <Link
                 to="/login"
                 className="mt-1 border border-[var(--lcm-border,#e2e8f0)] px-3 py-2 text-center font-semibold"
-                onClick={() => setMenuOpen(false)}
+                onClick={() => {
+                  trackLoginClick('nav_mobile')
+                  setMenuOpen(false)
+                }}
               >
                 Sign in
               </Link>
@@ -151,11 +156,11 @@ export function MarketingLayout({ children, transparentHeader = false }) {
                 to="/request-demo"
                 className="bg-[var(--lcm-primary,#2563eb)] px-3 py-2 text-center font-bold text-white"
                 onClick={() => {
-                  trackCtaClick('Schedule a Free Demo', 'nav_mobile')
+                  trackCtaClick(MARKETING_CTA_PRIMARY, 'nav_mobile')
                   setMenuOpen(false)
                 }}
               >
-                Schedule a Free Demo
+                {MARKETING_CTA_PRIMARY}
               </Link>
             </nav>
           </div>

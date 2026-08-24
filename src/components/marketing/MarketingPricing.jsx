@@ -6,11 +6,16 @@ import {
   MARKETING_PRICING_NOTE,
   formatMarketingPriceInr,
 } from '../../config/marketingPricing'
+import {
+  MARKETING_CTA_CONTACT_SALES,
+  MARKETING_CTA_PRIMARY,
+  MARKETING_PRICING_FOOTNOTES,
+} from '../../config/marketingCopy'
 import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from './MarketingReveal'
 import { trackCtaClick } from '../../utils/marketingAnalytics'
 
 /**
- * Seat tiers with provisional From ₹ list prices.
+ * Seat tiers with provisional Starting at ₹ list prices.
  */
 export function MarketingPricing() {
   return (
@@ -24,8 +29,12 @@ export function MarketingPricing() {
             Choose the seat tier for your desk
           </h2>
           <p className="mt-3 text-sm text-slate-600 sm:text-base">
-            Transparent From ₹ list prices per seat. Schedule a free demo to confirm commercial terms
-            — we provision a guided trial when approved, usually within one business day.
+            Built for <strong className="font-semibold text-slate-800">5–50 seat</strong> freight sales
+            desks. Enterprise tier available for larger teams.
+          </p>
+          <p className="mt-2 text-sm text-slate-600 sm:text-base">
+            Starting list prices per seat. Schedule a free demo to confirm commercial terms — we
+            provision a 14-day guided trial when approved, usually within one business day.
           </p>
         </MarketingReveal>
 
@@ -52,6 +61,11 @@ export function MarketingPricing() {
               >
                 {p.name}
               </div>
+              {p.audience ? (
+                <p className={`mt-1 text-xs ${p.featured ? 'text-blue-100/90' : 'text-slate-500'}`}>
+                  {p.audience}
+                </p>
+              ) : null}
 
               <div className="mt-5">
                 <div className="flex items-baseline gap-2">
@@ -60,7 +74,7 @@ export function MarketingPricing() {
                       p.featured ? 'text-blue-100' : 'text-slate-500'
                     }`}
                   >
-                    From
+                    Starting at
                   </span>
                   <span
                     className={`text-4xl font-bold tabular-nums tracking-tight sm:text-5xl ${
@@ -106,14 +120,14 @@ export function MarketingPricing() {
 
               <Link
                 to={`/request-demo?plan=${p.id}`}
-                onClick={() => trackCtaClick('Schedule a Free Demo', `pricing_${p.id}`)}
+                onClick={() => trackCtaClick(MARKETING_CTA_PRIMARY, `pricing_${p.id}`)}
                 className={
                   p.featured
                     ? 'mt-8 block bg-white px-4 py-3.5 text-center text-sm font-bold text-[var(--lcm-primary,#2563eb)] transition-colors hover:bg-blue-50'
                     : 'mt-8 block border-2 border-[var(--lcm-primary,#2563eb)] bg-white px-4 py-3.5 text-center text-sm font-bold text-[var(--lcm-primary,#2563eb)] transition-colors hover:bg-[var(--lcm-primary,#2563eb)] hover:text-white'
                 }
               >
-                Schedule a Free Demo
+                {MARKETING_CTA_PRIMARY}
               </Link>
               <Link
                 to="/contact"
@@ -121,11 +135,22 @@ export function MarketingPricing() {
                   p.featured ? 'text-blue-100 hover:text-white' : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                Contact sales for custom pricing
+                {MARKETING_CTA_CONTACT_SALES}
               </Link>
             </MarketingRevealItem>
           ))}
         </MarketingRevealStagger>
+
+        <MarketingReveal className="mt-10">
+          <ul className="space-y-1.5 text-xs text-slate-500">
+            {MARKETING_PRICING_FOOTNOTES.map((note) => (
+              <li key={note} className="flex gap-2">
+                <span aria-hidden>·</span>
+                {note}
+              </li>
+            ))}
+          </ul>
+        </MarketingReveal>
 
         <MarketingReveal className="mt-16">
           <h3 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
@@ -137,7 +162,7 @@ export function MarketingPricing() {
           <div className="mt-6 overflow-x-auto">
             <table className="min-w-[640px] w-full border-collapse text-left text-sm">
               <caption className="sr-only">
-                Feature comparison across Starter, Growth, and Business seat tiers
+                Feature comparison across Starter, Growth, and Enterprise seat tiers
               </caption>
               <thead>
                 <tr className="border-b border-[var(--lcm-border,#e2e8f0)] bg-white">

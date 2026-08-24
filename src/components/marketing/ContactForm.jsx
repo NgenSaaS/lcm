@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { apiClient } from '../../services/apiClient'
-import { trackContactSubmit } from '../../utils/marketingAnalytics'
+import { trackContactSubmit, trackFormStart } from '../../utils/marketingAnalytics'
 import {
   hasFieldErrors,
   validateContactForm,
@@ -17,6 +18,8 @@ function fieldClass(invalid) {
  * Public contact form — POST /api/public/contact (manual Platform follow-up).
  */
 export function ContactForm({ id = 'contact', className = '' }) {
+  const navigate = useNavigate()
+  const formStarted = useRef(false)
   const [companyName, setCompanyName] = useState('')
   const [contactName, setContactName] = useState('')
   const [contactEmail, setContactEmail] = useState('')
@@ -24,15 +27,20 @@ export function ContactForm({ id = 'contact', className = '' }) {
   const [message, setMessage] = useState('')
   const [honeypot, setHoneypot] = useState('')
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
+
+  function onFormInteraction() {
+    if (formStarted.current) return
+    formStarted.current = true
+    trackFormStart('contact')
+  }
 
   async function onSubmit(e) {
     e.preventDefault()
     setError('')
     if (honeypot.trim()) {
-      setDone(true)
+      navigate('/thank-you?type=contact')
       return
     }
     const errors = validateContactForm({ companyName, contactName, contactEmail, message })
@@ -49,7 +57,7 @@ export function ContactForm({ id = 'contact', className = '' }) {
         message: message.trim(),
       })
       trackContactSubmit()
-      setDone(true)
+      navigate('/thank-you?type=contact')
     } catch (err) {
       const d = err?.response?.data?.detail
       setError(
@@ -60,25 +68,6 @@ export function ContactForm({ id = 'contact', className = '' }) {
     } finally {
       setBusy(false)
     }
-  }
-
-  if (done) {
-    return (
-      <div
-        id={id}
-        className={`border border-[var(--lcm-border,#e2e8f0)] bg-white p-6 text-sm ${className}`}
-      >
-        <p className="font-semibold text-[var(--lcm-primary,#2563eb)]">Message received</p>
-        <p className="mt-2 text-slate-600">
-          Thanks — our team will follow up by email, usually within one business day. For a guided
-          trial, you can also{' '}
-          <a href="/request-demo" className="text-[var(--lcm-primary,#2563eb)] underline">
-            schedule a free demo
-          </a>
-          .
-        </p>
-      </div>
-    )
   }
 
   return (
@@ -99,13 +88,17 @@ export function ContactForm({ id = 'contact', className = '' }) {
           />
         </label>
       </div>
+      <p className="text-xs text-slate-500">
+        Required fields are marked. We usually reply within one business day.
+      </p>
       <label className="block text-sm font-medium">
-        Company
+        Company <span className="text-[var(--lcm-danger,#dc2626)]">*</span>
         <input
           id="contact-company"
           className={fieldClass(Boolean(fieldErrors.companyName))}
           value={companyName}
           onChange={(e) => setCompanyName(e.target.value)}
+          onFocus={onFormInteraction}
           autoComplete="organization"
           placeholder="Your freight company"
           aria-invalid={fieldErrors.companyName ? 'true' : undefined}
@@ -118,12 +111,13 @@ export function ContactForm({ id = 'contact', className = '' }) {
         ) : null}
       </label>
       <label className="block text-sm font-medium">
-        Your name
+        Your name <span className="text-[var(--lcm-danger,#dc2626)]">*</span>
         <input
           id="contact-name"
           className={fieldClass(Boolean(fieldErrors.contactName))}
           value={contactName}
           onChange={(e) => setContactName(e.target.value)}
+          onFocus={onFormInteraction}
           autoComplete="name"
           aria-invalid={fieldErrors.contactName ? 'true' : undefined}
           aria-describedby={fieldErrors.contactName ? 'contact-name-error' : undefined}
@@ -135,13 +129,14 @@ export function ContactForm({ id = 'contact', className = '' }) {
         ) : null}
       </label>
       <label className="block text-sm font-medium">
-        Work email
+        Work email <span className="text-[var(--lcm-danger,#dc2626)]">*</span>
         <input
           id="contact-email"
           type="email"
           className={fieldClass(Boolean(fieldErrors.contactEmail))}
           value={contactEmail}
           onChange={(e) => setContactEmail(e.target.value)}
+          onFocus={onFormInteraction}
           autoComplete="email"
           placeholder="name@company.com"
           aria-invalid={fieldErrors.contactEmail ? 'true' : undefined}
@@ -160,17 +155,19 @@ export function ContactForm({ id = 'contact', className = '' }) {
           className={fieldClass(false)}
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
+          onFocus={onFormInteraction}
           autoComplete="tel"
         />
       </label>
       <label className="block text-sm font-medium">
-        Message
+        Message <span className="text-[var(--lcm-danger,#dc2626)]">*</span>
         <textarea
           id="contact-message"
           className={fieldClass(Boolean(fieldErrors.message))}
           rows={4}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
+          onFocus={onFormInteraction}
           placeholder="How can we help?"
           aria-invalid={fieldErrors.message ? 'true' : undefined}
           aria-describedby={fieldErrors.message ? 'contact-message-error' : undefined}
@@ -181,6 +178,13 @@ export function ContactForm({ id = 'contact', className = '' }) {
           </p>
         ) : null}
       </label>
+      <p className="text-xs text-slate-500">
+        By submitting you agree to our{' '}
+        <Link to="/privacy" className="font-semibold text-[var(--lcm-primary,#2563eb)] underline">
+          Privacy Policy
+        </Link>
+        . Do not send passwords or secrets.
+      </p>
       {error ? (
         <p className="text-sm text-[var(--lcm-danger,#dc2626)]" role="alert">
           {error}

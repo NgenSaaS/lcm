@@ -13,11 +13,21 @@ import { MarketingResourcesSection } from '../../components/marketing/MarketingR
 import { MarketingDocumentMeta } from '../../components/marketing/MarketingDocumentMeta'
 import { MarketingJsonLd } from '../../components/marketing/MarketingJsonLd'
 import { MarketingProofBand } from '../../components/marketing/MarketingProofBand'
+import { MarketingHeroProductPreview } from '../../components/marketing/MarketingHeroProductPreview'
+import { MarketingComparisonTable } from '../../components/marketing/MarketingComparisonTable'
+import { MarketingWhoForSection } from '../../components/marketing/MarketingWhoForSection'
+import { MarketingReplaceSection } from '../../components/marketing/MarketingReplaceSection'
+import { MarketingIntegrationsSection } from '../../components/marketing/MarketingIntegrationsSection'
 import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from '../../components/marketing/MarketingReveal'
 import { MARKETING_HERO } from '../../config/marketingImages'
-import { MARKETING_PROOF, MARKETING_BRAND_NAME } from '../../config/marketingContact'
+import { MARKETING_BRAND_NAME } from '../../config/marketingContact'
 import { MARKETING_SEO } from '../../config/marketingSeo'
-import { splitAppNameForSidebar } from '../../services/appBranding'
+import {
+  MARKETING_CTA_PRIMARY,
+  MARKETING_CTA_SECONDARY,
+  MARKETING_HERO_COPY,
+  MARKETING_ONBOARDING_STEPS,
+} from '../../config/marketingCopy'
 import { useMarketingBrand } from '../../hooks/useMarketingBrand'
 import { trackCtaClick } from '../../utils/marketingAnalytics'
 
@@ -51,34 +61,12 @@ const ADVANTAGES = [
   },
 ]
 
-const STEPS = [
-  {
-    n: '01',
-    t: 'Request',
-    d: 'Tell us about your company and optionally attach an RFP or proposal (PDF/DOCX/XLSX).',
-    points: ['Company + contact details', 'Optional RFP upload', 'NDA acknowledgement'],
-  },
-  {
-    n: '02',
-    t: 'Approve',
-    d: 'Our team usually reviews within one business day and provisions a sandbox when it is a fit.',
-    points: ['Human review', 'Usually 1 business day', 'Credentials emailed once'],
-  },
-  {
-    n: '03',
-    t: 'Trial',
-    d: 'A countdown in the app header shows remaining trial time; upgrade when you are ready.',
-    points: ['Isolated sandbox tenant', 'Full pipeline chrome', 'Sample freight desk data'],
-  },
-]
-
 /**
  * Cold-visitor landing — NgenSaaS freight sales CRM.
  */
 export function LandingPage() {
   const { name } = useMarketingBrand()
   const brand = name || MARKETING_BRAND_NAME
-  const { line1, line2 } = splitAppNameForSidebar(brand)
   const reduceMotion = useReducedMotion()
 
   return (
@@ -108,47 +96,50 @@ export function LandingPage() {
           }}
           aria-hidden
         />
-        <div className="relative mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-center px-4 py-24 sm:px-8">
+        <div className="relative mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-center px-4 py-24 sm:px-8 lg:flex-row lg:items-center lg:gap-12">
           <motion.div
+            className="flex-1"
             initial={reduceMotion ? false : { opacity: 0, y: 48, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: reduceMotion ? 0 : 0.85, ease: [0.22, 1, 0.36, 1] }}
           >
             <p className="text-xs font-bold uppercase tracking-[0.28em] text-[var(--lcm-danger,#dc2626)]">
-              Freight sales CRM
-            </p>
-            <p
-              className="mt-4 text-4xl font-bold tracking-tight text-white sm:text-5xl md:text-6xl"
-              aria-hidden
-            >
-              <span className="text-[var(--color-va-brand-word-1,#60a5fa)]">{line1}</span>
-              {line2 ? (
-                <span className="text-[var(--color-va-brand-word-2,#f87171)]"> {line2}</span>
-              ) : null}
+              {MARKETING_HERO_COPY.eyebrow}
             </p>
             <div className="mt-4 h-1 w-24 bg-[var(--lcm-danger,#dc2626)]" aria-hidden />
-            <h1 className="mt-6 max-w-2xl text-2xl font-semibold leading-snug text-white sm:text-3xl md:text-[2.05rem] md:leading-snug">
-              From Inquiry to Invoice: The CRM Built for Freight Forwarders.
+            <h1 className="mt-6 max-w-2xl text-3xl font-bold leading-snug tracking-tight text-white sm:text-4xl md:text-[2.75rem] md:leading-snug">
+              {MARKETING_HERO_COPY.h1}
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-blue-100/95 sm:text-lg">
-              Manage enquiries, quotes, and invoices in one logistics sales workspace — then give
-              shippers a self-serve portal.
+              {MARKETING_HERO_COPY.subhead}
             </p>
+            <p className="mt-3 text-sm font-medium uppercase tracking-wide text-blue-200/90">
+              {MARKETING_HERO_COPY.icpStrip}
+            </p>
+            <p className="mt-2 max-w-lg text-sm text-blue-100/75">{MARKETING_HERO_COPY.differentiation}</p>
             <div className="mt-10 flex flex-wrap items-center gap-3">
               <Link
                 to="/request-demo"
-                onClick={() => trackCtaClick('Schedule a Free Demo', 'hero')}
+                onClick={() => trackCtaClick(MARKETING_CTA_PRIMARY, 'hero')}
                 className="bg-[var(--lcm-primary,#2563eb)] px-6 py-3.5 text-sm font-bold text-white hover:bg-[var(--lcm-primary-hover,#1d4ed8)]"
               >
-                Schedule a Free Demo
+                {MARKETING_CTA_PRIMARY}
               </Link>
               <a
                 href="#workspace"
                 className="border border-white/50 bg-white/10 px-6 py-3.5 text-sm font-bold text-white backdrop-blur-sm hover:bg-white/20"
               >
-                See how it works
+                {MARKETING_CTA_SECONDARY}
               </a>
             </div>
+          </motion.div>
+          <motion.div
+            className="mt-12 shrink-0 lg:mt-0"
+            initial={reduceMotion ? false : { opacity: 0, x: 32 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.85, delay: reduceMotion ? 0 : 0.15 }}
+          >
+            <MarketingHeroProductPreview />
           </motion.div>
         </div>
       </section>
@@ -178,9 +169,13 @@ export function LandingPage() {
       </section>
 
       <MarketingProofBand />
-      <MarketingServicesGrid />
       <MarketingProductStage />
+      <MarketingServicesGrid />
       <MarketingStatsStrip />
+      <MarketingComparisonTable />
+      <MarketingWhoForSection />
+      <MarketingReplaceSection />
+      <MarketingIntegrationsSection />
       <MarketingSecuritySection />
 
       <section id="why-us" className="bg-slate-950 text-white">
@@ -206,28 +201,6 @@ export function LandingPage() {
               </MarketingRevealItem>
             ))}
           </MarketingRevealStagger>
-          <MarketingReveal delay={0.15} className="mt-12 border-l-4 border-[var(--lcm-primary,#2563eb)] bg-slate-900/80 px-6 py-5">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--lcm-danger,#f87171)]">
-              {MARKETING_PROOF.eyebrow}
-            </p>
-            <p className="mt-3 text-base font-medium leading-relaxed text-slate-100 sm:text-lg">
-              “{MARKETING_PROOF.quote}”
-            </p>
-            {MARKETING_PROOF.quoteAttrib ? (
-              <p className="mt-2 text-sm text-slate-400">— {MARKETING_PROOF.quoteAttrib}</p>
-            ) : null}
-            <div className="mt-5 flex flex-wrap gap-2">
-              {MARKETING_PROOF.chips.map((c) => (
-                <span
-                  key={c.label}
-                  className="border border-white/15 bg-slate-950/60 px-3 py-1.5 text-xs font-semibold text-slate-200"
-                >
-                  {c.label}
-                  <span className="ml-1.5 font-normal text-slate-400">{c.detail}</span>
-                </span>
-              ))}
-            </div>
-          </MarketingReveal>
         </div>
       </section>
 
@@ -243,11 +216,11 @@ export function LandingPage() {
             <p className="mt-3 max-w-2xl text-sm text-slate-600 sm:text-base">
               Assisted onboarding with optional RFP upload. Demo requests are usually reviewed within{' '}
               <strong className="font-semibold text-slate-800">one business day</strong>, then we
-              provision a timed sandbox — not open self-serve signup.
+              provision a 14-day guided sandbox — not open self-serve signup.
             </p>
           </MarketingReveal>
-          <MarketingRevealStagger as="ol" className="mt-12 grid gap-6 sm:grid-cols-3">
-            {STEPS.map((s) => (
+          <MarketingRevealStagger as="ol" className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {MARKETING_ONBOARDING_STEPS.map((s) => (
               <MarketingRevealItem
                 as="li"
                 key={s.n}

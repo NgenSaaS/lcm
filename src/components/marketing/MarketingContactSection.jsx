@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { FaIcon } from '../ui/FaIcon'
 import { ContactForm } from './ContactForm'
 import { MARKETING_CONTACT } from '../../config/marketingContact'
+import { MARKETING_CTA_PRIMARY } from '../../config/marketingCopy'
 import { MARKETING_CONTACT_IMAGE } from '../../config/marketingImages'
 import { MarketingReveal } from './MarketingReveal'
 
@@ -94,7 +95,7 @@ export function MarketingContactSection() {
                 <p className="absolute bottom-3 left-3 right-3 text-sm font-semibold text-white">
                   Prefer a trial workspace?{' '}
                   <Link to="/request-demo" className="underline">
-                    Request a demo
+                    {MARKETING_CTA_PRIMARY}
                   </Link>
                 </p>
               </div>

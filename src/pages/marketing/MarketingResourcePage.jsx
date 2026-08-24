@@ -3,6 +3,7 @@ import { FaIcon } from '../../components/ui/FaIcon'
 import { MarketingLayout } from '../../layouts/MarketingLayout'
 import { MarketingDocumentMeta } from '../../components/marketing/MarketingDocumentMeta'
 import { getMarketingResource } from '../../config/marketingResources'
+import { MARKETING_CTA_PRIMARY } from '../../config/marketingCopy'
 import { useAppBranding } from '../../hooks/useAppBranding'
 import { trackCtaClick, trackResourceDownload } from '../../utils/marketingAnalytics'
 
@@ -118,10 +119,10 @@ export function MarketingResourcePage() {
           </p>
           <Link
             to="/request-demo"
-            onClick={() => trackCtaClick('Schedule a Free Demo', `resource_${doc.slug}`)}
+            onClick={() => trackCtaClick(MARKETING_CTA_PRIMARY, `resource_${doc.slug}`)}
             className="mt-4 inline-block bg-[var(--lcm-primary,#2563eb)] px-4 py-2.5 text-sm font-bold text-white hover:bg-[var(--lcm-primary-hover,#1d4ed8)]"
           >
-            Schedule a Free Demo
+            {MARKETING_CTA_PRIMARY}
           </Link>
         </div>
 

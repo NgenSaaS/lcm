@@ -11,6 +11,7 @@ import { RegisterPage } from './pages/marketing/RegisterPage'
 import { VerifyEmailPage } from './pages/marketing/VerifyEmailPage'
 import { RequestAuditPage } from './pages/marketing/RequestAuditPage'
 import { RequestDemoPage } from './pages/marketing/RequestDemoPage'
+import { ThankYouPage } from './pages/marketing/ThankYouPage'
 import { ContactPage } from './pages/marketing/ContactPage'
 import { PrivacyPage } from './pages/marketing/PrivacyPage'
 import { TermsPage } from './pages/marketing/TermsPage'
@@ -107,6 +108,7 @@ export default function App() {
         />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/request-demo" element={<RequestDemoPage />} />
+        <Route path="/thank-you" element={<ThankYouPage />} />
         <Route path="/pricing" element={<Navigate to="/#pricing" replace />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />

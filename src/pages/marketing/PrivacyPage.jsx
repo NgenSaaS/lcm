@@ -96,6 +96,44 @@ export function PrivacyPage() {
           </section>
 
           <section>
+            <h2 className="text-base font-bold text-slate-900">RFP and proposal uploads</h2>
+            <p className="mt-2">
+              Demo request forms may accept PDF, DOC, DOCX, or XLSX attachments (up to 10MB). These
+              files are stored securely and reviewed only by authorized staff to prepare your
+              sandbox. Do not upload passwords, API keys, or data you are not permitted to share.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-bold text-slate-900">Subprocessors</h2>
+            <p className="mt-2">
+              We use infrastructure and service providers to host the product, deliver email, and
+              (when you accept analytics cookies) measure marketing-site usage. Typical categories
+              include cloud hosting, transactional email, and optional Google Analytics. A current
+              list is available on request at {MARKETING_CONTACT.email}.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-bold text-slate-900">Data location</h2>
+            <p className="mt-2">
+              Customer workspace data is hosted in India unless otherwise agreed in writing for
+              Enterprise customers. Marketing form submissions are processed on the same platform
+              stack.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-bold text-slate-900">Deletion requests</h2>
+            <p className="mt-2">
+              You may request deletion of personal data we hold about you, subject to legal retention
+              requirements. Workspace administrators can request tenant data export or scheduled
+              deletion via product Settings where available, or by emailing {MARKETING_CONTACT.email}.
+              We respond to verified requests within a reasonable timeframe.
+            </p>
+          </section>
+
+          <section>
             <h2 className="text-base font-bold text-slate-900">Your rights</h2>
             <p className="mt-2">
               Depending on applicable law (including GDPR/CCPA where relevant), you may request

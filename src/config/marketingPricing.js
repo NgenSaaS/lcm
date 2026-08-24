@@ -35,7 +35,8 @@ export const MARKETING_PLANS = [
   },
   {
     id: 'business',
-    name: 'Business',
+    name: 'Enterprise',
+    audience: '51–100+ seat forwarders',
     seats: 100,
     fromPriceInr: 7999,
     featured: false,
@@ -43,7 +44,7 @@ export const MARKETING_PLANS = [
       'Everything in Growth',
       'API access',
       'SSO options',
-      '100 team seats',
+      '100 team seats included',
     ],
   },
 ]

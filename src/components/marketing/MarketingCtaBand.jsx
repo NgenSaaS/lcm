@@ -1,5 +1,10 @@
 import { Link } from 'react-router'
 import { MarketingReveal } from './MarketingReveal'
+import {
+  MARKETING_CTA_CONTACT,
+  MARKETING_CTA_PRIMARY,
+  MARKETING_TRIAL_DAYS,
+} from '../../config/marketingCopy'
 import { trackCtaClick } from '../../utils/marketingAnalytics'
 
 /**
@@ -14,7 +19,7 @@ export function MarketingCtaBand() {
             Ready when you are
           </p>
           <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-            Request a guided sandbox trial for your freight desk.
+            Start your {MARKETING_TRIAL_DAYS}-day guided sandbox trial.
           </h2>
           <p className="mt-2 text-sm text-sky-100/85">
             We usually review every request within one business day, then provision a trial workspace
@@ -24,16 +29,16 @@ export function MarketingCtaBand() {
         <div className="flex flex-wrap gap-3">
           <Link
             to="/request-demo"
-            onClick={() => trackCtaClick('Schedule a Free Demo', 'cta_band')}
+            onClick={() => trackCtaClick(MARKETING_CTA_PRIMARY, 'cta_band')}
             className="bg-white px-5 py-3 text-sm font-bold text-[var(--lcm-primary,#1E90FF)] hover:bg-blue-50"
           >
-            Schedule a Free Demo
+            {MARKETING_CTA_PRIMARY}
           </Link>
           <Link
             to="/contact"
             className="border border-white/50 bg-transparent px-5 py-3 text-sm font-bold text-white hover:bg-white/10"
           >
-            Contact sales
+            {MARKETING_CTA_CONTACT}
           </Link>
         </div>
       </MarketingReveal>

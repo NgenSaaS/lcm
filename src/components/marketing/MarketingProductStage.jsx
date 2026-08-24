@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useReducedMotion, motion, AnimatePresence } from 'framer-motion'
 import { FaIcon } from '../ui/FaIcon'
 import { MARKETING_ABOUT_IMAGE } from '../../config/marketingImages'
+import { MARKETING_CTA_PRIMARY } from '../../config/marketingCopy'
 import { MarketingReveal } from './MarketingReveal'
 import { useMarketingBrand } from '../../hooks/useMarketingBrand'
 
@@ -193,7 +194,7 @@ export function MarketingProductStage() {
             to="/request-demo"
             className="mt-8 inline-block bg-[var(--lcm-primary,#2563eb)] px-5 py-3 text-sm font-bold text-white hover:bg-[var(--lcm-primary-hover,#1d4ed8)]"
           >
-            Request a demo
+            {MARKETING_CTA_PRIMARY}
           </Link>
         </MarketingReveal>
 

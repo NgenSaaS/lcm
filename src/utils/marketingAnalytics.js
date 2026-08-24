@@ -90,3 +90,22 @@ export function trackContactSubmit() {
 export function trackResourceDownload(slug) {
   trackMarketingEvent('resource_download', { resource_slug: slug })
 }
+
+/** @param {'contact' | 'demo'} formType */
+export function trackFormStart(formType) {
+  trackMarketingEvent('form_start', { form_type: formType })
+}
+
+/** @param {string} question */
+export function trackFaqExpand(question) {
+  trackMarketingEvent('faq_expand', { faq_question: question })
+}
+
+export function trackLoginClick(location = 'nav') {
+  trackMarketingEvent('login_click', { click_location: location })
+}
+
+/** @param {string} tabId */
+export function trackProductPreviewTab(tabId) {
+  trackMarketingEvent('product_preview_tab', { tab_id: tabId })
+}
