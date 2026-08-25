@@ -6,7 +6,9 @@
 //!   cargo run -p lcm-seed
 //!
 //! Deploy: fail if PLATFORM_ADMIN_PASSWORD is unset. Upsert passwords on every run.
-//! DEMO_SEED_FORCE=1 / --force: still upserts; reserved for wiping/recreating demo CRM rows.
+//! DEMO_SEED_FORCE=1 / --force: wipe and recreate demo CRM rows (clients, enquiries, quotes, invoices).
+
+mod crm;
 
 use anyhow::{bail, Result};
 use lcm_auth::hash_password;
@@ -59,6 +61,11 @@ async fn main() -> Result<()> {
         std::env::var("DEMO_PORTAL_PASSWORD").unwrap_or_else(|_| "Demo#Portal2026!".into());
     let root_domain = std::env::var("ROOT_DOMAIN").unwrap_or_default();
     let public_scheme = std::env::var("PUBLIC_URL_SCHEME").unwrap_or_else(|_| "https".into());
+    let force = std::env::args().any(|a| a == "--force")
+        || matches!(
+            std::env::var("DEMO_SEED_FORCE").as_deref(),
+            Ok("1") | Ok("true") | Ok("TRUE") | Ok("yes")
+        );
 
     let platform_hash = hash_password(&platform_pw)?;
     let admin_hash = hash_password(&admin_pw)?;
@@ -113,6 +120,11 @@ async fn main() -> Result<()> {
             id
         };
 
+        sqlx::query("UPDATE tenants SET plan = COALESCE(NULLIF(plan, ''), 'growth') WHERE id = $1")
+            .bind(&tenant_id)
+            .execute(&pool)
+            .await?;
+
         for code in ["client_portal", "bulk_import", "accounting_sync"] {
             let _ = sqlx::query(
                 r#"INSERT INTO tenant_modules (tenant_id, module_code, enabled)
@@ -137,98 +149,41 @@ async fn main() -> Result<()> {
         )
         .await?;
 
-        for (role, local) in [("sales", "sales"), ("pricing", "pricing"), ("boss", "boss")] {
+        let mut sales_id: Option<String> = None;
+        let mut pricing_id: Option<String> = None;
+        for (role, local) in [
+            ("sales", "sales"),
+            ("pricing", "pricing"),
+            ("pricing", "pricing2"),
+            ("boss", "boss"),
+        ] {
             let email = format!("{local}@{}.demo", t.slug);
-            upsert_user(
+            let id = upsert_user(
                 &pool,
                 &tenant_id,
                 &email,
-                &format!("{} {role}", t.name),
+                &format!("{} {local}", t.name),
                 role,
                 &staff_hash,
                 false,
             )
             .await?;
+            if local == "sales" {
+                sales_id = Some(id);
+            } else if local == "pricing" {
+                pricing_id = Some(id);
+            }
         }
 
-        let client_id = format!("{}_sample_client", t.slug);
-        let _ = sqlx::query(
-            r#"INSERT INTO clients (id, tenant_id, client_name, company_name, email, phone, status, created_at)
-               VALUES ($1, $2, $3, $4, $5, $6, 'Active', NOW())
-               ON CONFLICT (id) DO UPDATE SET
-                 client_name = EXCLUDED.client_name,
-                 company_name = EXCLUDED.company_name,
-                 email = EXCLUDED.email,
-                 phone = EXCLUDED.phone"#,
+        let client_id = crm::seed_crm_catalog(
+            &pool,
+            &tenant_id,
+            t.slug,
+            force,
+            sales_id.as_deref(),
+            pricing_id.as_deref(),
         )
-        .bind(&client_id)
-        .bind(&tenant_id)
-        .bind(format!("{} Sample Client", t.name))
-        .bind(format!("{} Logistics LLC", t.name))
-        .bind(format!("client@{}.demo", t.slug))
-        .bind("+10000000000")
-        .execute(&pool)
-        .await;
-
-        let enquiry_id = format!("{}_sample_enquiry", t.slug);
-        let _ = sqlx::query(
-            r#"INSERT INTO enquiries (id, tenant_id, client_id, enquiry_id, customer_company_name, contact_email, created_at)
-               VALUES ($1, $2, $3, $4, $5, $6, NOW())
-               ON CONFLICT (id) DO UPDATE SET client_id = EXCLUDED.client_id,
-                 customer_company_name = EXCLUDED.customer_company_name"#,
-        )
-        .bind(&enquiry_id)
-        .bind(&tenant_id)
-        .bind(&client_id)
-        .bind(format!("ENQ-{}", t.slug.to_uppercase()))
-        .bind(format!("{} Logistics LLC", t.name))
-        .bind(format!("client@{}.demo", t.slug))
-        .execute(&pool)
-        .await;
-
-        let quote_id = format!("{}_sample_quote", t.slug);
-        let _ = sqlx::query(
-            r#"INSERT INTO quotations (id, tenant_id, client_id, enquiry_id, quote_id, final_amount, created_at)
-               VALUES ($1, $2, $3, $4, $5, 12500.00, NOW())
-               ON CONFLICT (id) DO UPDATE SET final_amount = EXCLUDED.final_amount"#,
-        )
-        .bind(&quote_id)
-        .bind(&tenant_id)
-        .bind(&client_id)
-        .bind(&enquiry_id)
-        .bind(format!("Q-{}", t.slug.to_uppercase()))
-        .execute(&pool)
-        .await;
-
-        let invoice_id = format!("{}_sample_invoice", t.slug);
-        let _ = sqlx::query(
-            r#"INSERT INTO invoices (id, tenant_id, client_id, invoice_id, total_amount, paid_amount, due_amount, created_at)
-               VALUES ($1, $2, $3, $4, 12500.00, 0, 12500.00, NOW())
-               ON CONFLICT (id) DO UPDATE SET total_amount = EXCLUDED.total_amount,
-                 due_amount = EXCLUDED.due_amount"#,
-        )
-        .bind(&invoice_id)
-        .bind(&tenant_id)
-        .bind(&client_id)
-        .bind(format!("INV-{}", t.slug.to_uppercase()))
-        .execute(&pool)
-        .await;
-
-        let _ = sqlx::query(
-            r#"INSERT INTO shipments
-               (id, tracking_public_id, client_id, invoice_id, status_code, tenant_id, location_label, created_at, updated_at)
-               SELECT $1, $2, $3, $4, s.code, $5, 'Origin hub', NOW(), NOW()
-               FROM lk_shipment_tracking_status s
-               LIMIT 1
-               ON CONFLICT (id) DO NOTHING"#,
-        )
-        .bind(format!("{}_sample_shipment", t.slug))
-        .bind(format!("trk-{}-sample", t.slug))
-        .bind(&client_id)
-        .bind(&invoice_id)
-        .bind(&tenant_id)
-        .execute(&pool)
-        .await;
+        .await?;
 
         let portal_email = format!("portal@{}.demo", t.slug);
         let portal_existing: Option<(String,)> = sqlx::query_as(
@@ -252,7 +207,7 @@ async fn main() -> Result<()> {
             .await?;
         } else {
             let id = format!("u_portal_{}", t.slug);
-            let _ = sqlx::query(
+            sqlx::query(
                 r#"INSERT INTO users
                    (id, tenant_id, email, name, role, client_id, hashed_password,
                     is_super_user, is_platform_admin, must_change_password, password_changed_at, created_at)
@@ -271,7 +226,7 @@ async fn main() -> Result<()> {
             .bind(&client_id)
             .bind(&portal_hash)
             .execute(&pool)
-            .await;
+            .await?;
         }
 
         println!(
@@ -367,7 +322,7 @@ async fn upsert_user(
     role: &str,
     hash: &str,
     is_super: bool,
-) -> Result<()> {
+) -> Result<String> {
     let existing: Option<(String,)> =
         sqlx::query_as("SELECT id FROM users WHERE tenant_id = $1 AND lower(email) = lower($2)")
             .bind(tenant_id)
@@ -387,6 +342,7 @@ async fn upsert_user(
         .bind(is_super)
         .execute(pool)
         .await?;
+        Ok(id)
     } else {
         let id = format!("u_{}", &Uuid::new_v4().simple().to_string()[..12]);
         sqlx::query(
@@ -403,6 +359,6 @@ async fn upsert_user(
         .bind(is_super)
         .execute(pool)
         .await?;
+        Ok(id)
     }
-    Ok(())
 }

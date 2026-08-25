@@ -16,6 +16,7 @@ _ci_platform_pw="$PLATFORM_ADMIN_PASSWORD"
 _ci_demo_admin_pw="$DEMO_TENANT_ADMIN_PASSWORD"
 _ci_portal_pw="${DEMO_PORTAL_PASSWORD:-Demo#Portal2026!}"
 _ci_staff_pw="${DEMO_STAFF_PASSWORD:-demo}"
+_ci_seed_force="${DEMO_SEED_FORCE:-0}"
 
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.deploy.yml}"
 cd "$DEPLOY_DIR"
@@ -34,6 +35,7 @@ export PLATFORM_ADMIN_PASSWORD="$_ci_platform_pw"
 export DEMO_TENANT_ADMIN_PASSWORD="$_ci_demo_admin_pw"
 export DEMO_PORTAL_PASSWORD="$_ci_portal_pw"
 export DEMO_STAFF_PASSWORD="$_ci_staff_pw"
+export DEMO_SEED_FORCE="$_ci_seed_force"
 
 # Prefer caller-provided COMPOSE_CMD; else project-aware default.
 if [[ -n "${COMPOSE_CMD:-}" ]]; then
@@ -51,8 +53,8 @@ echo "Pulling seed image…"
 seed_log="$(mktemp)"
 trap 'rm -f "$seed_log"' EXIT
 
-echo "Running demo-seed (profile seed)…"
-if ! "${COMPOSE[@]}" --profile seed run --rm demo-seed | tee "$seed_log"; then
+echo "Running demo-seed (profile seed, DEMO_SEED_FORCE=${DEMO_SEED_FORCE})…"
+if ! "${COMPOSE[@]}" --profile seed run --rm -e DEMO_SEED_FORCE="${DEMO_SEED_FORCE}" demo-seed | tee "$seed_log"; then
   echo "ERROR: demo-seed failed"
   exit 1
 fi

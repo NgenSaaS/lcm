@@ -50,8 +50,8 @@ export const MARKETING_SERVICE_IMAGES = [
 export const MARKETING_BANNER_IMAGES = MARKETING_SERVICE_IMAGES
 
 /**
- * Hero product tabs — data-rich list captures only (no empty tables).
- * Portal tab omitted until a real portal capture exists.
+ * Hero product tabs — staff pipeline screens with seeded demo rows.
+ * Portal omitted until a real portal capture exists.
  */
 export const MARKETING_PRODUCT_SHOTS = /** @type {MarketingShot[]} */ ([
   {
@@ -72,11 +72,31 @@ export const MARKETING_PRODUCT_SHOTS = /** @type {MarketingShot[]} */ ([
     fallback: '/images/marketing/product/quotations.png',
     width: SHOT_W,
     height: SHOT_H,
-    alt: 'NgenSaaS quotations list — commercial quotes for forwarders',
+    alt: 'NgenSaaS quotations list — sent and accepted freight quotes',
+  },
+  {
+    id: 'invoices',
+    label: 'Invoices',
+    src: '/images/marketing/product/invoices.webp',
+    src2x: '/images/marketing/product/invoices@2x.webp',
+    fallback: '/images/marketing/product/invoices.png',
+    width: SHOT_W,
+    height: SHOT_H,
+    alt: 'NgenSaaS invoices list — billed freight jobs',
+  },
+  {
+    id: 'clients',
+    label: 'Clients',
+    src: '/images/marketing/product/clients.webp',
+    src2x: '/images/marketing/product/clients@2x.webp',
+    fallback: '/images/marketing/product/clients.png',
+    width: SHOT_W,
+    height: SHOT_H,
+    alt: 'NgenSaaS client directory',
   },
 ])
 
-/** Workspace carousel — four staff screens (portal omitted until real capture). */
+/** Workspace carousel — data-rich staff screens only (no empty tables). */
 export const MARKETING_STAGE_SHOTS = /** @type {MarketingShot[]} */ ([
   {
     id: 'enquiries',

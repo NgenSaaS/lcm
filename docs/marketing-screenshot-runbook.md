@@ -39,9 +39,9 @@ npm run marketing:capture
 npm run marketing:optimize-images
 ```
 
-Creates sample clients/enquiries before screenshots so lists are never empty.
+Creates sample clients, enquiries, quotations, and invoices before screenshots so lists are never empty.
 
-**Full capture including portal (API + alpha):**
+**Full capture including portal (API + alpha — prefers `lcm-seed` CRM rows):**
 
 ```bash
 set CAPTURE_USE_API=1

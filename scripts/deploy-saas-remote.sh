@@ -127,6 +127,8 @@ export PLATFORM_ADMIN_PASSWORD DEMO_TENANT_ADMIN_PASSWORD
 export PLATFORM_ADMIN_EMAIL="${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}"
 export DEMO_PORTAL_PASSWORD="${DEMO_PORTAL_PASSWORD:-Demo#Portal2026!}"
 export DEMO_STAFF_PASSWORD="${DEMO_STAFF_PASSWORD:-demo}"
+# Demo tenants alpha/bravo/charlie: wipe and refill CRM rows on every SaaS deploy.
+export DEMO_SEED_FORCE=1
 export PUBLIC_BASE_URL="$SAAS_PUBLIC_URL"
 export COMPOSE_CMD="docker compose -p logistics-crm-saas -f docker-compose.deploy.yml"
 bash "$DEPLOY_DIR/deploy-bootstrap-seed.sh"

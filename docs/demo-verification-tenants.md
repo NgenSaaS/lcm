@@ -33,7 +33,7 @@ docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env
 | `DEMO_SEED_FORCE` / `--force` | Refresh existing tenants | off |
 | `DEMO_BULK_COUNT` | Bulk rows per entity (full seed) | `75` |
 
-Use **`seed`** for cutover smoke; use **`seed-full`** for product visualization and certification checklists.
+Use **`seed`** for cutover smoke **and** product visualization: Rust `lcm-seed` now upserts a 6-client freight pipeline (enquiries, quotes, invoices, shipments) per tenant. `DEMO_SEED_FORCE=1` wipes those catalog rows first.
 
 ## Product visualization checklist
 

@@ -10,14 +10,17 @@ import { expect, test } from '@playwright/test'
 import { prepareBrowserShell, resetLocalCrmStorage } from '../helpers/storage.js'
 import { loginAs } from '../helpers/auth.js'
 import { dismissModals, dismissToasts, waitForDemoReady } from '../helpers/demo.js'
-import { createClientNamed } from '../helpers/crm.js'
 import { EnquiriesListPage, EnquiryFormPage } from '../pages/crm/EnquiriesPages.js'
+import { QuotationsListPage, QuotationFormPage } from '../pages/crm/QuotationsPages.js'
+import { InvoicesListPage, InvoiceFormPage } from '../pages/crm/InvoicesPages.js'
+import { ClientsListPage, ClientFormPage } from '../pages/crm/ClientsPages.js'
 import { roles, tenantSlug } from '../fixtures/roles.js'
 
 const OUT_DIR = path.resolve(
   process.env.CAPTURE_RAW_DIR || 'artifacts/marketing-capture',
 )
 
+/** Staff lists that must show seeded pipeline rows — never capture empty tables. */
 const STAFF_SHOTS = [
   { id: 'enquiries', path: '/enquiries' },
   { id: 'quotations', path: '/quotations' },
@@ -26,9 +29,9 @@ const STAFF_SHOTS = [
 ]
 
 const DEMO_CLIENTS = [
-  'Coastal Imports Pvt Ltd',
-  'Skybridge Pharma Logistics',
-  'Deccan Autoparts Forwarding',
+  { company: 'Coastal Imports Pvt Ltd', contact: 'Priya Nair', email: 'priya.nair@coastal-imports.example', phone: '+91 44 4001 2200' },
+  { company: 'Skybridge Pharma Logistics', contact: 'Arjun Mehta', email: 'arjun.mehta@skybridge-pharma.example', phone: '+91 11 4155 9080' },
+  { company: 'Deccan Autoparts Forwarding', contact: 'Kavya Reddy', email: 'kavya.reddy@deccan-auto.example', phone: '+91 20 2567 4411' },
 ]
 
 async function hideEphemeralUi(page) {
@@ -39,7 +42,10 @@ async function hideEphemeralUi(page) {
       .fixed.bottom-6.right-6,
       .qeb-fab-anchor,
       .qeb-fab-wrap,
-      img[src*="quick-enquiry-bot"] {
+      img[src*="quick-enquiry-bot"],
+      [aria-label*="Collapse sidebar" i],
+      [aria-label*="Expand sidebar" i],
+      button[title*="Collapse" i] {
         display: none !important;
         visibility: hidden !important;
       }
@@ -86,19 +92,31 @@ async function captureRoute(page, id, routePath) {
  * @param {import('@playwright/test').Page} page
  */
 async function seedMarketingDemoData(page) {
-  for (const company of DEMO_CLIENTS) {
-    await createClientNamed(page, company)
+  const clientsList = new ClientsListPage(page)
+  const clientForm = new ClientFormPage(page)
+  for (const c of DEMO_CLIENTS) {
+    await clientsList.open()
+    await clientsList.openCreate()
+    await clientForm.fillMinimal({
+      clientName: c.contact,
+      companyName: c.company,
+      email: c.email,
+      phone: c.phone,
+    })
+    await clientForm.submitCreate()
+    await expect(page).toHaveURL(/\/clients/)
+    await expect(page.getByText(c.company).first()).toBeVisible({ timeout: 20_000 })
   }
 
   const list = new EnquiriesListPage(page)
   const form = new EnquiryFormPage(page)
 
   for (let i = 0; i < DEMO_CLIENTS.length; i += 1) {
-    const company = DEMO_CLIENTS[i]
+    const company = DEMO_CLIENTS[i].company
     await list.open()
     await list.openCreate()
     await form.selectClientByLabel(company)
-    await form.setServiceType(i === 0 ? 'ocean' : i === 1 ? 'air' : 'road').catch(() => {})
+    await form.setServiceType(i === 0 ? 'sea' : i === 1 ? 'air' : 'road').catch(() => {})
     await form.setShipmentType('Export').catch(() => {})
     await form.fillCargoDescription(
       i === 0
@@ -107,6 +125,10 @@ async function seedMarketingDemoData(page) {
           ? 'Pharma cold-chain air freight — DEL to FRA'
           : 'Auto parts LTL — Pune to Dubai',
     )
+    const budget = page.locator('#targetBudget')
+    if (await budget.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await budget.fill(String(18000 - i * 4200))
+    }
     const qty = page.locator('#cargo-qty-0')
     if (await qty.isVisible({ timeout: 2_000 }).catch(() => false)) {
       await qty.fill(String(10 + i * 5))
@@ -132,6 +154,37 @@ async function seedMarketingDemoData(page) {
     await expect(page).toHaveURL(/\/enquiries/, { timeout: 20_000 }).catch(() => {})
     await waitForDemoReady(page, 500)
   }
+
+  const quotes = new QuotationsListPage(page)
+  const quoteForm = new QuotationFormPage(page)
+  for (let i = 0; i < DEMO_CLIENTS.length; i += 1) {
+    await quotes.open()
+    await quotes.openCreate()
+    await quoteForm.selectClientByLabel(DEMO_CLIENTS[i].company)
+    await quoteForm.fillFirstItem(
+      i === 0 ? 'Ocean freight + THC' : i === 1 ? 'Air freight + handling' : 'Road haulage',
+      String(18000 - i * 4200),
+    )
+    await quoteForm.setStatus(i === 0 ? 'Sent' : i === 1 ? 'Draft' : 'Accepted').catch(() => {})
+    await quoteForm.submitCreate()
+    await expect(page).toHaveURL(/\/quotations/, { timeout: 20_000 }).catch(() => {})
+    await waitForDemoReady(page, 400)
+  }
+
+  const invoices = new InvoicesListPage(page)
+  const invoiceForm = new InvoiceFormPage(page)
+  for (let i = 0; i < DEMO_CLIENTS.length; i += 1) {
+    await invoices.open()
+    await invoices.openCreate()
+    await invoiceForm.selectClientByLabel(DEMO_CLIENTS[i].company)
+    await invoiceForm.fillBillingAddress(`${DEMO_CLIENTS[i].company}, trade desk`)
+    await invoiceForm.fillFirstItem(
+      i === 0 ? 'Freight invoice' : i === 1 ? 'Air freight invoice' : 'Road freight invoice',
+      String(18000 - i * 4200),
+    )
+    await invoiceForm.submitCreate()
+    await waitForDemoReady(page, 400)
+  }
 }
 
 test.describe('marketing product captures', () => {
@@ -143,11 +196,11 @@ test.describe('marketing product captures', () => {
     test.setTimeout(360_000)
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    const mode = String(process.env.E2E_MODE || 'local').toLowerCase()
-    if (mode === 'local' || !process.env.CAPTURE_USE_API) {
-      await resetLocalCrmStorage(page)
-    } else {
+    const useApi = String(process.env.CAPTURE_USE_API || '').trim() === '1'
+    if (useApi) {
       await prepareBrowserShell(page, { tenant: tenantSlug() })
+    } else {
+      await resetLocalCrmStorage(page)
     }
 
     await loginAs(page, {
@@ -156,23 +209,16 @@ test.describe('marketing product captures', () => {
       expectPath: /\/(dashboard|enquiries|platform|clients)/,
     })
     await hideEphemeralUi(page)
-    await seedMarketingDemoData(page)
+    if (!useApi) {
+      await seedMarketingDemoData(page)
+    }
 
     for (const shot of STAFF_SHOTS) {
       const outPath = await captureRoute(page, shot.id, shot.path)
       test.info().attachments.push({ name: shot.id, path: outPath, contentType: 'image/png' })
+      const empty = page.getByText(/No rows match your filters/i)
+      await expect(empty, `${shot.id} list must not be empty`).toHaveCount(0, { timeout: 8_000 })
     }
-
-    // Assert enquiries is not empty
-    await page.goto('/enquiries', { waitUntil: 'domcontentloaded' })
-    await waitForListReady(page)
-    const empty = page.getByText('No rows match your filters.')
-    await expect(empty).toHaveCount(0, { timeout: 5_000 }).catch(() => {
-      test.info().annotations.push({
-        type: 'warning',
-        description: 'Enquiries list may still be empty — check seedMarketingDemoData.',
-      })
-    })
 
     if (roles.portal.email && roles.portal.password) {
       await page.goto('/login', { waitUntil: 'domcontentloaded' })

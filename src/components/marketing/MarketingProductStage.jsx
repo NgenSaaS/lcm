@@ -56,8 +56,7 @@ export function MarketingProductStage() {
             See the workspace
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-            Screenshots from the freight sales desk — enquiries, quotations, invoices, and clients
-            (demo data).
+            Screenshots from the freight sales desk — enquiries, quotes, invoices, and clients with demo pipeline data.
           </p>
           <ul className="mt-6 space-y-3">
             {BULLETS.map((b) => (
