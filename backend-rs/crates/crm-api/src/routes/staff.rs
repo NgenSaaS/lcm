@@ -107,7 +107,76 @@ pub async fn require_authenticated(
             ));
         }
     };
+    ensure_workspace_matches(state, headers, &user).await?;
     Ok(user)
+}
+
+/// Reject requests whose Host subdomain / `X-Tenant-Slug` names a different workspace than the
+/// authenticated user's tenant. Handlers always scope data by `user.tenant_id`; this check makes a
+/// mismatch an explicit 403 instead of a silent cross-workspace request (security finding C2).
+/// Platform admins are exempt because they operate across tenants from the control plane.
+pub async fn ensure_workspace_matches(
+    state: &AppState,
+    headers: &HeaderMap,
+    user: &UserRow,
+) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+    if user.is_platform_admin {
+        return Ok(());
+    }
+    ensure_workspace_is(state, headers, &user.tenant_id).await
+}
+
+/// 403 when the request names a workspace (Host subdomain / `X-Tenant-Slug`) other than
+/// `tenant_id`. Requests that name no workspace pass.
+pub async fn ensure_workspace_is(
+    state: &AppState,
+    headers: &HeaderMap,
+    tenant_id: &str,
+) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+    let root = std::env::var("ROOT_DOMAIN").unwrap_or_default();
+    let Some(slug) = lcm_tenant::resolve_slug_from_headers(headers, &root) else {
+        return Ok(());
+    };
+    let requested: Option<String> =
+        sqlx::query_scalar("SELECT id FROM tenants WHERE lower(slug) = lower($1) LIMIT 1")
+            .bind(&slug)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|e| {
+                tracing::error!(error = %e, "workspace lookup failed");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({"detail": "Auth lookup failed"})),
+                )
+            })?;
+    match requested {
+        Some(tid) if tid != tenant_id => Err((
+            StatusCode::FORBIDDEN,
+            Json(json!({"detail": "This account does not belong to the requested workspace"})),
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Begin a tenant transaction with Postgres RLS enforced (ADR-0002): `SET LOCAL ROLE lcm_app` +
+/// `app.tenant_id`. Every statement run on it is filtered by the database even if its SQL omits a
+/// tenant predicate. Reads may simply drop the transaction; writes must `commit()`.
+pub async fn tenant_tx<'a>(
+    state: &'a AppState,
+    tenant_id: &str,
+) -> Result<sqlx::Transaction<'a, sqlx::Postgres>, (StatusCode, Json<serde_json::Value>)> {
+    lcm_db::begin_tenant_tx(&state.db, tenant_id)
+        .await
+        .map_err(|e| rls_error(&e))
+}
+
+/// Map a tenant-transaction setup/commit failure to a generic 500 (details only in logs).
+pub fn rls_error(e: &dyn std::fmt::Display) -> (StatusCode, Json<serde_json::Value>) {
+    tracing::error!(error = %e, "tenant transaction failed");
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        Json(json!({"detail": "Database unavailable"})),
+    )
 }
 
 pub fn user_out(u: &UserRow) -> serde_json::Value {
@@ -119,6 +188,8 @@ pub fn user_out(u: &UserRow) -> serde_json::Value {
         "tenantId": u.tenant_id,
         "isSuperUser": u.is_super_user,
         "isPlatformAdmin": u.is_platform_admin,
+        "isPrimaryPlatformAdmin": u.is_platform_admin
+            && u.id == crate::routes::platform_admin::primary_admin_id(),
         "clientId": u.client_id,
         "mustChangePassword": u.must_change_password,
     })

@@ -24,15 +24,42 @@ Multi-tenant SaaS: each workspace is `{slug}.{ROOT_DOMAIN}` with Postgres row-le
 
 ## Quick start (Docker)
 
-```bash
-docker compose up --build
+Windows (Docker Desktop running):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\local-up.ps1
 ```
 
-- **App (Vite):** http://localhost:5173 — proxies `/api` → crm-api `:8080`, `/api/portal` → portal-api `:8081`
-- **API docs:** http://localhost:8080/docs (disabled when `ENVIRONMENT=production`)
-- Demo staff (dev only): master platform admin `reachpraburaj@gmail.com` (password set in seed); other demo users `*@demo.com` / `demo` when `AUTH_ALLOW_EMAIL_ONLY=false`
+macOS / Linux:
 
-Dev tenant header: `X-Tenant-Slug: default` (sent automatically by the SPA in development).
+```bash
+docker compose up -d --build && docker compose --profile seed run --rm demo-seed
+```
+
+- **App (Vite):** http://localhost:5173 — proxies `/api` → crm-api `:8080`, `/api/portal` → portal-api `:8081`; on localhost the app uses the `alpha` demo workspace (`VITE_DEV_TENANT_SLUG`)
+- **API docs:** http://localhost:8080/docs (disabled when `ENVIRONMENT=production`)
+- **Lead ingest:** http://localhost:8090 — webhooks `/v1/webhooks/{email,whatsapp,sms}`; uses a built-in fake model unless `LLM_PROVIDER` and an API key are set
+- **Demo logins (local only):** `admin@alpha.demo` / `Demo#Verify2026!`, `sales@alpha.demo` / `demo` (also `bravo`, `charlie`)
+- Stop: `docker compose down` (keeps data) · reset everything: `docker compose down -v`
+
+## Production mode on your machine
+
+Runs the production stack locally (`ENVIRONMENT=production`, release images, nginx + TLS, PgBouncer, all workers) — use it to check behaviour before a deploy. Double-click `scripts\local-up-prod.cmd` (Docker Desktop running). On first run it creates `.env.prod.local`, generates local secrets and strong demo passwords, copies the mkcert certificate into `docker/certs/local/`, and lists any hosts-file lines you still need.
+
+| Compose file | Purpose |
+| --- | --- |
+| `docker-compose.yml` | Development: Vite hot reload, debug builds, published DB/Redis ports, fake AI model |
+| `docker-compose.prod.yml` | Production stack built from source (base for the local production mode) |
+| `docker-compose.prod.local.yml` | Overlay on `prod.yml`: TLS on `:8443`, mkcert certificate, no HSTS, sign-up off without Brevo, lead-ingest only when an AI key is set |
+| `docker-compose.deploy.yml` | VPS: same services as `prod.yml` but pulls CI-built images from Docker Hub |
+| `docker-compose.rust.yml` | Optional Redpanda (Kafka) experiments with the dev stack |
+| `docker-compose.security.yml` | OWASP ZAP and k6 against the running `lcm-prod` stack |
+
+- **App:** https://alpha.exphosted.com:8443 (also `bravo`, `charlie`); platform console https://exphosted.com:8443
+- **Logins:** `admin@alpha.demo`, `sales@alpha.demo`, `portal@alpha.demo` and the platform admin; passwords are in `.env.prod.local`, and the script prints them at the end
+- **Hosts file:** `127.0.0.1 exphosted.com alpha.exphosted.com bravo.exphosted.com charlie.exphosted.com platform.exphosted.com`
+- **AI lead parsing:** add `ANTHROPIC_API_KEY` and/or `OPENAI_API_KEY` to `.env.prod.local` and re-run
+- Stop: `scripts\local-up-prod.cmd -Down` (keeps data). API docs are off in production mode.
 
 ## Local API (without Docker)
 

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { HarbourIcon } from '../../icons/harbour/HarbourIcon'
+import { isTricolorTheme } from '../../theme/presets'
 import { LightningField } from './LightningField'
 import { QuickEnquiryWizard } from './QuickEnquiryWizard'
 import { useEffectiveRole } from '../../hooks/useEffectiveRole'
@@ -38,6 +40,7 @@ export function QuickEnquiryFab() {
   const role = useEffectiveRole()
   const enabled = useAppStore((s) => s.quickEnquiryBotEnabled !== false)
   const authUser = useAppStore((s) => s.auth.user)
+  const themeId = useAppStore((s) => s.themeId)
   const [open, setOpen] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [pos, setPos] = useState(() => readStoredPos() ?? defaultPos())
@@ -118,13 +121,14 @@ export function QuickEnquiryFab() {
   }
 
   if (!mayShow) return null
+  const harbour = isTricolorTheme(themeId)
 
   const fabUi = (
     <>
       {!open ? (
         <div className="qeb-fab-anchor no-print" style={{ right: pos.right, bottom: pos.bottom }}>
-          <div className="qeb-fab-wrap allow-round">
-            <span className="qeb-fab-ring allow-round" aria-hidden />
+          <div className={`qeb-fab-wrap ${harbour ? '' : 'allow-round'}`}>
+            {harbour ? null : <span className="qeb-fab-ring allow-round" aria-hidden />}
             <button
               type="button"
               onPointerDown={onPointerDown}
@@ -133,19 +137,23 @@ export function QuickEnquiryFab() {
               onPointerCancel={onPointerUp}
               title="Quick enquiry — drag to move"
               aria-label="Quick enquiry — drag to move, click to open"
-              className={`qeb-fab allow-round touch-none select-none ${isDragging ? 'qeb-fab--dragging' : ''}`}
+              className={`qeb-fab ${harbour ? '' : 'allow-round'} touch-none select-none ${isDragging ? 'qeb-fab--dragging' : ''}`}
             >
-              <img
-                src={FAB_BOT_SRC}
-                alt=""
-                width={FAB_SIZE}
-                height={FAB_SIZE}
-                className="qeb-fab-img allow-round"
-                draggable={false}
-              />
+              {harbour ? (
+                <HarbourIcon name="enquiry" size={30} />
+              ) : (
+                <img
+                  src={FAB_BOT_SRC}
+                  alt=""
+                  width={FAB_SIZE}
+                  height={FAB_SIZE}
+                  className="qeb-fab-img allow-round"
+                  draggable={false}
+                />
+              )}
             </button>
           </div>
-          <LightningField active={!isDragging} />
+          {harbour ? null : <LightningField active={!isDragging} />}
         </div>
       ) : null}
       <QuickEnquiryWizard open={open} onClose={() => setOpen(false)} />

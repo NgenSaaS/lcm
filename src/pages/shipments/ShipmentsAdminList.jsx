@@ -255,7 +255,7 @@ export function ShipmentsAdminList() {
   if (!isApiMode()) {
     return (
       <Card title="Shipments (admin)" accent="from-blue-600 to-slate-800">
-        <p className="text-sm text-slate-600">Connect the app to the API to manage shipment tracking.</p>
+        <p className="text-sm text-slate-600">Shipment tracking is not available in the offline demo.</p>
       </Card>
     )
   }

@@ -39,15 +39,18 @@ fn jstr(v: &Value, key: &str) -> Option<String> {
 }
 
 async fn fetch_quotation_json(state: &AppState, tenant_id: &str, id: &str) -> Option<Value> {
+    let mut rls = crate::routes::staff::tenant_tx(state, tenant_id)
+        .await
+        .ok()?;
     let row = sqlx::query_as::<_, (String, Value, Option<String>)>(
         r#"SELECT q.id, q.data, COALESCE(c.company_name, c.client_name)
            FROM v_quotations q
-           LEFT JOIN clients c ON c.id = (q.data->>'clientId')
+           LEFT JOIN clients c ON c.id = (q.data->>'clientId') AND c.tenant_id = $2
            WHERE q.id = $1 AND q.id IN (SELECT id FROM quotations WHERE tenant_id = $2)"#,
     )
     .bind(id)
     .bind(tenant_id)
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *rls)
     .await
     .ok()
     .flatten()?;
@@ -109,16 +112,20 @@ pub async fn list_quotations(
         Err(e) => return e.into_response(),
     };
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let rows = sqlx::query_as::<_, (String, Value, Option<String>)>(
         r#"SELECT q.id, q.data, COALESCE(c.company_name, c.client_name)
            FROM v_quotations q
-           LEFT JOIN clients c ON c.id = (q.data->>'clientId')
+           LEFT JOIN clients c ON c.id = (q.data->>'clientId') AND c.tenant_id = $1
            WHERE q.id IN (SELECT id FROM quotations WHERE tenant_id = $1)
            ORDER BY q.id DESC LIMIT $2"#,
     )
     .bind(&user.tenant_id)
     .bind(limit)
-    .fetch_all(&state.db)
+    .fetch_all(&mut *rls)
     .await
     .unwrap_or_default();
     let items: Vec<_> = rows
@@ -182,7 +189,9 @@ pub async fn create_quotation(
                 .into_response();
         }
     };
-    let _ = lcm_db::apply_rls_session(&mut tx, &user.tenant_id).await;
+    if let Err(e) = lcm_db::apply_rls_session(&mut tx, &user.tenant_id).await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
 
     let res = sqlx::query(
         r#"INSERT INTO quotations (
@@ -275,7 +284,9 @@ pub async fn update_quotation(
                 .into_response();
         }
     };
-    let _ = lcm_db::apply_rls_session(&mut tx, &user.tenant_id).await;
+    if let Err(e) = lcm_db::apply_rls_session(&mut tx, &user.tenant_id).await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
 
     // Issue a respond token when moving to Sent if none exists yet.
     let new_token = if becoming_sent {
@@ -374,17 +385,32 @@ pub async fn delete_quotation(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let n = sqlx::query("DELETE FROM quotations WHERE id = $1 AND tenant_id = $2")
-        .bind(&id)
-        .bind(&user.tenant_id)
-        .execute(&state.db)
-        .await
-        .map(|r| r.rows_affected())
-        .unwrap_or(0);
-    if n == 0 {
-        return (StatusCode::NOT_FOUND, Json(json!({"detail":"Not found"}))).into_response();
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
+    // Same delete as before, plus a snapshot so it can be undone (recently_deleted.rs).
+    let result = crate::routes::recently_deleted::delete_with_undo(
+        &mut rls,
+        "quotation",
+        &user.tenant_id,
+        &user.id,
+        &id,
+    )
+    .await;
+    if matches!(
+        result,
+        Ok(crate::routes::recently_deleted::Deleted::Done(_))
+    ) {
+        if let Err(e) = rls.commit().await {
+            return crate::routes::staff::rls_error(&e).into_response();
+        }
     }
-    StatusCode::NO_CONTENT.into_response()
+    crate::routes::recently_deleted::deleted_response(
+        result,
+        "Not found",
+        "This quotation is still in use and cannot be deleted.",
+    )
 }
 
 #[derive(Deserialize)]
@@ -445,7 +471,7 @@ pub async fn public_respond(
         )
             .into_response();
     };
-    if stored != token {
+    if !crate::middleware_layer::constant_time_eq(&stored, token) {
         return (
             StatusCode::FORBIDDEN,
             Json(json!({"detail": "Invalid token"})),

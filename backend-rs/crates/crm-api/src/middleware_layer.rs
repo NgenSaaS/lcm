@@ -47,6 +47,24 @@ pub fn assert_production_ready() -> Result<(), String> {
         return Err("REDIS_URL is required in production (JWT denylist fail-closed)".into());
     }
 
+    // Finding H6: without this key tenant secrets (Brevo keys, OAuth tokens, MFA seeds) are
+    // stored in plaintext. Warn loudly today; set REQUIRE_SETTINGS_ENCRYPTION_KEY=true once the
+    // key is provisioned to make it a hard startup failure.
+    let enc = std::env::var("SETTINGS_ENCRYPTION_KEY").unwrap_or_default();
+    if enc.trim().len() < 32 {
+        if std::env::var("REQUIRE_SETTINGS_ENCRYPTION_KEY")
+            .ok()
+            .as_deref()
+            == Some("true")
+        {
+            return Err("SETTINGS_ENCRYPTION_KEY (>= 32 chars) is required in production".into());
+        }
+        tracing::error!(
+            "SETTINGS_ENCRYPTION_KEY is unset or short: tenant secrets will be stored UNENCRYPTED. \
+             Generate one with `openssl rand -base64 48`."
+        );
+    }
+
     Ok(())
 }
 
@@ -303,20 +321,54 @@ fn env_u64(key: &str, default: u64) -> u64 {
         .unwrap_or(default)
 }
 
+/// Number of reverse proxies in front of the API that append to `X-Forwarded-For`.
+/// `1` = web nginx only (local/prod compose); `2` = host TLS nginx → web nginx (VPS deploy).
+fn trusted_proxy_hops() -> usize {
+    std::env::var("TRUSTED_PROXY_HOPS")
+        .ok()
+        .and_then(|s| s.trim().parse::<usize>().ok())
+        .filter(|n| *n >= 1)
+        .unwrap_or(1)
+}
+
+/// Resolve the client IP for rate limiting / allowlists.
+///
+/// Security finding H2: the left-most `X-Forwarded-For` entry is client-controlled (nginx's
+/// `$proxy_add_x_forwarded_for` *appends* to whatever the caller sent), so it must never be
+/// trusted. We take the entry written by the outermost trusted proxy — counted from the right
+/// using `TRUSTED_PROXY_HOPS` — and fall back to `X-Real-IP` (set by our nginx from
+/// `$remote_addr`).
 pub fn client_ip(headers: &HeaderMap, trust_xff: bool) -> String {
+    client_ip_with_hops(headers, trust_xff, trusted_proxy_hops())
+}
+
+pub fn client_ip_with_hops(headers: &HeaderMap, trust_xff: bool, hops: usize) -> String {
     if trust_xff {
-        if let Some(xff) = headers
-            .get("x-forwarded-for")
+        if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
+            let parts: Vec<&str> = xff
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .collect();
+            if !parts.is_empty() {
+                let idx = parts.len().saturating_sub(hops.max(1));
+                return parts[idx].to_string();
+            }
+        }
+        if let Some(real) = headers
+            .get("x-real-ip")
             .and_then(|v| v.to_str().ok())
-            .and_then(|s| s.split(',').next())
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            return xff.to_string();
+            return real.to_string();
         }
     }
     "unknown".into()
 }
+
+/// Upper bound on tracked rate-limit keys per process; expired windows are pruned past this.
+const RATE_LIMIT_MAX_KEYS: usize = 50_000;
 
 #[derive(Clone, Default)]
 struct WindowCounter {
@@ -328,6 +380,7 @@ struct WindowCounter {
 pub struct RateLimitLayer {
     pub config: RateLimitConfig,
     store: Arc<Mutex<HashMap<String, WindowCounter>>>,
+    redis: Option<redis::aio::ConnectionManager>,
 }
 
 impl RateLimitLayer {
@@ -335,6 +388,40 @@ impl RateLimitLayer {
         Self {
             config,
             store: Arc::new(Mutex::new(HashMap::new())),
+            redis: None,
+        }
+    }
+
+    /// Share counters across API instances through Redis (fixed window, `INCR` + `EXPIRE NX`).
+    /// Falls back to the in-process counter when Redis is unavailable.
+    pub fn with_redis(mut self, redis: Option<redis::aio::ConnectionManager>) -> Self {
+        self.redis = redis;
+        self
+    }
+}
+
+/// Fixed-window hit counter in Redis. `None` when Redis is not configured or errors.
+pub async fn redis_window_hit(
+    redis: &Option<redis::aio::ConnectionManager>,
+    key: &str,
+    window_secs: u64,
+) -> Option<u64> {
+    let mut conn = redis.clone()?;
+    let res: Result<(u64, i64), _> = redis::pipe()
+        .atomic()
+        .cmd("INCR")
+        .arg(key)
+        .cmd("EXPIRE")
+        .arg(key)
+        .arg(window_secs.max(1))
+        .arg("NX")
+        .query_async(&mut conn)
+        .await;
+    match res {
+        Ok((n, _)) => Some(n),
+        Err(e) => {
+            tracing::warn!(error = %e, "rate limit: redis unavailable, using local counter");
+            None
         }
     }
 }
@@ -347,6 +434,7 @@ impl<S> Layer<S> for RateLimitLayer {
             inner,
             config: self.config.clone(),
             store: self.store.clone(),
+            redis: self.redis.clone(),
         }
     }
 }
@@ -356,6 +444,7 @@ pub struct RateLimitService<S> {
     inner: S,
     config: RateLimitConfig,
     store: Arc<Mutex<HashMap<String, WindowCounter>>>,
+    redis: Option<redis::aio::ConnectionManager>,
 }
 
 impl<S> Service<Request> for RateLimitService<S>
@@ -372,7 +461,9 @@ where
     }
 
     fn call(&mut self, req: Request) -> Self::Future {
-        if !self.config.enabled {
+        // Signed service-to-service calls (/internal/v1, HMAC-verified per request) are not
+        // throttled per IP: lead-ingest legitimately sends bursts from one address.
+        if !self.config.enabled || req.uri().path().starts_with("/internal/") {
             let fut = self.inner.call(req);
             return Box::pin(fut);
         }
@@ -389,12 +480,28 @@ where
         };
         let key = format!("{ip}:{path}:{method}");
         let store = self.store.clone();
+        let redis = self.redis.clone();
         let fut_inner = self.inner.call(req);
         Box::pin(async move {
-            {
+            let shared = redis_window_hit(&redis, &format!("crm:rl:{key}"), window).await;
+            if let Some(n) = shared {
+                if n > u64::from(limit) {
+                    return Ok(too_many(window));
+                }
+            } else {
                 let mut map = store.lock().await;
-                let entry = map.entry(key).or_default();
                 let now = Instant::now();
+                if map.len() >= RATE_LIMIT_MAX_KEYS {
+                    // Bound memory: drop every key whose window has elapsed.
+                    map.retain(|_, c| {
+                        c.window_start
+                            .is_some_and(|w| now.duration_since(w) <= Duration::from_secs(window))
+                    });
+                    if map.len() >= RATE_LIMIT_MAX_KEYS {
+                        map.clear();
+                    }
+                }
+                let entry = map.entry(key).or_default();
                 let start = entry.window_start.get_or_insert(now);
                 if now.duration_since(*start) > Duration::from_secs(window) {
                     entry.count = 0;
@@ -402,20 +509,26 @@ where
                 }
                 entry.count += 1;
                 if entry.count > limit {
-                    let body =
-                        Body::from(r#"{"detail":"Rate limit exceeded. Please try again later."}"#);
-                    let mut res = Response::new(body);
-                    *res.status_mut() = StatusCode::TOO_MANY_REQUESTS;
-                    res.headers_mut().insert(
-                        header::CONTENT_TYPE,
-                        HeaderValue::from_static("application/json"),
-                    );
-                    return Ok(res);
+                    return Ok(too_many(window));
                 }
             }
             fut_inner.await
         })
     }
+}
+
+fn too_many(window_secs: u64) -> Response {
+    let body = Body::from(r#"{"detail":"Rate limit exceeded. Please try again later."}"#);
+    let mut res = Response::new(body);
+    *res.status_mut() = StatusCode::TOO_MANY_REQUESTS;
+    res.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
+    if let Ok(v) = HeaderValue::from_str(&window_secs.to_string()) {
+        res.headers_mut().insert(header::RETRY_AFTER, v);
+    }
+    res
 }
 
 pub fn build_cors_layer() -> tower_http::cors::CorsLayer {
@@ -448,6 +561,8 @@ pub fn build_cors_layer() -> tower_http::cors::CorsLayer {
                 HeaderName::from_static("x-tenant-slug"),
                 HeaderName::from_static("x-request-id"),
             ])
+            // Lets a cross-origin front end read the undo id returned by DELETE.
+            .expose_headers([HeaderName::from_static("x-undo-id")])
             .allow_credentials(true);
     }
     // Dev only
@@ -455,6 +570,7 @@ pub fn build_cors_layer() -> tower_http::cors::CorsLayer {
         .allow_origin(tower_http::cors::Any)
         .allow_methods(tower_http::cors::Any)
         .allow_headers(tower_http::cors::Any)
+        .expose_headers([HeaderName::from_static("x-undo-id")])
 }
 
 #[cfg(test)]
@@ -507,5 +623,42 @@ mod tests {
             "/api/doc-extract/jobs",
             &headers
         ));
+    }
+}
+
+#[cfg(test)]
+mod client_ip_tests {
+    use super::*;
+
+    fn h(xff: &str) -> HeaderMap {
+        let mut m = HeaderMap::new();
+        m.insert("x-forwarded-for", HeaderValue::from_str(xff).unwrap());
+        m
+    }
+
+    #[test]
+    fn spoofed_leftmost_entry_is_ignored() {
+        // Attacker sent "1.1.1.1"; our nginx appended the real peer 9.9.9.9.
+        assert_eq!(
+            client_ip_with_hops(&h("1.1.1.1, 9.9.9.9"), true, 1),
+            "9.9.9.9"
+        );
+    }
+
+    #[test]
+    fn two_hops_picks_client_seen_by_edge_proxy() {
+        // spoof, real client (added by edge), edge proxy (added by web nginx)
+        assert_eq!(
+            client_ip_with_hops(&h("1.1.1.1, 203.0.113.7, 10.0.0.2"), true, 2),
+            "203.0.113.7"
+        );
+    }
+
+    #[test]
+    fn untrusted_returns_unknown_and_real_ip_fallback() {
+        assert_eq!(client_ip_with_hops(&h("1.1.1.1"), false, 1), "unknown");
+        let mut m = HeaderMap::new();
+        m.insert("x-real-ip", HeaderValue::from_static("198.51.100.4"));
+        assert_eq!(client_ip_with_hops(&m, true, 1), "198.51.100.4");
     }
 }

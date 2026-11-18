@@ -20,24 +20,30 @@ import { selectEnabledModules, selectIsAuthenticated, selectIsPlatformAdmin } fr
 import { isModuleEnabled, moduleForPath } from '../utils/tenantModules'
 import { ThemeQuickSwitch } from '../components/theme/ThemeQuickSwitch'
 import { TrialTimer } from '../components/billing/TrialTimer'
+import { NotificationBell } from '../components/automation/NotificationBell'
 import { useMotion } from '../theme/useMotion'
 import { isDemoMode } from '../utils/demoMode'
 
 const navDef = [
-  { to: '/platform', labelKey: 'nav.platform', icon: 'settings', roles: ['admin', 'sales', 'pricing', 'boss'], platformAdminOnly: true },
+  { to: '/platform', labelKey: 'nav.platform', icon: 'platform', roles: ['admin', 'sales', 'pricing', 'boss'], platformAdminOnly: true },
   { to: '/dashboard', labelKey: 'nav.dashboard', icon: 'dashboard', roles: ['admin', 'sales', 'pricing', 'boss'] },
   { to: '/reports', labelKey: 'nav.reports', icon: 'reports', roles: ['admin', 'boss'], module: 'reports' },
-  { to: '/shipments', labelKey: 'nav.shipments', icon: 'enquiries', roles: ['admin', 'boss'], module: 'shipments' },
-  { to: '/customs', labelKey: 'nav.customs', icon: 'audit', roles: ['admin', 'sales', 'boss'], module: 'customs_partner' },
-  { to: '/compliance', labelKey: 'nav.compliance', icon: 'security', roles: ['admin', 'sales', 'boss'], module: 'compliance_toolkit' },
+  { to: '/shipments', labelKey: 'nav.shipments', icon: 'shipments', roles: ['admin', 'boss'], module: 'shipments' },
+  { to: '/customs', labelKey: 'nav.customs', icon: 'customs', roles: ['admin', 'sales', 'boss'], module: 'customs_partner' },
+  { to: '/compliance', labelKey: 'nav.compliance', icon: 'compliance', roles: ['admin', 'sales', 'boss'], module: 'compliance_toolkit' },
   { to: '/clients', labelKey: 'nav.clients', icon: 'clients', roles: ['admin', 'sales', 'boss'], module: 'clients' },
   { to: '/enquiries', labelKey: 'nav.enquiries', icon: 'enquiries', roles: ['admin', 'sales', 'pricing', 'boss'], module: 'enquiries' },
-  { to: '/ingest', labelKey: 'nav.ingest', icon: 'enquiries', roles: ['admin', 'sales', 'boss'], module: 'doc_ingest' },
+  { to: '/automation/inbox', labelKey: 'nav.automationInbox', icon: 'inbox', roles: ['admin', 'sales', 'boss'], module: 'enquiries' },
+  { to: '/automation/channels', labelKey: 'nav.automationChannels', icon: 'channels', roles: ['admin', 'sales', 'boss'], module: 'enquiries' },
+  { to: '/automation/policies', labelKey: 'nav.automationPolicies', icon: 'automation', roles: ['admin', 'boss'], module: 'enquiries' },
+  { to: '/ingest', labelKey: 'nav.ingest', icon: 'ingest', roles: ['admin', 'sales', 'boss'], module: 'doc_ingest' },
   { to: '/quotations', labelKey: 'nav.quotations', icon: 'quotations', roles: ['admin', 'sales', 'boss'], module: 'quotations' },
   { to: '/invoices', labelKey: 'nav.invoices', icon: 'invoices', roles: ['admin', 'sales', 'boss'], module: 'invoices' },
-  { to: '/accounting/settings', labelKey: 'nav.accounting', icon: 'invoices', roles: ['admin', 'boss'], module: 'accounting_sync' },
-  { to: '/import/upload', labelKey: 'nav.importUpload', icon: 'clients', roles: ['admin'], module: 'bulk_import' },
-  { to: '/import/jobs', labelKey: 'nav.importJobs', icon: 'reports', roles: ['admin'], module: 'bulk_import' },
+  { to: '/recently-deleted', labelKey: 'nav.recentlyDeleted', icon: 'recentlyDeleted', roles: ['admin', 'sales', 'pricing', 'boss'] },
+  { to: '/targets', labelKey: 'nav.targets', icon: 'targets', roles: ['admin', 'boss'] },
+  { to: '/accounting/settings', labelKey: 'nav.accounting', icon: 'accounting', roles: ['admin', 'boss'], module: 'accounting_sync' },
+  { to: '/import/upload', labelKey: 'nav.importUpload', icon: 'import', roles: ['admin'], module: 'bulk_import' },
+  { to: '/import/jobs', labelKey: 'nav.importJobs', icon: 'importJobs', roles: ['admin'], module: 'bulk_import' },
   { to: '/users', labelKey: 'nav.users', icon: 'users', roles: ['admin', 'boss'] },
   { to: '/email-templates', labelKey: 'nav.emailTemplates', icon: 'mail', roles: ['admin', 'boss'], module: 'email_templates' },
   { to: '/help', labelKey: 'nav.help', icon: 'help', roles: ['admin', 'sales', 'pricing', 'boss'] },
@@ -52,15 +58,20 @@ const navOrderNonBoss = [
   '/dashboard',
   '/clients',
   '/enquiries',
+  '/automation/inbox',
+  '/automation/channels',
+  '/automation/policies',
   '/ingest',
   '/quotations',
   '/invoices',
+  '/recently-deleted',
   '/import/upload',
   '/import/jobs',
   '/shipments',
   '/customs',
   '/compliance',
   '/reports',
+  '/targets',
   '/users',
   '/email-templates',
   '/help',
@@ -74,11 +85,16 @@ const navOrderBoss = [
   '/platform',
   '/dashboard',
   '/reports',
+  '/targets',
   '/clients',
   '/enquiries',
+  '/automation/inbox',
+  '/automation/channels',
+  '/automation/policies',
   '/ingest',
   '/quotations',
   '/invoices',
+  '/recently-deleted',
   '/import/upload',
   '/import/jobs',
   '/shipments',
@@ -157,7 +173,7 @@ function NavItems({ onNavigate, collapsed }) {
   return (
     <nav className={`flex flex-col ${collapsed ? 'items-stretch' : ''}`}>
       {!collapsed ? <p className={navHeadingClass}>{t('nav.mainMenu')}</p> : null}
-      <div className="flex flex-col gap-0">
+      <div className="app-nav-list flex flex-col gap-0">
         {nav.map((item) => (
           <NavLink
             key={item.to}
@@ -219,6 +235,8 @@ function NavItems({ onNavigate, collapsed }) {
 export function MainLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  /** null until the setup banner reports whether it is showing. */
+  const [onboardingVisible, setOnboardingVisible] = useState(null)
   const sessionUser = useAppStore((s) => s.auth.user)
   const effectiveRole = useEffectiveRole()
   const isAuthed = useAppStore(selectIsAuthenticated)
@@ -349,6 +367,7 @@ export function MainLayout() {
               )
             })()}
             <TrialTimer />
+            {isApiMode() && !isDemoMode() ? <NotificationBell /> : null}
             {!isDemoMode() ? <ThemeQuickSwitch /> : null}
           </div>
         </header>
@@ -357,8 +376,9 @@ export function MainLayout() {
             <AppBreadcrumbs />
             {!isDemoMode() ? (
               <>
-                <OnboardingBanner />
-                <NpsBanner />
+                <OnboardingBanner onVisibleChange={setOnboardingVisible} />
+                {/* One banner at a time: the survey waits until setup is done or dismissed. */}
+                <NpsBanner suppressed={onboardingVisible !== false} />
               </>
             ) : null}
             <Outlet />

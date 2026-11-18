@@ -6,7 +6,6 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use axum_extra::extract::CookieJar;
 use chrono::Utc;
-use lcm_auth::{decode_token, extract_access_token};
 use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -128,39 +127,11 @@ pub async fn my_subscription(
     jar: CookieJar,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    let Some(token) = extract_access_token(&headers, &jar) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail":"Not authenticated"})),
-        )
-            .into_response();
+    let user = match crate::routes::staff::require_authenticated(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
     };
-    let Ok(claims) = decode_token(&state.auth, &token) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail":"Invalid token"})),
-        )
-            .into_response();
-    };
-    let user: Option<(String, bool)> = sqlx::query_as(
-        r#"
-        SELECT COALESCE(tenant_id, '') AS tenant_id,
-               COALESCE(is_platform_admin, false) AS is_platform_admin
-        FROM users WHERE id = $1
-        "#,
-    )
-    .bind(&claims.sub)
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten();
-    let Some((tenant_id, is_platform_admin)) = user else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail":"User not found"})),
-        )
-            .into_response();
-    };
+    let (tenant_id, is_platform_admin) = (user.tenant_id.clone(), user.is_platform_admin);
 
     // Platform operators have no tenant — return a inert subscription so the SPA
     // TrialTimer does not 401 and clear the session.
@@ -235,39 +206,11 @@ async fn checkout(
     headers: HeaderMap,
     Json(body): Json<CheckoutBody>,
 ) -> impl IntoResponse {
-    let Some(token) = extract_access_token(&headers, &jar) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail":"Not authenticated"})),
-        )
-            .into_response();
+    let user = match crate::routes::staff::require_authenticated(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
     };
-    let Ok(claims) = decode_token(&state.auth, &token) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail":"Invalid token"})),
-        )
-            .into_response();
-    };
-    let user: Option<(String, bool)> = sqlx::query_as(
-        r#"
-        SELECT COALESCE(tenant_id, '') AS tenant_id,
-               COALESCE(is_platform_admin, false) AS is_platform_admin
-        FROM users WHERE id = $1
-        "#,
-    )
-    .bind(&claims.sub)
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten();
-    let Some((tenant_id, is_platform_admin)) = user else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail":"User not found"})),
-        )
-            .into_response();
-    };
+    let (tenant_id, is_platform_admin) = (user.tenant_id.clone(), user.is_platform_admin);
     if is_platform_admin || tenant_id.is_empty() {
         return (
             StatusCode::BAD_REQUEST,

@@ -27,6 +27,7 @@ import { isClientPortalUser } from './userShared'
 import { toast } from 'sonner'
 import { ListExportButton } from '../../components/export/ExportModal'
 import { fetchAllListRows } from '../../services/crmExport'
+import { InviteTeammateButton, PendingInvitesCard } from '../../components/users/TeamInvites'
 
 const columnHelper = createColumnHelper()
 
@@ -266,7 +267,7 @@ export function UsersList() {
           <p className="text-sm text-[var(--lcm-text-muted,#556174)]">
             {tab === TAB_APP
               ? 'Internal staff accounts (admin, sales, pricing, management).'
-              : 'Client portal logins — created automatically when you add a CRM client. Email is the username; initial password is the MD5 hash of that email.'}
+              : 'Client portal logins — created automatically when you add a CRM client. The e-mail is the username; a random initial password is shown once when the client is created and must be changed at first sign-in.'}
           </p>
         </div>
         {tab === TAB_APP ? (
@@ -276,12 +277,15 @@ export function UsersList() {
               loadAllRows={() => fetchAllListRows((opts) => apiListUsers('app', opts))}
               storeRows={(storeUsers || []).filter((u) => !isClientPortalUser(u))}
             />
+            {isApiMode() ? <InviteTeammateButton /> : null}
             <Button to="/users/new" variant="primary">
               Create app user
             </Button>
           </div>
         ) : null}
       </div>
+
+      {isApiMode() && tab === TAB_APP ? <PendingInvitesCard /> : null}
 
       <div className="flex flex-wrap gap-2">
         {tabBtn(TAB_APP, 'App users')}
@@ -294,7 +298,7 @@ export function UsersList() {
           isApiMode()
             ? total > rows.length
               ? `Showing ${rows.length} of ${total}`
-              : `${rows.length} account(s) from the API`
+              : `${rows.length} ${rows.length === 1 ? 'person' : 'people'}`
             : `${rows.length} user(s) — local JSON (${USERS_JSON_STORAGE_KEY})`
         }
         accent="from-indigo-600 to-slate-800"
@@ -311,10 +315,10 @@ export function UsersList() {
             tab === TAB_APP ? (
               <>
                 <Button type="button" variant="neutral" onClick={() => fileInputRef.current?.click()}>
-                  Import JSON
+                  Import users (file)
                 </Button>
                 <Button type="button" variant="outline" onClick={downloadJson}>
-                  Export JSON
+                  Export users (file)
                 </Button>
               </>
             ) : null

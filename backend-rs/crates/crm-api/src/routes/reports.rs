@@ -40,64 +40,70 @@ pub async fn analytics_reports(
     let mut bundle = empty_reports_bundle(preset);
 
     let tid = &user.tenant_id;
+    // Every read runs in one tenant transaction (RLS enforced, ADR-0002) as well as the explicit
+    // tenant_id filters.
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     // Fill KPIs from live tables (works without mv_rpt_*).
     let new_clients: i64 = count(
-        &state.db,
+        &mut rls,
         "SELECT COUNT(*)::bigint FROM clients WHERE tenant_id = $1",
         tid,
     )
     .await;
     let enquiries: i64 = count(
-        &state.db,
+        &mut rls,
         "SELECT COUNT(*)::bigint FROM enquiries WHERE tenant_id = $1",
         tid,
     )
     .await;
     let quotations: i64 = count(
-        &state.db,
+        &mut rls,
         "SELECT COUNT(*)::bigint FROM quotations WHERE tenant_id = $1",
         tid,
     )
     .await;
     let invoices: i64 = count(
-        &state.db,
+        &mut rls,
         "SELECT COUNT(*)::bigint FROM invoices WHERE tenant_id = $1",
         tid,
     )
     .await;
 
     let billed: f64 = scalar_f64(
-        &state.db,
+        &mut rls,
         "SELECT COALESCE(SUM(total_amount),0)::float8 FROM invoices WHERE tenant_id = $1",
         tid,
     )
     .await;
     let collected: f64 = scalar_f64(
-        &state.db,
+        &mut rls,
         "SELECT COALESCE(SUM(paid_amount),0)::float8 FROM invoices WHERE tenant_id = $1 AND payment_status_code = 'Paid'",
         tid,
     )
     .await;
     let outstanding: f64 = scalar_f64(
-        &state.db,
+        &mut rls,
         "SELECT COALESCE(SUM(due_amount),0)::float8 FROM invoices WHERE tenant_id = $1 AND COALESCE(payment_status_code,'') <> 'Paid'",
         tid,
     )
     .await;
     let quoted_value: f64 = scalar_f64(
-        &state.db,
+        &mut rls,
         "SELECT COALESCE(SUM(final_amount),0)::float8 FROM quotations WHERE tenant_id = $1",
         tid,
     )
     .await;
     let pipeline: f64 = scalar_f64(
-        &state.db,
+        &mut rls,
         "SELECT COALESCE(SUM(target_budget),0)::float8 FROM enquiries WHERE tenant_id = $1 AND COALESCE(status_code,'') <> 'Closed'",
         tid,
     )
     .await;
     let quoted_enquiries: i64 = count(
-        &state.db,
+        &mut rls,
         "SELECT COUNT(DISTINCT enquiry_id)::bigint FROM quotations WHERE tenant_id = $1 AND enquiry_id IS NOT NULL",
         tid,
     )
@@ -136,25 +142,25 @@ pub async fn analytics_reports(
     }
 
     let by_status = group_counts(
-        &state.db,
+        &mut rls,
         "SELECT COALESCE(NULLIF(TRIM(status_code), ''), '—') AS name, COUNT(*)::int AS count FROM enquiries WHERE tenant_id = $1 GROUP BY 1 ORDER BY count DESC",
         tid,
     )
     .await;
     let by_service = group_counts(
-        &state.db,
+        &mut rls,
         "SELECT COALESCE(NULLIF(TRIM(service_type_code), ''), '—') AS name, COUNT(*)::int AS count FROM enquiries WHERE tenant_id = $1 GROUP BY 1 ORDER BY count DESC",
         tid,
     )
     .await;
     let quote_status = group_value(
-        &state.db,
+        &mut rls,
         "SELECT COALESCE(NULLIF(TRIM(status_code), ''), '—') AS name, COUNT(*)::int AS count, COALESCE(SUM(final_amount),0)::float8 AS value FROM quotations WHERE tenant_id = $1 GROUP BY 1 ORDER BY count DESC",
         tid,
     )
     .await;
     let inv_pay = group_amount(
-        &state.db,
+        &mut rls,
         "SELECT COALESCE(NULLIF(TRIM(payment_status_code), ''), '—') AS name, COUNT(*)::int AS count, COALESCE(SUM(total_amount),0)::float8 AS amount FROM invoices WHERE tenant_id = $1 GROUP BY 1 ORDER BY count DESC",
         tid,
     )
@@ -177,7 +183,7 @@ pub async fn analytics_reports(
            WHERE tenant_id = $1 AND COALESCE(payment_status_code,'') <> 'Paid'"#,
     )
     .bind(tid)
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *rls)
     .await
     .ok()
     .flatten()
@@ -196,26 +202,26 @@ pub async fn analytics_reports(
     Json(bundle).into_response()
 }
 
-async fn count(db: &sqlx::PgPool, sql: &str, tid: &str) -> i64 {
+async fn count(db: &mut sqlx::PgConnection, sql: &str, tid: &str) -> i64 {
     sqlx::query_scalar::<_, i64>(sql)
         .bind(tid)
-        .fetch_one(db)
+        .fetch_one(&mut *db)
         .await
         .unwrap_or(0)
 }
 
-async fn scalar_f64(db: &sqlx::PgPool, sql: &str, tid: &str) -> f64 {
+async fn scalar_f64(db: &mut sqlx::PgConnection, sql: &str, tid: &str) -> f64 {
     sqlx::query_scalar::<_, f64>(sql)
         .bind(tid)
-        .fetch_one(db)
+        .fetch_one(&mut *db)
         .await
         .unwrap_or(0.0)
 }
 
-async fn group_counts(db: &sqlx::PgPool, sql: &str, tid: &str) -> Vec<Value> {
+async fn group_counts(db: &mut sqlx::PgConnection, sql: &str, tid: &str) -> Vec<Value> {
     let rows: Vec<(String, i32)> = sqlx::query_as(sql)
         .bind(tid)
-        .fetch_all(db)
+        .fetch_all(&mut *db)
         .await
         .unwrap_or_default();
     rows.into_iter()
@@ -223,10 +229,10 @@ async fn group_counts(db: &sqlx::PgPool, sql: &str, tid: &str) -> Vec<Value> {
         .collect()
 }
 
-async fn group_value(db: &sqlx::PgPool, sql: &str, tid: &str) -> Vec<Value> {
+async fn group_value(db: &mut sqlx::PgConnection, sql: &str, tid: &str) -> Vec<Value> {
     let rows: Vec<(String, i32, f64)> = sqlx::query_as(sql)
         .bind(tid)
-        .fetch_all(db)
+        .fetch_all(&mut *db)
         .await
         .unwrap_or_default();
     rows.into_iter()
@@ -234,10 +240,10 @@ async fn group_value(db: &sqlx::PgPool, sql: &str, tid: &str) -> Vec<Value> {
         .collect()
 }
 
-async fn group_amount(db: &sqlx::PgPool, sql: &str, tid: &str) -> Vec<Value> {
+async fn group_amount(db: &mut sqlx::PgConnection, sql: &str, tid: &str) -> Vec<Value> {
     let rows: Vec<(String, i32, f64)> = sqlx::query_as(sql)
         .bind(tid)
-        .fetch_all(db)
+        .fetch_all(&mut *db)
         .await
         .unwrap_or_default();
     rows.into_iter()

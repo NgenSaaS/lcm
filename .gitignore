@@ -13,8 +13,9 @@ dist-ssr
 *.local
 
 # Environment / secrets (keep *.example templates)
+# NOTE: `.env*` (not just `.env.*`) so stray copies like `.env1` / `.env-old` are never committed.
 .env
-.env.*
+.env*
 !.env.example
 !.env.deploy.example
 !.env.prod.local.example
@@ -82,3 +83,9 @@ docs/logistics-crm-deploy.zip
 # Rust backend
 backend-rs/target/
 
+
+# Local scratch / debug output (may contain cookies, tokens or credentials)
+.tmp-*
+*.tmp.txt
+debug-*.log
+.claude-work/

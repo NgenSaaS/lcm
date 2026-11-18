@@ -403,3 +403,102 @@
     padding: 0.75rem;
   }
 }
+
+/*
+ * Harbour: the quick-enquiry assistant in navy, gold and white only — a square
+ * gold button (no mascot, ring or lightning), flat panel with 1px rules, gold for
+ * the selected option. Other presets keep the styles above.
+ */
+html[data-tricolor] .qeb-fab-wrap,
+html[data-tricolor] .qeb-fab,
+html[data-tricolor] .qeb-fab-img {
+  border-radius: 0 !important; /* square, overriding the .allow-round circle */
+}
+html[data-tricolor] .qeb-fab-ring,
+html[data-tricolor] .qeb-lightning-canvas {
+  display: none;
+}
+html[data-tricolor] .qeb-fab {
+  background: var(--lcm-accent);
+  color: var(--lcm-accent-contrast);
+  border: 1px solid var(--lcm-accent);
+  box-shadow: none;
+  --hi-accent: var(--lcm-accent-contrast);
+}
+html[data-tricolor] .qeb-fab:hover,
+html[data-tricolor] .qeb-fab--dragging {
+  box-shadow: 0 0 0 2px var(--lcm-bg), 0 0 0 3px var(--lcm-accent);
+}
+html[data-tricolor] .qeb-panel {
+  background: var(--lcm-surface);
+  border-color: var(--lcm-border);
+  color: var(--lcm-text);
+  box-shadow: none;
+}
+html[data-tricolor] .qeb-header {
+  background: var(--lcm-surface);
+  color: var(--lcm-text);
+  border-bottom: 3px solid var(--lcm-accent);
+}
+html[data-tricolor] .qeb-header :is(.text-white\/85, p) {
+  color: var(--lcm-text);
+}
+html[data-tricolor] :is(.qeb-header-icon, .qeb-header-close) {
+  border-color: var(--lcm-border);
+  background: transparent;
+  color: var(--lcm-text);
+}
+html[data-tricolor] .qeb-header-icon path,
+html[data-tricolor] .qeb-header-icon rect {
+  fill: var(--lcm-accent);
+  stroke: var(--lcm-accent);
+}
+html[data-tricolor] .qeb-header-icon .qe-icon__plus {
+  fill: none;
+  stroke: var(--lcm-accent-contrast);
+}
+html[data-tricolor] .qeb-progress-seg {
+  background: var(--lcm-border);
+  opacity: 0.35;
+}
+html[data-tricolor] .qeb-progress-fill {
+  background: var(--lcm-accent);
+}
+html[data-tricolor] .qeb-footer {
+  background: var(--lcm-surface);
+  border-top-color: var(--lcm-border);
+}
+html[data-tricolor] :is(.qeb-chip, .qeb-tile, .qeb-route-card, .qeb-review-inner, .qeb-skip-tbd) {
+  background: var(--lcm-surface);
+  border-color: var(--lcm-border);
+  color: var(--lcm-text);
+  box-shadow: none;
+}
+html[data-tricolor] :is(.qeb-chip, .qeb-tile, .qeb-skip-tbd):hover {
+  background: var(--lcm-surface);
+  border-color: var(--lcm-accent);
+  box-shadow: none;
+}
+html[data-tricolor] :is(.qeb-chip--active, .qeb-tile--active) {
+  background: var(--lcm-accent);
+  border-color: var(--lcm-accent);
+  color: var(--lcm-accent-contrast);
+  box-shadow: none;
+  --hi-accent: var(--lcm-accent-contrast);
+}
+html[data-tricolor] .qeb-review {
+  background: var(--lcm-accent);
+}
+html[data-tricolor] .qeb-route-arrow {
+  background: none;
+  color: var(--lcm-accent);
+}
+html[data-tricolor][data-mode='light'] .qeb-route-arrow {
+  color: var(--lcm-text);
+}
+html[data-tricolor] :is(.qeb-review-row) {
+  border-bottom-color: var(--lcm-border);
+}
+html[data-tricolor] :is(.qeb-review-label, .qeb-review-value) {
+  color: var(--lcm-text);
+}

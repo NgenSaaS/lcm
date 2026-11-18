@@ -12,6 +12,7 @@ import { icons } from '../../components/icons/TableActionIcons'
 import { canUseSalesPipeline } from '../../utils/permissions'
 import { Modal } from '../../components/ui/Modal'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { toastDeletedWithUndo } from '../../utils/undoDelete'
 import { Badge } from '../../components/ui/Badge'
 import { useHydrated } from '../../hooks/useHydrated'
 import { ListPageBody } from '../../components/tables/ListPageBody'
@@ -172,14 +173,14 @@ export function InvoicesList() {
                     a.download = 'invoices-gl.csv'
                     a.click()
                     URL.revokeObjectURL(url)
-                    toast.success('GL CSV downloaded')
+                    toast.success('Accounting export downloaded')
                   } catch (e) {
                     const d = e?.response?.data?.detail
                     toast.error(typeof d === 'string' ? d : e?.message || 'GL export failed')
                   }
                 }}
               >
-                Export GL CSV
+                Export for accounting (CSV)
               </Button>
             ) : null}
             <Button to="/invoices/new" variant="primary">
@@ -256,13 +257,15 @@ export function InvoicesList() {
       <ConfirmDialog
         open={!!deleteId}
         title="Delete invoice?"
-        message="Removes this invoice from local storage."
+        message="The invoice, its lines and its shipments are removed. You can undo this for 30 days from Recently deleted."
         onClose={() => setDeleteId(null)}
         onConfirm={() => {
           void (async () => {
             try {
-              await deleteInvoice(deleteId)
-              toast.success('Deleted')
+              const res = await deleteInvoice(deleteId)
+              toastDeletedWithUndo('invoice', res, isApiMode() ? reloadInvoices : undefined)
+              // The server list does not drop the row by itself.
+              if (isApiMode()) void reloadInvoices()
             } catch (e) {
               const d = e?.response?.data?.detail
               toast.error(typeof d === 'string' ? d : e?.message || 'Delete failed')

@@ -6,6 +6,10 @@ import { config, library } from '@fortawesome/fontawesome-svg-core'
 import '@fortawesome/fontawesome-svg-core/styles.css'
 import {
   faBan,
+  faBell,
+  faInbox,
+  faTowerBroadcast,
+  faSliders,
   faBars,
   faBook,
   faChartColumn,
@@ -48,6 +52,10 @@ config.autoAddCss = false
 
 library.add(
   faBan,
+  faBell,
+  faInbox,
+  faTowerBroadcast,
+  faSliders,
   faBars,
   faBook,
   faChartColumn,
@@ -107,6 +115,9 @@ export const FA_NAV = {
   air: 'plane',
   sea: 'ship',
   hourglass: 'hourglass-half',
+  inbox: 'inbox',
+  channels: 'tower-broadcast',
+  automation: 'sliders',
 }
 
 export const FA_TABLE = {

@@ -24,6 +24,8 @@ async fn main() -> Result<()> {
     if looks_like_pgbouncer(&direct) {
         bail!("Refusing to migrate through PgBouncer. Set DATABASE_DIRECT_URL to Postgres.");
     }
+    // Never print the password (logs end up in CI and container output).
+    let direct = redact_password(&direct);
 
     match cmd {
         "upgrade" | "all" => {
@@ -42,7 +44,10 @@ async fn main() -> Result<()> {
             println!("Migrations applied.");
         }
         "info" | "current" => {
-            println!("DATABASE_URL={}", normalize_pg_url(&cfg.database_url));
+            println!(
+                "DATABASE_URL={}",
+                redact_password(&normalize_pg_url(&cfg.database_url))
+            );
             println!("DATABASE_DIRECT_URL={direct}");
             println!("Baseline: backend-rs/schema/baseline_033.sql (if public.users missing)");
             println!("Migrations dir: backend-rs/migrations (sqlx)");
@@ -57,4 +62,29 @@ async fn main() -> Result<()> {
         other => bail!("unknown command: {other} (upgrade|bootstrap|run|info|add)"),
     }
     Ok(())
+}
+
+fn redact_password(url: &str) -> String {
+    match (url.find("://"), url.rfind('@')) {
+        (Some(s), Some(at)) if at > s + 3 => {
+            let creds = &url[s + 3..at];
+            match creds.find(':') {
+                Some(c) => format!("{}{}:***{}", &url[..s + 3], &creds[..c], &url[at..]),
+                None => url.to_string(),
+            }
+        }
+        _ => url.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod redact_tests {
+    #[test]
+    fn hides_password() {
+        assert_eq!(
+            super::redact_password("postgres://app:s3cr%40t@db:5432/x"),
+            "postgres://app:***@db:5432/x"
+        );
+        assert_eq!(super::redact_password("postgres://db/x"), "postgres://db/x");
+    }
 }

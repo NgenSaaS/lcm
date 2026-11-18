@@ -16,6 +16,7 @@ import { icons } from '../../components/icons/TableActionIcons'
 import { canUseSalesPipeline } from '../../utils/permissions'
 import { Modal } from '../../components/ui/Modal'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { toastDeletedWithUndo } from '../../utils/undoDelete'
 import { Badge } from '../../components/ui/Badge'
 import { useHydrated } from '../../hooks/useHydrated'
 import { ListPageBody } from '../../components/tables/ListPageBody'
@@ -208,13 +209,15 @@ export function QuotationsList() {
       <ConfirmDialog
         open={!!deleteId}
         title="Delete quotation?"
-        message="Removes this quotation from local storage."
+        message="The quotation and its lines are removed. You can undo this for 30 days from Recently deleted."
         onClose={() => setDeleteId(null)}
         onConfirm={() => {
           void (async () => {
             try {
-              await deleteQuotation(deleteId)
-              toast.success('Deleted')
+              const res = await deleteQuotation(deleteId)
+              toastDeletedWithUndo('quotation', res, isApiMode() ? reloadQuotations : undefined)
+              // The server list does not drop the row by itself.
+              if (isApiMode()) void reloadQuotations()
             } catch (e) {
               const d = e?.response?.data?.detail
               toast.error(typeof d === 'string' ? d : e?.message || 'Delete failed')

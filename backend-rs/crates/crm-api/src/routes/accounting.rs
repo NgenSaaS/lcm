@@ -16,7 +16,6 @@ use lcm_integrations::adapter_for_provider;
 use serde::Deserialize;
 use serde_json::json;
 use sha2::Sha256;
-use uuid::Uuid;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -62,6 +61,10 @@ async fn get_settings(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let row: Option<(
         Option<String>,
         bool,
@@ -73,7 +76,7 @@ async fn get_settings(
            FROM accounting_sync_settings WHERE tenant_id = $1"#,
     )
     .bind(&user.tenant_id)
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *rls)
     .await
     .ok()
     .flatten();
@@ -123,6 +126,10 @@ async fn put_settings(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let _ = sqlx::query(
         r#"INSERT INTO accounting_sync_settings (tenant_id, provider, enabled, sync_mode, account_mappings)
            VALUES ($1, $2, COALESCE($3,false), COALESCE($4,'on_paid'), COALESCE($5,'{}'::jsonb))
@@ -137,8 +144,11 @@ async fn put_settings(
     .bind(body.enabled)
     .bind(body.sync_mode.as_deref())
     .bind(body.account_mappings)
-    .execute(&state.db)
+    .execute(&mut *rls)
     .await;
+    if let Err(e) = rls.commit().await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
     get_settings(State(state), jar, headers)
         .await
         .into_response()
@@ -201,13 +211,17 @@ async fn list_outbox(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let rows = sqlx::query_as::<_, (String, Option<String>, Option<String>, i32, Option<String>)>(
         r#"SELECT id, status, idempotency_key, COALESCE(attempts,0), event
            FROM accounting_sync_outbox WHERE tenant_id = $1
            ORDER BY created_at DESC NULLS LAST LIMIT 100"#,
     )
     .bind(&user.tenant_id)
-    .fetch_all(&state.db)
+    .fetch_all(&mut *rls)
     .await
     .unwrap_or_default();
     Json(json!({
@@ -228,6 +242,10 @@ async fn retry_outbox(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let n = sqlx::query(
         r#"UPDATE accounting_sync_outbox SET
              status = 'pending', next_retry_at = NOW(), last_error = NULL, updated_at = NOW()
@@ -235,10 +253,13 @@ async fn retry_outbox(
     )
     .bind(&job_id)
     .bind(&user.tenant_id)
-    .execute(&state.db)
+    .execute(&mut *rls)
     .await
     .map(|r| r.rows_affected())
     .unwrap_or(0);
+    if let Err(e) = rls.commit().await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
     if n == 0 {
         return (
             StatusCode::NOT_FOUND,
@@ -375,20 +396,23 @@ async fn xero_start(
         )
             .into_response();
     }
-    let nonce = Uuid::new_v4().to_string();
-    let state_token = format!("{}:xero:{}:{}", user.tenant_id, nonce, utc_now());
-    let sig = short_hmac(&state.auth.jwt_secret, &state_token);
-    let full_state = format!("{state_token}:{sig}");
-    if let Some(mut redis) = state.redis.clone() {
-        let key = format!("crm:oidc:state:{full_state}");
-        let _: Result<(), _> = redis::cmd("SET")
-            .arg(&key)
-            .arg(&user.tenant_id)
-            .arg("EX")
-            .arg(600)
-            .query_async(&mut redis)
-            .await;
+    if !(user.role == "admin"
+        || user.role == "boss"
+        || user.is_super_user
+        || user.is_platform_admin)
+    {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"detail": "Only an admin can connect accounting software"})),
+        )
+            .into_response();
     }
+    let full_state = crate::routes::accounting_ext::sign_oauth_state(
+        &state.auth.jwt_secret,
+        &user.tenant_id,
+        "xero",
+    );
+    crate::routes::accounting_ext::remember_state(&state, &full_state).await;
     let scope = urlencoding::encode(
         "openid offline_access accounting.transactions accounting.contacts accounting.settings.read",
     );
@@ -422,11 +446,19 @@ async fn xero_callback(
     let Some(oauth_state) = q.state else {
         return Redirect::temporary("/accounting/settings?connected=0").into_response();
     };
-    let parts: Vec<_> = oauth_state.split(':').collect();
-    if parts.len() < 5 {
+    // The tenant comes from a signed, expiring, single-use state — never from an unverified string.
+    let Some(tenant_id) = crate::routes::accounting_ext::verify_oauth_state(
+        &state.auth.jwt_secret,
+        &oauth_state,
+        "xero",
+    ) else {
+        tracing::warn!("xero callback with invalid or expired state");
+        return Redirect::temporary("/accounting/settings?connected=0").into_response();
+    };
+    if !crate::routes::accounting_ext::consume_state(&state, &oauth_state).await {
         return Redirect::temporary("/accounting/settings?connected=0").into_response();
     }
-    let tenant_id = parts[0];
+    let tenant_id = tenant_id.as_str();
     let client_id = std::env::var("XERO_CLIENT_ID").unwrap_or_default();
     let client_secret = std::env::var("XERO_CLIENT_SECRET").unwrap_or_default();
     let redirect = std::env::var("XERO_REDIRECT_URI").unwrap_or_default();
@@ -506,6 +538,10 @@ async fn xero_disconnect(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let _ = sqlx::query(
         r#"UPDATE accounting_sync_settings SET
             enabled = false, org_id = NULL,
@@ -513,8 +549,11 @@ async fn xero_disconnect(
            WHERE tenant_id = $1"#,
     )
     .bind(&user.tenant_id)
-    .execute(&state.db)
+    .execute(&mut *rls)
     .await;
+    if let Err(e) = rls.commit().await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
     Json(json!({"ok": true})).into_response()
 }
 
@@ -580,20 +619,4 @@ async fn xero_webhook(
     }
 
     Json(json!({"ok": true})).into_response()
-}
-
-fn utc_now() -> i64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
-}
-
-fn short_hmac(secret: &str, msg: &str) -> String {
-    use hmac::{Hmac, Mac};
-    type HmacSha256 = Hmac<Sha256>;
-    let mut mac = HmacSha256::new_from_slice(secret.as_bytes()).expect("hmac");
-    mac.update(msg.as_bytes());
-    hex::encode(mac.finalize().into_bytes())[..16].to_string()
 }

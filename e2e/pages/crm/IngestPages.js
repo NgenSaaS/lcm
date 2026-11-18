@@ -18,7 +18,7 @@ export class IngestPage {
   async open() {
     await goToNav(this.page, 'Doc ingest')
     await expect(this.page).toHaveURL(/\/ingest(?!\/)/)
-    await expect(this.page.getByRole('heading', { name: /Document ingest/i })).toBeVisible({
+    await expect(this.page.getByRole('heading', { name: /Document ingest|Upload documents/i })).toBeVisible({
       timeout: 20_000,
     })
   }

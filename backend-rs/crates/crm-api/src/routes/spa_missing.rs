@@ -46,6 +46,10 @@ async fn list_enquiry_drafts(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let rows: Vec<(
         String,
         Option<serde_json::Value>,
@@ -55,12 +59,12 @@ async fn list_enquiry_drafts(
         r#"SELECT id, proposed_json, source_message_id,
                   to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
            FROM enquiry_drafts
-           WHERE tenant_id = $1 AND status = 'pending'
+           WHERE tenant_id = $1 AND status IN ('PENDING_REVIEW', 'NEEDS_CLARIFICATION')
            ORDER BY created_at DESC NULLS LAST
            LIMIT 100"#,
     )
     .bind(&user.tenant_id)
-    .fetch_all(&state.db)
+    .fetch_all(&mut *rls)
     .await
     .unwrap_or_default();
     let items: Vec<_> = rows
@@ -91,69 +95,48 @@ async fn accept_enquiry_draft(
     Path(id): Path<String>,
     Json(body): Json<AcceptBody>,
 ) -> impl IntoResponse {
+    // Legacy endpoint (Settings → Email enquiry drafts). Delegates to the shared approval path so
+    // the enquiry is created by the same CRM rules as the automation inbox (ADR-0003).
     let user = match require_staff(&state, &headers, &jar).await {
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let draft: Option<(Option<serde_json::Value>,)> = sqlx::query_as(
-        "SELECT proposed_json FROM enquiry_drafts WHERE id = $1 AND tenant_id = $2 AND status = 'pending'",
-    )
-    .bind(&id)
-    .bind(&user.tenant_id)
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten();
-    let Some((proposed,)) = draft else {
-        return (
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
+    let client = body.client_id.as_deref().filter(|c| !c.trim().is_empty());
+    let mode = lcm_enquiry::automation::ApprovalMode::Manual {
+        user_id: user.id.clone(),
+    };
+    let out =
+        lcm_enquiry::automation::approve_draft(&mut rls, &id, &mode, None, None, client, None)
+            .await;
+    let _ = &body.notes;
+    match out {
+        Ok(lcm_enquiry::automation::ApproveOutcome::Approved { enquiry_id }) => {
+            if let Err(e) = rls.commit().await {
+                return crate::routes::staff::rls_error(&e).into_response();
+            }
+            Json(json!({"draftId": id, "enquiryId": enquiry_id, "status": "accepted"}))
+                .into_response()
+        }
+        Ok(lcm_enquiry::automation::ApproveOutcome::NotFound) => (
             StatusCode::NOT_FOUND,
             Json(json!({"detail": "Draft not found"})),
         )
-            .into_response();
-    };
-    let enquiry_id = format!("e_{}", uuid::Uuid::new_v4().simple());
-    let client_id = body.client_id;
-    let notes = body.notes.or_else(|| {
-        proposed.as_ref().and_then(|p| {
-            p.get("notes")
-                .or_else(|| p.get("subject"))
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string())
-        })
-    });
-    let contact_email = proposed
-        .as_ref()
-        .and_then(|p| p.get("fromEmail").and_then(|v| v.as_str()))
-        .map(|s| s.to_string());
-    let ins = sqlx::query(
-        r#"INSERT INTO enquiries (id, tenant_id, client_id, enquiry_remarks, contact_email, created_at)
-           VALUES ($1, $2, $3, $4, $5, NOW())"#,
-    )
-    .bind(&enquiry_id)
-    .bind(&user.tenant_id)
-    .bind(&client_id)
-    .bind(&notes)
-    .bind(&contact_email)
-    .execute(&state.db)
-    .await;
-    if let Err(e) = ins {
-        return (
-            StatusCode::BAD_REQUEST,
+            .into_response(),
+        Ok(_) => (
+            StatusCode::CONFLICT,
+            Json(json!({"detail": "Draft is no longer pending"})),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::UNPROCESSABLE_ENTITY,
             Json(json!({"detail": e.to_string()})),
         )
-            .into_response();
+            .into_response(),
     }
-    let _ = sqlx::query(
-        r#"UPDATE enquiry_drafts SET status = 'accepted', reviewed_by_user_id = $2, enquiry_id = $3
-           WHERE id = $1 AND tenant_id = $4"#,
-    )
-    .bind(&id)
-    .bind(&user.id)
-    .bind(&enquiry_id)
-    .bind(&user.tenant_id)
-    .execute(&state.db)
-    .await;
-    Json(json!({"draftId": id, "enquiryId": enquiry_id, "status": "accepted"})).into_response()
 }
 
 async fn reject_enquiry_draft(
@@ -166,25 +149,30 @@ async fn reject_enquiry_draft(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let n = sqlx::query(
-        r#"UPDATE enquiry_drafts SET status = 'rejected', reviewed_by_user_id = $2
-           WHERE id = $1 AND tenant_id = $3"#,
-    )
-    .bind(&id)
-    .bind(&user.id)
-    .bind(&user.tenant_id)
-    .execute(&state.db)
-    .await
-    .map(|r| r.rows_affected())
-    .unwrap_or(0);
-    if n == 0 {
-        return (
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
+    let out = lcm_enquiry::automation::reject_draft(&mut rls, &id, &user.id, None, None).await;
+    match out {
+        Ok(lcm_enquiry::automation::TransitionOutcome::Done { .. }) => {
+            if let Err(e) = rls.commit().await {
+                return crate::routes::staff::rls_error(&e).into_response();
+            }
+            Json(json!({"status": "rejected"})).into_response()
+        }
+        Ok(lcm_enquiry::automation::TransitionOutcome::NotFound) => (
             StatusCode::NOT_FOUND,
             Json(json!({"detail": "Draft not found"})),
         )
-            .into_response();
+            .into_response(),
+        Ok(_) => (
+            StatusCode::CONFLICT,
+            Json(json!({"detail": "Draft is no longer pending"})),
+        )
+            .into_response(),
+        Err(e) => crate::routes::staff::rls_error(&e).into_response(),
     }
-    Json(json!({"status": "rejected"})).into_response()
 }
 
 async fn demo_data_status(
@@ -255,10 +243,17 @@ async fn demo_data_remove(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let _ = sqlx::query("DELETE FROM demo_seed_marker WHERE tenant_id = $1")
         .bind(&user.tenant_id)
-        .execute(&state.db)
+        .execute(&mut *rls)
         .await;
+    if let Err(e) = rls.commit().await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
     Json(json!({"ok": true, "detail": "Demo marker cleared (sample_* rows not bulk-deleted from Rust)"})).into_response()
 }
 
@@ -338,7 +333,7 @@ fn gstin_checksum_char(body14: &str) -> Option<char> {
     Some(GSTIN_CHARS[check as usize] as char)
 }
 
-fn validate_gstin(value: Option<&str>) -> serde_json::Value {
+pub(crate) fn validate_gstin(value: Option<&str>) -> serde_json::Value {
     let raw = value.unwrap_or("").trim().to_uppercase().replace(' ', "");
     if raw.is_empty() {
         return json!({"ok": true, "empty": true, "normalized": "", "message": null});
@@ -386,7 +381,7 @@ fn validate_gstin(value: Option<&str>) -> serde_json::Value {
     json!({"ok": true, "empty": false, "normalized": raw, "message": null})
 }
 
-fn validate_iec(value: Option<&str>) -> serde_json::Value {
+pub(crate) fn validate_iec(value: Option<&str>) -> serde_json::Value {
     let raw = value.unwrap_or("").trim().to_uppercase().replace(' ', "");
     if raw.is_empty() {
         return json!({"ok": true, "empty": true, "normalized": "", "message": null});
@@ -505,12 +500,55 @@ async fn compliance_readiness(
         mode = "sea".into();
     }
     let dg = q.dangerous_goods.unwrap_or(false);
+    Json(readiness_payload(&direction, &mode, dg)).into_response()
+}
 
+/// Soft stub — platform admins have no tenant onboarding checklist.
+async fn get_onboarding(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    let user = match require_staff(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
+    };
+    if user.is_platform_admin || user.tenant_id.is_empty() {
+        return Json(json!({ "complete": true })).into_response();
+    }
+    Json(json!({
+        "complete": false,
+        "brandingDone": false,
+        "usersInvited": false,
+        "brevoSenderDone": false,
+        "clientsImported": false,
+        "firstEnquiry": false,
+        "firstQuote": false,
+    }))
+    .into_response()
+}
+
+async fn patch_onboarding(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    let user = match require_staff(&state, &headers, &jar).await {
+        Ok(u) => u,
+        Err(e) => return e.into_response(),
+    };
+    let _ = user;
+    Json(json!({ "complete": true })).into_response()
+}
+
+/// Document checklist for a direction (import/export), mode (air/sea/road/multimodal) and
+/// dangerous-goods flag. Shared by the generic readiness page and per-enquiry readiness.
+pub fn readiness_payload(direction: &str, mode: &str, dg: bool) -> serde_json::Value {
     let mut docs = vec![
         json!({"code": "commercial_invoice", "label": "Commercial invoice", "level": "required"}),
         json!({"code": "packing_list", "label": "Packing list", "level": "required"}),
     ];
-    match mode.as_str() {
+    match mode {
         "air" => {
             docs.push(json!({"code": "awb", "label": "Air waybill (AWB)", "level": "required"}))
         }
@@ -567,7 +605,7 @@ async fn compliance_readiness(
         json!({"active": false, "warnings": [], "message": null})
     };
 
-    Json(json!({
+    json!({
         "direction": direction,
         "mode": mode,
         "dangerousGoods": dg,
@@ -575,44 +613,5 @@ async fn compliance_readiness(
         "requiredCount": required_count,
         "summary": format!("{required_count} required · {total} total for {direction}/{mode}"),
         "dg": dg_block
-    }))
-    .into_response()
-}
-
-/// Soft stub — platform admins have no tenant onboarding checklist.
-async fn get_onboarding(
-    State(state): State<AppState>,
-    jar: CookieJar,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let user = match require_staff(&state, &headers, &jar).await {
-        Ok(u) => u,
-        Err(e) => return e.into_response(),
-    };
-    if user.is_platform_admin || user.tenant_id.is_empty() {
-        return Json(json!({ "complete": true })).into_response();
-    }
-    Json(json!({
-        "complete": false,
-        "brandingDone": false,
-        "usersInvited": false,
-        "brevoSenderDone": false,
-        "clientsImported": false,
-        "firstEnquiry": false,
-        "firstQuote": false,
-    }))
-    .into_response()
-}
-
-async fn patch_onboarding(
-    State(state): State<AppState>,
-    jar: CookieJar,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let user = match require_staff(&state, &headers, &jar).await {
-        Ok(u) => u,
-        Err(e) => return e.into_response(),
-    };
-    let _ = user;
-    Json(json!({ "complete": true })).into_response()
+    })
 }

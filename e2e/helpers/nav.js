@@ -4,9 +4,11 @@ import { dismissAppTourIfOpen } from './storage.js'
 /** Labels whose testids follow the route path, not the English label. */
 const NAV_TESTID_BY_LABEL = {
   'Accounting sync': 'nav-accounting-settings',
+  'Accounting connection': 'nav-accounting-settings',
   'Bulk import': 'nav-import-upload',
   'Import jobs': 'nav-import-jobs',
   'Doc ingest': 'nav-ingest',
+  'Upload documents': 'nav-ingest',
 }
 
 /** Click sidebar link by visible label (i18n English). */

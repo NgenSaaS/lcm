@@ -16,55 +16,89 @@ pub struct IngestOutcome {
     pub channel: SourceChannel,
 }
 
-/// Resolve tenant from slug hint, routing key (DID/inbox), or host subdomain slug.
+/// Resolve the receiving tenant for an inbound message.
+///
+/// Security finding H5: the routing table (DID / WhatsApp business number / inbound address) is
+/// the only trusted source in production. Payload `tenantSlug` hints and Host subdomains are
+/// caller-controlled, so they are honoured only outside production (local testing). Unrouted
+/// messages return `Ok(None)` in production instead of silently landing in the default tenant.
 pub async fn resolve_tenant_id(
     db: &PgPool,
     channel: SourceChannel,
     routing_key: Option<&str>,
     tenant_slug_hint: Option<&str>,
     host_slug: Option<&str>,
-) -> Result<String> {
-    // 1) Explicit slug in payload
-    if let Some(slug) = tenant_slug_hint.map(str::trim).filter(|s| !s.is_empty()) {
-        if let Some(id) = lookup_tenant_by_slug(db, slug).await? {
-            return Ok(id);
-        }
-    }
+) -> Result<Option<String>> {
+    let production = std::env::var("ENVIRONMENT").unwrap_or_default() == "production";
+    resolve_tenant_id_with_policy(
+        db,
+        channel,
+        routing_key,
+        tenant_slug_hint,
+        host_slug,
+        production,
+    )
+    .await
+}
 
-    // 2) Host / subdomain slug
-    if let Some(slug) = host_slug.map(str::trim).filter(|s| !s.is_empty()) {
-        if let Some(id) = lookup_tenant_by_slug(db, slug).await? {
-            return Ok(id);
-        }
-    }
-
-    // 3) Routing table: exact channel + key, then channel=any
+pub async fn resolve_tenant_id_with_policy(
+    db: &PgPool,
+    channel: SourceChannel,
+    routing_key: Option<&str>,
+    tenant_slug_hint: Option<&str>,
+    host_slug: Option<&str>,
+    production: bool,
+) -> Result<Option<String>> {
+    // 1) Routing table: exact channel + key, then channel=any (trusted, operator-managed).
     if let Some(key) = routing_key.map(str::trim).filter(|s| !s.is_empty()) {
-        let normalized = normalize_routing_key(key);
-        if let Some(id) = lookup_route(db, channel.as_str(), &normalized).await? {
-            return Ok(id);
-        }
-        if let Some(id) = lookup_route(db, "any", &normalized).await? {
-            return Ok(id);
-        }
-        // Also try raw key and digits-only phone variants
-        if normalized != key {
-            if let Some(id) = lookup_route(db, channel.as_str(), key).await? {
-                return Ok(id);
-            }
-        }
-        let digits: String = key.chars().filter(|c| c.is_ascii_digit()).collect();
-        if !digits.is_empty() {
-            if let Some(id) = lookup_route(db, channel.as_str(), &digits).await? {
-                return Ok(id);
-            }
-            if let Some(id) = lookup_route(db, "any", &digits).await? {
-                return Ok(id);
-            }
+        if let Some(id) = lookup_routing_key(db, channel, key).await? {
+            return Ok(Some(id));
         }
     }
+    if production {
+        return Ok(None);
+    }
 
-    Ok(DEFAULT_TENANT_ID.to_string())
+    // 2) Dev/test only: explicit slug in payload, then Host subdomain.
+    for slug in [tenant_slug_hint, host_slug].into_iter().flatten() {
+        let slug = slug.trim();
+        if slug.is_empty() {
+            continue;
+        }
+        if let Some(id) = lookup_tenant_by_slug(db, slug).await? {
+            return Ok(Some(id));
+        }
+    }
+    Ok(Some(DEFAULT_TENANT_ID.to_string()))
+}
+
+async fn lookup_routing_key(
+    db: &PgPool,
+    channel: SourceChannel,
+    key: &str,
+) -> Result<Option<String>> {
+    let normalized = normalize_routing_key(key);
+    if let Some(id) = lookup_route(db, channel.as_str(), &normalized).await? {
+        return Ok(Some(id));
+    }
+    if let Some(id) = lookup_route(db, "any", &normalized).await? {
+        return Ok(Some(id));
+    }
+    if normalized != key {
+        if let Some(id) = lookup_route(db, channel.as_str(), key).await? {
+            return Ok(Some(id));
+        }
+    }
+    let digits: String = key.chars().filter(|c| c.is_ascii_digit()).collect();
+    if !digits.is_empty() {
+        if let Some(id) = lookup_route(db, channel.as_str(), &digits).await? {
+            return Ok(Some(id));
+        }
+        if let Some(id) = lookup_route(db, "any", &digits).await? {
+            return Ok(Some(id));
+        }
+    }
+    Ok(None)
 }
 
 fn normalize_routing_key(key: &str) -> String {
@@ -186,6 +220,7 @@ pub async fn ingest_raw_message(
 
 /// Claim a queued message, run extraction, write parsed_json + enquiry draft.
 pub async fn claim_and_parse_message(db: &PgPool, inbound_id: &str) -> Result<Option<String>> {
+    #[allow(clippy::type_complexity)]
     let row: Option<(
         String,
         String,
@@ -276,7 +311,7 @@ async fn persist_parsed(
 
     sqlx::query(
         r#"INSERT INTO enquiry_drafts (id, tenant_id, source_message_id, proposed_json, status, created_at)
-           VALUES ($1, $2, $3, $4, 'pending', NOW())"#,
+           VALUES ($1, $2, $3, $4, 'PENDING_REVIEW', NOW())"#,
     )
     .bind(&draft_id)
     .bind(tenant_id)
@@ -301,4 +336,89 @@ pub async fn mark_parse_failed(db: &PgPool, inbound_id: &str, err: &str) -> Resu
     .execute(db)
     .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod routing_tests {
+    use super::*;
+
+    async fn pool() -> Option<PgPool> {
+        let url = std::env::var("DATABASE_URL").ok()?;
+        let pool = PgPool::connect(&url).await.ok()?;
+        let ready: bool =
+            sqlx::query_scalar("SELECT to_regclass('public.tenant_inbound_routes') IS NOT NULL")
+                .fetch_one(&pool)
+                .await
+                .unwrap_or(false);
+        ready.then_some(pool)
+    }
+
+    #[tokio::test]
+    async fn production_trusts_only_the_routing_table() {
+        let Some(db) = pool().await else {
+            assert!(
+                std::env::var("LCM_REQUIRE_DB_TESTS").ok().as_deref() != Some("1"),
+                "DB required"
+            );
+            return;
+        };
+        let tag = &Uuid::new_v4().simple().to_string()[..10];
+        let (tid, slug) = (format!("t_rt_{tag}"), format!("rt-{tag}"));
+        sqlx::query("INSERT INTO tenants (id, slug, name, created_at) VALUES ($1,$2,$2,NOW())")
+            .bind(&tid)
+            .bind(&slug)
+            .execute(&db)
+            .await
+            .unwrap();
+        let did = format!(
+            "+9180{}",
+            tag.chars()
+                .filter(|c| c.is_ascii_digit())
+                .collect::<String>()
+        );
+        sqlx::query(
+            "INSERT INTO tenant_inbound_routes (id, tenant_id, channel, routing_key) VALUES ($1,$2,'sms',$3)",
+        )
+        .bind(format!("tir_{tag}"))
+        .bind(&tid)
+        .bind(&did)
+        .execute(&db)
+        .await
+        .unwrap();
+
+        let routed =
+            resolve_tenant_id_with_policy(&db, SourceChannel::Sms, Some(&did), None, None, true)
+                .await
+                .unwrap();
+        assert_eq!(routed.as_deref(), Some(tid.as_str()));
+
+        // A payload slug hint must not route a message in production…
+        let hinted = resolve_tenant_id_with_policy(
+            &db,
+            SourceChannel::Sms,
+            Some("+10000"),
+            Some(&slug),
+            None,
+            true,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            hinted, None,
+            "payload tenantSlug must not be trusted in production"
+        );
+        // …and unknown routes are not dumped into the default tenant.
+        let unknown =
+            resolve_tenant_id_with_policy(&db, SourceChannel::Sms, None, None, None, true)
+                .await
+                .unwrap();
+        assert_eq!(unknown, None);
+
+        // Dev keeps the convenience fallbacks.
+        let dev =
+            resolve_tenant_id_with_policy(&db, SourceChannel::Sms, None, Some(&slug), None, false)
+                .await
+                .unwrap();
+        assert_eq!(dev.as_deref(), Some(tid.as_str()));
+    }
 }

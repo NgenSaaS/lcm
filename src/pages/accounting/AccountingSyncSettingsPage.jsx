@@ -23,6 +23,13 @@ import { Skeleton } from '../../components/ui/Skeleton'
 import { toast } from 'sonner'
 import { apiClient } from '../../services/apiClient'
 
+/** Plain names for the stored send modes (values unchanged). */
+const SYNC_MODE_LABELS = {
+  on_paid: 'When the invoice is paid',
+  on_issued: 'As soon as the invoice is issued',
+  manual: 'Only when I press Send',
+}
+
 export function AccountingSyncSettingsPage() {
   const [params] = useSearchParams()
   const [loading, setLoading] = useState(true)
@@ -106,7 +113,7 @@ export function AccountingSyncSettingsPage() {
   }, [params])
 
   if (!isApiMode()) {
-    return <p className="text-sm text-slate-500">API mode required.</p>
+    return <p className="text-sm text-slate-500">Not available in the offline demo.</p>
   }
   if (loading) {
     return (
@@ -152,13 +159,13 @@ export function AccountingSyncSettingsPage() {
             Invoices
           </Link>
         </p>
-        <h1 className="mt-1 text-xl font-bold text-slate-900 dark:text-white">Accounting sync</h1>
+        <h1 className="mt-1 text-xl font-bold text-slate-900 dark:text-white">Accounting connection</h1>
         <p className="mt-1 text-sm text-slate-500">
-          QuickBooks, Zoho Books, Xero, or TallyPrime. GL CSV remains the offline / rollback path.
+          Send invoices to QuickBooks, Zoho Books, Xero or TallyPrime. You can always download a CSV file for your accountant instead.
         </p>
       </div>
 
-      <Card title="Connection" subtitle="Provider and sync mode" accent="from-slate-700 to-emerald-900">
+      <Card title="Connection" subtitle="Your accounting software, and when invoices are sent to it" accent="from-slate-700 to-emerald-900">
         <div className="space-y-3 text-sm">
           <label className="flex items-center gap-2">
             <input
@@ -184,14 +191,14 @@ export function AccountingSyncSettingsPage() {
             </Select>
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-500">Sync mode</span>
+            <span className="mb-1 block text-xs font-semibold text-slate-500">When to send invoices</span>
             <Select
               value={form.syncMode}
               onChange={(e) => setForm((f) => ({ ...f, syncMode: e.target.value }))}
             >
               {(form.syncModes.length ? form.syncModes : ['on_paid', 'on_issued', 'manual']).map((m) => (
                 <option key={m} value={m}>
-                  {m}
+                  {SYNC_MODE_LABELS[m] || m}
                 </option>
               ))}
             </Select>
@@ -202,23 +209,23 @@ export function AccountingSyncSettingsPage() {
               checked={form.blockSyncedEdits}
               onChange={(e) => setForm((f) => ({ ...f, blockSyncedEdits: e.target.checked }))}
             />
-            Block edits after sync (void/reissue policy)
+            Lock invoices once sent (to change one, cancel it and issue a new one)
           </label>
           <div className="rounded border border-slate-200 p-3 text-xs dark:border-slate-700">
             <div>
-              Health:{' '}
+              Status:{' '}
               {health?.ok ? (
-                <span className="text-emerald-600">ok</span>
+                <span className="text-emerald-600">working</span>
               ) : (
-                <span className="text-amber-600">{health?.detail || 'n/a'}</span>
+                <span className="text-amber-600">{health?.detail || 'not checked yet'}</span>
               )}
             </div>
-            <div>Last sync: {form.lastSyncAt || '—'} ({form.lastSyncStatus || '—'})</div>
+            <div>Last sent: {form.lastSyncAt || 'never'} ({form.lastSyncStatus || '—'})</div>
             {form.lastSyncError ? <div className="text-rose-600">{form.lastSyncError}</div> : null}
             <div>
-              Tokens:{' '}
-              {form.accessTokenConfigured ? 'access configured' : 'no access token'}
-              {form.refreshTokenConfigured ? ' · refresh configured' : ''}
+              Sign-in:{' '}
+              {form.accessTokenConfigured ? 'connected' : 'not connected yet'}
+              {form.refreshTokenConfigured ? ' · stays signed in' : ''}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -237,13 +244,13 @@ export function AccountingSyncSettingsPage() {
                   a.download = 'invoices-gl.csv'
                   a.click()
                   URL.revokeObjectURL(url)
-                  toast.success('GL CSV downloaded (offline / rollback path)')
+                  toast.success('Accounting CSV downloaded')
                 } catch (e) {
-                  toast.error(e?.message || 'GL CSV failed')
+                  toast.error(e?.message || 'Could not download the CSV')
                 }
               }}
             >
-              Download GL CSV
+              Download CSV for your accountant
             </Button>
             <Button
               type="button"
@@ -264,13 +271,13 @@ export function AccountingSyncSettingsPage() {
                 }
               }}
             >
-              Tally XML zip
+              Tally file (XML, zipped)
             </Button>
           </div>
         </div>
       </Card>
 
-      <Card title="Cloud OAuth" subtitle="QuickBooks / Zoho / Xero" accent="from-blue-800 to-slate-800">
+      <Card title="Connect your accounting software" subtitle="Sign in to QuickBooks, Zoho or Xero to allow sending" accent="from-blue-800 to-slate-800">
         <div className="flex flex-wrap gap-2 text-sm">
           <Button
             type="button"
@@ -386,7 +393,7 @@ export function AccountingSyncSettingsPage() {
         </div>
       </Card>
 
-      <Card title="Ledger mappings" subtitle="Tally XML + Xero Account Codes / TaxType">
+      <Card title="Account matching" subtitle="Which ledger account and tax type each charge goes to in Tally or Xero">
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-sm">
           {['salesAccount', 'arAccount', 'bankAccount', 'defaultTaxType'].map((key) => (
             <label key={key} className="block text-xs">

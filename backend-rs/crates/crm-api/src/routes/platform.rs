@@ -9,7 +9,6 @@ use axum::response::IntoResponse;
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use axum_extra::extract::CookieJar;
-use lcm_auth::{decode_token, extract_access_token};
 use serde::Deserialize;
 use serde_json::json;
 use std::path::PathBuf;
@@ -69,35 +68,26 @@ async fn require_platform_admin(
     jar: &CookieJar,
     headers: &HeaderMap,
 ) -> Result<String, axum::response::Response> {
-    let Some(token) = extract_access_token(headers, jar) else {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail":"Not authenticated"})),
-        )
-            .into_response());
-    };
-    let Ok(claims) = decode_token(&state.auth, &token) else {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail":"Invalid token"})),
-        )
-            .into_response());
-    };
+    // Shared check: access tokens only, revoked tokens refused, user must exist (an MFA-pending
+    // or refresh token must never open the platform console).
+    let user = crate::routes::staff::require_authenticated(state, headers, jar)
+        .await
+        .map_err(|e| e.into_response())?;
     let admin: Option<(bool,)> =
         sqlx::query_as("SELECT COALESCE(is_platform_admin,false) FROM users WHERE id = $1")
-            .bind(&claims.sub)
+            .bind(&user.id)
             .fetch_optional(&state.db)
             .await
             .ok()
             .flatten();
-    if !admin.map(|(v,)| v).unwrap_or(false) {
+    if !(user.is_platform_admin && admin.map(|(v,)| v).unwrap_or(false)) {
         return Err((
             StatusCode::FORBIDDEN,
             Json(json!({"detail":"Platform admin required"})),
         )
             .into_response());
     }
-    Ok(claims.sub)
+    Ok(user.id)
 }
 
 #[derive(Deserialize)]
@@ -213,18 +203,36 @@ pub async fn list_tenants(
     .fetch_all(&mut *tx)
     .await
     .unwrap_or_default();
+    // Stored module switches, so the edit form shows (and saves back) the real state instead of
+    // defaulting every module to on.
+    let module_rows: Vec<(String, String, bool)> =
+        sqlx::query_as("SELECT tenant_id, module_code, enabled FROM tenant_modules")
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap_or_default();
     let _ = tx.commit().await;
+    let mut modules: std::collections::HashMap<String, serde_json::Map<String, serde_json::Value>> =
+        std::collections::HashMap::new();
+    for (tid, code, enabled) in module_rows {
+        modules.entry(tid).or_default().insert(code, json!(enabled));
+    }
+    let mgmt = crate::routes::platform_admin::management_tenant_id();
     Json(json!({
-        "items": rows.into_iter().map(|(id, slug, name, status, mode, expires, plan)| json!({
-            "id": id,
-            "slug": slug,
-            "name": name,
-            "status": status.unwrap_or_else(|| "active".into()),
-            "mode": mode.unwrap_or_else(|| "production".into()),
-            "expiresAt": expires,
-            "trialEndsAt": expires,
-            "plan": plan,
-        })).collect::<Vec<_>>()
+        "items": rows.into_iter().map(|(id, slug, name, status, mode, expires, plan)| {
+            let mods = modules.remove(&id).map(serde_json::Value::Object);
+            json!({
+                "id": id,
+                "slug": slug,
+                "name": name,
+                "status": status.unwrap_or_else(|| "active".into()),
+                "mode": mode.unwrap_or_else(|| "production".into()),
+                "expiresAt": expires,
+                "trialEndsAt": expires,
+                "plan": plan,
+                "isManagement": mgmt.as_deref() == Some(id.as_str()),
+                "modules": mods,
+            })
+        }).collect::<Vec<_>>()
     }))
     .into_response()
 }
@@ -361,18 +369,23 @@ async fn list_admins(
     if let Err(e) = require_platform_admin(&state, &jar, &headers).await {
         return e;
     }
-    let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
-        "SELECT id, email, name FROM users WHERE tenant_id = $1 AND role = 'admin' ORDER BY created_at",
+    let rows: Vec<(String, String, Option<String>, bool, bool)> = sqlx::query_as(
+        r#"SELECT id, email, name, COALESCE(is_super_user,false), COALESCE(is_platform_admin,false)
+           FROM users WHERE tenant_id = $1 AND role = 'admin' ORDER BY created_at"#,
     )
     .bind(&id)
     .fetch_all(&state.db)
     .await
     .unwrap_or_default();
-    Json(json!({
-        "items": rows.into_iter().map(|(id, email, name)| json!({
-            "id": id, "email": email, "name": name
-        })).collect::<Vec<_>>()
-    }))
+    let primary = crate::routes::platform_admin::primary_admin_id();
+    // The console expects a plain array.
+    Json(json!(rows
+        .into_iter()
+        .map(|(uid, email, name, sup, plat)| json!({
+            "id": uid, "email": email, "name": name, "isSuperUser": sup,
+            "isPlatformAdmin": plat, "isPrimaryPlatformAdmin": uid == primary,
+        }))
+        .collect::<Vec<_>>()))
     .into_response()
 }
 
@@ -670,30 +683,60 @@ async fn approve_demo_request(
     .await;
     let _ = tx2.commit().await;
 
-    // Best-effort email via Brevo
+    // E-mail a one-time "set your password" link — never the password itself.
     let login = tenant_login_url(&provisioned.slug);
-    if let Ok(key) = std::env::var("BREVO_API_KEY") {
-        if !key.is_empty() {
-            let body = json!({
-                "sender": {"name": "Logistics CRM", "email": std::env::var("BREVO_SENDER_EMAIL").unwrap_or_else(|_| "noreply@logisticscrm.app".into())},
-                "to": [{"email": provisioned.admin_email, "name": contact}],
-                "subject": "Your Logistics CRM trial workspace is ready",
-                "htmlContent": format!(
-                    "<p>Hi {contact},</p><p>Your trial workspace is ready.</p>\
-                     <p><a href=\"{login}\">Sign in</a></p>\
-                     <p>Email: {}<br/>Temporary password: {}</p>\
-                     <p>Please change your password after login. Trial ends when the header timer expires.</p>",
-                    provisioned.admin_email, provisioned.admin_password
-                ),
-            });
-            let _ = reqwest::Client::new()
-                .post("https://api.brevo.com/v3/smtp/email")
-                .header("api-key", key)
-                .json(&body)
-                .send()
-                .await;
+    let setup_url = match crate::routes::workspace::issue_account_setup_link(
+        &state,
+        &provisioned.tenant_id,
+        &provisioned.admin_email,
+        "admin",
+    )
+    .await
+    {
+        Ok(u) => Some(u),
+        Err(e) => {
+            tracing::error!(error = %format!("{e:#}"), "could not create account-setup link");
+            None
         }
-    }
+    };
+    let email_sent = match (crate::brevo::platform_mailer(), setup_url.as_deref()) {
+        (Some(m), Some(url)) => {
+            let esc = |s: &str| {
+                s.replace('&', "&amp;")
+                    .replace('<', "&lt;")
+                    .replace('>', "&gt;")
+                    .replace('"', "&quot;")
+            };
+            let html = format!(
+                "<div style=\"font-family:system-ui,sans-serif;font-size:14px;color:#1f2937\">\
+                 <p>Hi {},</p><p>Your Logistics CRM trial workspace is ready.</p>\
+                 <p><a href=\"{}\" style=\"display:inline-block;background:#2563eb;color:#fff;padding:10px 16px;text-decoration:none\">Set your password</a></p>\
+                 <p>Then sign in at <a href=\"{}\">{}</a> with {}.</p>\
+                 <p style=\"color:#6b7280;font-size:12px\">The link works once and expires in 7 days.</p></div>",
+                esc(&contact),
+                esc(url),
+                esc(&login),
+                esc(&login),
+                esc(&provisioned.admin_email)
+            );
+            let msg = crate::brevo::message(
+                &m,
+                &provisioned.admin_email,
+                "Your Logistics CRM trial workspace is ready",
+                &html,
+            );
+            match crate::brevo::send(&m, &msg).await {
+                Ok(_) => true,
+                Err(e) => {
+                    tracing::error!(detail = %e.detail(), "workspace-ready e-mail failed");
+                    false
+                }
+            }
+        }
+        _ => false,
+    };
+    // The operator only gets the temporary password when the prospect could not be e-mailed.
+    let fallback_password = (!email_sent).then(|| provisioned.admin_password.clone());
 
     Json(json!({
         "tenant": {
@@ -707,7 +750,9 @@ async fn approve_demo_request(
             "trialEndsAt": provisioned.expires_at,
         },
         "adminEmail": provisioned.admin_email,
-        "adminPassword": provisioned.admin_password,
+        "adminPassword": fallback_password,
+        "setupUrl": setup_url,
+        "emailSent": email_sent,
         "loginUrl": login,
     }))
     .into_response()

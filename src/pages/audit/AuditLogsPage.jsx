@@ -68,7 +68,7 @@ export function AuditLogsPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-xl font-bold text-slate-900 dark:text-white">Audit logs</h1>
-        <p className="text-sm text-slate-500">Audit logs require API mode.</p>
+        <p className="text-sm text-slate-500">Audit logs are not available in the offline demo.</p>
       </div>
     )
   }

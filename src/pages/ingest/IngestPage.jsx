@@ -46,7 +46,7 @@ export function IngestPage() {
       return
     }
     if (!isApiMode()) {
-      toast.error('Document ingest requires API mode')
+      toast.error('Uploading documents is not available in the offline demo')
       return
     }
     setBusy(true)
@@ -71,14 +71,14 @@ export function IngestPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Document ingest</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Upload documents</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
           Drop invoices, quotes, packing lists, or bills of lading. AI pre-fills an enquiry; you verify
           before anything is saved.
         </p>
       </div>
 
-      <Card title="Upload workspace" subtitle="PDF, PNG, JPEG, WebP, or a ZIP of those files (max 25 MB compressed)">
+      <Card title="Upload files" subtitle="PDF, PNG, JPEG, WebP, or a ZIP of those files (max 25 MB compressed)">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div
             data-testid="ingest-dropzone"
@@ -106,9 +106,10 @@ export function IngestPage() {
             <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
               Drag and drop files here
             </p>
-            <p className="mt-1 text-xs text-slate-500">or choose from disk — 1–3 files extract immediately; ZIP or more than 3 files queue in the background</p>
+            <p className="mt-1 text-xs text-slate-500">or choose from your computer. Up to 3 files are read straight away; a ZIP or more files are read in the background.</p>
             <input
               data-testid="ingest-file-input"
+              aria-label="Choose files to upload"
               className="mt-4 block w-full text-sm"
               type="file"
               multiple
@@ -141,7 +142,7 @@ export function IngestPage() {
 
       <Card title="Recent batches" subtitle="Job id, status, and progress">
         {jobs.length === 0 ? (
-          <p className="text-sm text-slate-500">No ingest jobs yet.</p>
+          <p className="text-sm text-slate-500">No uploads yet.</p>
         ) : (
           <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
             {jobs.map((j) => (

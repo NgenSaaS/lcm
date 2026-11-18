@@ -130,7 +130,7 @@ test.describe('ingest pages @ingest-actions @crm @api @staging', () => {
     page,
   }) => {
     const ingest = await tryOpenIngest(page)
-    await expect(page.getByRole('heading', { name: /Document ingest/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Document ingest|Upload documents/i })).toBeVisible()
     await expect(ingest.dropzone).toBeVisible()
     await expect(ingest.extractBtn).toBeDisabled()
     await ingest.dropFiles([{ name: 'invoice.pdf' }])

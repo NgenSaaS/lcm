@@ -5,20 +5,47 @@
  * stylesheet is loaded at runtime via `ensureThemeFonts` (`display=swap`).
  */
 
-export const DEFAULT_FONT_PAIR_ID = 'ibmPlex'
+export const DEFAULT_FONT_PAIR_ID = 'openSans'
 
 /** @typedef {{ id: string, label: string, description: string, sans: string, mono: string, googleFonts: string }} FontPair */
 
 /** @type {FontPair[]} */
 export const FONT_PAIRS = [
   {
+    id: 'openSans',
+    label: 'Open Sans',
+    description: 'Harbour default — Open Sans Light (300) with SemiBold labels.',
+    sans: "'Open Sans Variable', 'Open Sans'",
+    mono: "'Open Sans Variable', 'Open Sans'",
+    googleFonts: '',
+    selfHosted: true,
+  },
+  {
+    id: 'geist',
+    label: 'Geist',
+    description: 'Desk — Geist with Geist Mono for keys and codes.',
+    sans: "'Geist Variable', 'Geist'",
+    mono: "'Geist Mono Variable', 'Geist Mono'",
+    googleFonts: '',
+    selfHosted: true,
+  },
+  {
+    id: 'archivo',
+    label: 'Archivo + Space Mono',
+    description: 'Manifest — heavy condensed Archivo headings, Space Mono for codes and stamps.',
+    sans: "'Archivo Variable', 'Archivo'",
+    mono: "'Space Mono'",
+    googleFonts: '',
+    selfHosted: true,
+  },
+  {
     id: 'ibmPlex',
     label: 'IBM Plex',
     description: 'House default — Sans + Mono (FreightDesk).',
     sans: "'IBM Plex Sans'",
     mono: "'IBM Plex Mono'",
-    googleFonts:
-      'family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700',
+    googleFonts: '',
+    selfHosted: true,
   },
   {
     id: 'inter',

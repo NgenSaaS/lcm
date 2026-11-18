@@ -48,8 +48,8 @@ pub(crate) const UI_SQL_PUB: &str = UI_SQL;
 const APPEARANCE_SQL: &str = r#"
 SELECT COALESCE(row_to_json(t), '{}'::json) FROM (
     SELECT
-        COALESCE(theme_id, 'freightDesk') AS "themeId",
-        COALESCE(color_mode, 'light') AS "colorMode",
+        COALESCE(theme_id, 'harbour') AS "themeId",
+        COALESCE(color_mode, 'dark') AS "colorMode",
         font_pair_id AS "fontPairId",
         COALESCE(density, 'comfortable') AS "density",
         COALESCE(animation_speed, 'normal') AS "animationSpeed",
@@ -104,12 +104,19 @@ pub async fn put_ui_settings(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let _ = sqlx::query(
         "INSERT INTO ui_settings (tenant_id) VALUES ($1) ON CONFLICT (tenant_id) DO NOTHING",
     )
     .bind(&user.tenant_id)
-    .execute(&state.db)
+    .execute(&mut *rls)
     .await;
+    if let Err(e) = rls.commit().await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
     Json(body).into_response()
 }
 
@@ -175,6 +182,10 @@ pub async fn put_branding(
         .and_then(|v| v.as_str())
         .map(|s| s.trim())
         .filter(|s| !s.is_empty());
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let _ = sqlx::query(
         r#"
         INSERT INTO crm_branding_settings (
@@ -195,8 +206,11 @@ pub async fn put_branding(
     .bind(company_logo)
     .bind(favicon)
     .bind(header)
-    .execute(&state.db)
+    .execute(&mut *rls)
     .await;
+    if let Err(e) = rls.commit().await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
     Json(body).into_response()
 }
 
@@ -212,8 +226,8 @@ pub async fn get_appearance(
     let mut v = load_json(&state.db, APPEARANCE_SQL, &user.tenant_id).await;
     if v.as_object().map(|o| o.is_empty()).unwrap_or(true) {
         v = json!({
-            "themeId": "freightDesk",
-            "colorMode": "light",
+            "themeId": "harbour",
+            "colorMode": "dark",
             "fontPairId": null,
             "density": "comfortable",
             "animationSpeed": "normal",
@@ -223,6 +237,37 @@ pub async fn get_appearance(
     Json(v).into_response()
 }
 
+/// Short identifier from the appearance body (`[A-Za-z0-9_-]`, ≤64), or `None`.
+/// The browser normalises unknown ids back to its defaults on read, so the server
+/// only guards the shape of what it stores.
+fn appearance_ident(body: &serde_json::Value, key: &str) -> Option<String> {
+    let v = body.get(key)?.as_str()?.trim();
+    if v.is_empty()
+        || v.len() > 64
+        || !v
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return None;
+    }
+    Some(v.to_string())
+}
+
+/// `#rgb` / `#rrggbb` colour from the appearance body, or `None`.
+fn appearance_hex(body: &serde_json::Value, key: &str) -> Option<String> {
+    let v = body.get(key)?.as_str()?.trim();
+    let hex = v.strip_prefix('#')?;
+    if (hex.len() == 3 || hex.len() == 6) && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        Some(v.to_ascii_lowercase())
+    } else {
+        None
+    }
+}
+
+/// Save the workspace appearance ("Sync to workspace" in Settings → Appearance).
+/// Same rule as the Settings screen: workspace admins with super-user rights (or a
+/// platform admin). Fields that are missing or malformed keep their stored value;
+/// `fontPairId` / `primaryOverride` set to `null` clear the stored value.
 pub async fn put_appearance(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -233,14 +278,66 @@ pub async fn put_appearance(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let _ = sqlx::query(
+    if !((user.role == "admin" && user.is_super_user) || user.is_platform_admin) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"detail": "Only a workspace super admin can change the workspace appearance"})),
+        )
+            .into_response();
+    }
+    let color_mode = appearance_ident(&body, "colorMode")
+        .filter(|m| matches!(m.as_str(), "light" | "dark" | "system"));
+    let clear_font = body.get("fontPairId").is_some_and(|v| v.is_null());
+    let clear_primary = body.get("primaryOverride").is_some_and(|v| v.is_null());
+
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
+    if let Err(e) = sqlx::query(
         "INSERT INTO appearance_settings (tenant_id) VALUES ($1) ON CONFLICT (tenant_id) DO NOTHING",
     )
     .bind(&user.tenant_id)
-    .execute(&state.db)
+    .execute(&mut *rls)
+    .await
+    {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
+    let res = sqlx::query(
+        r#"UPDATE appearance_settings SET
+               theme_id = COALESCE($2, theme_id),
+               color_mode = COALESCE($3, color_mode),
+               font_pair_id = CASE WHEN $4::boolean THEN NULL ELSE COALESCE($5, font_pair_id) END,
+               density = COALESCE($6, density),
+               animation_speed = COALESCE($7, animation_speed),
+               primary_override = CASE WHEN $8::boolean THEN NULL ELSE COALESCE($9, primary_override) END,
+               updated_at = now()
+           WHERE tenant_id = $1"#,
+    )
+    .bind(&user.tenant_id)
+    .bind(appearance_ident(&body, "themeId"))
+    .bind(color_mode)
+    .bind(clear_font)
+    .bind(appearance_ident(&body, "fontPairId"))
+    .bind(appearance_ident(&body, "density"))
+    .bind(appearance_ident(&body, "animationSpeed"))
+    .bind(clear_primary)
+    .bind(appearance_hex(&body, "primaryOverride"))
+    .execute(&mut *rls)
     .await;
-    let _ = StatusCode::OK;
-    Json(body).into_response()
+    if let Err(e) = res {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
+    let stored: Option<(serde_json::Value,)> = sqlx::query_as(APPEARANCE_SQL)
+        .bind(&user.tenant_id)
+        .fetch_optional(&mut *rls)
+        .await
+        .ok()
+        .flatten();
+    if let Err(e) = rls.commit().await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
+    Json(stored.map(|(v,)| v).unwrap_or(body)).into_response()
 }
 
 const BREVO_SQL: &str = r#"
@@ -251,12 +348,37 @@ SELECT COALESCE(row_to_json(t), '{}'::json) FROM (
         reply_to_email AS "replyToEmail",
         organization_name AS "organizationName",
         CASE WHEN api_key IS NOT NULL AND length(trim(api_key)) > 0 THEN true ELSE false END AS "apiKeySet",
-        CASE WHEN api_key IS NOT NULL AND length(trim(api_key)) >= 4
-             THEN '…' || right(trim(api_key), 4) ELSE '' END AS "apiKeyHint",
+        '' AS "apiKeyHint",
         '' AS "apiKey"
     FROM brevo_settings WHERE tenant_id = $1
 ) t
 "#;
+
+/// "…abcd" from the decrypted key (the stored value may be ciphertext).
+async fn brevo_key_hint(db: &sqlx::PgPool, tenant_id: &str) -> String {
+    let stored: Option<String> =
+        sqlx::query_scalar("SELECT api_key FROM brevo_settings WHERE tenant_id = $1")
+            .bind(tenant_id)
+            .fetch_optional(db)
+            .await
+            .ok()
+            .flatten()
+            .flatten();
+    match stored.map(|k| lcm_auth::decrypt_secret(k.trim())) {
+        Some(Ok(k)) if k.trim().len() >= 4 => {
+            let k = k.trim();
+            format!("…{}", &k[k.len() - 4..])
+        }
+        Some(Err(_)) => "(unreadable — re-enter key)".into(),
+        _ => String::new(),
+    }
+}
+
+fn set_hint(v: &mut serde_json::Value, hint: String) {
+    if let Some(o) = v.as_object_mut() {
+        o.insert("apiKeyHint".into(), json!(hint));
+    }
+}
 
 pub async fn get_brevo(
     State(state): State<AppState>,
@@ -279,6 +401,7 @@ pub async fn get_brevo(
             "apiKey": ""
         });
     }
+    set_hint(&mut v, brevo_key_hint(&state.db, &user.tenant_id).await);
     Json(v).into_response()
 }
 
@@ -292,15 +415,31 @@ pub async fn put_brevo(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    // Same rule as the web app (canEditSettings): the workspace Brevo account is changed by a
+    // super admin only — it sends mail in the company's name.
+    if !((user.role == "admin" && user.is_super_user) || user.is_platform_admin) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"detail": "Only a super admin can change Brevo settings"})),
+        )
+            .into_response();
+    }
     let sender_email = body.get("senderEmail").and_then(|v| v.as_str());
     let sender_name = body.get("senderName").and_then(|v| v.as_str());
     let reply_to = body.get("replyToEmail").and_then(|v| v.as_str());
     let org = body.get("organizationName").and_then(|v| v.as_str());
+    // Encrypted at rest when SETTINGS_ENCRYPTION_KEY is set (decrypted only when sending).
     let api_key = body
         .get("apiKey")
         .and_then(|v| v.as_str())
-        .filter(|s| !s.trim().is_empty());
-    let _ = sqlx::query(
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(lcm_auth::encrypt_secret);
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
+    let saved = sqlx::query(
         r#"INSERT INTO brevo_settings (tenant_id, sender_email, sender_name, reply_to_email, organization_name, api_key)
            VALUES ($1, $2, $3, $4, $5, $6)
            ON CONFLICT (tenant_id) DO UPDATE SET
@@ -316,13 +455,28 @@ pub async fn put_brevo(
     .bind(sender_name)
     .bind(reply_to)
     .bind(org)
-    .bind(api_key)
-    .execute(&state.db)
+    .bind(api_key.as_deref())
+    .execute(&mut *rls)
     .await;
+    if let Err(e) = saved {
+        tracing::error!(error = %e, "saving Brevo settings failed");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"detail": "Brevo settings could not be saved"})),
+        )
+            .into_response();
+    }
+    if let Err(e) = rls.commit().await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
     let mut v = load_json(&state.db, BREVO_SQL, &user.tenant_id).await;
     if v.as_object().map(|o| o.is_empty()).unwrap_or(true) {
         v = body;
+        if let Some(o) = v.as_object_mut() {
+            o.insert("apiKey".into(), json!(""));
+        }
     }
+    set_hint(&mut v, brevo_key_hint(&state.db, &user.tenant_id).await);
     Json(v).into_response()
 }
 
@@ -344,10 +498,14 @@ pub async fn list_audit_events(
     };
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
     let offset = q.offset.unwrap_or(0).max(0);
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let total: i64 =
         sqlx::query_scalar("SELECT COUNT(*)::bigint FROM audit_events WHERE tenant_id = $1")
             .bind(&user.tenant_id)
-            .fetch_one(&state.db)
+            .fetch_one(&mut *rls)
             .await
             .unwrap_or(0);
     let rows: Vec<(
@@ -370,7 +528,7 @@ pub async fn list_audit_events(
     .bind(&user.tenant_id)
     .bind(limit)
     .bind(offset)
-    .fetch_all(&state.db)
+    .fetch_all(&mut *rls)
     .await
     .unwrap_or_default();
     let items: Vec<_> = rows

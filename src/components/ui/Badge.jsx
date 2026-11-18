@@ -14,7 +14,7 @@ const tones = {
 export function Badge({ children, tone = 'neutral', className = '' }) {
   return (
     <span
-      className={`inline-flex items-center border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${tones[tone] || tones.neutral} ${className}`}
+      className={`lcm-badge lcm-badge--${tone} inline-flex items-center border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${tones[tone] || tones.neutral} ${className}`}
     >
       {children}
     </span>

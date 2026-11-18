@@ -125,6 +125,19 @@ services:
           cpus: '1'
           memory: 512M
 
+  # One-shot: give the unprivileged app user (uid 10001) ownership of the upload volumes.
+  # Needed once for volumes created before the images stopped running as root; harmless after.
+  volume-init:
+    image: busybox:1.36
+    user: "0:0"
+    network_mode: none
+    command: ["sh", "-c", "chown -R 10001:10001 /vol && echo upload volumes ready"]
+    volumes:
+      - import_uploads:/vol/imports
+      - doc_extract_uploads:/vol/doc-extract
+      - tenant_exports:/vol/exports
+    restart: "no"
+
   api:
     build:
       context: ./backend-rs
@@ -157,12 +170,22 @@ services:
       INBOUND_LLM_MODEL: ${INBOUND_LLM_MODEL:-gpt-4o-mini}
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
       LIST_PAGE_CACHE_TTL_SECONDS: ${LIST_PAGE_CACHE_TTL_SECONDS:-90}
+      # Enquiry automation + workspace features (local defaults; never reuse in production)
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-local-dev-internal-api-secret-0123456789}
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-local-dev-settings-encryption-key-0123456789}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      TENANT_EXPORT_DIR: /app/uploads/exports
     volumes:
       - import_uploads:/app/uploads/imports
       - doc_extract_uploads:/app/uploads/doc-extract
+      - tenant_exports:/app/uploads/exports
     ports:
       - "8080:8080"
     depends_on:
+      volume-init:
+        condition: service_completed_successfully
       pgbouncer:
         condition: service_started
       postgres:
@@ -210,7 +233,9 @@ services:
     working_dir: /app
     environment:
       VITE_PROXY_API: http://api:8080
+      VITE_PROXY_PORTAL: http://portal-api:8081
       VITE_USE_BACKEND_API: "true"
+      VITE_DEV_TENANT_SLUG: ${VITE_DEV_TENANT_SLUG:-alpha}
     volumes:
       - .:/app
       - web_node_modules:/app/node_modules
@@ -279,6 +304,57 @@ services:
       - lcm_network
     restart: unless-stopped
 
+  worker-auto-approve:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: worker-auto-approve
+    container_name: lcm_worker_auto_approve
+    environment:
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      ENVIRONMENT: development
+      AUTO_APPROVE_INTERVAL_SECS: ${AUTO_APPROVE_INTERVAL_SECS:-60}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - lcm_network
+    restart: unless-stopped
+
+  # Inbound e-mail / WhatsApp / SMS → enquiry drafts. LLM_PROVIDER=fake needs no API key and is
+  # refused in production; set LLM_PROVIDER=claude|openai and the keys to use a real model.
+  lead-ingest:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: lead-ingest
+    container_name: lcm_lead_ingest
+    environment:
+      ENVIRONMENT: development
+      PORT: "8090"
+      LEAD_INGEST_DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      CRM_INTERNAL_URL: http://api:8080
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-local-dev-internal-api-secret-0123456789}
+      LEAD_INGEST_WEBHOOK_TOKEN: ${LEAD_INGEST_WEBHOOK_TOKEN:-local-dev-webhook-token-0123456789}
+      LEAD_INGEST_ADMIN_TOKEN: ${LEAD_INGEST_ADMIN_TOKEN:-local-dev-admin-token-0123456789}
+      LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+      LLM_FALLBACK_PROVIDER: ${LLM_FALLBACK_PROVIDER:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "8090:8090"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - lcm_network
+    restart: unless-stopped
+
   demo-seed:
     profiles: ["seed"]
     build:
@@ -296,6 +372,8 @@ services:
       DEMO_PORTAL_PASSWORD: ${DEMO_PORTAL_PASSWORD:-Demo#Portal2026!}
       DEMO_STAFF_PASSWORD: ${DEMO_STAFF_PASSWORD:-demo}
       DEMO_SEED_FORCE: ${DEMO_SEED_FORCE:-0}
+      # Local dev only: allow the published demo passwords above (never set in staging/prod).
+      DEMO_SEED_ALLOW_WEAK_PASSWORDS: "true"
     depends_on:
       postgres:
         condition: service_healthy
@@ -313,6 +391,7 @@ volumes:
   import_uploads:
     driver: local
   doc_extract_uploads:
+  tenant_exports:
     driver: local
 
 networks:

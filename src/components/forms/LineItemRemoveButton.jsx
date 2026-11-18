@@ -8,7 +8,7 @@ import { icons } from '../icons/TableActionIcons'
  */
 export function LineItemRemoveButton({ title = 'Remove line', disabled, onClick }) {
   return (
-    <IconButton action="delete" title={title} disabled={disabled} onClick={onClick}>
+    <IconButton action="delete" title={title} showLabel={false} disabled={disabled} onClick={onClick}>
       {icons.trash}
     </IconButton>
   )

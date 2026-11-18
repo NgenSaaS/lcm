@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import {
   flexRender,
   getCoreRowModel,
@@ -78,6 +78,7 @@ export function DataTable({
   virtualize = null,
 }) {
   const isLg = useIsLgScreen()
+  const tableUid = useId()
   const [sorting, setSorting] = useState([])
   const [columnFilters, setColumnFilters] = useState([])
   const [rowSelection, setRowSelection] = useState({})
@@ -135,10 +136,15 @@ export function DataTable({
     <div className="crm-data-table min-w-0 space-y-3">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div className="w-full min-w-0 md:max-w-md">
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--lcm-text-muted)]">
+          <label
+            htmlFor={`${tableUid}-search`}
+            className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--lcm-text-muted)]"
+          >
             Search
           </label>
           <Input
+            id={`${tableUid}-search`}
+            type="search"
             placeholder="Search all columns…"
             value={globalFilter ?? ''}
             onChange={(e) => setGlobalFilter(e.target.value)}
@@ -154,10 +160,14 @@ export function DataTable({
                   if (meta.filter === 'select') {
                     return (
                       <div key={col.id} className="min-w-0 flex-1 sm:min-w-[140px] sm:flex-none">
-                        <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--lcm-text-muted)]">
+                        <label
+                          htmlFor={`${tableUid}-f-${col.id}`}
+                          className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--lcm-text-muted)]"
+                        >
                           {meta.filterLabel || col.id}
                         </label>
                         <Select
+                          id={`${tableUid}-f-${col.id}`}
                           value={val}
                           onChange={(e) => col.setFilterValue(e.target.value || undefined)}
                         >
@@ -173,10 +183,14 @@ export function DataTable({
                   }
                   return (
                     <div key={col.id} className="min-w-0 flex-1 sm:min-w-[120px] sm:flex-none">
-                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--lcm-text-muted)]">
+                      <label
+                        htmlFor={`${tableUid}-f-${col.id}`}
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--lcm-text-muted)]"
+                      >
                         {meta.filterLabel || col.id}
                       </label>
                       <Input
+                        id={`${tableUid}-f-${col.id}`}
                         value={val}
                         onChange={(e) => col.setFilterValue(e.target.value || undefined)}
                         placeholder="Filter…"
@@ -197,7 +211,7 @@ export function DataTable({
 
       {useVirtual ? (
         <p className="text-xs text-[var(--lcm-text-muted)]">
-          Showing {rows.length} rows (virtualized scroll). Use filters to narrow results.
+          Showing {rows.length} rows. Use search or the filters to narrow the list.
         </p>
       ) : null}
 

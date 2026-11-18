@@ -163,7 +163,21 @@ async fn handle_inbound(
     )
     .await
     {
-        Ok(id) => id,
+        Ok(Some(id)) => id,
+        Ok(None) => {
+            // No trusted route for this DID / inbox: acknowledge so the provider does not retry
+            // forever, but do not store or parse it under any tenant (finding H5).
+            tracing::warn!(
+                channel = channel.as_str(),
+                routing_key = msg.routing_key.as_deref().unwrap_or(""),
+                "inbound message has no tenant route; dropped"
+            );
+            return (
+                StatusCode::OK,
+                Json(json!({"status": "unrouted", "channel": channel.as_str()})),
+            )
+                .into_response();
+        }
         Err(e) => {
             tracing::error!(error = %e, "tenant resolve failed");
             return (
@@ -186,7 +200,6 @@ async fn handle_inbound(
                     Json(json!({
                         "status": "duplicate",
                         "channel": channel.as_str(),
-                        "tenantId": tenant_id,
                     })),
                 )
                     .into_response();
@@ -236,7 +249,6 @@ async fn handle_inbound(
         Json(json!({
             "status": if outcome.duplicate { "duplicate" } else { "accepted" },
             "messageId": outcome.inbound_id,
-            "tenantId": outcome.tenant_id,
             "channel": channel.as_str(),
             "duplicate": outcome.duplicate,
         })),

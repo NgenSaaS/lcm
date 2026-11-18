@@ -220,6 +220,21 @@ export const PRIORITY_OPTIONS = ['Low', 'Normal', 'High', 'Critical', 'Urgent']
 
 export const SOURCE_OPTIONS = ['website', 'call', 'email', 'referral', 'quick_bot', 'other']
 
+/** Readable names for stored lead-source codes (codes are unchanged). */
+export const SOURCE_LABELS = {
+  website: 'Website',
+  call: 'Phone call',
+  email: 'E-mail',
+  referral: 'Referral',
+  quick_bot: 'Quick enquiry',
+  other: 'Other',
+}
+
+export function sourceLabel(code) {
+  const k = String(code || '').trim()
+  return SOURCE_LABELS[k] || k
+}
+
 /** Mode / load types depend on service; options shown in UI by serviceType. */
 export const SEA_MODE_TYPES = ['FCL', 'LCL', 'Break-bulk']
 export const ROAD_MODE_TYPES = ['FTL', 'LTL']

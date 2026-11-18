@@ -1,5 +1,8 @@
 //! JWT + cookie + CSRF + password helpers (FastAPI parity).
 
+pub mod error_scrub;
+pub mod service_auth;
+
 use anyhow::Result;
 use axum::http::{header, HeaderMap, StatusCode};
 use axum_extra::extract::cookie::CookieJar;

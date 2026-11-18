@@ -34,7 +34,7 @@ export function FreightOriginDestinationSection({
       <section className="space-y-4">
         <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Origin</p>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Country → state → city; port codes from JSON + your additions
+          Choose country, then state and city. Add a port or city if it is missing.
         </p>
         <div className="grid gap-4 md:grid-cols-2">
           <LocationSelectWithAdd
@@ -122,7 +122,7 @@ export function FreightOriginDestinationSection({
           <PortCodeInputWithAdd
             id="originPortCode"
             label={templateUi.originPortLabel}
-            hint="Sea = UNLOCODE (e.g. INNSA). Air = IATA 3-letter (e.g. MAA). Options follow service type (air/sea/road)."
+            hint="Sea: 5-letter port code, e.g. INNSA (Nhava Sheva). Air: 3-letter airport code, e.g. MAA (Chennai)."
             value={form.originPortCode}
             onChange={(v) => setField('originPortCode', v)}
             portOptions={originPortOpts}
@@ -235,7 +235,7 @@ export function FreightOriginDestinationSection({
           <PortCodeInputWithAdd
             id="destPortCode"
             label={templateUi.destPortLabel}
-            hint="Sea = UNLOCODE. Air = IATA. Options follow service type."
+            hint="Sea: 5-letter port code. Air: 3-letter airport code."
             value={form.destPortCode}
             onChange={(v) => setField('destPortCode', v)}
             portOptions={destPortOpts}

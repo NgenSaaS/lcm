@@ -10,7 +10,7 @@ test.describe('list export @crm', () => {
 
   const listPages = [
     { nav: 'Clients', title: 'Client directory', exportTitle: 'Clients' },
-    { nav: 'Enquiries', title: 'Enquiry pipeline', exportTitle: 'Enquiries' },
+    { nav: 'Enquiries', title: 'All enquiries', exportTitle: 'Enquiries' },
     { nav: 'Quotations', title: 'Quotations', exportTitle: 'Quotations' },
     { nav: 'Invoices', title: 'Invoices', exportTitle: 'Invoices' },
     { nav: 'Users', title: 'Users', exportTitle: 'Users' },

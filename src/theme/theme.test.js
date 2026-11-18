@@ -11,6 +11,7 @@ import {
   readableInkOn,
 } from './tokens'
 import {
+  DEFAULT_COLOR_MODE,
   normalizeColorMode,
   resolveMode,
   resolveThemeVars,
@@ -97,7 +98,7 @@ describe('theme resolution', () => {
     expect(resolveMode('system', true)).toBe('dark')
     expect(resolveMode('system', false)).toBe('light')
     expect(resolveMode('dark', false)).toBe('dark')
-    expect(normalizeColorMode('sepia')).toBe('light')
+    expect(normalizeColorMode('sepia')).toBe(DEFAULT_COLOR_MODE)
   })
 
   it('emits every token as an --lcm-* variable for all presets and modes', () => {
@@ -130,12 +131,12 @@ describe('theme resolution', () => {
     expect(normalizeDensity('roomy')).toBe('comfortable')
   })
 
-  it('defaults to IBM Plex and lets fontPairId override the typeface', () => {
-    const def = resolveThemeVars({ themeId: 'freightDesk' })
-    expect(def.fontPairId).toBe(DEFAULT_FONT_PAIR_ID)
+  it('keeps IBM Plex selectable and lets fontPairId override the typeface', () => {
+    const def = resolveThemeVars({ themeId: 'freightDesk', fontPairId: 'ibmPlex' })
+    expect(def.fontPairId).toBe('ibmPlex')
     expect(def.vars['--lcm-font-sans']).toContain('IBM Plex Sans')
     expect(def.vars['--font-sans']).toContain('IBM Plex Sans')
-    expect(def.googleFonts).toContain('IBM+Plex')
+    expect(def.googleFonts).toBe('') // bundled (theme/selfHostedFonts.js), no Google request
 
     const inter = resolveThemeVars({ themeId: 'freightDesk', fontPairId: 'inter' })
     expect(inter.fontPairId).toBe('inter')
@@ -144,12 +145,12 @@ describe('theme resolution', () => {
     expect(inter.googleFonts).toContain('Inter')
   })
 
-  it('falls back unknown fontPairId to ibmPlex', () => {
+  it('falls back unknown fontPairId to the Open Sans default', () => {
     expect(normalizeFontPairId('comicSans')).toBe(DEFAULT_FONT_PAIR_ID)
-    expect(resolveFontPair('nope').sans).toContain('IBM Plex Sans')
+    expect(resolveFontPair('nope').sans).toContain('Open Sans')
     const resolved = resolveThemeVars({ themeId: 'metronic', fontPairId: 'garbage' })
-    expect(resolved.fontPairId).toBe('ibmPlex')
-    expect(resolved.vars['--lcm-font-sans']).toContain('IBM Plex Sans')
+    expect(resolved.fontPairId).toBe('openSans')
+    expect(resolved.vars['--lcm-font-sans']).toContain('Open Sans')
   })
 })
 

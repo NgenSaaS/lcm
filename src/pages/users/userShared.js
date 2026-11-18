@@ -39,11 +39,22 @@ export function validateUser(form, { portalUser = false, allowPasswordReset = fa
     const pw = form.password?.trim()
     const cp = form.confirmPassword?.trim()
     if (pw || cp) {
-      if (pw.length < 8) errors.password = 'Password must be at least 8 characters'
+      const problems = passwordProblems(form.password || '')
+      if (problems.length) errors.password = problems.join('. ')
       if (pw !== cp) errors.confirmPassword = 'Passwords do not match'
     }
   }
   return errors
+}
+
+/** Mirrors the server password policy (lcm_auth::password_policy_ok). */
+export function passwordProblems(pw, minLength = 12) {
+  const out = []
+  if (pw.length < minLength) out.push(`At least ${minLength} characters`)
+  if (!/[A-Z]/.test(pw)) out.push('one uppercase letter')
+  if (!/[0-9]/.test(pw)) out.push('one number')
+  if (!/[!@#$%^&*()\-_=+[\]{}|;:,.<>?]/.test(pw)) out.push('one special character')
+  return out
 }
 
 export function cloneForm(obj) {

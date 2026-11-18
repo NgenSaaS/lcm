@@ -24,6 +24,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
       -p worker-accounting \
       -p worker-webhooks \
       -p worker-doc-extract \
+      -p worker-inbound \
+      -p worker-auto-approve \
+      -p lead-ingest \
       -p lcm-seed \
       -p lcm-migrate \
     && mkdir -p /out \
@@ -33,6 +36,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
           /app/target/release/worker-accounting \
           /app/target/release/worker-webhooks \
           /app/target/release/worker-doc-extract \
+          /app/target/release/worker-inbound \
+          /app/target/release/worker-auto-approve \
+          /app/target/release/lead-ingest \
           /app/target/release/lcm-seed \
           /app/target/release/lcm-migrate \
           /out/
@@ -40,9 +46,18 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 curl poppler-utils \
     && rm -rf /var/lib/apt/lists/*
+# Run as an unprivileged user (uid/gid 10001). Upload directories are created owned by it so
+# new named volumes inherit the ownership; existing volumes are fixed by the compose
+# `volume-init` one-shot service.
+RUN groupadd --system --gid 10001 app \
+    && useradd --system --uid 10001 --gid app --home-dir /app --shell /usr/sbin/nologin app \
+    && mkdir -p /app/uploads/imports /app/uploads/doc-extract /app/uploads/demo-requests /app/uploads/exports \
+    && chown -R app:app /app
 # ARG after apt so BIN changes only invalidate the COPY layer.
 ARG BIN=crm-api
 COPY --from=builder /out/${BIN} /usr/local/bin/app
+WORKDIR /app
+USER 10001:10001
 ENV PORT=8080
 EXPOSE 8080
 CMD ["/usr/local/bin/app"]

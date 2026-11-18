@@ -41,13 +41,13 @@ test.describe('accounting settings @accounting-actions @crm @api @staging', () =
   test('01 open and save soft @accounting-actions', async ({ page }) => {
     await openOrSkip(page)
     await expect(
-      page.getByRole('heading', { name: /Accounting sync/i }).first(),
+      page.getByRole('heading', { name: /Accounting (sync|connection)/i }).first(),
     ).toBeVisible({ timeout: 15_000 })
     const save = page.getByRole('button', { name: /^Save$/i }).first()
     if (await save.isVisible().catch(() => false)) {
       await save.click()
     }
-    for (const name of [/Download GL CSV/i, /Tally XML/i]) {
+    for (const name of [/Download (GL )?CSV/i, /Tally/i]) {
       const btn = page.getByRole('button', { name })
       if (await btn.isVisible().catch(() => false)) {
         await expect(btn).toBeVisible()

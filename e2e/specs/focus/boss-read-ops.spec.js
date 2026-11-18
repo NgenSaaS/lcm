@@ -22,7 +22,7 @@ test.describe('boss read / ops @focus @staging', () => {
 
     const enquiries = new EnquiriesListPage(page)
     await enquiries.open()
-    await expect(page.getByRole('heading', { name: /Enquiries/i }).first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Enquiries', exact: true }).first()).toBeVisible()
 
     await goToNav(page, 'Quotations')
     await expect(page).toHaveURL(/\/quotations/)

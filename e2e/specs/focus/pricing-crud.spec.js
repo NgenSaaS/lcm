@@ -23,7 +23,7 @@ test.describe('pricing role CRUD gates @focus @staging', () => {
     await loginAs(page, { role: 'pricing', expectPath: /\/(dashboard|enquiries)/ })
     const list = new EnquiriesListPage(page)
     await list.open()
-    await expect(page.getByRole('heading', { name: /Enquiries/i }).first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Enquiries', exact: true }).first()).toBeVisible()
     await expect(page.getByRole('link', { name: 'Create enquiry' })).toHaveCount(0)
   })
 

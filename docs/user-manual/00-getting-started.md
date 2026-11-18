@@ -36,7 +36,7 @@ See the full [Client portal guide](roles/client-portal.md) for login steps, ever
 
 Choose **Logout** at the bottom of the sidebar (staff) or **Sign out** in the portal header.
 
-## Local demo vs API mode {#modes}
+## Where your data is stored {#modes}
 
-- **Local demo:** Data is stored in your browser. Branding is saved locally.
-- **API mode:** Data and branding are stored on the server. Connect using `VITE_API_BASE_URL` (see project README).
+- **Your workspace:** Clients, enquiries, quotes, invoices and branding are stored securely on the server, so your whole team sees the same data on any device.
+- **Offline demo:** If someone runs the app as an offline demo, data stays in that browser only and is not shared.

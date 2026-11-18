@@ -215,12 +215,12 @@ export function EntityShareToolbar({ kind, record, client, enquiry, printRootRef
           showInvoiceAttachmentOptions={Boolean(serverInvoiceShareId || attachmentLoader)}
           title={
             kind === 'invoice'
-              ? 'Share invoice (Brevo)'
+              ? 'Send invoice by e-mail'
               : kind === 'quotation'
-                ? 'Share quotation (Brevo)'
+                ? 'Send quotation by e-mail'
                 : kind === 'client'
-                  ? 'Share client (Brevo)'
-                  : 'Share enquiry (Brevo)'
+                  ? 'E-mail this client'
+                  : 'Share enquiry by e-mail'
           }
         />
       ) : null}

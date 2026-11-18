@@ -7,7 +7,7 @@ import { useAppStore } from '../../store/useAppStore'
 import { selectIsAuthenticated } from '../../utils/authSession'
 import { isMarketingHost } from '../../utils/marketingHost'
 import { normalizeFontPairId } from '../../theme/fontPairs'
-import { normalizeThemeId } from '../../theme/presets'
+import { normalizeThemeId, presetFontPairId } from '../../theme/presets'
 import { normalizeColorMode } from '../../theme/applyTheme'
 import { normalizeAnimationSpeed, normalizeDensity } from '../../theme/tokens'
 
@@ -30,6 +30,10 @@ function applyAppearanceFromPublic(appearance, set) {
   }
   if (appearance.colorMode) patch.colorMode = normalizeColorMode(appearance.colorMode)
   if (appearance.fontPairId) patch.fontPairId = normalizeFontPairId(appearance.fontPairId)
+  else if (appearance.themeId) {
+    const pf = presetFontPairId(appearance.themeId)
+    if (pf) patch.fontPairId = normalizeFontPairId(pf)
+  }
   if (appearance.density) patch.density = normalizeDensity(appearance.density)
   if (appearance.animationSpeed) {
     patch.animationSpeed = normalizeAnimationSpeed(appearance.animationSpeed)
@@ -70,7 +74,9 @@ export function PublicBrandingBootstrap() {
         }
 
         setAppBranding(normalizeAppBranding(b))
-        if (b?.appearance) applyAppearanceFromPublic(b.appearance, setState)
+        if (b?.appearance && !useAppStore.getState().appearanceUserSet) {
+          applyAppearanceFromPublic(b.appearance, setState)
+        }
       } catch (err) {
         const status = err?.response?.status
         if (status === 404) {

@@ -32,8 +32,8 @@ Optional local rehearsal of production-style Host tenancy (built images, `ENVIRO
 - [ ] Rotate all `*@demo.com` / seeded passwords
 - [ ] Confirm OpenAPI `/docs` is **off** (production middleware)
 - [ ] Confirm HSTS applied (app when `ENVIRONMENT=production`, and/or nginx edge)
-- [ ] Backup job scheduled ([backup-restore.md](backup-restore.md))
-- [ ] Redis monitoring / alert if down (JWT denylist + rate limits depend on it)
+- [ ] `backup` service healthy, off-site copy configured, `backup drill` passed ([backup-restore.md](backup-restore.md))
+- [ ] `monitor` service alerting (webhook / e-mail) and external heartbeat set — covers the API's Redis check via `/api/health/ready` ([pilot-runbook.md](pilot-runbook.md#2-backups-and-alerts-staging-then-production))
 
 ## Redis health smoke
 

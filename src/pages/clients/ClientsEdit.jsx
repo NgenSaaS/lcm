@@ -139,7 +139,7 @@ export function ClientsEdit() {
           category="client_email"
           placeholderContext={mailContext}
           defaultTo={defaultMailTo}
-          title="Email client (Brevo)"
+          title="Email this client"
         />
       ) : null}
     </div>

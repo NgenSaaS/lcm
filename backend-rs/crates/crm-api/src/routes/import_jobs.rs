@@ -111,6 +111,10 @@ pub async fn list_import_jobs(
     };
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
     let offset = q.offset.unwrap_or(0).max(0);
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let rows = sqlx::query_as::<
         _,
         (
@@ -136,7 +140,7 @@ pub async fn list_import_jobs(
     .bind(&user.tenant_id)
     .bind(limit)
     .bind(offset)
-    .fetch_all(&state.db)
+    .fetch_all(&mut *rls)
     .await
     .unwrap_or_default();
     let items: Vec<_> = rows
@@ -178,6 +182,10 @@ pub async fn get_import_job(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let row = sqlx::query_as::<
         _,
         (
@@ -201,7 +209,7 @@ pub async fn get_import_job(
     )
     .bind(&id)
     .bind(&user.tenant_id)
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *rls)
     .await
     .ok()
     .flatten();

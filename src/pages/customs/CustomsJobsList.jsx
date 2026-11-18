@@ -102,7 +102,7 @@ export function CustomsJobsList() {
     return (
       <div className="space-y-4">
         <h1 className="text-xl font-bold text-slate-900 dark:text-white">Customs jobs</h1>
-        <p className="text-sm text-slate-500">Customs partner jobs require API mode.</p>
+        <p className="text-sm text-slate-500">Customs jobs are not available in the offline demo.</p>
       </div>
     )
   }

@@ -9,6 +9,7 @@ import { ClientDetailView } from '../../components/detailViews/ReadableEntityDet
 import { EntityShareToolbar } from '../../components/share/EntityShareToolbar'
 import { Button } from '../../components/ui/Button'
 import { canUseSalesPipeline } from '../../utils/permissions'
+import { ClientContactIdentifiersCard } from '../../components/automation/ClientContactIdentifiersCard'
 
 export function ClientsView() {
   const { id } = useParams()
@@ -89,6 +90,11 @@ export function ClientsView() {
       <div ref={printDetailRef} className="crm-print-root" data-crm-print-root>
         <ClientDetailView client={client} />
       </div>
+      {isApiMode() ? (
+        <div className="no-print">
+          <ClientContactIdentifiersCard clientId={id} canEdit={Boolean(role && canUseSalesPipeline(role))} />
+        </div>
+      ) : null}
     </div>
   )
 }

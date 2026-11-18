@@ -35,7 +35,7 @@ export function ComplianceHub() {
     return (
       <div className="space-y-4">
         <h1 className="text-xl font-bold">Compliance toolkit</h1>
-        <p className="text-sm text-slate-500">Requires API mode.</p>
+        <p className="text-sm text-slate-500">Not available in the offline demo.</p>
       </div>
     )
   }

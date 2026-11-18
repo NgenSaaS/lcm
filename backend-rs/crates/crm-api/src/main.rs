@@ -17,7 +17,10 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 
+mod brevo;
+mod login_guard;
 mod middleware_layer;
+mod outbound;
 mod provision;
 mod routes;
 mod state;
@@ -122,6 +125,9 @@ async fn main() -> Result<()> {
 
     let api = routes::router()
         .route("/", axum::routing::get(root))
+        .layer(axum::middleware::from_fn(
+            lcm_auth::error_scrub::scrub_errors,
+        ))
         .layer(RequestBodyLimitLayer::new(body_limit))
         .layer(TimeoutLayer::with_status_code(
             axum::http::StatusCode::GATEWAY_TIMEOUT,
@@ -130,7 +136,7 @@ async fn main() -> Result<()> {
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http())
         .layer(CsrfLayer)
-        .layer(RateLimitLayer::new(RateLimitConfig::from_env()))
+        .layer(RateLimitLayer::new(RateLimitConfig::from_env()).with_redis(state.redis.clone()))
         .layer(SecurityHeadersLayer {
             environment: environment.clone(),
             enable_hsts,
@@ -187,4 +193,24 @@ pub fn metrics_render() -> String {
 }
 
 #[cfg(test)]
+mod appearance_api_tests;
+#[cfg(test)]
+mod automation_api_tests;
+#[cfg(test)]
+mod dashboard_api_tests;
+#[cfg(test)]
 mod doc_extract_api_tests;
+#[cfg(test)]
+mod lead_ingest_e2e_tests;
+#[cfg(test)]
+mod phase2b_api_tests;
+#[cfg(test)]
+mod recently_deleted_api_tests;
+#[cfg(test)]
+mod security_hardening_tests;
+#[cfg(test)]
+mod targets_api_tests;
+#[cfg(test)]
+mod tenant_isolation_tests;
+#[cfg(test)]
+mod workspace_api_tests;

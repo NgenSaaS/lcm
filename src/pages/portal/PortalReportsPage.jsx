@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useChartColors } from '../../theme/chartColors'
 import {
   Bar,
   BarChart,
@@ -45,6 +46,7 @@ function Kpi({ label, value }) {
 }
 
 export function PortalReportsPage() {
+  const { c } = useChartColors()
   const { t } = useI18n()
   const [bundle, setBundle] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -157,9 +159,9 @@ export function PortalReportsPage() {
               <YAxis tick={{ fontSize: 11 }} />
               <Tooltip />
               <Legend />
-              <Line type="monotone" dataKey="enquiries" stroke="#2563eb" name="Enquiries" />
-              <Line type="monotone" dataKey="quotations" stroke="#0f766e" name="Quotations" />
-              <Line type="monotone" dataKey="revenue" stroke="#059669" name="Paid revenue" />
+              <Line type="monotone" dataKey="enquiries" stroke={c('#2563eb')} name="Enquiries" />
+              <Line type="monotone" dataKey="quotations" stroke={c('#0f766e')} name="Quotations" />
+              <Line type="monotone" dataKey="revenue" stroke={c('#059669')} name="Paid revenue" />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -174,7 +176,7 @@ export function PortalReportsPage() {
                 <XAxis dataKey="name" tick={{ fontSize: 10 }} />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="count" fill="#2563eb" />
+                <Bar dataKey="count" fill={c('#2563eb')} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -187,7 +189,7 @@ export function PortalReportsPage() {
                 <XAxis dataKey="name" tick={{ fontSize: 10 }} />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="count" fill="#0f766e" />
+                <Bar dataKey="count" fill={c('#0f766e')} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -202,7 +204,7 @@ export function PortalReportsPage() {
               <XAxis dataKey="name" tick={{ fontSize: 10 }} />
               <YAxis allowDecimals={false} />
               <Tooltip />
-              <Bar dataKey="count" fill="#d97706" />
+              <Bar dataKey="count" fill={c('#d97706')} />
             </BarChart>
           </ResponsiveContainer>
         </div>

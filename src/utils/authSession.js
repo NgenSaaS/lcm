@@ -29,7 +29,9 @@ export function selectIsPlatformAdmin(state) {
 /** First-tenant master operator — only this user may grant platform admin. */
 export function selectIsPrimaryPlatformAdmin(state) {
   const user = state?.auth?.user
-  return Boolean(user?.isPlatformAdmin && user?.id === 'u_admin')
+  if (!user?.isPlatformAdmin) return false
+  // Server decides (PLATFORM_PRIMARY_ADMIN_ID); `u_admin` is the legacy id.
+  return user.isPrimaryPlatformAdmin ?? user.id === 'u_admin'
 }
 
 const EMPTY_MODULES = Object.freeze([])

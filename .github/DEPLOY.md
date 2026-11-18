@@ -20,7 +20,7 @@ Deploy runs only if tests pass and images are pushed successfully. Deploy always
 | Store | Owns | Examples |
 |-------|------|----------|
 | **VPS** `$VPS_DEPLOY_PATH/.env` | Durable runtime / volume-bound secrets + domain posture | `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET`, `ROOT_DOMAIN`, `CORS_ORIGINS`, `WEB_PORT`, `ENVIRONMENT`, auth cookie / HSTS flags; optional `STRIPE_*` / `BREVO_*` / `RAZORPAY_*` |
-| **GitHub Environment** (`saas` / `staging` / `production`) | CD credentials + bootstrap/seed only | `DOCKERHUB_*`, `VPS_*`, `PLATFORM_ADMIN_PASSWORD`, `DEMO_TENANT_ADMIN_PASSWORD`, optional `PLATFORM_ADMIN_EMAIL` / `DEMO_PORTAL_PASSWORD` / `DEMO_STAFF_PASSWORD`, optional `VITE_GA_MEASUREMENT_ID` (baked into web image at build) |
+| **GitHub Environment** (`saas` / `staging` / `production`) | CD credentials + bootstrap/seed only | `DOCKERHUB_*`, `VPS_*`, `PLATFORM_ADMIN_PASSWORD`, `DEMO_TENANT_ADMIN_PASSWORD`, `DEMO_PORTAL_PASSWORD`, `DEMO_STAFF_PASSWORD` (required, strong), optional `PLATFORM_ADMIN_EMAIL`, optional `VITE_GA_MEASUREMENT_ID` (baked into web image at build) |
 | **CI web image build** | Frontend bake-ins (not runtime `.env`) | `VITE_API_BASE_URL=` (empty), `VITE_ROOT_DOMAIN`, optional `VITE_GA_MEASUREMENT_ID` — **never** put `VITE_*` on the VPS |
 
 Why keep DB/JWT/Redis on the host:
@@ -77,10 +77,10 @@ Add under **Settings → Secrets and variables → Actions**:
 | `PLATFORM_ADMIN_EMAIL` | Bootstrap | Default `reachpraburaj@gmail.com` if unset |
 | `PLATFORM_ADMIN_PASSWORD` | Bootstrap (**required**) | Hardened password (`openssl rand -base64 24`); stable across deploys |
 | `DEMO_TENANT_ADMIN_PASSWORD` | Bootstrap (**required**) | Shared password for `admin@{alpha,bravo,charlie}.demo` |
-| `DEMO_PORTAL_PASSWORD` | Bootstrap | Portal users; default `Demo#Portal2026!` if unset |
-| `DEMO_STAFF_PASSWORD` | Bootstrap | Staff roles; default `demo` if unset |
+| `DEMO_PORTAL_PASSWORD` | Bootstrap | Portal users — **required**, must pass the password policy (no default since security fix C3) |
+| `DEMO_STAFF_PASSWORD` | Bootstrap | Staff roles — **required**, must pass the password policy (no default since security fix C3) |
 
-After each successful deploy, CD runs `lcm-seed` (image `logistics-crm-seed`) and writes `$VPS_DEPLOY_PATH/BOOTSTRAP_CREDENTIALS.txt` (`chmod 600`). The Actions job summary lists URLs/emails only (passwords are masked in logs — read them from the VPS file).
+After each successful deploy, CD runs `lcm-seed` (image `logistics-crm-seed`) and writes `$VPS_DEPLOY_PATH/BOOTSTRAP_CREDENTIALS.txt` (`chmod 600`). It contains URLs and login emails only; seed output is kept out of CI logs, and passwords are never printed (security fix C3) — they are the Environment secrets above.
 
 **Build & push** jobs use the GitHub **Environment** for the branch (`saas` / `staging` / `production`), so put `DOCKERHUB_USERNAME` + `DOCKERHUB_TOKEN` on that environment (repo-level alone is not enough if the job is environment-scoped). VPS secrets and bootstrap passwords likewise belong on the deploy environment.
 
@@ -208,7 +208,7 @@ JWT_SECRET=<openssl-rand-hex-32>
    - Platform: `https://ngensaas.shop/login` → lands on `/platform`.
    - Tenant: `https://alpha.ngensaas.shop/login` as `admin@alpha.demo`.
    - FastAPI (legacy): `https://ngenfreight.ngensaas.shop` — CORS on `~/logistics-crm-deploy/.env` must include that origin (not the SaaS `.env`).
-   - Passwords: `cat ~/logistics-crm-saas/BOOTSTRAP_CREDENTIALS.txt` on the VPS.
+   - Logins (URLs + emails): `cat ~/logistics-crm-saas/BOOTSTRAP_CREDENTIALS.txt` on the VPS. Passwords are **not** written anywhere by the deploy — they are the GitHub Environment secrets you set.
 
 ### Bootstrap credentials file (example)
 
@@ -217,10 +217,11 @@ JWT_SECRET=<openssl-rand-hex-32>
 ---BOOTSTRAP_CREDENTIALS_BEGIN---
 platform_url=https://ngensaas.shop/login
 platform_email=reachpraburaj@gmail.com
-platform_password=…
 tenant_alpha_url=https://alpha.ngensaas.shop/login
 tenant_alpha_admin_email=admin@alpha.demo
+tenant_alpha_portal_email=portal@alpha.demo
 …
+passwords=(from deployment secrets: …)
 ---BOOTSTRAP_CREDENTIALS_END---
 ```
 

@@ -54,11 +54,19 @@ async fn main() -> Result<()> {
             "PLATFORM_ADMIN_PASSWORD is required (set a GitHub Environment secret for deploy)"
         ),
     };
-    let admin_pw =
-        std::env::var("DEMO_TENANT_ADMIN_PASSWORD").unwrap_or_else(|_| "Demo#Verify2026!".into());
-    let staff_pw = std::env::var("DEMO_STAFF_PASSWORD").unwrap_or_else(|_| "demo".into());
-    let portal_pw =
-        std::env::var("DEMO_PORTAL_PASSWORD").unwrap_or_else(|_| "Demo#Portal2026!".into());
+    // Security finding C3: no committed default passwords. Local dev compose opts in to the
+    // historical weak demo credentials via DEMO_SEED_ALLOW_WEAK_PASSWORDS=true; every other
+    // environment must supply strong secrets or the seed refuses to run.
+    let allow_weak = matches!(
+        std::env::var("DEMO_SEED_ALLOW_WEAK_PASSWORDS").as_deref(),
+        Ok("1") | Ok("true") | Ok("TRUE") | Ok("yes")
+    );
+    let admin_pw = seed_password("DEMO_TENANT_ADMIN_PASSWORD", "Demo#Verify2026!", allow_weak)?;
+    let staff_pw = seed_password("DEMO_STAFF_PASSWORD", "demo", allow_weak)?;
+    let portal_pw = seed_password("DEMO_PORTAL_PASSWORD", "Demo#Portal2026!", allow_weak)?;
+    if !allow_weak {
+        check_strong("PLATFORM_ADMIN_PASSWORD", &platform_pw)?;
+    }
     let root_domain = std::env::var("ROOT_DOMAIN").unwrap_or_default();
     let public_scheme = std::env::var("PUBLIC_URL_SCHEME").unwrap_or_else(|_| "https".into());
     let force = std::env::args().any(|a| a == "--force")
@@ -240,7 +248,9 @@ async fn main() -> Result<()> {
         seeded.push((t.slug.to_string(), tenant_id, admin_email));
     }
 
-    // Machine-readable block for deploy scripts (passwords included for VPS file only).
+    // Machine-readable block for deploy scripts. Passwords are deliberately NOT printed
+    // (security finding C3): they come from deployment secrets the operator already holds, and
+    // stdout ends up in CI logs. Only URLs and login emails are emitted.
     println!("\n---BOOTSTRAP_CREDENTIALS_BEGIN---");
     let apex = if root_domain.is_empty() {
         "(set ROOT_DOMAIN)".to_string()
@@ -249,7 +259,6 @@ async fn main() -> Result<()> {
     };
     println!("platform_url={apex}/login");
     println!("platform_email={platform_email}");
-    println!("platform_password={platform_pw}");
     for (slug, _tid, email) in &seeded {
         let tenant_url = if root_domain.is_empty() {
             format!("(set ROOT_DOMAIN)/login  # tenant={slug}")
@@ -258,11 +267,9 @@ async fn main() -> Result<()> {
         };
         println!("tenant_{slug}_url={tenant_url}");
         println!("tenant_{slug}_admin_email={email}");
-        println!("tenant_{slug}_admin_password={admin_pw}");
         println!("tenant_{slug}_portal_email=portal@{slug}.demo");
-        println!("tenant_{slug}_portal_password={portal_pw}");
     }
-    println!("staff_password={staff_pw}");
+    println!("passwords=(from deployment secrets: PLATFORM_ADMIN_PASSWORD, DEMO_TENANT_ADMIN_PASSWORD, DEMO_PORTAL_PASSWORD, DEMO_STAFF_PASSWORD)");
     println!("---BOOTSTRAP_CREDENTIALS_END---");
 
     println!("\nBootstrap seed complete (idempotent upsert).");
@@ -360,5 +367,64 @@ async fn upsert_user(
         .execute(pool)
         .await?;
         Ok(id)
+    }
+}
+
+/// Read a seed password from `var`. Falls back to `weak_default` only when weak passwords are
+/// explicitly allowed (local dev); otherwise the variable is required and must pass the
+/// platform password policy.
+fn seed_password(var: &str, weak_default: &str, allow_weak: bool) -> Result<String> {
+    let value = std::env::var(var)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty());
+    match (value, allow_weak) {
+        (Some(v), true) => Ok(v),
+        (None, true) => Ok(weak_default.to_string()),
+        (Some(v), false) => {
+            check_strong(var, &v)?;
+            Ok(v)
+        }
+        (None, false) => bail!(
+            "{var} is required (set it as a deployment secret). For local dev only, set \
+             DEMO_SEED_ALLOW_WEAK_PASSWORDS=true to use the built-in demo passwords."
+        ),
+    }
+}
+
+/// Known historical defaults that must never be accepted outside local dev.
+const KNOWN_WEAK: &[&str] = &["demo", "Demo#Verify2026!", "Demo#Portal2026!", "password"];
+
+fn check_strong(var: &str, value: &str) -> Result<()> {
+    if KNOWN_WEAK.iter().any(|w| w.eq_ignore_ascii_case(value)) {
+        bail!("{var} uses a published default password; choose a unique secret");
+    }
+    if let Err(errors) = lcm_auth::password_policy_ok(value) {
+        bail!(
+            "{var} does not meet the password policy: {}",
+            errors.join("; ")
+        );
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod seed_password_tests {
+    use super::*;
+
+    #[test]
+    fn weak_defaults_rejected_without_opt_in() {
+        assert!(check_strong("X", "demo").is_err());
+        assert!(check_strong("X", "Demo#Portal2026!").is_err());
+        assert!(check_strong("X", "short1!A").is_err());
+        assert!(check_strong("X", "Unique#Secret-2026x").is_ok());
+    }
+
+    #[test]
+    fn missing_secret_is_an_error_unless_weak_allowed() {
+        let var = "LCM_SEED_TEST_UNSET_VAR";
+        std::env::remove_var(var);
+        assert!(seed_password(var, "demo", false).is_err());
+        assert_eq!(seed_password(var, "demo", true).unwrap(), "demo");
     }
 }

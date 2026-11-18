@@ -66,8 +66,8 @@ pub async fn public_branding(
     let appearance: Option<(serde_json::Value,)> = sqlx::query_as(
         r#"SELECT COALESCE(row_to_json(t), '{}'::json) FROM (
             SELECT
-                COALESCE(theme_id, 'freightDesk') AS "themeId",
-                COALESCE(color_mode, 'light') AS "colorMode",
+                COALESCE(theme_id, 'harbour') AS "themeId",
+                COALESCE(color_mode, 'dark') AS "colorMode",
                 font_pair_id AS "fontPairId",
                 COALESCE(density, 'comfortable') AS "density",
                 COALESCE(animation_speed, 'normal') AS "animationSpeed",

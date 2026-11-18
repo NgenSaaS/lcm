@@ -13,14 +13,18 @@ import { Alert } from './ui/Alert'
 const STEPS = [
   { key: 'brandingDone', label: 'Set branding', href: '/settings' },
   { key: 'usersInvited', label: 'Invite teammates', href: '/users' },
-  { key: 'brevoSenderDone', label: 'Configure Brevo sender', href: '/settings' },
+  { key: 'brevoSenderDone', label: 'Set up the e-mail sender', href: '/settings' },
   { key: 'clientsImported', label: 'Add or import clients', href: '/clients' },
   { key: 'firstEnquiry', label: 'Create first enquiry', href: '/enquiries/new' },
   { key: 'firstQuote', label: 'Create first quotation', href: '/quotations/new' },
 ]
 
 /** Light banner for tenant admins until onboarding checklist is complete. */
-export function OnboardingBanner() {
+/**
+ * @param {{ onVisibleChange?: (visible: boolean) => void }} props
+ *   reports whether the banner is on screen, so other banners can wait their turn.
+ */
+export function OnboardingBanner({ onVisibleChange } = {}) {
   const role = useEffectiveRole()
   const isSuperUser = useIsSuperUser()
   const isPlatformAdmin = useAppStore(selectIsPlatformAdmin)
@@ -36,7 +40,7 @@ export function OnboardingBanner() {
         const data = await apiGetOnboarding()
         if (!cancelled) setState(data)
       } catch {
-        if (!cancelled) setState(null)
+        if (!cancelled) setState({ complete: true }) // unknown → treat as nothing to show
       }
     })()
     return () => {
@@ -44,7 +48,14 @@ export function OnboardingBanner() {
     }
   }, [canEdit, dismissed, isPlatformAdmin])
 
-  if (!isApiMode() || !canEdit || dismissed || isPlatformAdmin || !state || state.complete) return null
+  const eligible = isApiMode() && canEdit && !dismissed && !isPlatformAdmin
+  // null while we do not know yet (still loading); then true / false.
+  const visible = !eligible ? false : state == null ? null : !state.complete
+  useEffect(() => {
+    if (visible !== null) onVisibleChange?.(visible)
+  }, [visible, onVisibleChange])
+
+  if (!visible) return null
 
   const pending = STEPS.filter((s) => !state[s.key])
 

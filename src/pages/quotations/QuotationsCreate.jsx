@@ -11,10 +11,11 @@ export function QuotationsCreate() {
 
   const defaults = useMemo(() => emptyQuotation(), [])
 
-  function handleSubmit(payload) {
+  function handleSubmit(payload, { clearDraft } = {}) {
     void (async () => {
       try {
         await addQuotation(payload)
+        clearDraft?.()
         toast.success('Quotation created')
         navigate('/quotations', { replace: true })
       } catch (e) {
@@ -28,15 +29,16 @@ export function QuotationsCreate() {
     <div className="app-page space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">New quotation</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">Save to return to the list.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">Add the customer and what you are charging for. Totals update as you type.</p>
       </div>
       <QuotationForm
         key="create"
+        draftName="quotation-new"
         defaultValues={defaults}
         onSubmitRecord={handleSubmit}
         submitLabel="Create quotation"
         title="Quotation"
-        subtitle="Line items, tax, discounts, and rolling totals."
+        subtitle="Customer, line items, tax and discount."
         accent="from-emerald-500 to-blue-700"
       />
     </div>

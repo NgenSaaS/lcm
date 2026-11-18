@@ -28,7 +28,7 @@ export function EnquiryCargoDetailsCard({
     <Card
       tone="freight"
       title={`${sectionNum}. Cargo details`}
-      subtitle="Route, origin & destination, mode, line cargo, services, then HS code and classification — line totals roll up on save."
+      subtitle="Route, cargo and extra services. Totals add up when you save."
       accent={sectionAccent}
     >
       <div className="mb-8 space-y-8 border-b border-slate-200 pb-8 dark:border-slate-700">
@@ -95,7 +95,7 @@ export function EnquiryCargoDetailsCard({
           </div>
         ) : null}
         {templateUi.showGrossWeightTons ? (
-          <FormField label="Gross weight (metric tons)" htmlFor="grossWeightTons" hint="Optional; Excel-style weight in tons.">
+          <FormField label="Gross weight (metric tons)" htmlFor="grossWeightTons" hint="Optional. Total weight in metric tons.">
             <Input
               id="grossWeightTons"
               type="number"
@@ -110,7 +110,7 @@ export function EnquiryCargoDetailsCard({
           <Input id="netWeightKg" type="number" min="0" step="0.01" value={form.netWeightKg} onChange={(e) => setField('netWeightKg', e.target.value)} />
         </FormField>
         <div className="md:col-span-2">
-          <FormField label="Remarks" htmlFor="enquiryRemarks" hint="General enquiry remarks (Excel REMARKS).">
+          <FormField label="Remarks" htmlFor="enquiryRemarks" hint="Anything else the pricing team should know.">
             <Textarea id="enquiryRemarks" rows={2} value={form.enquiryRemarks} onChange={(e) => setField('enquiryRemarks', e.target.value)} />
           </FormField>
         </div>

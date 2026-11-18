@@ -1,0 +1,41 @@
+[package]
+name = "lead-ingest"
+version.workspace = true
+edition.workspace = true
+description = "Multi-channel inbound enquiry ingestion, AI classification/extraction and CRM hand-off (ADR-0003)"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "lead-ingest"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+base64.workspace = true
+chrono.workspace = true
+dotenvy.workspace = true
+hex.workspace = true
+lcm-auth = { path = "../lcm-auth" }
+lcm-enquiry = { path = "../lcm-enquiry" }
+metrics.workspace = true
+metrics-exporter-prometheus.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+urlencoding.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+http-body-util = "0.1"
+tower.workspace = true

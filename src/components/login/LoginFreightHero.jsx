@@ -75,7 +75,7 @@ export function LoginFreightHeroMobile({ appName }) {
 /** Desktop: 2×2 collage — app name heading at top over images. */
 export function LoginFreightHeroDesktop({ appName }) {
   return (
-    <div className="relative hidden min-h-svh lg:block">
+    <div className="login-hero relative hidden min-h-svh lg:block">
       <div className="absolute inset-0 grid grid-cols-2 grid-rows-2">
         {LOGIN_FREIGHT_IMAGES.map((img) => (
           <ImageTile key={img.mode} image={img} />
@@ -83,7 +83,7 @@ export function LoginFreightHeroDesktop({ appName }) {
       </div>
 
       <div
-        className="absolute inset-0"
+        className="login-hero-overlay absolute inset-0"
         style={{
           background: `linear-gradient(180deg, rgba(11,43,91,0.85) 0%, rgba(30,144,255,0.55) 28%, rgba(24,115,204,0.72) 55%, rgba(11,43,91,0.75) 100%)`,
         }}
@@ -118,7 +118,7 @@ export function LoginFreightHeroDesktop({ appName }) {
                 className="flex items-center gap-2 border border-white/20 bg-white/10 px-3 py-2 backdrop-blur-sm"
               >
                 <span
-                  className="h-1.5 w-1.5 shrink-0"
+                  className="login-hero-bullet h-1.5 w-1.5 shrink-0"
                   style={{ background: BRAND_COLORS.danger }}
                   aria-hidden
                 />

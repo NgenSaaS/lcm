@@ -150,20 +150,150 @@ pub async fn migrate(cfg: &DbConfig) -> Result<()> {
 pub async fn upgrade(cfg: &DbConfig) -> Result<()> {
     bootstrap(cfg).await?;
     migrate(cfg).await?;
+    provision_app_login(cfg).await?;
     Ok(())
 }
 
-/// Apply Postgres RLS GUC for the current transaction (matches Python `apply_rls_session`).
+/// Security finding C1 follow-up: a dedicated, non-superuser login for application traffic.
+///
+/// When `DB_APP_PASSWORD` is set, the migration step (which runs as the database owner) creates
+/// or updates the login `DB_APP_USER` (default `lcm_api`): NOSUPERUSER, NOCREATEDB,
+/// NOCREATEROLE, NOREPLICATION, with DML on all tables and membership of `lcm_app` so tenant
+/// transactions can `SET LOCAL ROLE lcm_app`. It keeps BYPASSRLS so platform and worker paths
+/// that span workspaces still work outside tenant transactions; inside them, `lcm_app` (no
+/// BYPASSRLS) applies the policies. What a superuser could do and this login cannot: DDL,
+/// `COPY ... PROGRAM`, `ALTER SYSTEM`, creating roles or extensions, reading server files.
+/// Point `DATABASE_URL` at this login; keep `DATABASE_DIRECT_URL` on the owner for migrations.
+pub async fn provision_app_login(cfg: &DbConfig) -> Result<()> {
+    let Some(password) = std::env::var("DB_APP_PASSWORD")
+        .ok()
+        .filter(|p| !p.is_empty())
+    else {
+        return Ok(());
+    };
+    let user = std::env::var("DB_APP_USER").unwrap_or_else(|_| "lcm_api".into());
+    if user.is_empty()
+        || user.len() > 63
+        || !user
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    {
+        bail!("DB_APP_USER must be lower-case letters, digits or _");
+    }
+    if password.len() < 16 {
+        bail!("DB_APP_PASSWORD must be at least 16 characters");
+    }
+    let pool = connect_direct_pool(cfg).await?;
+    let exists: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)")
+            .bind(&user)
+            .fetch_one(&pool)
+            .await?;
+    let verb = if exists { "ALTER" } else { "CREATE" };
+    // Identifier and literal are quoted by Postgres itself (format %I / %L).
+    let stmt: String = sqlx::query_scalar(&format!(
+        "SELECT format('{verb} ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS INHERIT', $1::text, $2::text)"
+    ))
+    .bind(&user)
+    .bind(&password)
+    .fetch_one(&pool)
+    .await?;
+    sqlx::query(&stmt)
+        .execute(&pool)
+        .await
+        .context("create/alter app login")?;
+    let grants = [
+        "GRANT CONNECT ON DATABASE %s TO %I",
+        "GRANT USAGE ON SCHEMA public TO %I",
+        "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %I",
+        "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO %I",
+        "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO %I",
+        "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I",
+        "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO %I",
+        "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO %I",
+        "GRANT lcm_app TO %I",
+    ];
+    for g in grants {
+        let stmt: String = if g.contains("%s") {
+            sqlx::query_scalar(&format!(
+                "SELECT format('{g}', quote_ident(current_database()), $1::text)"
+            ))
+            .bind(&user)
+            .fetch_one(&pool)
+            .await?
+        } else {
+            sqlx::query_scalar(&format!("SELECT format('{g}', $1::text)"))
+                .bind(&user)
+                .fetch_one(&pool)
+                .await?
+        };
+        sqlx::query(&stmt)
+            .execute(&pool)
+            .await
+            .with_context(|| format!("grant for app login: {g}"))?;
+    }
+    // Same rights in the lead-ingest service schema when it exists (it may be migrated later;
+    // default privileges cover tables created afterwards by the owner).
+    let has_li: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'lead_ingest')",
+    )
+    .fetch_one(&pool)
+    .await?;
+    if has_li {
+        for g in [
+            "GRANT USAGE ON SCHEMA lead_ingest TO %I",
+            "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA lead_ingest TO %I",
+            "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA lead_ingest TO %I",
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA lead_ingest GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I",
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA lead_ingest GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO %I",
+        ] {
+            let stmt: String = sqlx::query_scalar(&format!("SELECT format('{g}', $1::text)"))
+                .bind(&user)
+                .fetch_one(&pool)
+                .await?;
+            sqlx::query(&stmt).execute(&pool).await.with_context(|| format!("grant for app login: {g}"))?;
+        }
+    }
+    tracing::info!(user = %user, "application database login provisioned");
+    Ok(())
+}
+
+/// Role tenant transactions switch to (ADR-0002). Override with `DB_RLS_ROLE`; set it to an
+/// empty string only for emergency rollback (RLS is then bypassed by a superuser connection).
+pub fn rls_role() -> String {
+    std::env::var("DB_RLS_ROLE").unwrap_or_else(|_| "lcm_app".into())
+}
+
+/// Make the current transaction tenant-scoped at the database level.
+///
+/// Runs `SET LOCAL ROLE lcm_app` (non-superuser, no BYPASSRLS) and sets `app.tenant_id` with
+/// `set_config(..., is_local => true)`, so every statement in the transaction — including reads
+/// through views — is filtered by the fail-closed `lcm_tenant_isolation` policies. Both settings
+/// end with the transaction, which keeps this safe under PgBouncer transaction pooling.
 pub async fn apply_rls_session(tx: &mut Transaction<'_, Postgres>, tenant_id: &str) -> Result<()> {
     if tenant_id.is_empty() {
         let env = std::env::var("ENVIRONMENT").unwrap_or_default();
         if env == "production" {
             bail!("empty tenant_id refused for RLS in production");
         }
+        // Dev/test platform users without a tenant keep the connection role.
+        return Ok(());
     }
-    let safe = tenant_id.replace('\'', "''");
-    let sql = format!("SET LOCAL app.tenant_id = '{safe}'");
-    sqlx::query(&sql).execute(&mut **tx).await?;
+    let role = rls_role();
+    if !role.is_empty() {
+        if !role.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            bail!("invalid DB_RLS_ROLE");
+        }
+        sqlx::query(&format!("SET LOCAL ROLE {role}"))
+            .execute(&mut **tx)
+            .await
+            .context("SET LOCAL ROLE (has migration 20261116000001_rls_enforce run?)")?;
+    }
+    sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
+        .bind(tenant_id)
+        .execute(&mut **tx)
+        .await
+        .context("set app.tenant_id")?;
     Ok(())
 }
 

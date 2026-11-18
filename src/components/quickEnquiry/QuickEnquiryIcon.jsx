@@ -28,7 +28,7 @@ export function QuickEnquiryIcon({ className = 'h-6 w-6', variant = 'on-red', sh
   const c = palette[variant] || palette['on-red']
 
   return (
-    <svg className={className} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+    <svg className={`qe-icon ${className}`} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
       <path
         d="M17.5 3L8 17.5H14.5L13.5 29L24 12.5H17.5V3Z"
         fill={c.bolt}
@@ -39,7 +39,7 @@ export function QuickEnquiryIcon({ className = 'h-6 w-6', variant = 'on-red', sh
       {showCrate ? (
         <>
           <rect x="19" y="19" width="10" height="10" rx="2" fill={c.crateFill} stroke={c.crateStroke} strokeWidth="1.5" />
-          <path d="M22 24h4M24 22v4" stroke={c.plus} strokeWidth="1.25" strokeLinecap="round" />
+          <path className="qe-icon__plus" d="M22 24h4M24 22v4" stroke={c.plus} strokeWidth="1.25" strokeLinecap="round" />
         </>
       ) : null}
     </svg>

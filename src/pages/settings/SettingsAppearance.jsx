@@ -5,7 +5,7 @@ import { SegmentedControl } from '../../components/theme/SegmentedControl'
 import { ThemePreview } from '../../components/theme/ThemePreview'
 import { TokenColorField } from '../../components/theme/TokenColorField'
 import { useAppStore } from '../../store/useAppStore'
-import { THEME_PRESETS } from '../../theme/presets'
+import { THEME_PRESETS, isTricolorTheme } from '../../theme/presets'
 import { resolveMode, resolveThemeVars, ensureThemeFonts } from '../../theme/applyTheme'
 import { useSystemPrefersDark } from '../../theme/useSystemColorScheme'
 import {
@@ -22,6 +22,12 @@ import { isApiMode } from '../../services/apiMode'
 const COLOR_MODE_OPTIONS = [
   { value: 'light', label: 'Light', description: 'Always light' },
   { value: 'dark', label: 'Dark', description: 'Always dark' },
+  { value: 'system', label: 'Auto', description: 'Follow the operating system' },
+]
+
+const HARBOUR_MODE_OPTIONS = [
+  { value: 'dark', label: 'Navy', description: 'Navy theme (default)' },
+  { value: 'light', label: 'White', description: 'White theme' },
   { value: 'system', label: 'Auto', description: 'Follow the operating system' },
 ]
 
@@ -149,7 +155,7 @@ export function SettingsAppearance({ readOnly = false }) {
   return (
     <Card
       title="Theme Manager"
-      subtitle="Presets, brand colour, density and motion — sync to workspace for mobile"
+      subtitle="Theme, brand colour, spacing and motion. Saved for your whole workspace."
       accent="from-[var(--lcm-primary)] to-[var(--lcm-accent)]"
     >
       <div className="space-y-6">
@@ -238,7 +244,7 @@ export function SettingsAppearance({ readOnly = false }) {
           <SegmentedControl
             label="Colour mode"
             value={colorMode}
-            options={COLOR_MODE_OPTIONS}
+            options={isTricolorTheme(themeId) ? HARBOUR_MODE_OPTIONS : COLOR_MODE_OPTIONS}
             onChange={setColorMode}
             disabled={readOnly}
           />
@@ -267,7 +273,7 @@ export function SettingsAppearance({ readOnly = false }) {
                     color: 'var(--lcm-text)',
                   }}
                 >
-                  <span className="h-4 w-4 shrink-0" style={{ background: swatch }} aria-hidden />
+                  <span className="h-4 w-4 shrink-0" style={{ background: swatch }} data-theme-preview="" aria-hidden />
                   {palette.label}
                 </button>
               )

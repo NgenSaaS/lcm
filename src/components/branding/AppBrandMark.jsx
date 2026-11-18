@@ -47,7 +47,7 @@ export function AppBrandMark({ size = 'sidebar', showName = true, className = ''
   if (size === 'compact') {
     const faviconSrc = faviconUrl || (marketing ? BRAND_FAVICON : '')
     return (
-      <div className={`flex flex-col items-center gap-1.5 text-center ${className}`} aria-label={name}>
+      <div className={`flex flex-col items-center gap-1.5 text-center ${className}`} role="img" aria-label={name}>
         {faviconSrc ? (
           <img
             src={faviconSrc}
@@ -80,7 +80,7 @@ export function AppBrandMark({ size = 'sidebar', showName = true, className = ''
 
   if (size === 'loginCorner' || (size === 'login' && !showName)) {
     return (
-      <div className={className} aria-label={name}>
+      <div className={className} role="img" aria-label={name}>
         {fullLogoNode}
       </div>
     )
@@ -93,7 +93,7 @@ export function AppBrandMark({ size = 'sidebar', showName = true, className = ''
     return (
       <div
         className={`flex min-w-0 flex-col gap-3 ${centered ? 'flex-1 items-center text-center' : 'items-start text-left'} ${className}`}
-        aria-label={name}
+        role="img" aria-label={name}
       >
         <div className={`flex w-full ${centered ? 'justify-center' : 'justify-start'}`}>{fullLogoNode}</div>
         {showTextName ? (

@@ -14,7 +14,9 @@ import { ACTION_COLUMN_META, ROW_ACTIONS_CLASS } from '../../components/tables/t
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
+import { sourceLabel } from './enquiryShared'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { toastDeletedWithUndo } from '../../utils/undoDelete'
 import { Badge } from '../../components/ui/Badge'
 import { IconButton } from '../../components/ui/IconButton'
 import { icons } from '../../components/icons/TableActionIcons'
@@ -104,13 +106,16 @@ export function EnquiriesList() {
 
   const columns = useMemo(
     () => [
-      columnHelper.accessor('enquiryId', { header: 'ID' }),
+      columnHelper.accessor('enquiryId', {
+        header: 'ID',
+        cell: (info) => <span className="whitespace-nowrap text-xs tabular-nums">{info.getValue()}</span>,
+      }),
       columnHelper.accessor((row) => listClientLabel(row, resolveClientName), { id: 'client', header: 'Client' }),
       columnHelper.accessor('serviceType', {
         header: 'Service',
         cell: (info) => <span className="capitalize">{info.getValue() || '—'}</span>,
       }),
-      columnHelper.accessor('source', { header: 'Source' }),
+      columnHelper.accessor('source', { header: 'Source', cell: (info) => sourceLabel(info.getValue()) }),
       columnHelper.accessor('priority', { header: 'Priority' }),
       columnHelper.accessor('status', {
         header: 'Status',
@@ -213,7 +218,7 @@ export function EnquiriesList() {
         <div>
           <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Enquiries</h1>
           <p className="text-sm text-[var(--lcm-text-muted,#556174)]">
-            {role === 'pricing' ? 'Only enquiries assigned to you are listed.' : 'Pipeline — create from the button on the right.'}
+            {role === 'pricing' ? 'Only enquiries assigned to you are listed.' : 'Every enquiry and where it stands. Use Create enquiry to add one.'}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -233,7 +238,7 @@ export function EnquiriesList() {
       </div>
 
       <Card
-        title="Enquiry pipeline"
+        title="All enquiries"
         subtitle={
           crmCounts?.enquiries > visibleEnquiries.length
             ? `Showing ${visibleEnquiries.length} of ${crmCounts.enquiries} (newest loaded first)`
@@ -245,7 +250,7 @@ export function EnquiriesList() {
           loading={pageLoading}
           error={isApiMode() ? listError : null}
           onRetry={reloadEnquiries}
-          loadingSubtitle="Loading pipeline…"
+          loadingSubtitle="Loading enquiries…"
         >
           <DataTable columns={columns} data={visibleEnquiries} pageSize={8} />
           {isApiMode() && hasMore ? (
@@ -312,13 +317,15 @@ export function EnquiriesList() {
       <ConfirmDialog
         open={!!deleteId}
         title="Delete enquiry?"
-        message="This will remove the enquiry permanently from local storage."
+        message="The enquiry and its lines are removed from lists and reports. You can undo this for 30 days from Recently deleted."
         onClose={() => setDeleteId(null)}
         onConfirm={() => {
           void (async () => {
             try {
-              await deleteEnquiry(deleteId)
-              toast.success('Enquiry deleted')
+              const res = await deleteEnquiry(deleteId)
+              toastDeletedWithUndo('enquiry', res, isApiMode() ? reloadEnquiries : undefined)
+              // The server list does not drop the row by itself.
+              if (isApiMode()) void reloadEnquiries()
             } catch (e) {
               const d = e?.response?.data?.detail
               toast.error(typeof d === 'string' ? d : e?.message || 'Delete failed')

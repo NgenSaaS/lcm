@@ -16,15 +16,19 @@ services:
   pgbouncer:
     image: edoburu/pgbouncer:1.22.1-p0
     environment:
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      # Entrypoint writes userlist.txt from DB_* (same as docker-compose.deploy.yml).
+      DB_USER: ${DB_RUNTIME_USER:-logistics}
+      DB_PASSWORD: ${DB_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD}}
+      DB_HOST: postgres
+      DB_NAME: logistics
+      DB_PORT: "5432"
+      LISTEN_ADDR: "0.0.0.0"
       AUTH_TYPE: scram-sha-256
       POOL_MODE: transaction
       # Required for sqlx named prepares under transaction pooling (PgBouncer ≥1.21).
       MAX_PREPARED_STATEMENTS: 100
       MAX_CLIENT_CONN: 400
       DEFAULT_POOL_SIZE: 60
-    volumes:
-      - ./docker/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -88,6 +92,20 @@ services:
       retries: 5
       start_period: 30s
 
+  # One-shot: give the unprivileged app user (uid 10001) ownership of the upload volumes.
+  # Needed once for volumes created before the images stopped running as root; harmless after.
+  volume-init:
+    image: busybox:1.36
+    user: "0:0"
+    network_mode: none
+    command: ["sh", "-c", "chown -R 10001:10001 /vol && echo upload volumes ready"]
+    volumes:
+      - import_uploads:/vol/imports
+      - doc_extract_uploads:/vol/doc-extract
+      - demo_request_uploads:/vol/demo-requests
+      - tenant_exports:/vol/exports
+    restart: "no"
+
   api:
     build:
       context: ./backend-rs
@@ -99,7 +117,7 @@ services:
       PORT: "8080"
       RUN_MIGRATIONS: "true"
       # Runtime via PgBouncer; migrations use DATABASE_DIRECT_URL → postgres
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
+      DATABASE_URL: postgres://${DB_RUNTIME_USER:-logistics}:${DB_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD}}@pgbouncer:5432/logistics
       DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
       DATABASE_READ_URL: ${DATABASE_READ_URL:-postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
@@ -121,6 +139,10 @@ services:
       DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
       LIST_PAGE_CACHE_TTL_SECONDS: ${LIST_PAGE_CACHE_TTL_SECONDS:-90}
       TRUST_FORWARDED_FOR: "true"
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
+      INBOUND_WEBHOOK_TOKEN: ${INBOUND_WEBHOOK_TOKEN:-}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       RATE_LIMIT_LOGIN_ATTEMPTS: ${RATE_LIMIT_LOGIN_ATTEMPTS:-5}
       RATE_LIMIT_LOGIN_WINDOW_MINUTES: ${RATE_LIMIT_LOGIN_WINDOW_MINUTES:-15}
@@ -134,12 +156,35 @@ services:
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      # Restricted runtime login (security C1): set DB_APP_PASSWORD so migrations provision the
+      # non-superuser login `lcm_api`, then DB_RUNTIME_USER=lcm_api + DB_RUNTIME_PASSWORD=<same>.
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-}
+      SELF_SERVE_SIGNUP_ENABLED: ${SELF_SERVE_SIGNUP_ENABLED:-true}
+      REQUIRE_SETTINGS_ENCRYPTION_KEY: ${REQUIRE_SETTINGS_ENCRYPTION_KEY:-false}
+      PLATFORM_MANAGEMENT_TENANT_ID: ${PLATFORM_MANAGEMENT_TENANT_ID:-}
+      PLATFORM_PRIMARY_ADMIN_ID: ${PLATFORM_PRIMARY_ADMIN_ID:-u_platform_admin}
+      TENANT_EXPORT_DIR: /app/uploads/exports
+      # Accounting connect (phase 2b) - developer-app credentials; empty = provider not offered.
+      QBO_CLIENT_ID: ${QBO_CLIENT_ID:-}
+      QBO_CLIENT_SECRET: ${QBO_CLIENT_SECRET:-}
+      QBO_REDIRECT_URI: ${QBO_REDIRECT_URI:-}
+      ZOHO_CLIENT_ID: ${ZOHO_CLIENT_ID:-}
+      ZOHO_CLIENT_SECRET: ${ZOHO_CLIENT_SECRET:-}
+      ZOHO_REDIRECT_URI: ${ZOHO_REDIRECT_URI:-}
+      XERO_CLIENT_ID: ${XERO_CLIENT_ID:-}
+      XERO_CLIENT_SECRET: ${XERO_CLIENT_SECRET:-}
+      XERO_REDIRECT_URI: ${XERO_REDIRECT_URI:-}
+      XERO_WEBHOOK_KEY: ${XERO_WEBHOOK_KEY:-}
       DEMO_REQUEST_UPLOAD_DIR: /app/uploads/demo-requests
     volumes:
       - import_uploads:/app/uploads/imports
       - demo_request_uploads:/app/uploads/demo-requests
       - doc_extract_uploads:/app/uploads/doc-extract
+      - tenant_exports:/app/uploads/exports
     expose:
       - "8080"
     healthcheck:
@@ -149,6 +194,8 @@ services:
       retries: 10
       start_period: 40s
     depends_on:
+      volume-init:
+        condition: service_completed_successfully
       pgbouncer:
         condition: service_started
       postgres:
@@ -168,7 +215,7 @@ services:
     environment:
       ENVIRONMENT: production
       PORT: "8081"
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
+      DATABASE_URL: postgres://${DB_RUNTIME_USER:-logistics}:${DB_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD}}@pgbouncer:5432/logistics
       DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
@@ -216,10 +263,11 @@ services:
       ROOT_DOMAIN: ${ROOT_DOMAIN:-}
       PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}
       PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:-}
-      DEMO_TENANT_ADMIN_PASSWORD: ${DEMO_TENANT_ADMIN_PASSWORD:-Demo#Verify2026!}
-      DEMO_PORTAL_PASSWORD: ${DEMO_PORTAL_PASSWORD:-Demo#Portal2026!}
-      DEMO_STAFF_PASSWORD: ${DEMO_STAFF_PASSWORD:-demo}
+      DEMO_TENANT_ADMIN_PASSWORD: ${DEMO_TENANT_ADMIN_PASSWORD:-}
+      DEMO_PORTAL_PASSWORD: ${DEMO_PORTAL_PASSWORD:-}
+      DEMO_STAFF_PASSWORD: ${DEMO_STAFF_PASSWORD:-}
       DEMO_SEED_FORCE: ${DEMO_SEED_FORCE:-0}
+      DEMO_SEED_ALLOW_WEAK_PASSWORDS: ${DEMO_SEED_ALLOW_WEAK_PASSWORDS:-false}
     depends_on:
       postgres:
         condition: service_healthy
@@ -233,7 +281,7 @@ services:
         BIN: worker-bulk-import
     environment:
       ENVIRONMENT: production
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
+      DATABASE_URL: postgres://${DB_RUNTIME_USER:-logistics}:${DB_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD}}@pgbouncer:5432/logistics
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
       BULK_IMPORT_UPLOAD_DIR: /app/uploads/imports
@@ -254,7 +302,7 @@ services:
         BIN: worker-doc-extract
     environment:
       ENVIRONMENT: production
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
+      DATABASE_URL: postgres://${DB_RUNTIME_USER:-logistics}:${DB_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD}}@pgbouncer:5432/logistics
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
       DOC_EXTRACT_UPLOAD_DIR: /app/uploads/doc-extract
@@ -280,7 +328,7 @@ services:
         BIN: worker-accounting
     environment:
       ENVIRONMENT: production
-      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD}@pgbouncer:5432/logistics
+      DATABASE_URL: postgres://${DB_RUNTIME_USER:-logistics}:${DB_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD}}@pgbouncer:5432/logistics
       DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET with openssl rand -hex 32}
@@ -292,9 +340,304 @@ services:
       - redis
     restart: unless-stopped
 
+  worker-inbound:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: worker-inbound
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgres://${DB_RUNTIME_USER:-logistics}:${DB_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD}}@pgbouncer:5432/logistics
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      INBOUND_LLM_ENABLED: ${INBOUND_LLM_ENABLED:-false}
+      INBOUND_LLM_API_URL: ${INBOUND_LLM_API_URL:-}
+      INBOUND_LLM_API_KEY: ${INBOUND_LLM_API_KEY:-}
+      INBOUND_LLM_MODEL: ${INBOUND_LLM_MODEL:-gpt-4o-mini}
+    depends_on:
+      - api
+      - pgbouncer
+      - redis
+    restart: unless-stopped
+
+  worker-webhooks:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: worker-webhooks
+    environment:
+      ENVIRONMENT: production
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  worker-auto-approve:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: worker-auto-approve
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgres://${DB_RUNTIME_USER:-logistics}:${DB_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD}}@pgbouncer:5432/logistics
+      AUTO_APPROVE_INTERVAL_SECS: ${AUTO_APPROVE_INTERVAL_SECS:-60}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-}
+    depends_on:
+      - api
+      - pgbouncer
+    restart: unless-stopped
+
+  lead-ingest:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: lead-ingest
+    environment:
+      ENVIRONMENT: production
+      LEAD_INGEST_DATABASE_URL: postgres://${DB_RUNTIME_USER:-logistics}:${DB_RUNTIME_PASSWORD:-${POSTGRES_PASSWORD}}@pgbouncer:5432/logistics
+      LEAD_INGEST_DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD}@postgres:5432/logistics
+      CRM_INTERNAL_URL: http://api:8080
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
+      LEAD_INGEST_WEBHOOK_TOKEN: ${LEAD_INGEST_WEBHOOK_TOKEN:-}
+      LEAD_INGEST_WEBHOOK_IP_ALLOWLIST: ${LEAD_INGEST_WEBHOOK_IP_ALLOWLIST:-}
+      LEAD_INGEST_ADMIN_TOKEN: ${LEAD_INGEST_ADMIN_TOKEN:-}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+      LLM_PROVIDER: ${LLM_PROVIDER:-claude}
+      LLM_FALLBACK_PROVIDER: ${LLM_FALLBACK_PROVIDER:-openai}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      LEAD_INGEST_WORKERS: ${LEAD_INGEST_WORKERS:-4}
+      LEAD_INGEST_RETENTION_DAYS: ${LEAD_INGEST_RETENTION_DAYS:-180}
+      CLAMAV_ADDR: ${CLAMAV_ADDR:-}
+      PORT: "8090"
+      RUST_LOG: ${RUST_LOG:-info}
+    depends_on:
+      - api
+      - pgbouncer
+    restart: unless-stopped
+
+  # Nightly backups: database dump (verified readable), role definitions and upload
+  # volumes, kept {BACKUP_KEEP_DAYS:-14} days in the `backups` volume; optional off-site copy
+  # with rclone (BACKUP_RCLONE_REMOTE + RCLONE_CONFIG_* env). On-demand backup:
+  #   docker compose -f <file> run --rm backup now
+  # Restore drill (monthly): docker compose -f <file> run --rm backup drill
+  # Full restore steps: docs/backup-restore.md.
+  backup:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: postgres
+      PGUSER: logistics
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      PGDATABASE: logistics
+      BACKUP_AT_UTC: ${BACKUP_AT_UTC:-21:00}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_RCLONE_REMOTE: ${BACKUP_RCLONE_REMOTE:-}
+      RCLONE_CONFIG_OFFSITE_TYPE: ${RCLONE_CONFIG_OFFSITE_TYPE:-}
+      RCLONE_CONFIG_OFFSITE_PROVIDER: ${RCLONE_CONFIG_OFFSITE_PROVIDER:-}
+      RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: ${RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: ${RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY:-}
+      RCLONE_CONFIG_OFFSITE_REGION: ${RCLONE_CONFIG_OFFSITE_REGION:-}
+      RCLONE_CONFIG_OFFSITE_ENDPOINT: ${RCLONE_CONFIG_OFFSITE_ENDPOINT:-}
+    volumes:
+      - backups:/backups
+      - import_uploads:/data/import_uploads:ro
+      - doc_extract_uploads:/data/doc_extract_uploads:ro
+      - demo_request_uploads:/data/demo_request_uploads:ro
+      - tenant_exports:/data/tenant_exports:ro
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -eu
+        KEEP="$${BACKUP_KEEP_DAYS:-14}"
+        AT="$${BACKUP_AT_UTC:-21:00}"
+        B=/backups
+        mkdir -p "$$B/db" "$$B/files"
+        log() { echo "$$(date -u +%Y-%m-%dT%H:%M:%SZ) backup: $$*"; }
+        fail() { log "FAILED: $$1"; printf '%s %s\n' "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$1" > "$$B/last_error"; return 1; }
+        run_once() {
+          stamp=$$(date -u +%Y%m%dT%H%M%SZ)
+          part="$$B/db/.logistics-$$stamp.dump.part"
+          log "starting $$stamp"
+          pg_dumpall --globals-only --no-role-passwords > "$$B/db/.globals-$$stamp.sql.part" || { rm -f "$$B/db/.globals-$$stamp.sql.part"; fail "pg_dumpall globals"; return 1; }
+          pg_dump -Fc -f "$$part" || { rm -f "$$part"; fail "pg_dump"; return 1; }
+          pg_restore --list "$$part" > /dev/null || { rm -f "$$part"; fail "dump unreadable"; return 1; }
+          mv "$$B/db/.globals-$$stamp.sql.part" "$$B/db/globals-$$stamp.sql"
+          mv "$$part" "$$B/db/logistics-$$stamp.dump"
+          if [ -d /data ]; then
+            tar -czf "$$B/files/.uploads-$$stamp.tar.gz.part" -C /data . || { rm -f "$$B/files/.uploads-$$stamp.tar.gz.part"; fail "uploads archive"; return 1; }
+            mv "$$B/files/.uploads-$$stamp.tar.gz.part" "$$B/files/uploads-$$stamp.tar.gz"
+          fi
+          find "$$B/db" -name 'logistics-*.dump' -mtime +"$$KEEP" -delete
+          find "$$B/db" -name 'globals-*.sql' -mtime +"$$KEEP" -delete
+          find "$$B/files" -name 'uploads-*.tar.gz' -mtime +"$$KEEP" -delete
+          if [ -n "$${BACKUP_RCLONE_REMOTE:-}" ]; then
+            command -v rclone > /dev/null 2>&1 || apk add --no-cache rclone > /dev/null || { fail "install rclone"; return 1; }
+            rclone copy "$$B/db" "$$BACKUP_RCLONE_REMOTE/db" --exclude '.*' || { fail "off-site copy (db)"; return 1; }
+            rclone copy "$$B/files" "$$BACKUP_RCLONE_REMOTE/files" --exclude '.*' || { fail "off-site copy (files)"; return 1; }
+          fi
+          date -u +%s > "$$B/last_success"
+          rm -f "$$B/last_error"
+          log "done: $$(du -h "$$B/db/logistics-$$stamp.dump" | cut -f1) database dump"
+        }
+        drill() {
+          # Restore the newest backup into a throwaway server inside this container, compare it
+          # with the live database, and print the RPO / RTO line for docs/backup-restore.md.
+          RUNAS="$${DRILL_RUNAS:-su-exec postgres}"
+          dump=$$(ls -1t "$$B"/db/logistics-*.dump 2>/dev/null | head -1)
+          [ -n "$$dump" ] || { log "drill: no dump in $$B/db"; return 1; }
+          stamp=$$(basename "$$dump" .dump | sed 's/^logistics-//')
+          globals="$$B/db/globals-$$stamp.sql"
+          D=/tmp/drill; P=5499
+          rm -rf "$$D"; mkdir -p "$$D"; chown postgres "$$D" 2>/dev/null || true
+          $$RUNAS initdb -D "$$D/data" -U drill --auth=trust > /dev/null
+          $$RUNAS pg_ctl -D "$$D/data" -o "-p $$P -k $$D -c listen_addresses=''" -w -l "$$D/log" start > /dev/null
+          R="-h $$D -p $$P -U drill"
+          t0=$$(date -u +%s)
+          [ -f "$$globals" ] && psql $$R -d postgres -q -f "$$globals" > /dev/null 2>&1
+          psql $$R -d postgres -qc "CREATE DATABASE logistics_restore" > /dev/null
+          pg_restore $$R -d logistics_restore --no-owner "$$dump" > "$$D/restore.log" 2>&1 || true
+          t1=$$(date -u +%s)
+          errs=$$(grep -c '^pg_restore: error' "$$D/restore.log" || true)
+          q() { psql "$$@" -At -c "$$SQL"; }
+          SQL="SELECT count(*) FROM pg_tables WHERE schemaname='public'"; tl=$$(q); tr=$$(q $$R -d logistics_restore)
+          SQL="SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relrowsecurity"; rl=$$(q); rr=$$(q $$R -d logistics_restore)
+          SQL="SELECT COALESCE(max(version)::text,'none') FROM _sqlx_migrations WHERE success"; ml=$$(q); mr=$$(q $$R -d logistics_restore)
+          ok=1
+          echo "table              restored   live-now"
+          for t in tenants users clients enquiries quotations invoices; do
+            SQL="SELECT count(*) FROM $$t"; a=$$(q $$R -d logistics_restore 2>/dev/null || echo ERR); b=$$(q 2>/dev/null || echo ERR)
+            printf '%-18s %8s %10s\n' "$$t" "$$a" "$$b"
+            [ "$$a" = "ERR" ] && ok=0
+          done
+          [ "$$tl" = "$$tr" ] || ok=0
+          [ "$$rl" = "$$rr" ] || ok=0
+          dumped=$$(date -u -r "$$dump" +%s 2>/dev/null || stat -c %Y "$$dump")
+          rpo=$$(( ($$(date -u +%s) - dumped) / 60 )); rto=$$(( t1 - t0 ))
+          echo "tables: restored $$tr / live $$tl · row-level security: restored $$rr / live $$rl · migrations: restored $$mr / live $$ml · restore errors: $$errs"
+          $$RUNAS pg_ctl -D "$$D/data" -m fast -w stop > /dev/null; rm -rf "$$D"
+          if [ "$$ok" -eq 1 ] && [ "$$errs" -eq 0 ]; then res=PASS; else res=FAIL; fi
+          echo "| $$(date -u +%Y-%m-%d) | $$(basename "$$dump") | $${rpo} min | $${rto} s | <initials> | drill $$res |"
+          [ "$$res" = PASS ]
+        }
+        if [ "$${1:-}" = "now" ]; then run_once; exit $$?; fi
+        if [ "$${1:-}" = "drill" ]; then drill; exit $$?; fi
+        # First start, or the last good backup is over a day old: back up straight away.
+        last=$$(cat "$$B/last_success" 2>/dev/null || echo 0)
+        if [ $$(( $$(date -u +%s) - last )) -gt 86400 ]; then run_once || true; fi
+        h=$$(echo "$$AT" | cut -d: -f1); m=$$(echo "$$AT" | cut -d: -f2); h=$${h#0}; m=$${m#0}
+        while true; do
+          now=$$(date -u +%s)
+          t=$$(( now - now % 86400 + $${h:-0} * 3600 + $${m:-0} * 60 ))
+          [ "$$t" -le "$$now" ] && t=$$(( t + 86400 ))
+          log "next backup at $$(date -u -d "@$$t" +%Y-%m-%dT%H:%MZ 2>/dev/null || echo "$$t")"
+          sleep $$(( t - now ))
+          run_once || true
+        done
+      - backup
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /backups/last_success && test $$(( $$(date -u +%s) - $$(cat /backups/last_success) )) -lt 93600"]
+      interval: 5m
+      timeout: 10s
+      start_period: 30m
+    restart: unless-stopped
+
+  # Watches the services, the last backup and backup-disk space every minute; alerts after
+  # 3 failed checks in a row and again on recovery, by webhook (ALERT_WEBHOOK_URL: Slack /
+  # Google Chat / Teams-compatible {"text"}) and/or e-mail through Brevo (ALERT_EMAIL_TO).
+  # It cannot report its own server going down: set ALERT_HEARTBEAT_URL to an external
+  # dead-man's-switch check (it is pinged only while everything is healthy).
+  monitor:
+    image: curlimages/curl:8.11.1
+    user: "0:0"
+    environment:
+      MONITOR_ENV_NAME: ${MONITOR_ENV_NAME:-${ENVIRONMENT:-production}}
+      MONITOR_TARGETS: ${MONITOR_TARGETS:-api=http://api:8080/api/health/ready portal-api=http://portal-api:8081/api/health web=http://web:80/}
+      MONITOR_INTERVAL_SECS: ${MONITOR_INTERVAL_SECS:-60}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+      ALERT_HEARTBEAT_URL: ${ALERT_HEARTBEAT_URL:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+    volumes:
+      - backups:/backups:ro
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -u
+        INTERVAL="$${MONITOR_INTERVAL_SECS:-60}"
+        FAILS="$${MONITOR_FAILS_BEFORE_ALERT:-3}"
+        TARGETS="$${MONITOR_TARGETS}"
+        S=/tmp/monitor
+        mkdir -p "$$S"
+        log() { echo "$$(date -u +%Y-%m-%dT%H:%M:%SZ) monitor: $$*"; }
+        clean() { printf '%s' "$$1" | tr -d '"\\' | tr '\n' ' '; }
+        notify() {
+          msg=$$(clean "[$${MONITOR_ENV_NAME:-production}] $$1")
+          log "ALERT $$msg"
+          if [ -n "$${ALERT_WEBHOOK_URL:-}" ]; then
+            curl -fsS -m 10 -H 'Content-Type: application/json' -d "{\"text\":\"$$msg\"}" "$$ALERT_WEBHOOK_URL" > /dev/null || log "webhook delivery failed"
+          fi
+          if [ -n "$${BREVO_API_KEY:-}" ] && [ -n "$${ALERT_EMAIL_TO:-}" ] && [ -n "$${BREVO_SENDER_EMAIL:-}" ]; then
+            curl -fsS -m 10 -H "api-key: $$BREVO_API_KEY" -H 'Content-Type: application/json' \
+              -d "{\"sender\":{\"email\":\"$$BREVO_SENDER_EMAIL\"},\"to\":[{\"email\":\"$$ALERT_EMAIL_TO\"}],\"subject\":\"$$msg\",\"textContent\":\"$$msg\"}" \
+              https://api.brevo.com/v3/smtp/email > /dev/null || log "e-mail delivery failed"
+          fi
+        }
+        check() {  # name, ok(0/1), detail
+          name=$$1; ok=$$2; detail=$$3
+          f="$$S/$$name"
+          n=$$(cat "$$f.fails" 2>/dev/null || echo 0)
+          if [ "$$ok" -eq 0 ]; then
+            if [ -f "$$f.alerted" ]; then notify "RECOVERED: $$name"; rm -f "$$f.alerted"; fi
+            echo 0 > "$$f.fails"
+          else
+            n=$$(( n + 1 )); echo "$$n" > "$$f.fails"
+            if [ "$$n" -ge "$$FAILS" ] && [ ! -f "$$f.alerted" ]; then notify "DOWN: $$name — $$detail"; touch "$$f.alerted"; fi
+            all_ok=1
+          fi
+        }
+        log "watching: $$TARGETS + backups + disk"
+        while true; do
+          all_ok=0
+          for t in $$TARGETS; do
+            name=$${t%%=*}; url=$${t#*=}
+            code=$$(curl -s -o /dev/null -m 10 -w '%{http_code}' "$$url" 2>/dev/null || true)
+            [ -n "$$code" ] || code=000
+            if [ "$$code" = "200" ]; then check "$$name" 0 ""; else check "$$name" 1 "HTTP $$code from $$url"; fi
+          done
+          if [ -d /backups ]; then
+            last=$$(cat /backups/last_success 2>/dev/null || echo 0)
+            age=$$(( $$(date -u +%s) - last ))
+            if [ -f /backups/last_error ]; then check backups 1 "$$(cat /backups/last_error)"
+            elif [ "$$age" -gt "$${MONITOR_BACKUP_MAX_AGE_SECS:-93600}" ]; then check backups 1 "last good backup $$(( age / 3600 ))h ago"
+            else check backups 0 ""; fi
+            used=$$(df -P /backups | awk 'NR==2 {gsub("%","",$$5); print $$5}')
+            if [ "$${used:-0}" -ge "$${MONITOR_DISK_MAX_PCT:-85}" ]; then check disk 1 "backup disk $${used}% full"; else check disk 0 ""; fi
+          fi
+          if [ "$$all_ok" -eq 0 ] && [ -n "$${ALERT_HEARTBEAT_URL:-}" ]; then
+            curl -fsS -m 10 "$$ALERT_HEARTBEAT_URL" > /dev/null 2>&1 || log "heartbeat failed"
+          fi
+          [ "$${1:-}" = "once" ] && exit 0
+          sleep "$$INTERVAL"
+        done
+      - monitor
+    restart: unless-stopped
+
 volumes:
   pg_data_prod:
   redis_data_prod:
   import_uploads:
   demo_request_uploads:
   doc_extract_uploads:
+  tenant_exports:
+  backups:

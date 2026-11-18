@@ -3,45 +3,13 @@ import { withRequestLoading } from './requestLoading'
 
 /** @returns {Promise<object>} */
 export async function apiLogin(email, password, { mfaCode, mfaToken } = {}) {
-  try {
-    const { data } = await apiClient.post('/api/auth/login', {
-      email,
-      ...(password ? { password } : {}),
-      ...(mfaCode ? { mfaCode } : {}),
-      ...(mfaToken ? { mfaToken } : {}),
-    })
-    return data
-  } catch (e) {
-    // #region agent log
-    fetch('http://127.0.0.1:7338/ingest/df649b97-c6d1-43b9-a602-67d41f9c9d7a', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '5c26bc' },
-      body: JSON.stringify({
-        sessionId: '5c26bc',
-        runId: 'pre-fix',
-        hypothesisId: 'D',
-        location: 'crmApi.js:apiLogin',
-        message: 'login request failed',
-        data: {
-          status: e?.response?.status ?? null,
-          method: 'POST',
-          url: String(e?.config?.url || '/api/auth/login'),
-          baseURL: String(e?.config?.baseURL ?? getEffectiveApiBaseUrlForLog()),
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {})
-    // #endregion
-    throw e
-  }
-}
-
-function getEffectiveApiBaseUrlForLog() {
-  try {
-    return String(apiClient.defaults?.baseURL ?? '')
-  } catch {
-    return ''
-  }
+  const { data } = await apiClient.post('/api/auth/login', {
+    email,
+    ...(password ? { password } : {}),
+    ...(mfaCode ? { mfaCode } : {}),
+    ...(mfaToken ? { mfaToken } : {}),
+  })
+  return data
 }
 
 export async function apiLogout() {
@@ -66,26 +34,6 @@ export async function apiFetchMe({ signal, headers, timeout = 10_000 } = {}) {
   })
   // Axios leaves non-JSON 200 bodies as strings (SPA HTML on a bad base URL).
   if (!data || typeof data !== 'object' || Array.isArray(data) || !(data.id || data.email)) {
-    // #region agent log
-    fetch('http://127.0.0.1:7338/ingest/df649b97-c6d1-43b9-a602-67d41f9c9d7a', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '5c26bc' },
-      body: JSON.stringify({
-        sessionId: '5c26bc',
-        runId: 'pre-fix',
-        hypothesisId: 'A',
-        location: 'crmApi.js:apiFetchMe',
-        message: 'rejected non-user /me body',
-        data: {
-          dataType: typeof data,
-          hasId: Boolean(data && data.id),
-          hasEmail: Boolean(data && data.email),
-          baseURL: String(apiClient.defaults?.baseURL || ''),
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {})
-    // #endregion
     const err = new Error('Invalid session response')
     err.code = 'ERR_INVALID_ME'
     throw err
@@ -114,6 +62,12 @@ export async function apiListUsers(
 
 export async function apiGetDashboardSummary() {
   const { data } = await apiClient.get('/api/analytics/dashboard', { skipGlobalLoader: true })
+  return data
+}
+
+/** UX-05: follow-ups due, new enquiries, quotes waiting for a reply, enquiries expiring soon. */
+export async function apiGetMyDay() {
+  const { data } = await apiClient.get('/api/analytics/my-day', { skipGlobalLoader: true })
   return data
 }
 
@@ -642,8 +596,10 @@ export async function apiUpdateClient(id, body) {
   return data
 }
 
+/** @returns {Promise<string|null>} id to undo the delete with (header `X-Undo-Id`) */
 export async function apiDeleteClient(id) {
-  await apiClient.delete(`/api/clients/${id}`)
+  const res = await apiClient.delete(`/api/clients/${id}`)
+  return res?.headers?.['x-undo-id'] || null
 }
 
 export async function apiCreateEnquiry(body) {
@@ -656,8 +612,10 @@ export async function apiUpdateEnquiry(id, body) {
   return data
 }
 
+/** @returns {Promise<string|null>} id to undo the delete with (header `X-Undo-Id`) */
 export async function apiDeleteEnquiry(id) {
-  await apiClient.delete(`/api/enquiries/${id}`)
+  const res = await apiClient.delete(`/api/enquiries/${id}`)
+  return res?.headers?.['x-undo-id'] || null
 }
 
 export async function apiCreateQuotation(body) {
@@ -670,8 +628,10 @@ export async function apiUpdateQuotation(id, body) {
   return data
 }
 
+/** @returns {Promise<string|null>} id to undo the delete with (header `X-Undo-Id`) */
 export async function apiDeleteQuotation(id) {
-  await apiClient.delete(`/api/quotations/${id}`)
+  const res = await apiClient.delete(`/api/quotations/${id}`)
+  return res?.headers?.['x-undo-id'] || null
 }
 
 export async function apiCreateInvoice(body) {
@@ -684,8 +644,10 @@ export async function apiUpdateInvoice(id, body) {
   return data
 }
 
+/** @returns {Promise<string|null>} id to undo the delete with (header `X-Undo-Id`) */
 export async function apiDeleteInvoice(id) {
-  await apiClient.delete(`/api/invoices/${id}`)
+  const res = await apiClient.delete(`/api/invoices/${id}`)
+  return res?.headers?.['x-undo-id'] || null
 }
 
 /** @returns {Promise<object>} single invoice (view shape) */
@@ -785,17 +747,6 @@ export async function apiCargoAiSchedules(body) {
 /** CargoAi gated book — confirm must be true. */
 export async function apiCargoAiBook(body) {
   const { data } = await apiClient.post('/api/integrations/cargoai/book', body)
-  return data
-}
-
-/** Enqueue SMS / WhatsApp notification. */
-export async function apiEnqueueNotification({ channel, templateCode, toAddress, payload } = {}) {
-  const { data } = await apiClient.post('/api/integrations/notifications', {
-    channel,
-    templateCode,
-    toAddress,
-    payload,
-  })
   return data
 }
 
@@ -1043,5 +994,32 @@ export async function apiAdminShipments() {
  */
 export async function apiPatchShipment(id, body) {
   const { data } = await apiClient.patch(`/api/shipments/${id}`, body)
+  return data
+}
+
+/** Records deleted in the last 30 days that can still be restored. */
+export async function apiListRecentlyDeleted() {
+  const { data } = await apiClient.get('/api/recently-deleted')
+  return data
+}
+
+/** Put a deleted record back. @returns {Promise<{entityType: string, entityId: string}>} */
+export async function apiRestoreDeleted(undoId) {
+  const { data } = await apiClient.post(`/api/recently-deleted/${encodeURIComponent(undoId)}/restore`)
+  return data
+}
+
+/** Monthly targets and progress. @param {string} [month] e.g. '2026-11' (default: this month) */
+export async function apiGetTargets(month) {
+  const { data } = await apiClient.get('/api/targets', { params: month ? { month } : {} })
+  return data
+}
+
+/**
+ * Save targets (managers only). Fields left out are unchanged; null or '' clears one.
+ * @param {{ month: string, team?: object, people?: Array<{ userId: string, targets: object }> }} body
+ */
+export async function apiSaveTargets(body) {
+  const { data } = await apiClient.put('/api/targets', body)
   return data
 }

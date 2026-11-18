@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { toastDeletedWithUndo } from '../../utils/undoDelete'
 import { Badge } from '../../components/ui/Badge'
 import { IconButton } from '../../components/ui/IconButton'
 import { icons } from '../../components/icons/TableActionIcons'
@@ -116,7 +117,7 @@ export function ClientsList() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Clients</h1>
-          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">Directory — create new records from the button on the right.</p>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">Everyone you do business with. Use Create client to add one.</p>
         </div>
         {role && canUseSalesPipeline(role) ? (
           <div className="flex flex-wrap gap-2">
@@ -170,7 +171,7 @@ export function ClientsList() {
       <ConfirmDialog
         open={!!deleteId}
         title="Delete client?"
-        message="This cannot be undone. If the client is referenced elsewhere, delete will be blocked."
+        message="A client that still has enquiries, quotations or invoices cannot be deleted. You can undo this for 30 days from Recently deleted."
         onClose={() => setDeleteId(null)}
         onConfirm={() => {
           void (async () => {
@@ -178,7 +179,7 @@ export function ClientsList() {
               const res = await deleteClient(deleteId)
               if (!res.ok) toast.error(res.error)
               else {
-                toast.success('Client deleted')
+                toastDeletedWithUndo('client', res, isApiMode() ? reloadClients : undefined)
                 if (isApiMode()) void reloadClients()
               }
             } catch (e) {

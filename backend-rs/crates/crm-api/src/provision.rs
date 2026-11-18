@@ -231,7 +231,18 @@ pub async fn provision_tenant(pool: &PgPool, input: ProvisionInput<'_>) -> Resul
         .bind(&plan_code)
         .fetch_optional(&mut *tx)
         .await?;
-    let plan_final = plan_ok.map(|p| p.0).unwrap_or_else(|| "growth".into());
+    let plan_final = match plan_ok {
+        Some((code,)) => code,
+        // Requested plan missing: use the cheapest configured plan rather than assuming one exists.
+        None => sqlx::query_scalar::<_, String>(
+            "SELECT code FROM plans ORDER BY sort_order, code LIMIT 1",
+        )
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| {
+            anyhow::anyhow!("No subscription plans are configured (plans table is empty)")
+        })?,
+    };
 
     sqlx::query(
         r#"INSERT INTO tenant_subscriptions (id, tenant_id, plan_code, status, trial_ends_at, updated_at)

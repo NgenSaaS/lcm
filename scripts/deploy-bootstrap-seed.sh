@@ -14,8 +14,8 @@ set -euo pipefail
 _ci_platform_email="${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}"
 _ci_platform_pw="$PLATFORM_ADMIN_PASSWORD"
 _ci_demo_admin_pw="$DEMO_TENANT_ADMIN_PASSWORD"
-_ci_portal_pw="${DEMO_PORTAL_PASSWORD:-Demo#Portal2026!}"
-_ci_staff_pw="${DEMO_STAFF_PASSWORD:-demo}"
+_ci_portal_pw="${DEMO_PORTAL_PASSWORD:?DEMO_PORTAL_PASSWORD required (no default — see SECURITY C3)}"
+_ci_staff_pw="${DEMO_STAFF_PASSWORD:?DEMO_STAFF_PASSWORD required (no default — see SECURITY C3)}"
 _ci_seed_force="${DEMO_SEED_FORCE:-0}"
 
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.deploy.yml}"
@@ -54,8 +54,10 @@ seed_log="$(mktemp)"
 trap 'rm -f "$seed_log"' EXIT
 
 echo "Running demo-seed (profile seed, DEMO_SEED_FORCE=${DEMO_SEED_FORCE})…"
-if ! "${COMPOSE[@]}" --profile seed run --rm -e DEMO_SEED_FORCE="${DEMO_SEED_FORCE}" demo-seed | tee "$seed_log"; then
-  echo "ERROR: demo-seed failed"
+# Seed output goes to a private temp file only — never to CI logs.
+if ! "${COMPOSE[@]}" --profile seed run --rm -e DEMO_SEED_FORCE="${DEMO_SEED_FORCE}" demo-seed >"$seed_log" 2>&1; then
+  echo "ERROR: demo-seed failed (last lines, credentials redacted):"
+  tail -n 40 "$seed_log" | sed -E 's/(password[^=]*=).*/\1<redacted>/I'
   exit 1
 fi
 

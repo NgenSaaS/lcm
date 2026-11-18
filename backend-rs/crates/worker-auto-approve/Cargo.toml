@@ -1,0 +1,22 @@
+[package]
+name = "worker-auto-approve"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "worker-auto-approve"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+reqwest.workspace = true
+dotenvy.workspace = true
+lcm-db = { path = "../lcm-db" }
+lcm-enquiry = { path = "../lcm-enquiry" }
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true

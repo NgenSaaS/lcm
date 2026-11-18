@@ -73,13 +73,13 @@ export function getTemplateUi(templateId) {
   const isMulti = templateId === 'multimodal_export' || templateId === 'multimodal_import'
   const polPod = isSea
     ? {
-        originPortLabel: 'POL (port code)',
-        destPortLabel: 'POD (port code)',
+        originPortLabel: 'Loading port (POL)',
+        destPortLabel: 'Discharge port (POD)',
       }
     : isAir
       ? {
-          originPortLabel: 'Origin airport (IATA)',
-          destPortLabel: 'Destination airport (IATA)',
+          originPortLabel: 'Origin airport code',
+          destPortLabel: 'Destination airport code',
         }
       : isRoad
         ? {
@@ -116,12 +116,12 @@ export function getTemplateUi(templateId) {
     enquiryRefLabel: 'Enquiry reference',
     enquiryDateLabel: 'Enquiry date',
     modeTypeHint: isSea
-      ? 'FCL / LCL / Break-bulk'
+      ? 'FCL = full container · LCL = shared container · Break-bulk = loose cargo'
       : isAir
-        ? 'Standard / Express / Charter'
+        ? 'Standard, Express or Charter'
         : isRoad
-          ? 'FTL / LTL'
-          : 'Sea (FCL/LCL) · Air · Road (FTL/LTL) — combined commercial details, not multi-leg ops',
+          ? 'FTL = full truck · LTL = part load'
+          : 'One combined quote across sea, air and road',
   }
 }
 

@@ -22,6 +22,20 @@ pub fn router() -> Router<AppState> {
         .route("/api/locations/overrides/{id}", delete(delete_override))
 }
 
+/// Tenant for location overrides. Regular users are always pinned to their own tenant
+/// (caller-supplied Host / `X-Tenant-Slug` never widens scope — finding C2); only platform
+/// admins may target a workspace by slug.
+async fn scoped_tenant_id(
+    state: &AppState,
+    slug: &str,
+    user: &lcm_auth::UserRow,
+) -> Option<String> {
+    if !user.is_platform_admin {
+        return (!user.tenant_id.is_empty()).then(|| user.tenant_id.clone());
+    }
+    resolve_tenant_id(state, slug, &user.tenant_id).await
+}
+
 async fn resolve_tenant_id(state: &AppState, slug: &str, fallback: &str) -> Option<String> {
     if slug.is_empty() || slug == lcm_tenant::PLATFORM_SENTINEL {
         if fallback.is_empty() {
@@ -55,12 +69,16 @@ async fn list_overrides(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let Some(tid) = resolve_tenant_id(&state, &tenant.slug, &user.tenant_id).await else {
+    let Some(tid) = scoped_tenant_id(&state, &tenant.slug, &user).await else {
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({"detail": "Tenant required"})),
         )
             .into_response();
+    };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &tid).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
     };
     let rows: Vec<(String, String, String, String)> = sqlx::query_as(
         r#"
@@ -71,7 +89,7 @@ async fn list_overrides(
         "#,
     )
     .bind(&tid)
-    .fetch_all(&state.db)
+    .fetch_all(&mut *rls)
     .await
     .unwrap_or_default();
 
@@ -119,7 +137,7 @@ async fn create_override(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let Some(tid) = resolve_tenant_id(&state, &tenant.slug, &user.tenant_id).await else {
+    let Some(tid) = scoped_tenant_id(&state, &tenant.slug, &user).await else {
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({"detail": "Tenant required"})),
@@ -208,17 +226,24 @@ async fn delete_override(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let Some(tid) = resolve_tenant_id(&state, &tenant.slug, &user.tenant_id).await else {
+    let Some(tid) = scoped_tenant_id(&state, &tenant.slug, &user).await else {
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({"detail": "Tenant required"})),
         )
             .into_response();
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &tid).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let _ = sqlx::query("DELETE FROM tenant_location_overrides WHERE id = $1 AND tenant_id = $2")
         .bind(&id)
         .bind(&tid)
-        .execute(&state.db)
+        .execute(&mut *rls)
         .await;
+    if let Err(e) = rls.commit().await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
     Json(json!({"ok": true})).into_response()
 }

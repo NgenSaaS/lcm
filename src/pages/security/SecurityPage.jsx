@@ -122,7 +122,7 @@ export function SecurityPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-xl font-bold text-slate-900 dark:text-white">Security</h1>
-        <p className="text-sm text-slate-500">Security settings require API mode.</p>
+        <p className="text-sm text-slate-500">Security settings are not available in the offline demo.</p>
       </div>
     )
   }

@@ -44,6 +44,8 @@ import { UsersEdit } from './pages/users/UsersEdit'
 import { SettingsPage } from './pages/Settings'
 import { SecurityPage } from './pages/security/SecurityPage'
 import { AuditLogsPage } from './pages/audit/AuditLogsPage'
+import { RecentlyDeletedPage } from './pages/recentlyDeleted/RecentlyDeletedPage'
+import { TargetsPage } from './pages/targets/TargetsPage'
 import { CustomsJobsList } from './pages/customs/CustomsJobsList'
 import { CustomsJobDetail } from './pages/customs/CustomsJobDetail'
 import { CustomsPartnerSettingsPage } from './pages/customs/CustomsPartnerSettingsPage'
@@ -69,6 +71,9 @@ import { ShipmentsAdminList } from './pages/shipments/ShipmentsAdminList'
 import { BulkImportPage } from './pages/import/BulkImportPage'
 import { ImportJobsPage } from './pages/import/ImportJobsPage'
 import { IngestPage } from './pages/ingest/IngestPage'
+import { EnquiryInboxPage } from './pages/automation/EnquiryInboxPage'
+import { SalesChannelsPage } from './pages/automation/SalesChannelsPage'
+import { AutomationPoliciesPage } from './pages/automation/AutomationPoliciesPage'
 import { IngestReviewPage } from './pages/ingest/IngestReviewPage'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { BrandingHead } from './components/branding/BrandingHead'
@@ -181,6 +186,18 @@ export default function App() {
             </Route>
 
             <Route element={<RoleRoute roles={['admin', 'sales', 'boss']} />}>
+              <Route element={<ModuleRoute module="enquiries" />}>
+                <Route path="automation" element={<Navigate to="/automation/inbox" replace />} />
+                <Route path="automation/inbox" element={<EnquiryInboxPage />} />
+                <Route path="automation/channels" element={<SalesChannelsPage />} />
+              </Route>
+            </Route>
+            <Route element={<RoleRoute roles={['admin', 'boss']} />}>
+              <Route element={<ModuleRoute module="enquiries" />}>
+                <Route path="automation/policies" element={<AutomationPoliciesPage />} />
+              </Route>
+            </Route>
+            <Route element={<RoleRoute roles={['admin', 'sales', 'boss']} />}>
               <Route element={<ModuleRoute module="doc_ingest" />}>
                 <Route path="ingest" element={<IngestPage />} />
                 <Route path="ingest/:jobId" element={<IngestReviewPage />} />
@@ -195,6 +212,10 @@ export default function App() {
             </Route>
 
             <Route element={<RoleRoute roles={['admin', 'sales', 'pricing', 'boss']} />}>
+              <Route path="recently-deleted" element={<RecentlyDeletedPage />} />
+            </Route>
+
+            <Route element={<RoleRoute roles={['admin', 'sales', 'pricing', 'boss']} />}>
               <Route element={<ModuleRoute module="enquiries" />}>
                 <Route path="enquiries" element={<EnquiriesList />} />
                 <Route path="enquiries/:id/pricing" element={<EnquiryPricing />} />
@@ -203,6 +224,7 @@ export default function App() {
             </Route>
 
             <Route element={<RoleRoute roles={['admin', 'boss']} />}>
+              <Route path="targets" element={<TargetsPage />} />
               <Route path="users" element={<UsersList />} />
               <Route path="users/new" element={<UsersCreate />} />
               <Route path="users/:id/edit" element={<UsersEdit />} />

@@ -11,6 +11,7 @@ members = [
     "crates/lcm-kafka",
     "crates/lcm-inbound",
     "crates/lcm-doc-extract",
+    "crates/lcm-enquiry",
     "crates/lcm-migrate",
     "crates/lcm-seed",
     "crates/crm-api",
@@ -20,6 +21,8 @@ members = [
     "crates/worker-accounting",
     "crates/worker-inbound",
     "crates/worker-doc-extract",
+    "crates/worker-auto-approve",
+    "crates/lead-ingest",
 ]
 
 [workspace.package]

@@ -78,28 +78,6 @@ export function getEffectiveApiBaseUrl() {
   }
   const candidate = buildTime || runtime
 
-  // #region agent log
-  if (typeof fetch !== 'undefined' && (buildTimeRaw || runtimeRaw || candidate)) {
-    fetch('http://127.0.0.1:7338/ingest/df649b97-c6d1-43b9-a602-67d41f9c9d7a', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '5c26bc' },
-      body: JSON.stringify({
-        sessionId: '5c26bc',
-        runId: 'pre-fix',
-        hypothesisId: 'C',
-        location: 'apiEndpointConfig.js:getEffectiveApiBaseUrl',
-        message: 'resolved api base',
-        data: {
-          buildTimeRaw: buildTimeRaw || null,
-          buildTimeUsable: isUsableApiBaseUrl(buildTimeRaw),
-          runtimeRaw: runtimeRaw || null,
-          candidate: candidate || '(same-origin)',
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {})
-  }
-  // #endregion
 
   if (import.meta.env.DEV && isCrossOriginAbsolute(candidate)) {
     if (runtime && isCrossOriginAbsolute(runtime)) {

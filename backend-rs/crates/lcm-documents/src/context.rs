@@ -373,11 +373,14 @@ async fn load_enquiry_for_quote(
     let Some(eid) = enq_id else {
         return Ok(None);
     };
-    let row: Option<(String, serde_json::Value)> =
-        sqlx::query_as(r#"SELECT id, data FROM v_enquiries WHERE id = $1"#)
-            .bind(&eid)
-            .fetch_optional(db)
-            .await?;
+    let row: Option<(String, serde_json::Value)> = sqlx::query_as(
+        r#"SELECT id, data FROM v_enquiries
+               WHERE id = $1 AND id IN (SELECT id FROM enquiries WHERE tenant_id = $2)"#,
+    )
+    .bind(&eid)
+    .bind(tenant_id)
+    .fetch_optional(db)
+    .await?;
     Ok(row.map(|(id, mut d)| {
         if let Some(obj) = d.as_object_mut() {
             obj.insert("id".into(), serde_json::json!(id));

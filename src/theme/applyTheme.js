@@ -23,7 +23,8 @@ import { DEFAULT_THEME_ID, getPreset, normalizeThemeId } from './presets/index.j
 import { DEFAULT_FONT_PAIR_ID, normalizeFontPairId, resolveFontPair } from './fontPairs.js'
 
 export const COLOR_MODES = ['light', 'dark', 'system']
-export const DEFAULT_COLOR_MODE = 'light'
+/** Dark = Harbour navy, the default look. */
+export const DEFAULT_COLOR_MODE = 'dark'
 
 export function normalizeColorMode(value) {
   return COLOR_MODES.includes(value) ? value : DEFAULT_COLOR_MODE
@@ -95,6 +96,12 @@ export function resolveThemeVars({
   const shadowIntensity = sanitizeScalar(ov.shadowIntensity, preset.shadowIntensity ?? 1)
 
   const tokens = deriveTokens(colors, { mode, hoverIntensity, shadowIntensity })
+  // Presets may pin derived tokens to exact palette values (Harbour keeps every
+  // ink on navy/gold/white). User overrides for those keys still win.
+  const pins = preset.pins?.[mode] || {}
+  for (const [key, value] of Object.entries(pins)) {
+    if (key in tokens && typeof ov[key] !== 'string') tokens[key] = value
+  }
   const densityOpt =
     DENSITY_OPTIONS.find((d) => d.value === normalizeDensity(density)) || DENSITY_OPTIONS[0]
   const motion = motionVars(animationSpeed, preset.motionMultiplier ?? 1)
@@ -105,7 +112,8 @@ export function resolveThemeVars({
   const monoFace = pair.mono || preset.fonts?.mono
   const sans = `${sansFace ? `${sansFace}, ` : ''}${FALLBACK_SANS}`
   const mono = `${monoFace ? `${monoFace}, ` : ''}${FALLBACK_MONO}`
-  const googleFonts = pair.googleFonts || preset.fonts?.googleFonts || ''
+  // Bundled pairs (theme/selfHostedFonts.js) never call Google Fonts.
+  const googleFonts = pair.selfHosted ? '' : pair.googleFonts || preset.fonts?.googleFonts || ''
 
   const vars = {}
   for (const [key, value] of Object.entries({
@@ -118,6 +126,11 @@ export function resolveThemeVars({
     canvasGlowAccent: alphaColor(tokens.accent, mode === 'dark' ? 0.07 : 0.04),
   })) {
     vars[cssVarName(key)] = value
+  }
+
+  // Pins for non-token vars (canvas glow) apply after the var map is built.
+  for (const [key, value] of Object.entries(pins)) {
+    if (typeof ov[key] !== 'string') vars[cssVarName(key)] = value
   }
 
   // Legacy `--color-va-*` aliases keep un-migrated components in sync while the
@@ -243,6 +256,9 @@ export function applyThemeToDocument(appearance) {
   root.setAttribute('data-font', resolved.fontPairId)
   // Legacy typography hook (mono micro-cap labels in the FreightDesk family).
   root.setAttribute('data-chrome', resolved.preset.chromeFamily || 'vuestic')
+  // Navy / gold / white family: shared palette clamp + square-everything rules.
+  if (resolved.preset.tricolor) root.setAttribute('data-tricolor', '')
+  else root.removeAttribute('data-tricolor')
   root.classList.toggle('dark', resolved.mode === 'dark')
   root.style.colorScheme = resolved.mode
 

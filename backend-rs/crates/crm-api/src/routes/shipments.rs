@@ -60,6 +60,10 @@ pub async fn list_shipments(
     };
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
     // Prefer status_code column; fall back gracefully if query fails.
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let rows = sqlx::query_as::<
         _,
         (
@@ -79,15 +83,15 @@ pub async fn list_shipments(
                   COALESCE(c.company_name, c.client_name),
                   inv.invoice_id
            FROM shipments s
-           LEFT JOIN clients c ON c.id = s.client_id
-           LEFT JOIN invoices inv ON inv.id = s.invoice_id
+           LEFT JOIN clients c ON c.id = s.client_id AND c.tenant_id = s.tenant_id
+           LEFT JOIN invoices inv ON inv.id = s.invoice_id AND inv.tenant_id = s.tenant_id
            WHERE s.tenant_id = $1
            ORDER BY s.created_at DESC NULLS LAST
            LIMIT $2"#,
     )
     .bind(&user.tenant_id)
     .bind(limit)
-    .fetch_all(&state.db)
+    .fetch_all(&mut *rls)
     .await
     .unwrap_or_default();
 
@@ -134,6 +138,10 @@ pub async fn get_shipment(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let row = sqlx::query_as::<
         _,
         (
@@ -151,12 +159,12 @@ pub async fn get_shipment(
                   s.status_code, s.location_label, s.service_type_code,
                   COALESCE(c.company_name, c.client_name)
            FROM shipments s
-           LEFT JOIN clients c ON c.id = s.client_id
+           LEFT JOIN clients c ON c.id = s.client_id AND c.tenant_id = s.tenant_id
            WHERE s.id = $1 AND s.tenant_id = $2"#,
     )
     .bind(&id)
     .bind(&user.tenant_id)
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *rls)
     .await
     .ok()
     .flatten();
@@ -214,7 +222,9 @@ pub async fn create_shipment(
                 .into_response();
         }
     };
-    let _ = lcm_db::apply_rls_session(&mut tx, &user.tenant_id).await;
+    if let Err(e) = lcm_db::apply_rls_session(&mut tx, &user.tenant_id).await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
     let res = sqlx::query(
         r#"INSERT INTO shipments (id, tenant_id, client_id, tracking_public_id, status_code, location_label, created_at)
            VALUES ($1,$2,$3,$4,$5,$6,NOW())"#,
@@ -266,6 +276,10 @@ pub async fn update_shipment(
         Err(e) => return e.into_response(),
     };
     let status = body.status_code.or(body.status);
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let n = sqlx::query(
         r#"UPDATE shipments SET
              status_code = COALESCE($3, status_code),
@@ -278,10 +292,13 @@ pub async fn update_shipment(
     .bind(&status)
     .bind(&body.tracking_public_id)
     .bind(&body.location_label)
-    .execute(&state.db)
+    .execute(&mut *rls)
     .await
     .map(|r| r.rows_affected())
     .unwrap_or(0);
+    if let Err(e) = rls.commit().await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
     if n == 0 {
         return (StatusCode::NOT_FOUND, Json(json!({"detail":"Not found"}))).into_response();
     }

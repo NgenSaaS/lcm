@@ -34,30 +34,7 @@ export function ProtectedRoute() {
     void (async () => {
       try {
         const ok = await useAppStore.getState().restoreSessionFromCookie({ signal: ac.signal })
-        const user = useAppStore.getState().auth?.user
         const okAuthed = Boolean(ok && selectIsAuthenticated(useAppStore.getState()))
-        // #region agent log
-        fetch('http://127.0.0.1:7338/ingest/df649b97-c6d1-43b9-a602-67d41f9c9d7a', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '5c26bc' },
-          body: JSON.stringify({
-            sessionId: '5c26bc',
-            runId: 'pre-fix',
-            hypothesisId: 'B',
-            location: 'ProtectedRoute.jsx:sessionCheck',
-            message: 'session gate result',
-            data: {
-              restoreOk: Boolean(ok),
-              okAuthed,
-              hasUser: Boolean(user),
-              hasId: Boolean(user?.id),
-              hasEmail: Boolean(user?.email),
-              path: location.pathname,
-            },
-            timestamp: Date.now(),
-          }),
-        }).catch(() => {})
-        // #endregion
         if (alive) setSessionOk(okAuthed)
       } catch {
         if (alive) setSessionOk(false)

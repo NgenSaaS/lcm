@@ -5,13 +5,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useAppStore } from '../../store/useAppStore'
-import { THEME_PRESETS } from '../../theme/presets'
+import { THEME_PRESETS, isTricolorTheme } from '../../theme/presets'
 import { DENSITY_OPTIONS } from '../../theme/tokens'
 import { SegmentedControl } from './SegmentedControl'
 
 const MODE_OPTIONS = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'Auto' },
+]
+
+/** Harbour names its modes after the two themes: Navy (dark) and White (light). */
+const HARBOUR_MODE_OPTIONS = [
+  { value: 'dark', label: 'Navy' },
+  { value: 'light', label: 'White' },
   { value: 'system', label: 'Auto' },
 ]
 
@@ -90,11 +97,12 @@ export function ThemeQuickSwitch() {
                   className="lcm-transition flex items-center gap-2 px-2 py-1.5 text-left text-xs font-medium"
                   style={{
                     background: active ? 'var(--lcm-primary-soft)' : 'transparent',
-                    color: active ? 'var(--lcm-primary)' : 'var(--lcm-text)',
+                    color: active ? 'var(--lcm-primary-ink, var(--lcm-primary))' : 'var(--lcm-text)',
                   }}
                 >
                   <span
                     className="h-3 w-3 shrink-0 border"
+                    data-theme-preview=""
                     style={{
                       background: (preset.light || {}).primary,
                       borderColor: 'var(--lcm-border)',
@@ -116,7 +124,7 @@ export function ThemeQuickSwitch() {
           <SegmentedControl
             label="Colour mode"
             value={colorMode}
-            options={MODE_OPTIONS}
+            options={isTricolorTheme(themeId) ? HARBOUR_MODE_OPTIONS : MODE_OPTIONS}
             onChange={setColorMode}
             className="mb-3 w-full"
           />

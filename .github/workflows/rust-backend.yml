@@ -43,6 +43,8 @@ jobs:
       RATE_LIMIT_ENABLED: "false"
       CARGO_TERM_COLOR: always
       INBOUND_LLM_ENABLED: "false"
+      # DB-backed suites (tenant isolation, inbound routing) must fail, not skip, in CI.
+      LCM_REQUIRE_DB_TESTS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -60,16 +62,16 @@ jobs:
           cargo clippy --workspace --all-targets -- -D warnings
           -A clippy::type_complexity
           -A clippy::too_many_arguments
-      - name: Unit tests
-        run: cargo test --workspace --lib --bins
       - name: Bootstrap baseline + sqlx migrate
         run: cargo run -p lcm-migrate -- upgrade
+      - name: Unit tests
+        run: cargo test --workspace --lib --bins
       - name: Ingest integration tests
         env:
           INBOUND_LLM_ENABLED: "false"
           DOC_EXTRACT_FAKE_LLM: "true"
           DOC_EXTRACT_TEXT_DENSITY_MIN: "0"
-        run: cargo test -p lcm-doc-extract -p crm-api --lib --bins --tests
+        run: cargo test -p lcm-doc-extract -p lcm-inbound -p crm-api --lib --bins --tests
       - name: Install cargo-audit
         uses: taiki-e/install-action@v2
         with:

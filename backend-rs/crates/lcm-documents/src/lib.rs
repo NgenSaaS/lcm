@@ -92,3 +92,23 @@ pub async fn render_document(
         }
     }
 }
+
+/// The transport document that belongs with an invoice (BL for sea, AWB for air, CMR for road),
+/// from the linked enquiry's service type, falling back to the shipment's.
+pub async fn transport_kind_for_invoice(
+    db: &sqlx::PgPool,
+    invoice_id: &str,
+    tenant_id: &str,
+) -> Result<DocKind> {
+    let (_inv, enquiry, _client, _branding, shipment) =
+        context::load_invoice_bundle(db, invoice_id, tenant_id).await?;
+    let svc = enquiry
+        .as_ref()
+        .and_then(|e| {
+            e.get("serviceType")
+                .and_then(|v| v.as_str())
+                .map(str::to_string)
+        })
+        .or_else(|| shipment.as_ref().and_then(|s| s.service_type_code.clone()));
+    Ok(resolve_transport_doc_kind(svc.as_deref()))
+}

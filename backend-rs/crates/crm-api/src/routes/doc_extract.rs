@@ -372,13 +372,17 @@ pub async fn list_jobs(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let rows: Vec<(String, String, Option<String>, i32, i32, Option<String>)> = sqlx::query_as(
         r#"SELECT id, status, filename, COALESCE(file_count,0), COALESCE(progress_percent,0), error
            FROM doc_extract_jobs WHERE tenant_id = $1
            ORDER BY created_at DESC NULLS LAST LIMIT 50"#,
     )
     .bind(&user.tenant_id)
-    .fetch_all(&state.db)
+    .fetch_all(&mut *rls)
     .await
     .unwrap_or_default();
     let items: Vec<_> = rows
@@ -432,6 +436,10 @@ pub async fn file_content(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let row: Option<(String, Option<String>, String)> = sqlx::query_as(
         r#"SELECT filename, content_type, source_path
            FROM doc_extract_files
@@ -440,7 +448,7 @@ pub async fn file_content(
     .bind(&file_id)
     .bind(&id)
     .bind(&user.tenant_id)
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *rls)
     .await
     .ok()
     .flatten();
@@ -680,6 +688,10 @@ pub async fn discard_file(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let n = sqlx::query(
         r#"UPDATE doc_extract_files SET status = 'discarded', completed_at = NOW()
            WHERE id = $1 AND job_id = $2 AND tenant_id = $3 AND status <> 'committed'"#,
@@ -687,10 +699,13 @@ pub async fn discard_file(
     .bind(&file_id)
     .bind(&id)
     .bind(&user.tenant_id)
-    .execute(&state.db)
+    .execute(&mut *rls)
     .await
     .map(|r| r.rows_affected())
     .unwrap_or(0);
+    if let Err(e) = rls.commit().await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
     if n == 0 {
         return (
             StatusCode::NOT_FOUND,

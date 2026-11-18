@@ -3,6 +3,7 @@ import { Navigate } from 'react-router'
 import { createColumnHelper } from '@tanstack/react-table'
 import { format, parseISO } from 'date-fns'
 import { toast } from 'sonner'
+import { apiClient } from '../services/apiClient'
 import { useAppStore } from '../store/useAppStore'
 import {
   selectIsAuthenticated,
@@ -147,16 +148,32 @@ function ModuleSummary({ modules, catalog }) {
 
 function Credentials({ result }) {
   if (!result) return null
+  const email = result.adminEmail || result.email
+  const password = result.adminPassword || result.password
   return (
     <div className="mt-4 border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950/30">
       <p className="font-semibold text-amber-900 dark:text-amber-200">
-        Save these one-time credentials now
+        {result.emailSent
+          ? `We e-mailed ${email} a link to set their own password.`
+          : password
+            ? 'Save these one-time credentials now'
+            : 'Send the admin their set-password link'}
       </p>
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         <dt className="text-slate-500">Email</dt>
-        <dd className="font-mono select-all">{result.adminEmail || result.email}</dd>
-        <dt className="text-slate-500">Password</dt>
-        <dd className="font-mono select-all">{result.adminPassword || result.password}</dd>
+        <dd className="font-mono select-all">{email}</dd>
+        {password ? (
+          <>
+            <dt className="text-slate-500">Password</dt>
+            <dd className="font-mono select-all">{password}</dd>
+          </>
+        ) : null}
+        {result.setupUrl && !result.emailSent ? (
+          <>
+            <dt className="text-slate-500">Set-password link</dt>
+            <dd className="break-all font-mono select-all">{result.setupUrl}</dd>
+          </>
+        ) : null}
       </dl>
     </div>
   )
@@ -360,7 +377,18 @@ export function PlatformPage() {
     setBusy(true)
     try {
       const result = await apiExportPlatformTenant(tenant.id)
-      toast.success(`Export ${result.status || 'completed'} (job ${result.jobId})`)
+      if (result.downloadUrl) {
+        const res = await apiClient.get(result.downloadUrl, { responseType: 'blob' })
+        const url = URL.createObjectURL(res.data)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `${tenant.slug || tenant.id}-export.zip`
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      }
+      toast.success(`Export ${result.status || 'completed'} — download started`)
     } catch (e) {
       toast.error(errorMessage(e, 'Failed to export tenant'))
     } finally {
@@ -866,7 +894,7 @@ export function PlatformPage() {
           ) : admins.length ? (
             admins.map((admin) => {
               const platform = admin.isPlatformAdmin ?? admin.is_platform_admin
-              const primary = admin.id === 'u_admin'
+              const primary = admin.isPrimaryPlatformAdmin ?? admin.id === 'u_admin'
               const managementTenant =
                 (adminTenant?.isManagement ?? adminTenant?.is_management) === true
               return (

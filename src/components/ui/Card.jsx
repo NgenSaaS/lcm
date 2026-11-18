@@ -7,7 +7,7 @@
 export function Card({ title, subtitle, children, className = '', accent, flush }) {
   return (
     <div
-      className={`lcm-elev-sm lcm-transition min-w-0 overflow-x-auto border border-[var(--lcm-border)] bg-[var(--lcm-card)] text-[var(--lcm-text,#0f172a)] hover:-translate-y-px ${className}`}
+      className={`lcm-card lcm-elev-sm lcm-transition min-w-0 overflow-x-auto border border-[var(--lcm-border)] bg-[var(--lcm-card)] text-[var(--lcm-text,#0f172a)] hover:-translate-y-px ${className}`}
     >
       {accent ? (
         <div className={`h-1 bg-gradient-to-r ${accent}`} aria-hidden />

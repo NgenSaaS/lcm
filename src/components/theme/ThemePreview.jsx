@@ -13,6 +13,7 @@ export function ThemePreview({ tokens, fontFamily, className = '' }) {
   return (
     <div
       aria-hidden
+      data-theme-preview=""
       className={`flex h-24 w-full overflow-hidden border ${className}`}
       style={{ background: tokens.bg, borderColor: tokens.border, fontFamily }}
     >

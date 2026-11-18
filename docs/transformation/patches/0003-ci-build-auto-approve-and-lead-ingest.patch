@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/ci-cd.yml b/.github/workflows/ci-cd.yml
+index 261f568..ed7a338 100644
+--- a/.github/workflows/ci-cd.yml
++++ b/.github/workflows/ci-cd.yml
+@@ -246,6 +246,8 @@ jobs:
+           - worker-accounting
+           - worker-webhooks
+           - worker-inbound
++          - worker-auto-approve
++          - lead-ingest
+     steps:
+       - uses: actions/checkout@v4
+ 

@@ -43,7 +43,7 @@ pub async fn invoice_payload(db: &PgPool, invoice_id: &str, tenant_id: &str) -> 
                   i.currency_code, i.payment_status_code,
                   c.client_name, c.company_name, c.gst_tax_id
            FROM invoices i
-           LEFT JOIN clients c ON c.id = i.client_id
+           LEFT JOIN clients c ON c.id = i.client_id AND c.tenant_id = i.tenant_id
            WHERE i.id = $1 AND i.tenant_id = $2"#,
     )
     .bind(invoice_id)

@@ -53,6 +53,8 @@ const SECTION = {
   settings: { list: '/settings', listKey: 'breadcrumb.settings' },
   security: { list: '/security', listKey: 'breadcrumb.security' },
   'audit-logs': { list: '/audit-logs', listKey: 'breadcrumb.auditLogs' },
+  'recently-deleted': { list: '/recently-deleted', listKey: 'breadcrumb.recentlyDeleted' },
+  targets: { list: '/targets', listKey: 'breadcrumb.targets' },
   'email-templates': { list: '/email-templates', listKey: 'breadcrumb.emailTemplates' },
 }
 
@@ -75,6 +77,11 @@ function crumbsForPath(pathname) {
   const out = [{ to: '/dashboard', labelKey: 'breadcrumb.dashboard' }]
 
   const sectionKey = parts[0]
+  if (sectionKey === 'automation') {
+    const key = { inbox: 'nav.automationInbox', channels: 'nav.automationChannels', policies: 'nav.automationPolicies' }[parts[1]]
+    out.push(key ? { labelKey: key } : { label: humanizeSegment(parts[1] || 'automation') })
+    return out
+  }
   const cfg = SECTION[sectionKey]
   if (!cfg) {
     let acc = ''

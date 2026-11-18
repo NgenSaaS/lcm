@@ -105,6 +105,7 @@ export function BulkImportPage() {
         <form onSubmit={(ev) => void handleUpload(ev)} className="space-y-4">
           <input
             type="file"
+            aria-label="Choose the completed Excel file"
             accept=".xlsx,.xlsm"
             className="block w-full text-sm text-slate-600 file:mr-4 file:rounded-none file:border-0 file:bg-[var(--color-va-blue)] file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white"
             onChange={(ev) => setFile(ev.target.files?.[0] || null)}

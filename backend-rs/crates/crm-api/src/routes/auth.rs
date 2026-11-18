@@ -53,7 +53,12 @@ pub async fn login(
             }
         };
         let code = body.mfa_code.clone().unwrap_or_default();
+        let mfa_scope = format!("mfa:{}", claims.sub);
+        if let Some(secs) = crate::login_guard::locked_for(&state, &mfa_scope, "").await {
+            return crate::login_guard::locked_response(secs);
+        }
         if !crate::routes::mfa::verify_user_mfa(&state.db, &claims.sub, &code).await {
+            crate::login_guard::record_failure(&state, &mfa_scope, "").await;
             return (
                 StatusCode::UNAUTHORIZED,
                 Json(json!({"detail": "Invalid MFA code"})),
@@ -81,6 +86,7 @@ pub async fn login(
             )
                 .into_response();
         };
+        crate::login_guard::clear(&state, &mfa_scope, "").await;
         return issue_tokens(&state, &user).await;
     }
 
@@ -90,6 +96,16 @@ pub async fn login(
             Json(json!({"detail": "email and password required"})),
         )
             .into_response();
+    }
+
+    let guard_scope = if tenant.platform_mode {
+        "platform".to_string()
+    } else {
+        tenant.slug.clone()
+    };
+    let guard_email = body.email.trim().to_string();
+    if let Some(secs) = crate::login_guard::locked_for(&state, &guard_scope, &guard_email).await {
+        return crate::login_guard::locked_response(secs);
     }
 
     let user: Option<UserRow> = if tenant.platform_mode {
@@ -121,6 +137,7 @@ pub async fn login(
                 .flatten();
 
         let Some((tid,)) = tenant_id else {
+            crate::login_guard::record_failure(&state, &guard_scope, &guard_email).await;
             return (
                 StatusCode::UNAUTHORIZED,
                 Json(json!({"detail": "Invalid credentials"})),
@@ -148,6 +165,7 @@ pub async fn login(
     };
 
     let Some(user) = user else {
+        crate::login_guard::record_failure(&state, &guard_scope, &guard_email).await;
         return (
             StatusCode::UNAUTHORIZED,
             Json(json!({"detail": "Invalid credentials"})),
@@ -157,6 +175,7 @@ pub async fn login(
 
     let hash = user.hashed_password.as_deref().unwrap_or("");
     if !verify_password(&body.password, hash) {
+        crate::login_guard::record_failure(&state, &guard_scope, &guard_email).await;
         return (
             StatusCode::UNAUTHORIZED,
             Json(json!({"detail": "Invalid credentials"})),
@@ -168,12 +187,14 @@ pub async fn login(
     if crate::routes::mfa::user_mfa_enabled(&state.db, &user.id).await {
         if let Some(code) = body.mfa_code.as_deref().filter(|s| !s.is_empty()) {
             if !crate::routes::mfa::verify_user_mfa(&state.db, &user.id, code).await {
+                crate::login_guard::record_failure(&state, &guard_scope, &guard_email).await;
                 return (
                     StatusCode::UNAUTHORIZED,
                     Json(json!({"detail": "Invalid MFA code"})),
                 )
                     .into_response();
             }
+            crate::login_guard::clear(&state, &guard_scope, &guard_email).await;
             return issue_tokens(&state, &user).await;
         }
         let mfa_tenant = if user.tenant_id.is_empty() {
@@ -202,6 +223,7 @@ pub async fn login(
         .into_response();
     }
 
+    crate::login_guard::clear(&state, &guard_scope, &guard_email).await;
     issue_tokens(&state, &user).await
 }
 
@@ -467,46 +489,14 @@ pub async fn revoke_session(
     StatusCode::NO_CONTENT.into_response()
 }
 
+/// Any signed-in user (staff or portal). Delegates to the shared helper so token type, JTI
+/// denylist and workspace checks are applied consistently (security finding H4).
 async fn require_user(
     state: &AppState,
     headers: &HeaderMap,
     jar: &CookieJar,
 ) -> Result<UserRow, (StatusCode, Json<serde_json::Value>)> {
-    let token = extract_access_token(headers, jar).ok_or((
-        StatusCode::UNAUTHORIZED,
-        Json(json!({"detail": "Not authenticated"})),
-    ))?;
-    let claims = decode_token(&state.auth, &token).map_err(|_| {
-        (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail": "Invalid token"})),
-        )
-    })?;
-    if claims.typ != "access" {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail": "Invalid token"})),
-        ));
-    }
-    let user: UserRow = sqlx::query_as(
-        r#"
-        SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
-               COALESCE(is_super_user, false) AS is_super_user,
-               COALESCE(is_platform_admin, false) AS is_platform_admin,
-               client_id, COALESCE(must_change_password, false) AS must_change_password
-        FROM users WHERE id = $1
-        "#,
-    )
-    .bind(&claims.sub)
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten()
-    .ok_or((
-        StatusCode::UNAUTHORIZED,
-        Json(json!({"detail": "User not found"})),
-    ))?;
-    Ok(user)
+    crate::routes::staff::require_authenticated(state, headers, jar).await
 }
 
 pub async fn change_password(
@@ -605,12 +595,12 @@ pub async fn logout(
     let mut redis = state.redis.clone();
     if let Some(token) = extract_access_token(&headers, &jar) {
         if let Ok(claims) = decode_token(&state.auth, &token) {
-            let _ = denylist_jti(&mut redis, &claims.jti, 86400, fail_closed).await;
+            let _ = denylist_jti(&mut redis, &claims.jti, ttl_until(claims.exp), fail_closed).await;
         }
     }
     if let Some(c) = jar.get(REFRESH_COOKIE) {
         if let Ok(claims) = decode_token(&state.auth, c.value()) {
-            let _ = denylist_jti(&mut redis, &claims.jti, 86400 * 14, fail_closed).await;
+            let _ = denylist_jti(&mut redis, &claims.jti, ttl_until(claims.exp), fail_closed).await;
         }
     }
     let mut response = (StatusCode::OK, Json(json!({"ok": true}))).into_response();
@@ -626,6 +616,22 @@ pub async fn logout(
     response
 }
 
+/// Seconds until `exp` (unix seconds), floored at 60 so denylist keys always outlive clock skew.
+fn ttl_until(exp: i64) -> u64 {
+    let now = chrono::Utc::now().timestamp();
+    (exp - now).max(60) as u64
+}
+
+fn unauthorized(detail: &str) -> axum::response::Response {
+    (StatusCode::UNAUTHORIZED, Json(json!({ "detail": detail }))).into_response()
+}
+
+/// Exchange a refresh token for a new access token.
+///
+/// Hardened (security finding H4): the refresh JTI must not be denylisted, the user must still
+/// exist, the new access token carries the user's `tenant_id`, and the refresh token is rotated —
+/// the presented one is denylisted for its remaining lifetime so a stolen token cannot be replayed
+/// after the legitimate client refreshes.
 pub async fn refresh(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -636,30 +642,81 @@ pub async fn refresh(
         .map(|c| c.value().to_string())
         .or_else(|| lcm_auth::extract_bearer(&headers));
     let Some(token) = raw else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail": "Missing refresh token"})),
-        )
-            .into_response();
+        return unauthorized("Missing refresh token");
     };
     let claims = match decode_token(&state.auth, &token) {
         Ok(c) if c.typ == "refresh" => c,
-        _ => {
+        _ => return unauthorized("Invalid refresh token"),
+    };
+
+    let fail_closed = state.environment == "production";
+    let mut redis = state.redis.clone();
+    match is_jti_denied(&mut redis, &claims.jti, fail_closed).await {
+        Ok(true) => return unauthorized("Refresh token revoked"),
+        Err(_) if fail_closed => {
             return (
-                StatusCode::UNAUTHORIZED,
-                Json(json!({"detail": "Invalid refresh token"})),
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({"detail": "Auth dependency unavailable"})),
+            )
+                .into_response();
+        }
+        _ => {}
+    }
+
+    let tenant_id: Option<String> = match sqlx::query_scalar::<_, String>(
+        "SELECT COALESCE(tenant_id, '') FROM users WHERE id = $1",
+    )
+    .bind(&claims.sub)
+    .fetch_optional(&state.db)
+    .await
+    {
+        Ok(Some(t)) => Some(t),
+        Ok(None) => return unauthorized("User not found"),
+        Err(e) => {
+            tracing::error!(error = %e, "refresh user lookup failed");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({"detail": "Auth lookup failed"})),
             )
                 .into_response();
         }
     };
-    let access = create_access_token(&state.auth, &claims.sub, None).unwrap_or_default();
+    let tenant_claim = tenant_id.as_deref().filter(|t| !t.is_empty());
+
+    let (Ok(access), Ok(new_refresh)) = (
+        create_access_token(&state.auth, &claims.sub, tenant_claim),
+        lcm_auth::create_refresh_token(&state.auth, &claims.sub),
+    ) else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"detail": "Token issue failed"})),
+        )
+            .into_response();
+    };
+
+    // Rotate: revoke the presented refresh token before handing out the new one.
+    if let Err(e) = denylist_jti(&mut redis, &claims.jti, ttl_until(claims.exp), fail_closed).await
+    {
+        tracing::error!(error = %e, "refresh rotation denylist write failed");
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({"detail": "Auth dependency unavailable"})),
+        )
+            .into_response();
+    }
+
     let csrf = new_csrf_token();
     let mut response = (
         StatusCode::OK,
-        Json(json!({"access_token": access, "token_type": "bearer"})),
+        // Mobile clients keep tokens in secure storage and read the rotated refresh token here.
+        Json(json!({
+            "access_token": access,
+            "refresh_token": new_refresh,
+            "token_type": "bearer"
+        })),
     )
         .into_response();
-    for (k, v) in set_auth_cookie_headers(&state.auth, &access, &csrf, None) {
+    for (k, v) in set_auth_cookie_headers(&state.auth, &access, &csrf, Some(&new_refresh)) {
         if let Ok(name) = axum::http::HeaderName::try_from(k) {
             if let Ok(val) = HeaderValue::from_str(&v) {
                 response.headers_mut().append(name, val);

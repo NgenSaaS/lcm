@@ -61,7 +61,7 @@ export function CustomsJobDetail() {
   }, [reload])
 
   if (!isApiMode()) {
-    return <p className="text-sm text-slate-500">API mode required.</p>
+    return <p className="text-sm text-slate-500">Not available in the offline demo.</p>
   }
 
   if (loading) {
@@ -134,7 +134,7 @@ export function CustomsJobDetail() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Filing references" subtitle="Updated by staff or partner webhook" accent="from-slate-600 to-slate-900">
+        <Card title="Filing references" subtitle="Updated by your team, or automatically by your customs broker" accent="from-slate-600 to-slate-900">
           <div className="space-y-3 text-sm">
             {[
               ['billOfEntryNo', 'Bill of Entry no.'],

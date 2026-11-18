@@ -13,6 +13,8 @@ export default defineConfig([
     'apps/mobile',
     'loadtest/**',
     'backend/**',
+    // Rust build output (e.g. the bundled Swagger UI) is not our source.
+    'backend-rs/target/**',
   ]),
   {
     files: ['**/*.{js,jsx}'],
@@ -55,5 +57,10 @@ export default defineConfig([
     languageOptions: {
       globals: { ...globals.node, ...globals.browser },
     },
+  },
+  {
+    // Tool config files run under Node (CommonJS).
+    files: ['**/babel.config.js', '**/metro.config.js'],
+    languageOptions: { globals: globals.node, sourceType: 'commonjs' },
   },
 ])

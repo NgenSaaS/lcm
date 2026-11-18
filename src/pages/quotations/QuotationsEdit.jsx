@@ -196,7 +196,7 @@ export function QuotationsEdit() {
           placeholderContextInternal={mailContextInternal || mailContextExternal}
           allowAudienceToggle
           defaultTo={defaultMailTo}
-          title="Share quotation (Brevo)"
+          title="Send quotation by e-mail"
         />
       ) : null}
     </div>

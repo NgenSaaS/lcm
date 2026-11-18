@@ -39,7 +39,7 @@ export function TokenColorField({
   const failsAA = ratio !== null && ratio < 4.5
 
   return (
-    <div className="min-w-0">
+    <div className="min-w-0" data-theme-preview="">
       <div className="mb-1 flex items-baseline justify-between gap-2">
         <label
           htmlFor={`token-${tokenKey}`}

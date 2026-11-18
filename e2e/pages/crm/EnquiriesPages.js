@@ -26,9 +26,19 @@ export class EnquiriesListPage {
     return this.page.getByRole('link', { name: 'Create enquiry' })
   }
 
+  /** Opens the full nine-section form (the quick form is the default since UX-03). */
   async openCreate() {
     await this.createLink().click()
     await expect(this.page).toHaveURL(/\/enquiries\/new/)
+    await this.page.getByTestId('open-full-enquiry-form').click()
+    await expect(this.page).toHaveURL(/form=full/)
+  }
+
+  /** Opens the default quick enquiry form. */
+  async openQuickCreate() {
+    await this.createLink().click()
+    await expect(this.page).toHaveURL(/\/enquiries\/new/)
+    await expect(this.page.getByTestId('quick-enquiry-submit')).toBeVisible()
   }
 
   async openPricingForRowMatching(text) {

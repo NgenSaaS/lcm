@@ -47,7 +47,7 @@ export function CustomsPartnerSettingsPage() {
   }, [])
 
   if (!isApiMode()) {
-    return <p className="text-sm text-slate-500">API mode required.</p>
+    return <p className="text-sm text-slate-500">Not available in the offline demo.</p>
   }
 
   if (loading) {
@@ -73,7 +73,7 @@ export function CustomsPartnerSettingsPage() {
         </p>
       </div>
 
-      <Card title="Adapter" subtitle="manual or generic webhook" accent="from-slate-700 to-blue-900">
+      <Card title="How you work with your customs broker" subtitle="By hand, or automatically through a link your broker provides" accent="from-slate-700 to-blue-900">
         <div className="space-y-3 text-sm">
           <label className="flex items-center gap-2">
             <input

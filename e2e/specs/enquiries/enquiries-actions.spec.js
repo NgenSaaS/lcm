@@ -131,7 +131,7 @@ test.describe('enquiries validation @enquiries-actions @crm @api @staging', () =
     await list.open()
     await list.openCreate()
     await form.backToList()
-    await expect(page.getByRole('heading', { name: /Enquiries/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Enquiries', exact: true })).toBeVisible()
   })
 })
 
@@ -167,7 +167,7 @@ test.describe('enquiries listing @enquiries-actions @crm @api @staging', () => {
     await createClientNamed(page, sharedCompany)
     for (let i = 1; i <= 9; i++) {
       const token = `${PREFIX}_e${String(i).padStart(2, '0')}`
-      await page.goto('/enquiries/new')
+      await page.goto('/enquiries/new?form=full')
       await expect(page).toHaveURL(/\/enquiries\/new/)
       await form.selectClientByLabel(sharedCompany)
       await form.fillCargoDescription(token)

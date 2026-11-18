@@ -157,7 +157,7 @@ export function InvoicesEdit() {
           </Button>
           <p className="max-w-xs text-right text-[11px] leading-snug text-slate-500 dark:text-slate-400">
             Emails include client details, invoice summary, and line items.
-            {isApiMode() ? ' Choose which PDFs to attach in the send dialog.' : ' PDF attachments require API mode.'}
+            {isApiMode() ? ' Choose which PDFs to attach in the send dialog.' : ' PDF attachments are not available in the offline demo.'}
           </p>
         </div>
       </div>
@@ -184,7 +184,7 @@ export function InvoicesEdit() {
           attachmentLoader={attachmentLoader}
           serverInvoiceShareId={serverInvoiceShareId}
           showInvoiceAttachmentOptions={Boolean(serverInvoiceShareId || attachmentLoader)}
-          title="Share invoice (Brevo)"
+          title="Send invoice by e-mail"
         />
       ) : null}
     </div>

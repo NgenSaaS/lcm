@@ -45,7 +45,7 @@ export const Button = forwardRef(function Button(
   { className = '', variant = 'primary', type = 'button', disabled, to, ...props },
   ref,
 ) {
-  const cls = `${baseClass} ${variants[variant] || variants.primary} ${className}`
+  const cls = `lcm-btn lcm-btn--${variant} ${baseClass} ${variants[variant] || variants.primary} ${className}`
   if (to) {
     return <Link ref={ref} to={to} className={cls} {...props} />
   }

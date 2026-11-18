@@ -125,8 +125,8 @@ fi
 : "${DEMO_TENANT_ADMIN_PASSWORD:?DEMO_TENANT_ADMIN_PASSWORD required for bootstrap}"
 export PLATFORM_ADMIN_PASSWORD DEMO_TENANT_ADMIN_PASSWORD
 export PLATFORM_ADMIN_EMAIL="${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}"
-export DEMO_PORTAL_PASSWORD="${DEMO_PORTAL_PASSWORD:-Demo#Portal2026!}"
-export DEMO_STAFF_PASSWORD="${DEMO_STAFF_PASSWORD:-demo}"
+export DEMO_PORTAL_PASSWORD="${DEMO_PORTAL_PASSWORD:?DEMO_PORTAL_PASSWORD required (no default)}"
+export DEMO_STAFF_PASSWORD="${DEMO_STAFF_PASSWORD:?DEMO_STAFF_PASSWORD required (no default)}"
 # Demo tenants alpha/bravo/charlie: wipe and refill CRM rows on every SaaS deploy.
 export DEMO_SEED_FORCE=1
 export PUBLIC_BASE_URL="$SAAS_PUBLIC_URL"

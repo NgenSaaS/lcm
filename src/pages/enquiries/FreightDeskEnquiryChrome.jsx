@@ -143,8 +143,8 @@ export function FreightRouteBannerSection({ form }) {
   const dest = routeBannerLabel(form.destPortCode, form.destCity) || '—'
   const svc = String(form.serviceType || '').toLowerCase()
   const usePolPod = svc === 'sea'
-  const originLabel = usePolPod ? 'Origin (POL)' : 'Origin'
-  const destLabel = usePolPod ? 'Destination (POD)' : 'Destination'
+  const originLabel = usePolPod ? 'Origin (loading port)' : 'Origin'
+  const destLabel = usePolPod ? 'Destination (discharge port)' : 'Destination'
   const modeSummary = [form.serviceType, form.modeType]
     .filter(Boolean)
     .map((x) => String(x))
@@ -177,8 +177,7 @@ export function FreightRouteBannerSection({ form }) {
         </div>
       </div>
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        Updates from <strong className="font-medium text-slate-700 dark:text-slate-300">port / hub code + city</strong> in
-        Origin / Destination below.
+        Fills in from the origin and destination you enter below.
       </p>
     </div>
   )
@@ -202,7 +201,7 @@ export function FreightCargoLinesSection({ form, setForm, commodityError }) {
   return (
     <div className="space-y-4">
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        One block per physical cargo line (separate from pricing line items later). At least one description is required.
+        Add one line per type of cargo. At least one line needs a description.
       </p>
       {cargoLines.map((row, i) => (
         <div

@@ -136,7 +136,7 @@ export function UserForm({
                 value={form.password || ''}
                 onChange={(e) => setField('password', e.target.value)}
                 error={errors.password}
-                placeholder="Min. 8 characters (optional)"
+                placeholder="12+ characters with A-Z, 0-9 and a symbol (optional)"
               />
             </FormField>
             <FormField label="Confirm password" htmlFor="confirmPassword" error={errors.confirmPassword}>

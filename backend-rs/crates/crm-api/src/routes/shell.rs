@@ -79,8 +79,8 @@ pub async fn get_shell(
     let mut appearance = row_json(&state.db, APPEARANCE_SQL, &tid).await;
     if appearance.as_object().map(|o| o.is_empty()).unwrap_or(true) {
         appearance = json!({
-            "themeId": "freightDesk",
-            "colorMode": "light",
+            "themeId": "harbour",
+            "colorMode": "dark",
             "fontPairId": null,
             "density": "comfortable",
             "animationSpeed": "normal",

@@ -93,6 +93,7 @@ async fn process_job(pool: &PgPool, job_id: &str) -> Result<()> {
     let rows = parse_clients_xlsx(&bytes)?;
     let mut success = 0i32;
     let mut rejected = 0i32;
+    let mut rejected_rows: Vec<(usize, String, serde_json::Value)> = Vec::new();
 
     for (idx, row) in rows.iter().enumerate() {
         let cancelled: bool = sqlx::query_scalar(
@@ -117,6 +118,8 @@ async fn process_job(pool: &PgPool, job_id: &str) -> Result<()> {
             Err(e) => {
                 rejected += 1;
                 tracing::warn!(job_id, row = idx, error = %e, "row rejected");
+                // Spreadsheet row number: header is row 1, data starts at row 2.
+                rejected_rows.push((idx + 2, format!("{e:#}"), row.clone()));
             }
         }
         let processed = (idx as i32) + 1;
@@ -133,6 +136,26 @@ async fn process_job(pool: &PgPool, job_id: &str) -> Result<()> {
         .bind(rows.len() as i32)
         .execute(pool)
         .await;
+    }
+
+    if !rejected_rows.is_empty() {
+        let dir = std::path::Path::new(&source_path)
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| std::path::PathBuf::from("."));
+        let out = dir.join(format!("{job_id}-rejected.csv"));
+        match tokio::fs::write(&out, rejections_csv(&rejected_rows)).await {
+            Ok(()) => {
+                let _ = sqlx::query(
+                    "UPDATE bulk_import_jobs SET rejection_file_path = $2 WHERE id = $1",
+                )
+                .bind(job_id)
+                .bind(out.to_string_lossy().to_string())
+                .execute(pool)
+                .await;
+            }
+            Err(e) => tracing::error!(job_id, error = %e, "could not write rejected-rows file"),
+        }
     }
 
     sqlx::query(
@@ -266,4 +289,72 @@ async fn import_client_row(
     .execute(pool)
     .await?;
     Ok(())
+}
+
+/// CSV of rejected rows: spreadsheet row number, reason, then the original columns.
+/// Cells that a spreadsheet would treat as formulas are prefixed with `'` (CSV injection).
+fn rejections_csv(rows: &[(usize, String, serde_json::Value)]) -> String {
+    let mut cols: Vec<String> = Vec::new();
+    for (_, _, v) in rows {
+        if let Some(o) = v.as_object() {
+            for k in o.keys() {
+                if !cols.contains(k) {
+                    cols.push(k.clone());
+                }
+            }
+        }
+    }
+    fn cell(s: &str) -> String {
+        let s = if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+            format!("'{s}")
+        } else {
+            s.to_string()
+        };
+        format!("\"{}\"", s.replace('"', "\"\""))
+    }
+    let mut out = String::from("\u{feff}");
+    let mut header = vec![cell("row"), cell("error")];
+    header.extend(cols.iter().map(|c| cell(c)));
+    out.push_str(&header.join(","));
+    out.push_str("\r\n");
+    for (n, err, v) in rows {
+        let mut line = vec![cell(&n.to_string()), cell(err)];
+        for c in &cols {
+            let val = match v.get(c) {
+                Some(serde_json::Value::String(s)) => s.clone(),
+                Some(serde_json::Value::Null) | None => String::new(),
+                Some(other) => other.to_string(),
+            };
+            line.push(cell(&val));
+        }
+        out.push_str(&line.join(","));
+        out.push_str("\r\n");
+    }
+    out
+}
+
+#[cfg(test)]
+mod rejection_tests {
+    use super::rejections_csv;
+    use serde_json::json;
+
+    #[test]
+    fn csv_has_reason_row_numbers_and_neutralises_formulas() {
+        let csv = rejections_csv(&[
+            (
+                2,
+                "email: invalid".into(),
+                json!({"companyName": "=HYPERLINK(\"x\")", "email": "bad"}),
+            ),
+            (
+                5,
+                "duplicate".into(),
+                json!({"companyName": "Acme, \"Ltd\""}),
+            ),
+        ]);
+        let lines: Vec<&str> = csv.trim_start_matches('\u{feff}').split("\r\n").collect();
+        assert_eq!(lines[0], "\"row\",\"error\",\"companyName\",\"email\"");
+        assert!(lines[1].starts_with("\"2\",\"email: invalid\",\"'=HYPERLINK"));
+        assert!(lines[2].contains("\"Acme, \"\"Ltd\"\"\""));
+    }
 }

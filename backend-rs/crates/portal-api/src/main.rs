@@ -20,6 +20,9 @@ use utoipa_swagger_ui::SwaggerUi;
 struct AppState {
     db: PgPool,
     auth: AuthConfig,
+    /// JTI denylist (logout / refresh rotation). Required in production — fail closed.
+    redis: Option<redis::aio::ConnectionManager>,
+    environment: String,
 }
 
 #[derive(OpenApi)]
@@ -49,12 +52,23 @@ async fn main() -> Result<()> {
         .init();
 
     let cfg = DbConfig::from_env();
+    let environment = std::env::var("ENVIRONMENT").unwrap_or_else(|_| "development".into());
+    let redis = match std::env::var("REDIS_URL") {
+        Ok(url) if !url.is_empty() => {
+            let client = redis::Client::open(url)?;
+            Some(redis::aio::ConnectionManager::new(client).await?)
+        }
+        _ => None,
+    };
+    if environment == "production" && redis.is_none() {
+        anyhow::bail!("REDIS_URL required in production (JWT denylist fail-closed)");
+    }
     let state = AppState {
         db: connect_pool(&cfg).await?,
         auth: AuthConfig::from_env(),
+        redis,
+        environment: environment.clone(),
     };
-
-    let environment = std::env::var("ENVIRONMENT").unwrap_or_else(|_| "development".into());
     let mut app = Router::new()
         .route(
             "/api/health",
@@ -74,6 +88,9 @@ async fn main() -> Result<()> {
         .route("/api/portal/shipments", get(list_shipments))
         .route("/api/portal/shipments/{id}", get(get_shipment))
         .route("/api/portal/reports/data", get(portal_reports))
+        .layer(axum::middleware::from_fn(
+            lcm_auth::error_scrub::scrub_errors,
+        ))
         .layer(TraceLayer::new_for_http())
         .with_state(state);
 
@@ -106,6 +123,31 @@ async fn require_portal(
             Json(json!({"detail": "Invalid token"})),
         )
     })?;
+    // Only access tokens authorise API calls — never refresh or `mfa_pending` tokens
+    // (security finding H3: otherwise an MFA-pending token would bypass the second factor).
+    if claims.typ != "access" {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"detail": "Invalid token"})),
+        ));
+    }
+    let fail_closed = state.environment == "production";
+    let mut redis = state.redis.clone();
+    match lcm_auth::is_jti_denied(&mut redis, &claims.jti, fail_closed).await {
+        Ok(true) => {
+            return Err((
+                StatusCode::UNAUTHORIZED,
+                Json(json!({"detail": "Token revoked"})),
+            ));
+        }
+        Err(_) if fail_closed => {
+            return Err((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({"detail": "Auth dependency unavailable"})),
+            ));
+        }
+        _ => {}
+    }
     let user: UserRow = sqlx::query_as(
         r#"
         SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
@@ -136,7 +178,48 @@ async fn require_portal(
             Json(json!({"detail": "Portal user missing client binding"})),
         ));
     }
+    if let Some(tid) = claims.tenant_id.as_deref() {
+        if tid != user.tenant_id {
+            return Err((
+                StatusCode::UNAUTHORIZED,
+                Json(json!({"detail": "Invalid token"})),
+            ));
+        }
+    }
+    ensure_workspace_matches(state, headers, &user).await?;
     Ok(user)
+}
+
+/// Reject requests whose Host subdomain / `X-Tenant-Slug` names a different workspace than the
+/// portal user's tenant (mirrors crm-api `staff::ensure_workspace_matches`).
+async fn ensure_workspace_matches(
+    state: &AppState,
+    headers: &HeaderMap,
+    user: &UserRow,
+) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+    let root = std::env::var("ROOT_DOMAIN").unwrap_or_default();
+    let Some(slug) = lcm_tenant::resolve_slug_from_headers(headers, &root) else {
+        return Ok(());
+    };
+    let requested: Option<String> =
+        sqlx::query_scalar("SELECT id FROM tenants WHERE lower(slug) = lower($1) LIMIT 1")
+            .bind(&slug)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|e| {
+                tracing::error!(error = %e, "workspace lookup failed");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({"detail": "Auth lookup failed"})),
+                )
+            })?;
+    match requested {
+        Some(tid) if tid != user.tenant_id => Err((
+            StatusCode::FORBIDDEN,
+            Json(json!({"detail": "This account does not belong to the requested workspace"})),
+        )),
+        _ => Ok(()),
+    }
 }
 
 async fn fetch_scoped(

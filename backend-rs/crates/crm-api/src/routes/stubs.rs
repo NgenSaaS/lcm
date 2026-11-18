@@ -5,19 +5,16 @@ use crate::state::AppState;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get};
 use axum::{Json, Router};
 use axum_extra::extract::CookieJar;
 use serde_json::json;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/api/email-templates", get(empty_items))
         .route("/api/reports", get(empty_items))
         .route("/api/integrations/carriers", get(empty_items))
         .route("/api/compliance/controls", get(empty_items))
-        .route("/api/integrations/customs/jobs", get(empty_items))
-        .route("/api/public/signup", post(not_implemented))
         .route(
             "/api/settings/webhooks",
             get(empty_items).post(not_implemented),

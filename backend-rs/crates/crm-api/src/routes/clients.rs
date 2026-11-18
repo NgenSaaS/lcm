@@ -1,4 +1,5 @@
 use crate::routes::json_util::flatten_view;
+use crate::routes::staff::require_staff;
 use crate::state::AppState;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -6,8 +7,6 @@ use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
 use axum_extra::extract::CookieJar;
-use lcm_auth::{decode_token, extract_access_token, UserRow};
-use lcm_tenant::RequestTenant;
 use serde::Deserialize;
 use serde_json::json;
 
@@ -27,66 +26,9 @@ pub struct ListQuery {
     pub cursor: Option<String>,
 }
 
-async fn require_staff(
-    state: &AppState,
-    headers: &HeaderMap,
-    jar: &CookieJar,
-) -> Result<UserRow, (StatusCode, Json<serde_json::Value>)> {
-    let token = extract_access_token(headers, jar).ok_or((
-        StatusCode::UNAUTHORIZED,
-        Json(json!({"detail": "Not authenticated"})),
-    ))?;
-    let claims = decode_token(&state.auth, &token).map_err(|_| {
-        (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail": "Invalid token"})),
-        )
-    })?;
-    if claims.typ != "access" {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail": "Invalid token"})),
-        ));
-    }
-    let user: UserRow = sqlx::query_as(
-        r#"
-        SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
-               COALESCE(is_super_user, false) AS is_super_user,
-               COALESCE(is_platform_admin, false) AS is_platform_admin,
-               client_id, COALESCE(must_change_password, false) AS must_change_password
-        FROM users WHERE id = $1
-        "#,
-    )
-    .bind(&claims.sub)
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten()
-    .ok_or((
-        StatusCode::UNAUTHORIZED,
-        Json(json!({"detail": "User not found"})),
-    ))?;
-    if user.role == "client_portal" {
-        return Err((StatusCode::FORBIDDEN, Json(json!({"detail": "Staff only"}))));
-    }
-    Ok(user)
-}
-
-async fn resolve_tenant_id(state: &AppState, slug: &str) -> Option<String> {
-    let row: Option<(String,)> =
-        sqlx::query_as("SELECT id FROM tenants WHERE lower(slug) = lower($1) LIMIT 1")
-            .bind(slug)
-            .fetch_optional(&state.db)
-            .await
-            .ok()
-            .flatten();
-    row.map(|(id,)| id)
-}
-
 #[utoipa::path(get, path = "/api/clients", tag = "clients", responses((status = 200)))]
 pub async fn list_clients(
     State(state): State<AppState>,
-    tenant: RequestTenant,
     jar: CookieJar,
     headers: HeaderMap,
     Query(q): Query<ListQuery>,
@@ -95,12 +37,16 @@ pub async fn list_clients(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let tid = resolve_tenant_id(&state, &tenant.slug)
-        .await
-        .unwrap_or(user.tenant_id.clone());
+    // Always scope by the authenticated user's tenant — never by Host / X-Tenant-Slug,
+    // which are caller-controlled (security finding C2).
+    let tid = user.tenant_id.clone();
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
 
     // Prefer JSON document view when present; fall back to base table.
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &tid).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let rows = sqlx::query_as::<_, (String, serde_json::Value)>(
         r#"
         SELECT id, data FROM v_clients
@@ -111,7 +57,7 @@ pub async fn list_clients(
     )
     .bind(&tid)
     .bind(limit)
-    .fetch_all(&state.db)
+    .fetch_all(&mut *rls)
     .await;
 
     match rows {
@@ -174,11 +120,16 @@ pub async fn get_client(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let row = sqlx::query_as::<_, (String, serde_json::Value)>(
-        "SELECT id, data FROM v_clients WHERE id = $1 LIMIT 1",
+        "SELECT id, data FROM v_clients WHERE id = $1 AND id IN (SELECT id FROM clients WHERE tenant_id = $2) LIMIT 1",
     )
     .bind(&id)
-    .fetch_optional(&state.db)
+    .bind(&user.tenant_id)
+    .fetch_optional(&mut *rls)
     .await
     .ok()
     .flatten();
@@ -199,7 +150,7 @@ pub async fn get_client(
     )
     .bind(&id)
     .bind(&user.tenant_id)
-    .fetch_optional(&state.db)
+    .fetch_optional(&mut *rls)
     .await
     .ok()
     .flatten();
@@ -600,6 +551,10 @@ pub async fn update_client(
         .clone()
         .or_else(|| str_from_data(&body.data, "notes"));
 
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
     let n = sqlx::query(
         r#"UPDATE clients SET
             client_name = COALESCE($3, client_name),
@@ -645,7 +600,7 @@ pub async fn update_client(
     .bind(&contact_person_email)
     .bind(&notes)
     .bind(&status)
-    .execute(&state.db)
+    .execute(&mut *rls)
     .await
     .map(|r| r.rows_affected())
     .unwrap_or(0);
@@ -664,18 +619,22 @@ pub async fn update_client(
         .bind(&id)
         .bind(&user.tenant_id)
         .bind(em.to_lowercase())
-        .execute(&state.db)
+        .execute(&mut *rls)
         .await;
     }
     // Prefer full GET shape when view exists.
     let row = sqlx::query_as::<_, (String, serde_json::Value)>(
-        "SELECT id, data FROM v_clients WHERE id = $1 LIMIT 1",
+        "SELECT id, data FROM v_clients WHERE id = $1 AND id IN (SELECT id FROM clients WHERE tenant_id = $2) LIMIT 1",
     )
     .bind(&id)
-    .fetch_optional(&state.db)
+    .bind(&user.tenant_id)
+    .fetch_optional(&mut *rls)
     .await
     .ok()
     .flatten();
+    if let Err(e) = rls.commit().await {
+        return crate::routes::staff::rls_error(&e).into_response();
+    }
     if let Some((id, data)) = row {
         return Json(flatten_view(&id, data)).into_response();
     }
@@ -701,19 +660,30 @@ pub async fn delete_client(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
-    let n = sqlx::query("DELETE FROM clients WHERE id = $1 AND tenant_id = $2")
-        .bind(&id)
-        .bind(&user.tenant_id)
-        .execute(&state.db)
-        .await
-        .map(|r| r.rows_affected())
-        .unwrap_or(0);
-    if n == 0 {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({"detail": "Client not found"})),
-        )
-            .into_response();
+    let mut rls = match crate::routes::staff::tenant_tx(&state, &user.tenant_id).await {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
+    // Same delete as before, plus a snapshot so it can be undone (recently_deleted.rs).
+    let result = crate::routes::recently_deleted::delete_with_undo(
+        &mut rls,
+        "client",
+        &user.tenant_id,
+        &user.id,
+        &id,
+    )
+    .await;
+    if matches!(
+        result,
+        Ok(crate::routes::recently_deleted::Deleted::Done(_))
+    ) {
+        if let Err(e) = rls.commit().await {
+            return crate::routes::staff::rls_error(&e).into_response();
+        }
     }
-    StatusCode::NO_CONTENT.into_response()
+    crate::routes::recently_deleted::deleted_response(
+        result,
+        "Client not found",
+        "This client still has enquiries, quotations, invoices or shipments. Delete or move those first.",
+    )
 }

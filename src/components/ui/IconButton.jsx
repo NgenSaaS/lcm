@@ -16,9 +16,42 @@ const actionStyles = {
 }
 
 const base =
-  'lcm-transition inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center border text-sm font-medium disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-40'
+  'lcm-transition inline-flex h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 border px-2 text-sm font-medium disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-40'
 
-export function IconButton({ action = 'view', title, className = '', type = 'button', disabled, onClick, children }) {
+/** Short visible word for a row action, so people do not have to guess what an icon does (UX-08). */
+const SHORT_LABELS = {
+  'Add line pricing': 'Price',
+  'Assign pricing team': 'Assign',
+  'Update status / location': 'Update',
+}
+
+export function shortActionLabel(title) {
+  const t = String(title || '').trim()
+  if (!t) return ''
+  if (SHORT_LABELS[t]) return SHORT_LABELS[t]
+  return t.split(/\s+/)[0]
+}
+
+/**
+ * @param {object} props
+ * @param {string} props.title  full description, used for the tooltip and screen readers
+ * @param {string} [props.label]  visible word; defaults to the first word of `title`
+ * @param {boolean} [props.showLabel]  set false for icon-only use outside tables
+ */
+export function IconButton({
+  action = 'view',
+  title,
+  label,
+  showLabel = true,
+  className = '',
+  type = 'button',
+  disabled,
+  onClick,
+  children,
+}) {
+  const word = showLabel ? (label ?? shortActionLabel(title)) : ''
+  // Keep destructive actions a little apart from the others to avoid mis-clicks.
+  const spacing = action === 'delete' && showLabel ? 'ml-2' : ''
   return (
     <button
       type={type}
@@ -26,9 +59,14 @@ export function IconButton({ action = 'view', title, className = '', type = 'but
       aria-label={title}
       disabled={disabled}
       onClick={onClick}
-      className={`${base} ${actionStyles[action] || actionStyles.view} ${className}`}
+      className={`${base} ${actionStyles[action] || actionStyles.view} ${spacing} ${className}`}
     >
       {children}
+      {word ? (
+        <span className="hidden text-xs font-semibold xl:inline" aria-hidden>
+          {word}
+        </span>
+      ) : null}
     </button>
   )
 }

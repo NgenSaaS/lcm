@@ -1,10 +1,13 @@
-import { FaIcon } from './FaIcon'
-import { FA_NAV } from '../../icons/fontAwesome'
+import { HarbourIcon } from '../../icons/harbour/HarbourIcon'
+import { NAV_TO_HARBOUR } from '../../icons/harbour/navMap'
 
-/** Nav icons — Font Awesome (registered in icons/fontAwesome.js). */
+/**
+ * Nav icons — Harbour set (inline SVG from shape data; see icons/harbour).
+ * Keys match the `icon` field of MainLayout's NAV entries.
+ */
 export const navIcons = Object.fromEntries(
-  Object.entries(FA_NAV).map(([key, name]) => [
+  Object.entries(NAV_TO_HARBOUR).map(([key, name]) => [
     key,
-    <FaIcon key={key} icon={name} className="h-5 w-5 shrink-0" aria-hidden />,
+    <HarbourIcon key={key} name={name} size={20} className="h-5 w-5" />,
   ]),
 )

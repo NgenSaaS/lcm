@@ -1,3 +1,4 @@
+import { clearAllFormDrafts } from '../utils/formDrafts'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { nanoid } from 'nanoid'
@@ -30,7 +31,7 @@ import {
   formatBusinessCode,
   normalizeModuleConvention,
 } from '../services/businessCodeGenerator'
-import { DEFAULT_THEME_ID, normalizeThemeId } from '../theme/presets'
+import { DEFAULT_THEME_ID, getPreset, normalizeThemeId, presetFontPairId } from '../theme/presets'
 import {
   DEFAULT_COLOR_MODE,
   applyThemeToDocument,
@@ -67,14 +68,27 @@ function canPersistBrevoSettings(get) {
   return canEditSettings(user.role, resolveIsSuperUser(user, users))
 }
 
+/** The e-mail settings people can type; used to tell saved from unsaved. */
+export function brevoEditableKey(b) {
+  const v = b || {}
+  return JSON.stringify([v.apiKey || '', v.senderEmail || '', v.senderName || '', v.replyToEmail || '', v.organizationName || ''])
+}
+
+function markBrevoSaved(sent) {
+  useAppStore.setState({ brevoSaved: { ...sent } })
+}
+
 function scheduleBrevoSettingsSync(get) {
   if (!isApiMode() || !canPersistBrevoSettings(get)) return
   clearTimeout(brevoApiSyncTimer)
   brevoApiSyncTimer = setTimeout(async () => {
     brevoApiSyncTimer = null
+    const sent = get().brevoSettings
     try {
-      await crmApi.apiPutBrevoSettings(get().brevoSettings)
+      await crmApi.apiPutBrevoSettings(sent)
+      markBrevoSaved(sent)
     } catch (e) {
+      // Left unsaved: the Settings save bar shows it and Save retries with a visible error.
       console.warn('Brevo settings sync failed', e)
     }
   }, 750)
@@ -87,7 +101,9 @@ export async function flushBrevoSettingsToApi() {
   brevoApiSyncTimer = null
   const state = useAppStore.getState()
   if (!canPersistBrevoSettings(() => state)) return { ok: true, skipped: true }
-  await crmApi.apiPutBrevoSettings(state.brevoSettings)
+  const sent = state.brevoSettings
+  await crmApi.apiPutBrevoSettings(sent)
+  markBrevoSaved(sent)
   return { ok: true }
 }
 
@@ -232,7 +248,7 @@ export const useAppStore = create(
       listPageSize: 100,
       auth: initialAuth(),
       /** @deprecated Mirror of the resolved light/dark mode; use `colorMode`. */
-      uiTheme: 'light',
+      uiTheme: resolveMode(DEFAULT_COLOR_MODE),
       /** @deprecated Mirror of `themeId`, kept for older persisted blobs. */
       chromeTheme: DEFAULT_THEME_ID,
       /**
@@ -242,7 +258,13 @@ export const useAppStore = create(
       crmShellReady: false,
       /** Active theme preset id — see `src/theme/presets`. */
       themeId: DEFAULT_THEME_ID,
-      /** Google Font pair id — see `src/theme/fontPairs` (default IBM Plex). */
+      /**
+       * True once this user picks their own look (theme menu or Settings). The
+       * workspace appearance from the server then no longer overrides it on
+       * load; "Reset appearance" clears it so the workspace default applies.
+       */
+      appearanceUserSet: false,
+      /** Google Font pair id — see `src/theme/fontPairs` (default Open Sans). */
       fontPairId: DEFAULT_FONT_PAIR_ID,
       /** `light` | `dark` | `system` (system follows `prefers-color-scheme`). */
       colorMode: DEFAULT_COLOR_MODE,
@@ -267,6 +289,8 @@ export const useAppStore = create(
       /** Last used sequence per module; next id uses last+1. */
       codeCounters: { enquiry: 0, quotation: 0, invoice: 0 },
       brevoSettings: defaultBrevoSettings(),
+      /** Last e-mail settings the server accepted (not persisted). */
+      brevoSaved: defaultBrevoSettings(),
       appBranding: defaultAppBranding(),
       emailTemplates: createDefaultEmailTemplates().map(normalizeEmailTemplate),
 
@@ -312,16 +336,26 @@ export const useAppStore = create(
       // so a single effect applies (avoids double resolveThemeVars per click).
 
       setThemeId: (themeId) => {
-        set({ themeId: normalizeThemeId(themeId), chromeTheme: normalizeThemeId(themeId) })
+        const id = normalizeThemeId(themeId)
+        const preset = getPreset(id)
+        set({
+          themeId: id,
+          chromeTheme: id,
+          appearanceUserSet: true,
+          // A three-colour preset brings its own typeface and (for Desk) its paper mode;
+          // the user can still change either afterwards.
+          ...(preset?.fontPairId ? { fontPairId: normalizeFontPairId(preset.fontPairId) } : {}),
+          ...(preset?.preferredMode ? { colorMode: preset.preferredMode, uiTheme: preset.preferredMode } : {}),
+        })
       },
 
       setFontPairId: (fontPairId) => {
-        set({ fontPairId: normalizeFontPairId(fontPairId) })
+        set({ fontPairId: normalizeFontPairId(fontPairId), appearanceUserSet: true })
       },
 
       setColorMode: (colorMode) => {
         const mode = normalizeColorMode(colorMode)
-        set({ colorMode: mode, uiTheme: resolveMode(mode) })
+        set({ colorMode: mode, uiTheme: resolveMode(mode), appearanceUserSet: true })
       },
 
       /** @deprecated Use `setColorMode`. Retained for existing dark-mode toggles. */
@@ -335,11 +369,11 @@ export const useAppStore = create(
       },
 
       setDensity: (density) => {
-        set({ density: normalizeDensity(density) })
+        set({ density: normalizeDensity(density), appearanceUserSet: true })
       },
 
       setAnimationSpeed: (animationSpeed) => {
-        set({ animationSpeed: normalizeAnimationSpeed(animationSpeed) })
+        set({ animationSpeed: normalizeAnimationSpeed(animationSpeed), appearanceUserSet: true })
       },
 
       /**
@@ -357,7 +391,7 @@ export const useAppStore = create(
           else current[key] = isColor ? normalizeHex(value) : Number(value)
           const next = { ...(s.themeOverrides || {}), [m]: current }
           if (Object.keys(current).length === 0) delete next[m]
-          return { themeOverrides: next }
+          return { themeOverrides: next, appearanceUserSet: true }
         })
       },
 
@@ -381,6 +415,7 @@ export const useAppStore = create(
         const dark = primaryPaletteColor(paletteId, 'dark')
         if (!light || !dark) return
         set((s) => ({
+          appearanceUserSet: true,
           themeOverrides: {
             ...(s.themeOverrides || {}),
             light: { ...(s.themeOverrides?.light || {}), primary: light, link: light },
@@ -399,7 +434,8 @@ export const useAppStore = create(
           density: DEFAULT_DENSITY,
           animationSpeed: DEFAULT_ANIMATION_SPEED,
           themeOverrides: {},
-          uiTheme: 'light',
+          uiTheme: resolveMode(DEFAULT_COLOR_MODE),
+          appearanceUserSet: false,
         })
       },
 
@@ -623,13 +659,16 @@ export const useAppStore = create(
                 createdAt: u.createdAt || nowIso(),
               })),
             brevoSettings: { ...defaultBrevoSettings(), ...b.brevoSettings },
+            brevoSaved: { ...defaultBrevoSettings(), ...b.brevoSettings },
             appBranding: normalizeAppBranding(b.appBranding),
-            ...(b.appearance
+            ...(b.appearance && !get().appearanceUserSet
               ? {
                   themeId: normalizeThemeId(b.appearance.themeId),
                   chromeTheme: normalizeThemeId(b.appearance.themeId),
                   colorMode: normalizeColorMode(b.appearance.colorMode),
-                  fontPairId: normalizeFontPairId(b.appearance.fontPairId),
+                  fontPairId: normalizeFontPairId(
+                    b.appearance.fontPairId || presetFontPairId(b.appearance.themeId, DEFAULT_FONT_PAIR_ID),
+                  ),
                   density: normalizeDensity(b.appearance.density),
                   animationSpeed: normalizeAnimationSpeed(b.appearance.animationSpeed),
                   ...(b.appearance.primaryOverride
@@ -658,6 +697,7 @@ export const useAppStore = create(
 
       logout: () => {
         bumpAuthSessionEpoch()
+        clearAllFormDrafts()
         clearLastActivityAt()
         resetRequestLoading()
         set({ auth: initialAuth(), crmShellReady: false })
@@ -691,39 +731,9 @@ export const useAppStore = create(
                 : [],
           }
           if (!isCompleteAuthUser(userObj)) {
-            // #region agent log
-            fetch('http://127.0.0.1:7338/ingest/df649b97-c6d1-43b9-a602-67d41f9c9d7a', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '5c26bc' },
-              body: JSON.stringify({
-                sessionId: '5c26bc',
-                runId: 'pre-fix',
-                hypothesisId: 'A',
-                location: 'useAppStore.js:restoreSessionFromCookie',
-                message: 'incomplete /me user rejected',
-                data: { hasId: Boolean(userObj.id), hasEmail: Boolean(userObj.email) },
-                timestamp: Date.now(),
-              }),
-            }).catch(() => {})
-            // #endregion
             if (epoch === authSessionEpoch) set({ auth: initialAuth() })
             return false
           }
-          // #region agent log
-          fetch('http://127.0.0.1:7338/ingest/df649b97-c6d1-43b9-a602-67d41f9c9d7a', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '5c26bc' },
-            body: JSON.stringify({
-              sessionId: '5c26bc',
-              runId: 'pre-fix',
-              hypothesisId: 'E',
-              location: 'useAppStore.js:restoreSessionFromCookie',
-              message: 'session restored',
-              data: { hasId: Boolean(userObj.id), isPlatformAdmin: Boolean(userObj.isPlatformAdmin) },
-              timestamp: Date.now(),
-            }),
-          }).catch(() => {})
-          // #endregion
           set({ auth: { token: null, user: userObj } })
           return true
         } catch (e) {
@@ -733,25 +743,6 @@ export const useAppStore = create(
             e?.name === 'CanceledError' ||
             e?.name === 'AbortError' ||
             opts.signal?.aborted
-          // #region agent log
-          fetch('http://127.0.0.1:7338/ingest/df649b97-c6d1-43b9-a602-67d41f9c9d7a', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '5c26bc' },
-            body: JSON.stringify({
-              sessionId: '5c26bc',
-              runId: 'pre-fix',
-              hypothesisId: 'A',
-              location: 'useAppStore.js:restoreSessionFromCookie',
-              message: 'restore failed',
-              data: {
-                canceled: Boolean(canceled),
-                code: e?.code || null,
-                status: e?.response?.status ?? null,
-              },
-              timestamp: Date.now(),
-            }),
-          }).catch(() => {})
-          // #endregion
           if (canceled) {
             // Aborted probe must not treat a persisted profile as an authenticated session.
             return false
@@ -784,6 +775,7 @@ export const useAppStore = create(
           codeConventions: defaultCodeConventions(),
           codeCounters: { enquiry: 0, quotation: 0, invoice: 0 },
           brevoSettings: defaultBrevoSettings(),
+          brevoSaved: defaultBrevoSettings(),
           appBranding: defaultAppBranding(),
           emailTemplates: createDefaultEmailTemplates().map(normalizeEmailTemplate),
         })
@@ -914,11 +906,13 @@ export const useAppStore = create(
             error: `Cannot delete: client is referenced by ${refs.join(', ')}. Remove those records first.`,
           }
         }
+        const removed = get().clients.find((c) => c.id === id) || null
+        let undoId = null
         if (isApiMode()) {
-          await crmApi.apiDeleteClient(id)
+          undoId = await crmApi.apiDeleteClient(id)
         }
         set((s) => ({ clients: s.clients.filter((c) => c.id !== id) }))
-        return { ok: true }
+        return { ok: true, undoId, removed }
       },
 
       // —— Enquiries ——
@@ -984,10 +978,13 @@ export const useAppStore = create(
       },
 
       deleteEnquiry: async (id) => {
+        const removed = get().enquiries.find((e) => e.id === id) || null
+        let undoId = null
         if (isApiMode()) {
-          await crmApi.apiDeleteEnquiry(id)
+          undoId = await crmApi.apiDeleteEnquiry(id)
         }
         set((s) => ({ enquiries: s.enquiries.filter((e) => e.id !== id) }))
+        return { undoId, removed }
       },
 
       // —— Quotations ——
@@ -1081,10 +1078,13 @@ export const useAppStore = create(
       },
 
       deleteQuotation: async (id) => {
+        const removed = get().quotations.find((q) => q.id === id) || null
+        let undoId = null
         if (isApiMode()) {
-          await crmApi.apiDeleteQuotation(id)
+          undoId = await crmApi.apiDeleteQuotation(id)
         }
         set((s) => ({ quotations: s.quotations.filter((q) => q.id !== id) }))
+        return { undoId, removed }
       },
 
       // —— Invoices ——
@@ -1133,10 +1133,29 @@ export const useAppStore = create(
       },
 
       deleteInvoice: async (id) => {
+        const removed = get().invoices.find((inv) => inv.id === id) || null
+        let undoId = null
         if (isApiMode()) {
-          await crmApi.apiDeleteInvoice(id)
+          undoId = await crmApi.apiDeleteInvoice(id)
         }
         set((s) => ({ invoices: s.invoices.filter((inv) => inv.id !== id) }))
+        return { undoId, removed }
+      },
+
+      /**
+       * Undo a delete. In API mode the server puts the record (and everything removed with it)
+       * back; the local copy taken at delete time is shown again straight away.
+       * @param {{ undoId?: string|null, entityType: 'client'|'enquiry'|'quotation'|'invoice', removed?: object|null }} args
+       */
+      restoreDeleted: async ({ undoId, entityType, removed }) => {
+        if (isApiMode()) {
+          if (!undoId) throw new Error('Nothing to restore')
+          await crmApi.apiRestoreDeleted(undoId)
+        }
+        const key = { client: 'clients', enquiry: 'enquiries', quotation: 'quotations', invoice: 'invoices' }[entityType]
+        if (key && removed?.id) {
+          set((s) => ({ [key]: [removed, ...s[key].filter((r) => r.id !== removed.id)] }))
+        }
       },
 
       /** Merge one invoice row from GET /api/invoices/:id (deep links, PDF flow). */
@@ -1177,7 +1196,8 @@ export const useAppStore = create(
       },
 
       hydrateBrevoSettings: (settings) => {
-        set({ brevoSettings: { ...defaultBrevoSettings(), ...(settings || {}) } })
+        const next = { ...defaultBrevoSettings(), ...(settings || {}) }
+        set({ brevoSettings: next, brevoSaved: next })
       },
 
       resetEmailTemplatesToDefaults: async () => {
@@ -1328,7 +1348,7 @@ export const useAppStore = create(
     }),
     {
       name: STORAGE_KEY,
-      version: 16,
+      version: 17,
       partialize: (state) => {
         const api = isApiMode()
         // Never persist JWT — cookie session + user profile only
@@ -1345,6 +1365,7 @@ export const useAppStore = create(
           density: state.density,
           animationSpeed: state.animationSpeed,
           themeOverrides: state.themeOverrides,
+          appearanceUserSet: state.appearanceUserSet,
           appTourEnabled: state.appTourEnabled,
           quickEnquiryBotEnabled: state.quickEnquiryBotEnabled,
           bulkImportSyncLimit: state.bulkImportSyncLimit,
@@ -1447,6 +1468,21 @@ export const useAppStore = create(
           const u = next.auth?.user
           if (u && !isCompleteAuthUser(u)) {
             next.auth = { token: null, user: null }
+          }
+        }
+        if (version < 17) {
+          // Harbour becomes the default look. Users still on the previous house
+          // default (FreightDesk, no custom colours) move to Harbour navy with
+          // Open Sans; anyone who picked another preset or customised keeps it.
+          const onOldDefault =
+            (next.themeId ?? next.chromeTheme ?? 'freightDesk') === 'freightDesk' &&
+            Object.keys(next.themeOverrides || {}).length === 0
+          if (onOldDefault) {
+            next.themeId = 'harbour'
+            next.chromeTheme = 'harbour'
+            next.colorMode = 'dark'
+            next.uiTheme = 'dark'
+            if (!next.fontPairId || next.fontPairId === 'ibmPlex') next.fontPairId = 'openSans'
           }
         }
         return next
