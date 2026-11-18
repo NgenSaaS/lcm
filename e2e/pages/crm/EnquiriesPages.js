@@ -32,6 +32,9 @@ export class EnquiriesListPage {
     await expect(this.page).toHaveURL(/\/enquiries\/new/)
     await this.page.getByTestId('open-full-enquiry-form').click()
     await expect(this.page).toHaveURL(/form=full/)
+    // The address changes before the full form replaces the quick one (both use #clientId and
+    // #cargo-desc-0), so wait for a section only the full form has before typing.
+    await expect(this.page.getByText('1. Basic details', { exact: true })).toBeVisible({ timeout: 30_000 })
   }
 
   /** Opens the default quick enquiry form. */
