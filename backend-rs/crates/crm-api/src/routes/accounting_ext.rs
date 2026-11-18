@@ -462,6 +462,7 @@ fn parse_date(s: Option<&str>) -> Result<Option<chrono::NaiveDate>, Response> {
     }
 }
 
+#[allow(clippy::result_large_err)] // axum Response as the error is intentional (Clippy 1.100+ also checks async fns)
 async fn load_invoices(
     state: &AppState,
     tenant: &str,

@@ -71,6 +71,7 @@ fn internal(context: &str, e: &dyn std::fmt::Display) -> Response {
 }
 
 /// Returns the calling platform admin's user id.
+#[allow(clippy::result_large_err)] // axum Response as the error is intentional (Clippy 1.100+ also checks async fns)
 async fn platform_admin(
     state: &AppState,
     jar: &CookieJar,

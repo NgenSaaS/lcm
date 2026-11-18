@@ -61,7 +61,7 @@ test.describe('users CRUD @users-actions @crm @api @staging', () => {
       email: ctx.email,
       name: ctx.name,
       role: 'sales',
-      password: 'Password1!',
+      password: 'Password1!Strong',
     })
     await form.submitCreate()
     await expect(page).toHaveURL(/\/users(?!\/)/, { timeout: 20_000 })
@@ -186,7 +186,7 @@ test.describe('users listing @users-actions @crm @api @staging', () => {
         email,
         name: `List ${t}`,
         role: 'sales',
-        password: 'Password1!',
+        password: 'Password1!Strong',
       })
       await form.submitCreate()
       await expect(page).toHaveURL(/\/users(?!\/)/, { timeout: 20_000 })

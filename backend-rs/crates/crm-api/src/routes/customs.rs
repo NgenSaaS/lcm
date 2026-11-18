@@ -225,6 +225,7 @@ struct CreateBody {
 }
 
 /// Create a job (optionally from an enquiry: client, direction and an IEC snapshot are copied).
+#[allow(clippy::result_large_err)] // axum Response as the error is intentional (Clippy 1.100+ also checks async fns)
 pub async fn create_job_in_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     user_id: &str,
@@ -385,6 +386,7 @@ fn sanitize_checklist(rows: Vec<Value>) -> Result<Value, String> {
     Ok(Value::Array(out))
 }
 
+#[allow(clippy::result_large_err)] // axum Response as the error is intentional (Clippy 1.100+ also checks async fns)
 pub async fn apply_patch(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     id: &str,

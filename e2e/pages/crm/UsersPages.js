@@ -45,7 +45,7 @@ export class UserFormPage {
     this.page = page
   }
 
-  async fillCreate({ email, name, role = 'sales', password = 'Password1!' }) {
+  async fillCreate({ email, name, role = 'sales', password = 'Password1!Strong' }) {
     await this.page.locator('#email').fill(email)
     await this.page.locator('#name').fill(name)
     await this.page.locator('#role').selectOption(role)

@@ -19,7 +19,7 @@ test.describe('users CRUD @crm', () => {
       email: `e2e.user.${stamp}@example.com`,
       name: `E2E User ${stamp}`,
       role: 'sales',
-      password: 'Password1!',
+      password: 'Password1!Strong',
     })
     await form.submitCreate()
     await expect(page).toHaveURL(/\/users/)

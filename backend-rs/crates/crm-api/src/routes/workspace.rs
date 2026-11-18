@@ -218,6 +218,7 @@ async fn create_template(
 }
 
 /// Insert a template (clearing the category's previous default when this one is default).
+#[allow(clippy::result_large_err)] // axum Response as the error is intentional (Clippy 1.100+ also checks async fns)
 async fn insert_template(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     id: &str,

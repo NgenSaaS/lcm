@@ -86,6 +86,7 @@ pub fn enquiry_readiness_value(enq: &Value, client: Option<&Value>) -> Value {
     out
 }
 
+#[allow(clippy::result_large_err)] // axum Response as the error is intentional (Clippy 1.100+ also checks async fns)
 async fn load<'a>(
     state: &'a AppState,
     tenant: &str,
