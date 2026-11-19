@@ -1,5 +1,39 @@
 # Changelog — enterprise transformation
 
+## [Unreleased] — Server-side document numbers (2026-11-20)
+
+**One database migration** (additive, with `.down.sql`): `20261120000001_document_numbering`. Runs with the normal `RUN_MIGRATIONS=true` start-up; no existing table or column changes.
+
+### Fixed
+- **Enquiry, quotation and invoice numbers could repeat, and some records had none.** Numbers such as `ENQ-000123-11/2026` were made by a counter kept in each user's browser (Settings → Document numbering also only changed the admin's own browser), so two people on different computers issued the same numbers, and enquiries created by the server — approved drafts, auto-approval, document extraction — got no number at all (their page showed the internal id).
+  - New table `document_numbering` (workspace RLS, fail-closed): one row per workspace and document type with the format (prefix, digits, separator, date pattern, suffix, **time zone for the date**, default Asia/Kolkata) and the last number issued.
+  - The server now assigns the number whenever a record is saved without one: `POST /api/enquiries`, `/api/quotations`, `/api/invoices`, draft approval (manual and automatic) and document extraction. The counter row is locked inside the saving transaction, so concurrent saves get different numbers and a failed save does not use one up. A number that already exists (typed by hand or issued by an old browser counter) is skipped.
+  - A workspace's first server number continues after the highest number already in its records, so existing sequences carry on (e.g. after ENQ-000043 comes ENQ-000044).
+  - A number typed into the form is still kept as entered (unchanged behaviour).
+  - New `GET /api/settings/document-numbering` (all staff) and `PUT` (admin, boss; everything validated before anything is written; unknown time zones refused).
+  - Settings → Document numbering, with the backend, reads and saves these server settings for the whole workspace (with the pinned save bar), shows the next number and lets managers set the next number. If an admin had customised the format in their browser, it is offered once to save for everyone. Local demo mode keeps the browser counter.
+- Creating an invoice through the API without a payment status failed (default "Unpaid" is not a valid status); it now defaults to "Pending".
+
+### Tests
+- Rust: `numbering_api_tests` (continuation from existing numbers, skipping used numbers, typed numbers kept, 10 concurrent saves → 10 distinct numbers, separate per workspace; settings permissions, validation, invoice/quotation numbering), `numbering::tests`, `document_numbering::unit`; approved drafts get a number. 197 passing.
+- Front end: `documentNumberingShared.test.js`; the lead-capture E2E suite now checks that an enquiry created from an approved draft shows its `ENQ-` number.
+
+## [Unreleased] — Lead auto-capture: end-to-end journeys with demo videos (2026-11-18)
+
+### Added
+- **Playwright suite `lead-capture`** (`e2e/specs/lead-capture/`, `npm run test:e2e:lead-capture`): nine chapters covering the multichannel lead-capture module end to end against the real CRM API and `lead-ingest` service — channel registration and verification (e-mail, WhatsApp, SMS), client contact identifiers, e-mail / WhatsApp / SMS enquiries becoming drafts, review and approval, missing details and clarification, duplicate detection, follow-up linking with notification, unknown senders ignored, prompt-injection held at low confidence, and the manager's team inbox with a rule-based auto-approval policy (saved switched off, removed afterwards). Provider webhooks (Brevo inbound, Exotel WhatsApp / SMS) are posted directly, so no real mailbox or phone is needed. Each chapter asserts outcomes through the API.
+- Each chapter is recorded as its own video at presentation speed (`E2E_DEMO_PACE`), with an on-screen cursor, highlight rings, captions, chapter title cards and a mock inbound-message card (`e2e/helpers/presenter.js`). Videos: `<E2E_REPORTS_DIR>/lead-capture/videos/NN-chapter.webm`. The suite signs in once per role (2 logins per run, within the 5-per-15-minutes limit).
+- Enquiry inbox rows carry `data-testid="draft-row-<id>"`.
+
+### Fixed
+- **Opening any enquiry crashed the page** (blank screen) when the carrier-rates module is enabled: the market-rates panel used `Card` without importing it. ESLint's `no-undef` does not check JSX names, so this was not caught; a scan of all components found no other case.
+- **Suspected duplicate drafts could not be resolved.** The inbox shows Approve / Reject on a draft flagged as a possible duplicate and asks the reviewer to reject the copy, but the API answered every action with 409 "changed by someone else". Reviewers can now reject, edit, park or approve a `DUPLICATE` draft (approve is for a wrong match). Automatic approval is unchanged: it still only considers `PENDING_REVIEW` drafts. Test: `duplicate_drafts_can_be_resolved_by_a_reviewer`.
+- **Approve was disabled when a client wrote a date in words.** The extractor keeps dates as written ("05 Dec 2026", "28 Nov") and the enquiry stores them as text, but the review form demanded YYYY-MM-DD, showed the date box empty and blocked approval. The form now shows the written date as text and accepts it; an ISO-looking date must still be a real one, and clearing the box brings back the date picker. Nothing is guessed (no year is added).
+
+### Known gaps (not changed here)
+- ~~Enquiries created from approved drafts have no reference number~~ — fixed by server-side document numbers (2026-11-20).
+- The text of a client's follow-up is recorded as an enquiry activity and announced in the notification bell, but no screen lists enquiry activities yet.
+
 ## [Unreleased] — Undo after delete, monthly targets, Settings save bar (2026-11-18)
 
 Follow-ups the owner approved after the UI/UX P0 release. **Two database migrations** (both additive, with `.down.sql`): `20261118000001_recently_deleted` and `20261118000002_sales_targets`. They run with the normal `RUN_MIGRATIONS=true` start-up; no existing table or column changes.

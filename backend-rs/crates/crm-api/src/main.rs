@@ -203,6 +203,8 @@ mod doc_extract_api_tests;
 #[cfg(test)]
 mod lead_ingest_e2e_tests;
 #[cfg(test)]
+mod numbering_api_tests;
+#[cfg(test)]
 mod phase2b_api_tests;
 #[cfg(test)]
 mod recently_deleted_api_tests;

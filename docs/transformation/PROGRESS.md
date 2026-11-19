@@ -94,6 +94,12 @@ Status legend: ✅ verified (tests pass) · 🟡 in progress · ⏳ pending · �
 - [ ] Next (P1, from the review): grouped menu (UX-10), quote from enquiry (UX-11), saved views (UX-12), team pipeline (UX-13), executive summary (UX-15), weekly digest (UX-16), marketing role and reports (UX-17–19, needs schema decision).
 - [x] Undo after delete (`deleted_records`, 30 days) · monthly targets (UX-14, `sales_targets`) · pinned Settings save bar.
 
+## Lead auto-capture — end-to-end tests and demo videos (2026-11-18)
+- [x] `npm run test:e2e:lead-capture`: 9 recorded chapters (channels, contacts, e-mail / WhatsApp / SMS drafts, review and approve, missing details, duplicates, follow-ups, unknown senders, prompt injection, manager policies). Runbook: `e2e/specs/lead-capture/README.md`.
+- [x] Fixed on the way: enquiry page crash (market-rates panel), duplicate drafts could not be rejected or approved (409), Approve blocked by dates written in words.
+- [x] Server-side document numbers for enquiries, quotations and invoices (`document_numbering`, 2026-11-20).
+- [ ] Show enquiry activities (client follow-ups) on the enquiry page.
+
 ## Phase 2+ — see roadmap in the analysis report
 
 Enquiry-automation microservice · design system & app UI · marketing website · launch materials.

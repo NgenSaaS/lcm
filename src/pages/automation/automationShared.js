@@ -120,6 +120,25 @@ export function toFormValues(extracted = {}) {
   return out
 }
 
+const isIsoShaped = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s)
+
+/** True for a real calendar date in YYYY-MM-DD form. */
+export function isValidIsoDate(s) {
+  if (!isIsoShaped(String(s || ''))) return false
+  const [y, m, d] = String(s).split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+}
+
+/**
+ * A date field shows the date picker for empty or ISO values; a date the client wrote another
+ * way ("28 Nov") is shown as text so the reviewer sees it (a date input would render it blank).
+ */
+export function dateInputType(value) {
+  const v = String(value ?? '').trim()
+  return !v || isIsoShaped(v) ? 'date' : 'text'
+}
+
 /**
  * Form strings → `ExtractedEnquiry` payload. Empty strings become null (never invented values);
  * numbers that do not parse are reported in `errors` instead of being sent.
@@ -147,8 +166,10 @@ export function fromFormValues(values = {}, base = {}) {
       }
       continue
     }
-    if (f.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-      errors[f.key] = 'Use YYYY-MM-DD'
+    if (f.type === 'date' && isIsoShaped(raw) && !isValidIsoDate(raw)) {
+      // An ISO-looking date must be a real one; other text is kept as the client wrote it
+      // ("28 Nov", "early next month") — the enquiry stores it as text and nothing is guessed.
+      errors[f.key] = 'Not a valid date'
       extracted[f.key] = null
       continue
     }

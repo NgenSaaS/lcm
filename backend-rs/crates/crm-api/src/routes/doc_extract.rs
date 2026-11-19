@@ -580,13 +580,36 @@ pub async fn commit_file(
             .into_response();
     }
 
+    // Enquiries committed from a document are numbered by the server like any other.
+    let enquiry_no = match jstr(&enquiry, "enquiryId").filter(|v| !v.trim().is_empty()) {
+        Some(v) => v,
+        None => match lcm_enquiry::numbering::next_code(
+            &mut tx,
+            &user.tenant_id,
+            lcm_enquiry::numbering::DocKind::Enquiry,
+        )
+        .await
+        {
+            Ok(code) => code,
+            Err(e) => {
+                let _ = tx.rollback().await;
+                tracing::error!(error = %e, "enquiry number");
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({"detail": "Could not assign an enquiry number."})),
+                )
+                    .into_response();
+            }
+        },
+    };
     let ins = sqlx::query(
-        r#"INSERT INTO enquiries (id, tenant_id, client_id, status_code, created_at, updated_at)
-           VALUES ($1, $2, $3, COALESCE($4, 'New'), NOW(), NOW())"#,
+        r#"INSERT INTO enquiries (id, tenant_id, client_id, enquiry_id, status_code, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, COALESCE($5, 'New'), NOW(), NOW())"#,
     )
     .bind(&enquiry_id)
     .bind(&user.tenant_id)
     .bind(&client_id)
+    .bind(&enquiry_no)
     .bind(jstr(&enquiry, "status"))
     .execute(&mut *tx)
     .await;

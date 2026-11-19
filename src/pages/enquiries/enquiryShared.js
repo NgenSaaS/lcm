@@ -2,6 +2,7 @@ import { nanoid } from 'nanoid'
 import { useAppStore } from '../../store/useAppStore'
 import { resolveCountryCode } from '../../services/locationRegistry'
 import { inferEnquiryTemplate } from './enquiryTemplateConfig'
+import { isApiMode } from '../../services/apiMode'
 
 export { inferEnquiryTemplate }
 
@@ -756,7 +757,8 @@ export function buildEnquiryPayload(form) {
 
   return {
     ...form,
-    enquiryId: form.enquiryId?.trim() || useAppStore.getState().consumeNextDisplayCode('enquiry'),
+    // With the backend the server assigns the number on save (one sequence per workspace).
+    enquiryId: form.enquiryId?.trim() || (isApiMode() ? '' : useAppStore.getState().consumeNextDisplayCode('enquiry')),
     inquiryDate: form.inquiryDate || undefined,
     enquiryTemplate: form.enquiryTemplate || inferEnquiryTemplate(form.serviceType, form.shipmentType),
     salesChannel: String(form.salesChannel || '').trim() || undefined,

@@ -3,11 +3,13 @@ import {
   apiErrorMessage,
   buildPolicyBody,
   confidenceTone,
+  dateInputType,
   fieldLabel,
   formatConfidence,
   fromFormValues,
   isAutomationManager,
   isConflict,
+  isValidIsoDate,
   missingMandatory,
   routeLine,
   toFormValues,
@@ -42,16 +44,29 @@ describe('automation form mapping', () => {
     const { extracted, errors } = fromFormValues({
       containerQuantity: '2.5',
       grossWeightKg: 'heavy',
-      cargoReadyDate: '25 Nov',
+      cargoReadyDate: '2026-02-30',
       volumeCbm: '1,200.5',
       incoterms: 'fob',
     })
     expect(errors.containerQuantity).toMatch(/whole/)
     expect(errors.grossWeightKg).toBeTruthy()
-    expect(errors.cargoReadyDate).toMatch(/YYYY/)
+    expect(errors.cargoReadyDate).toMatch(/valid date/)
+    expect(extracted.cargoReadyDate).toBeNull()
     expect(extracted.containerQuantity).toBeNull()
     expect(extracted.volumeCbm).toBe(1200.5)
     expect(extracted.incoterms).toBe('FOB')
+  })
+
+  it('keeps dates as the client wrote them (never guesses a year)', () => {
+    const { extracted, errors } = fromFormValues({ cargoReadyDate: '28 Nov', shipmentDate: '2026-12-05' })
+    expect(errors).toEqual({})
+    expect(extracted.cargoReadyDate).toBe('28 Nov')
+    expect(extracted.shipmentDate).toBe('2026-12-05')
+    expect(isValidIsoDate('2028-02-29')).toBe(true)
+    expect(isValidIsoDate('2026-02-29')).toBe(false)
+    expect(dateInputType('')).toBe('date')
+    expect(dateInputType('2026-12-05')).toBe('date')
+    expect(dateInputType('05 Dec 2026')).toBe('text')
   })
 
   it('mirrors the backend mandatory-field rule', () => {

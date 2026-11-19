@@ -1,6 +1,7 @@
 import { parseISO } from 'date-fns'
 import { useAppStore } from '../../store/useAppStore'
 import { calcInvoiceTotals } from '../../utils/quoteCalculations'
+import { isApiMode } from '../../services/apiMode'
 
 export function emptyItem() {
   return { name: '', quantity: 1, price: 0, taxPercent: 0 }
@@ -70,7 +71,8 @@ export function buildInvoicePayload(form) {
 
   return {
     ...form,
-    invoiceId: form.invoiceId?.trim() || useAppStore.getState().consumeNextDisplayCode('invoice'),
+    // With the backend the server assigns the number on save (one sequence per workspace).
+    invoiceId: form.invoiceId?.trim() || (isApiMode() ? '' : useAppStore.getState().consumeNextDisplayCode('invoice')),
     items,
     totalAmount: total,
     paidAmount: paidVal,

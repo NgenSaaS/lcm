@@ -5,6 +5,7 @@
 pub mod automation;
 pub mod items;
 pub mod notify;
+pub mod numbering;
 pub mod persist;
 
 pub use items::{persist_line_items, persist_pricing_by_user};
@@ -28,6 +29,16 @@ pub async fn create_enquiry(
     let id = s(body, "id").unwrap_or_else(|| format!("e_{}", uuid::Uuid::new_v4().simple()));
     let commodity = s(body, "commodityDescription").or_else(|| s(body, "description"));
     let status = s(body, "status").unwrap_or_else(|| "New".into());
+    // The server numbers enquiries (ENQ-000123-11/2026) unless a number was typed in.
+    let enquiry_no = match s(body, "enquiryId")
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+    {
+        Some(v) => v,
+        None => numbering::next_code(tx, tenant_id, numbering::DocKind::Enquiry)
+            .await
+            .context("enquiry number")?,
+    };
 
     sqlx::query(
         r#"INSERT INTO enquiries (
@@ -38,7 +49,7 @@ pub async fn create_enquiry(
     .bind(&id)
     .bind(tenant_id)
     .bind(s(body, "clientId"))
-    .bind(s(body, "enquiryId"))
+    .bind(&enquiry_no)
     .bind(&commodity)
     .bind(s(body, "serviceType"))
     .bind(s(body, "shipmentType"))

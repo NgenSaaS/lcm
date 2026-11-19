@@ -412,3 +412,105 @@ async fn sales_members_only_see_their_own_drafts() {
     .await;
     assert_eq!(st, StatusCode::NOT_FOUND);
 }
+
+/// A suspected duplicate is shown to the reviewer to resolve: it can be rejected (and approved
+/// when the match was wrong). Previously every action on it returned 409 "changed by someone else".
+#[tokio::test]
+async fn duplicate_drafts_can_be_resolved_by_a_reviewer() {
+    let Some(fx) = fixture().await else { return };
+    let pool = pool().await.unwrap();
+    let original = format!("edft_orig_{}", fx.tag);
+    let copy = format!("edft_dup_{}", fx.tag);
+    let other = format!("edft_dup2_{}", fx.tag);
+    for (id, st, dup_of) in [
+        (&original, "APPROVED", None),
+        (&copy, "DUPLICATE", Some(&original)),
+        (&other, "DUPLICATE", Some(&original)),
+    ] {
+        sqlx::query(
+            r#"INSERT INTO enquiry_drafts (id, tenant_id, status, sales_user_id, client_id, classification,
+                   confidence, duplicate_of_draft_id, extracted_json, channel)
+               VALUES ($1,$2,$3,$4,$5,'QUOTATION_REQUEST',0.93,$6,$7,'email')"#,
+        )
+        .bind(id)
+        .bind(&fx.tenant)
+        .bind(st)
+        .bind(&fx.user)
+        .bind(&fx.client)
+        .bind(dup_of)
+        .bind(json!({"origin": "Chennai", "destination": "Hamburg", "transportMode": "sea",
+                     "commodity": "cotton yarn", "containerQuantity": 2, "containerType": "40HC"}))
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    // Reject the copy with the current version.
+    let (st, v) = call(
+        &fx.app,
+        staff(
+            "POST",
+            &format!("/api/automation/drafts/{copy}/reject"),
+            &fx.token,
+            Some(json!({"version": 1, "reason": "same shipment"})),
+        ),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let status: String = sqlx::query_scalar("SELECT status FROM enquiry_drafts WHERE id = $1")
+        .bind(&copy)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(status, "REJECTED");
+
+    // A stale version is still a conflict.
+    let (st, _) = call(
+        &fx.app,
+        staff(
+            "POST",
+            &format!("/api/automation/drafts/{other}/reject"),
+            &fx.token,
+            Some(json!({"version": 7})),
+        ),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CONFLICT);
+
+    // A wrong match can be approved by the reviewer, creating exactly one enquiry.
+    let (st, v) = call(
+        &fx.app,
+        staff(
+            "POST",
+            &format!("/api/automation/drafts/{other}/approve"),
+            &fx.token,
+            Some(json!({"version": 1})),
+        ),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert!(v["enquiryId"].as_str().is_some_and(|s| !s.is_empty()));
+    // Approved drafts get a reference number from the server like any other enquiry.
+    let no: Option<String> = sqlx::query_scalar("SELECT enquiry_id FROM enquiries WHERE id = $1")
+        .bind(v["enquiryId"].as_str().unwrap())
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(
+        no.is_some_and(|n| n.starts_with("ENQ-")),
+        "approved draft has a number"
+    );
+
+    // Finished drafts stay closed.
+    let (st, _) = call(
+        &fx.app,
+        staff(
+            "POST",
+            &format!("/api/automation/drafts/{original}/reject"),
+            &fx.token,
+            Some(json!({})),
+        ),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CONFLICT);
+}

@@ -43,6 +43,7 @@ const REPORT_SUITE_NAMES = [
   'accounting',
   'bulk-import',
   'ingest',
+  'lead-capture',
   'security',
   'audit-logs',
   'settings',

@@ -24,6 +24,16 @@ pub mod status {
     pub const DUPLICATE: &str = "DUPLICATE";
 }
 
+/// Statuses a person can still act on (edit, approve, reject, park). `DUPLICATE` is included: a
+/// suspected duplicate is shown to the reviewer to confirm — reject the copy, or approve it when the
+/// match was wrong. Automatic approval stays limited to `PENDING_REVIEW` (`evaluate_eligibility`).
+pub fn is_reviewable(draft_status: &str) -> bool {
+    matches!(
+        draft_status,
+        status::PENDING_REVIEW | status::NEEDS_CLARIFICATION | status::DUPLICATE
+    )
+}
+
 /// Message classifications produced by the lead-ingest classifier.
 pub const CLASSIFICATIONS: &[&str] = &[
     "NEW_FREIGHT_ENQUIRY",
@@ -690,7 +700,7 @@ pub async fn notify_user(
 /// Approve a draft: create the enquiry through `create_enquiry` (the same path as the UI) and move
 /// the draft to APPROVED / AUTO_APPROVED, all inside the caller's tenant transaction.
 ///
-/// * Manual: allowed from PENDING_REVIEW or NEEDS_CLARIFICATION; `expected_version` (optimistic
+/// * Manual: allowed from PENDING_REVIEW, NEEDS_CLARIFICATION or DUPLICATE; `expected_version` (optimistic
 ///   lock from the UI) must match when given. `overrides` are reviewer edits merged on top.
 /// * Auto: re-evaluates every safeguard under the row lock — a draft a human touched, rejected or
 ///   that changed since the worker listed it is never approved.
@@ -710,8 +720,7 @@ pub async fn approve_draft(
 
     match mode {
         ApprovalMode::Manual { .. } => {
-            if draft.status != status::PENDING_REVIEW && draft.status != status::NEEDS_CLARIFICATION
-            {
+            if !is_reviewable(&draft.status) {
                 return Ok(ApproveOutcome::Conflict {
                     current_status: draft.status,
                 });
@@ -875,7 +884,7 @@ async fn transition(
     let Some(d) = lock_draft(tx, draft_id).await? else {
         return Ok(TransitionOutcome::NotFound);
     };
-    let open = d.status == status::PENDING_REVIEW || d.status == status::NEEDS_CLARIFICATION;
+    let open = is_reviewable(&d.status);
     if !open || expected_version.is_some_and(|v| v != d.version) {
         return Ok(TransitionOutcome::Conflict {
             current_status: d.status,
@@ -963,7 +972,7 @@ pub async fn edit_draft(
     let Some(d) = lock_draft(tx, draft_id).await? else {
         return Ok(TransitionOutcome::NotFound);
     };
-    let open = d.status == status::PENDING_REVIEW || d.status == status::NEEDS_CLARIFICATION;
+    let open = is_reviewable(&d.status);
     if !open || expected_version.is_some_and(|v| v != d.version) {
         return Ok(TransitionOutcome::Conflict {
             current_status: d.status,

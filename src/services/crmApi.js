@@ -1023,3 +1023,15 @@ export async function apiSaveTargets(body) {
   const { data } = await apiClient.put('/api/targets', body)
   return data
 }
+
+/** Settings → Document numbering (server-side, whole workspace). */
+export async function apiGetDocumentNumbering() {
+  const { data } = await apiClient.get('/api/settings/document-numbering')
+  return data
+}
+
+/** @param {{ modules: Record<string, object> }} body changed fields per document type */
+export async function apiSaveDocumentNumbering(body) {
+  const { data } = await apiClient.put('/api/settings/document-numbering', body)
+  return data
+}

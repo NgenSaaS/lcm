@@ -24,6 +24,7 @@ import {
   STATUS_META,
   apiErrorMessage,
   confidenceTone,
+  dateInputType,
   fieldLabel,
   formatConfidence,
   formatWhen,
@@ -66,7 +67,7 @@ function Field({ field, value, onChange, error, confidence, readOnly, idPrefix }
     control = (
       <Input
         {...common}
-        type={field.type === 'date' ? 'date' : 'text'}
+        type={field.type === 'date' ? dateInputType(value) : 'text'}
         inputMode={field.type === 'number' || field.type === 'integer' ? 'decimal' : undefined}
         maxLength={field.maxLength}
       />

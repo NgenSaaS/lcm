@@ -45,6 +45,7 @@ function DraftRow({ d, selected, onSelect }) {
         type="button"
         onClick={() => onSelect(d.id)}
         aria-current={selected ? 'true' : undefined}
+        data-testid={`draft-row-${d.id}`}
         className={`lcm-transition block w-full cursor-pointer border-l-4 px-4 py-3 text-left hover:bg-[var(--lcm-primary-soft)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--lcm-primary)] ${
           selected ? 'border-[var(--lcm-primary)] bg-[var(--lcm-primary-soft)]' : 'border-transparent'
         }`}

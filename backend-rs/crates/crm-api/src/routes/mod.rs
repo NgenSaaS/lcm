@@ -9,6 +9,7 @@ pub mod clients;
 pub mod compliance_ext;
 pub mod customs;
 pub mod doc_extract;
+pub mod document_numbering;
 pub mod enquiries;
 pub mod enquiry_persist;
 pub mod health;
@@ -75,6 +76,7 @@ pub fn router() -> Router<AppState> {
         .merge(automation::router())
         .merge(recently_deleted::router())
         .merge(targets::router())
+        .merge(document_numbering::router())
         .merge(internal_api::router())
         .merge(spa_missing::router())
         .merge(stubs::router())

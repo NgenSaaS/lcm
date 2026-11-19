@@ -193,6 +193,29 @@ pub async fn create_quotation(
         return crate::routes::staff::rls_error(&e).into_response();
     }
 
+    // The server numbers new quotations unless a number was typed in.
+    let quote_id = match quote_id.filter(|v| !v.trim().is_empty()) {
+        Some(v) => Some(v),
+        None => match lcm_enquiry::numbering::next_code(
+            &mut tx,
+            &user.tenant_id,
+            lcm_enquiry::numbering::DocKind::Quotation,
+        )
+        .await
+        {
+            Ok(code) => Some(code),
+            Err(e) => {
+                let _ = tx.rollback().await;
+                tracing::error!(error = %e, "quotation number");
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({"detail": "Could not assign a quotation number."})),
+                )
+                    .into_response();
+            }
+        },
+    };
+
     let res = sqlx::query(
         r#"INSERT INTO quotations (
             id, tenant_id, client_id, enquiry_id, quote_id, status_code, currency_code,

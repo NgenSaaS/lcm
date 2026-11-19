@@ -179,7 +179,7 @@ pub async fn create_invoice(
     let quote_id = jstr(&body, "quoteId");
     let billing = jstr(&body, "billingAddress");
     let currency = jstr(&body, "currency").unwrap_or_else(|| "USD".into());
-    let payment_status = jstr(&body, "paymentStatus").unwrap_or_else(|| "Unpaid".into());
+    let payment_status = jstr(&body, "paymentStatus").unwrap_or_else(|| "Pending".into());
     let payment_method = jstr(&body, "paymentMethod");
     let due_date = jstr(&body, "dueDate");
     let total = jnum(&body, "totalAmount").unwrap_or(0.0);
@@ -199,6 +199,29 @@ pub async fn create_invoice(
     if let Err(e) = lcm_db::apply_rls_session(&mut tx, &user.tenant_id).await {
         return crate::routes::staff::rls_error(&e).into_response();
     }
+
+    // The server numbers new invoices unless a number was typed in.
+    let invoice_display = match invoice_display.filter(|v| !v.trim().is_empty()) {
+        Some(v) => Some(v),
+        None => match lcm_enquiry::numbering::next_code(
+            &mut tx,
+            &user.tenant_id,
+            lcm_enquiry::numbering::DocKind::Invoice,
+        )
+        .await
+        {
+            Ok(code) => Some(code),
+            Err(e) => {
+                let _ = tx.rollback().await;
+                tracing::error!(error = %e, "invoice number");
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({"detail": "Could not assign an invoice number."})),
+                )
+                    .into_response();
+            }
+        },
+    };
 
     let res = sqlx::query(
         r#"INSERT INTO invoices (
