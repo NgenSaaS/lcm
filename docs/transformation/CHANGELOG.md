@@ -1,5 +1,19 @@
 # Changelog — enterprise transformation
 
+## [Unreleased] — Platform admin on ngensaas.shop: 500s on CRM pages (2026-11-20)
+
+### Fixed
+- **Platform operators signed in on the apex domain got a wall of 500s** ("Something went wrong on our side") on Dashboard, Enquiries, Clients, Enquiry inbox, Auto-approval, Channels, Users, Branches and notifications. Their account has no workspace, and production correctly refuses tenant data without one, but the API reported it as a 500 "Database unavailable".
+  - API: a staff request from an account without a workspace now gets **403 `no_workspace`** with a plain message instead of a 500. The refusal itself is unchanged, and tenant isolation is not loosened.
+  - Web: a platform admin without a workspace is sent from CRM pages to `/platform`. The sidebar shows only Platform, and the shell no longer loads CRM data, the notification bell or the quick-enquiry button for that account.
+- No change for tenant users or for platform admins who belong to a workspace.
+
+### Ops
+- `saas-diagnostics` workflow also lists API 4xx/5xx for the last 24 hours, grouped by the page's host, status and path, and the API's deduplicated errors.
+
+### Known (owner action)
+- The wildcard certificate served for tenant subdomains (`*.ngensaas.shop`, Let's Encrypt) expired on 14 Nov 2026, so browsers show "Not secure" on alpha/bravo/…. It needs renewing by DNS-01 (or the records proxied through Cloudflare).
+
 ## [Unreleased] — Landing page redesign: Concept A · Editorial (2026-11-20)
 
 ### Changed

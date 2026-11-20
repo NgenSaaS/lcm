@@ -165,9 +165,29 @@ pub async fn tenant_tx<'a>(
     state: &'a AppState,
     tenant_id: &str,
 ) -> Result<sqlx::Transaction<'a, sqlx::Postgres>, (StatusCode, Json<serde_json::Value>)> {
+    if tenant_id.is_empty() && is_production() {
+        return Err(no_workspace_error());
+    }
     lcm_db::begin_tenant_tx(&state.db, tenant_id)
         .await
         .map_err(|e| rls_error(&e))
+}
+
+fn is_production() -> bool {
+    std::env::var("ENVIRONMENT").unwrap_or_default() == "production"
+}
+
+/// A signed-in account with no workspace (e.g. a platform admin on the apex domain) asked for
+/// tenant data. Production refuses an empty tenant for RLS; say so with a 403 instead of a
+/// misleading 500 "Database unavailable".
+pub fn no_workspace_error() -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::FORBIDDEN,
+        Json(json!({
+            "detail": "This account is not linked to a workspace. Open your workspace address to use the CRM.",
+            "code": "no_workspace",
+        })),
+    )
 }
 
 /// Map a tenant-transaction setup/commit failure to a generic 500 (details only in logs).
@@ -203,4 +223,16 @@ pub async fn count_table(db: &sqlx::PgPool, table: &str, tenant_id: &str) -> i64
         .fetch_one(db)
         .await
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod no_workspace_tests {
+    use super::*;
+
+    #[test]
+    fn tenantless_account_gets_403_not_500() {
+        let (status, Json(body)) = no_workspace_error();
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(body["code"], "no_workspace");
+    }
 }

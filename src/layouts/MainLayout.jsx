@@ -16,7 +16,12 @@ import { NpsBanner } from '../components/NpsBanner'
 import { useI18n } from '../i18n/I18nProvider.jsx'
 import { AppBrandMark } from '../components/branding/AppBrandMark'
 import { SidebarCollapseToggle } from '../components/navigation/SidebarCollapseToggle'
-import { selectEnabledModules, selectIsAuthenticated, selectIsPlatformAdmin } from '../utils/authSession'
+import {
+  isWorkspacelessPlatformAdmin,
+  selectEnabledModules,
+  selectIsAuthenticated,
+  selectIsPlatformAdmin,
+} from '../utils/authSession'
 import { isModuleEnabled, moduleForPath } from '../utils/tenantModules'
 import { ThemeQuickSwitch } from '../components/theme/ThemeQuickSwitch'
 import { TrialTimer } from '../components/billing/TrialTimer'
@@ -122,8 +127,9 @@ function isNavActive(pathname, itemTo) {
   return pathname === itemTo || pathname.startsWith(`${itemTo}/`)
 }
 
-function canSeeNavItem(item, role, isSuperUser, isPlatformAdmin, enabledModules) {
+function canSeeNavItem(item, role, isSuperUser, isPlatformAdmin, enabledModules, workspaceless) {
   if (item.platformAdminOnly) return Boolean(isPlatformAdmin)
+  if (workspaceless) return false
   const moduleCode = item.module || moduleForPath(item.to)
   if (!isModuleEnabled(enabledModules, moduleCode)) return false
   if (item.to === '/settings' || item.to === '/security' || item.to === '/audit-logs') {
@@ -138,6 +144,9 @@ function canSeeNavItem(item, role, isSuperUser, isPlatformAdmin, enabledModules)
 function NavItems({ onNavigate, collapsed }) {
   const isAuthed = useAppStore(selectIsAuthenticated)
   const isPlatformAdmin = useAppStore(selectIsPlatformAdmin)
+  const workspaceless = useAppStore(
+    (s) => isApiMode() && isWorkspacelessPlatformAdmin(s.auth.user),
+  )
   const enabledModules = useAppStore(selectEnabledModules)
   const role = useEffectiveRole()
   const isSuperUser = useIsSuperUser()
@@ -148,7 +157,7 @@ function NavItems({ onNavigate, collapsed }) {
 
   const nav = sortNavForRole(
     navDef.filter((item) =>
-      canSeeNavItem(item, role, isSuperUser, isPlatformAdmin, enabledModules),
+      canSeeNavItem(item, role, isSuperUser, isPlatformAdmin, enabledModules, workspaceless),
     ),
     role,
   )
@@ -242,11 +251,13 @@ export function MainLayout() {
   const isAuthed = useAppStore(selectIsAuthenticated)
   const bootstrapFromApi = useAppStore((s) => s.bootstrapFromApi)
   const crmShellReady = useAppStore((s) => s.crmShellReady)
+  /** Platform operators without a workspace have no tenant data to load or notify about. */
+  const workspaceless = isApiMode() && isWorkspacelessPlatformAdmin(sessionUser)
   const motionCfg = useMotion()
   const { t } = useI18n()
 
   useEffect(() => {
-    if (!isApiMode() || !isAuthed || crmShellReady) return
+    if (!isApiMode() || !isAuthed || crmShellReady || workspaceless) return
     void bootstrapFromApi().catch((e) => {
       console.error(e)
       if (e?.response?.status === 401) {
@@ -255,7 +266,7 @@ export function MainLayout() {
       }
       toast.error('Could not load data from the server.')
     })
-  }, [isAuthed, bootstrapFromApi, crmShellReady])
+  }, [isAuthed, bootstrapFromApi, crmShellReady, workspaceless])
 
   return (
     <div className="app-shell flex">
@@ -367,7 +378,7 @@ export function MainLayout() {
               )
             })()}
             <TrialTimer />
-            {isApiMode() && !isDemoMode() ? <NotificationBell /> : null}
+            {isApiMode() && !isDemoMode() && !workspaceless ? <NotificationBell /> : null}
             {!isDemoMode() ? <ThemeQuickSwitch /> : null}
           </div>
         </header>

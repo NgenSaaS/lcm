@@ -21,6 +21,14 @@ export function selectTenantSlug(state) {
   return state?.auth?.user?.tenantSlug ?? null
 }
 
+/**
+ * A platform operator signed in without a workspace (typically on the apex domain).
+ * The CRM's tenant data is out of reach for them, so staff pages send them to /platform.
+ */
+export function isWorkspacelessPlatformAdmin(user) {
+  return Boolean(user && user.isPlatformAdmin && !user.tenantId)
+}
+
 /** LCM platform operator flag from `/me`. */
 export function selectIsPlatformAdmin(state) {
   return Boolean(state?.auth?.user?.isPlatformAdmin)

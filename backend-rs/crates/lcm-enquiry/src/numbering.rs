@@ -170,12 +170,15 @@ pub async fn existing_max(
 }
 
 /// Saved settings for one document type, or `None` when the workspace never saved or used any.
+/// One `document_numbering` row as selected by `load`.
+type ConventionRow = (String, String, i16, bool, String, String, String, i64);
+
 pub async fn load(
     tx: &mut Transaction<'_, Postgres>,
     tenant_id: &str,
     kind: DocKind,
 ) -> Result<Option<(Convention, i64)>> {
-    let row: Option<(String, String, i16, bool, String, String, String, i64)> = sqlx::query_as(
+    let row: Option<ConventionRow> = sqlx::query_as(
         "SELECT prefix, suffix, digits, append_date, date_pattern, separator, time_zone, last_value
            FROM document_numbering WHERE tenant_id = $1 AND module = $2",
     )

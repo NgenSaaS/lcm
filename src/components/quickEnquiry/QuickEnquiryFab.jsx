@@ -6,6 +6,8 @@ import { LightningField } from './LightningField'
 import { QuickEnquiryWizard } from './QuickEnquiryWizard'
 import { useEffectiveRole } from '../../hooks/useEffectiveRole'
 import { useAppStore } from '../../store/useAppStore'
+import { isWorkspacelessPlatformAdmin } from '../../utils/authSession'
+import { isApiMode } from '../../services/apiMode'
 import { canUseSalesPipeline } from '../../utils/permissions'
 import './quickEnquiryBot.css'
 
@@ -56,7 +58,12 @@ export function QuickEnquiryFab() {
   const posRef = useRef(pos)
   posRef.current = pos
 
-  const mayShow = Boolean(authUser) && enabled && canUseSalesPipeline(role)
+  // Platform operators without a workspace have no enquiries or clients to work with.
+  const mayShow =
+    Boolean(authUser) &&
+    enabled &&
+    canUseSalesPipeline(role) &&
+    !(isApiMode() && isWorkspacelessPlatformAdmin(authUser))
 
   const persistPos = useCallback((p) => {
     try {

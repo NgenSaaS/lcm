@@ -3,6 +3,8 @@ import { useAppStore } from '../store/useAppStore'
 import { useEffectiveRole } from '../hooks/useEffectiveRole'
 import { useIsSuperUser } from '../hooks/useIsSuperUser'
 import { canAccessSettings, canAccessBulkImport } from '../utils/permissions'
+import { isWorkspacelessPlatformAdmin } from '../utils/authSession'
+import { isApiMode } from '../services/apiMode'
 
 /** Renders child routes only if the current user's role is in `roles`. */
 export function RoleRoute({ roles }) {
@@ -27,6 +29,9 @@ export function StaffOnlyRoute() {
       return <Navigate to="/portal/change-password" replace state={{ from: location }} />
     }
     return <Navigate to="/portal/enquiries" replace state={{ from: location }} />
+  }
+  if (isApiMode() && isWorkspacelessPlatformAdmin(user)) {
+    return <Navigate to="/platform" replace />
   }
   return <Outlet />
 }
