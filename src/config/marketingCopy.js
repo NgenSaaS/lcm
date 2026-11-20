@@ -8,10 +8,12 @@ export const MARKETING_CTA_CONTACT = 'Contact sales'
 export const MARKETING_TRIAL_DAYS = 14
 
 export const MARKETING_HERO_COPY = {
-  eyebrow: 'Freight sales CRM',
-  h1: 'Close Freight Deals Faster with NgenSaaS',
+  eyebrow: 'The freight sales CRM',
+  h1Lead: 'Every enquiry captured.',
+  h1Strong: 'Every quote on time.',
+  h1: 'Every enquiry captured. Every quote on time.',
   subhead:
-    'A freight sales CRM built for forwarders to manage enquiries, quotes, invoices, and client communication in one workspace.',
+    'NgenSaaS reads the rate requests your clients send by e-mail, WhatsApp and SMS, drafts the enquiry for you, and carries it through pricing, quotation and invoice — one workspace for air, ocean and road.',
   icpStrip: 'Freight forwarders · 5–50 seat commercial desks · Air, ocean & road',
   differentiation: 'Sales desk first — not another ERP, customs suite, or WMS.',
 }

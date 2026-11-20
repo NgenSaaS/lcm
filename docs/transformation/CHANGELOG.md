@@ -1,5 +1,14 @@
 # Changelog — enterprise transformation
 
+## [Unreleased] — Landing page redesign: Concept A · Editorial (2026-11-20)
+
+### Changed
+- **ngensaas.shop landing page rebuilt to the chosen "Editorial" concept**: white, square edges, thin self-hosted Inter Tight (`@fontsource-variable/inter-tight`), brand navy / blue / red. New copy leads with e-mail, WhatsApp and SMS lead capture and "a person always approves". Sections: hero with a lead-to-draft illustration (sample data), fact strip, four-step lead capture, workflow with a pipeline board, capabilities, security, pricing (from `MARKETING_PLANS`, with all footnotes), FAQ (all `MARKETING_FAQS`), resources, CTA band, contact form.
+- **Brand bar is now a scroll-progress indicator** (`MarketingScrollProgress`): thin, fixed at the top; red fills over the first half of the page, blue over the second (ARIA progressbar).
+- Marketing header and footer restyled to match; nav anchors now Lead capture / Workflow / Security / Pricing / FAQ / Contact.
+- Hero/SEO copy updated in `marketingCopy.js` / `marketingSeo.js`.
+- Kept: document meta + JSON-LD, cookie consent, CTA analytics, `/request-demo` and `/login` links, resources and contact sections. Older landing-only components (services grid, product stage, comparison table, etc.) are no longer rendered; their files remain for now.
+
 ## [Unreleased] — Deploy: ngensaas.shop 502 after deploys (2026-11-20)
 
 ### Fixed

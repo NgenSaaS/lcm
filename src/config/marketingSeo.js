@@ -6,7 +6,7 @@ export const MARKETING_SEO = {
   home: {
     title: 'NgenSaaS — Logistics CRM for Freight Forwarders',
     description:
-      'Freight sales CRM for 5–50 seat forwarders — enquiries, quotes, invoices, and a client portal in one workspace. Schedule a free demo today.',
+      'Freight sales CRM for 5–50 seat forwarders — capture enquiries from e-mail, WhatsApp and SMS, then quote, invoice and share a client portal in one workspace. Schedule a free demo.',
   },
   requestDemo: {
     title: 'Schedule a Free Demo – NgenSaaS',

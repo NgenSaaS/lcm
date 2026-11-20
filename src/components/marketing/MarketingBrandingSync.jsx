@@ -36,9 +36,9 @@ export function MarketingBrandingSync() {
     const root = document.documentElement
     const primary = String(primaryOverride || '').trim() || LCM_PRIMARY
     const hover = primaryOverride ? darkenHex(primary) : LCM_PRIMARY_HOVER
-    // Prefer Poppins for apex marketing; fall back to theme pair if overridden later.
+    // Thin Inter Tight for the marketing site (self-hosted); theme pair as fallback.
     const pair = resolveFontPair(fontPairId)
-    const sans = `'Poppins', ${pair.sans}, system-ui, sans-serif`
+    const sans = `'Inter Tight Variable', 'Inter Tight', ${pair.sans}, system-ui, sans-serif`
 
     root.style.setProperty('--lcm-primary', primary)
     root.style.setProperty('--lcm-primary-hover', hover)

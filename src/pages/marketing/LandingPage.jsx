@@ -1,257 +1,467 @@
 import { Link } from 'react-router'
-import { motion, useReducedMotion } from 'framer-motion'
 import { MarketingLayout } from '../../layouts/MarketingLayout'
-import { MarketingServicesGrid } from '../../components/marketing/MarketingServicesGrid'
-import { MarketingProductStage } from '../../components/marketing/MarketingProductStage'
-import { MarketingStatsStrip } from '../../components/marketing/MarketingStatsStrip'
-import { MarketingSecuritySection } from '../../components/marketing/MarketingSecuritySection'
-import { MarketingCtaBand } from '../../components/marketing/MarketingCtaBand'
 import { MarketingContactSection } from '../../components/marketing/MarketingContactSection'
-import { MarketingPricing } from '../../components/marketing/MarketingPricing'
-import { MarketingFaqSection } from '../../components/marketing/MarketingFaqSection'
 import { MarketingResourcesSection } from '../../components/marketing/MarketingResourcesSection'
 import { MarketingDocumentMeta } from '../../components/marketing/MarketingDocumentMeta'
 import { MarketingJsonLd } from '../../components/marketing/MarketingJsonLd'
-import { MarketingProofBand } from '../../components/marketing/MarketingProofBand'
-import { MarketingHeroProductPreview } from '../../components/marketing/MarketingHeroProductPreview'
-import { MarketingComparisonTable } from '../../components/marketing/MarketingComparisonTable'
-import { MarketingWhoForSection } from '../../components/marketing/MarketingWhoForSection'
-import { MarketingReplaceSection } from '../../components/marketing/MarketingReplaceSection'
-import { MarketingIntegrationsSection } from '../../components/marketing/MarketingIntegrationsSection'
 import { MarketingReveal, MarketingRevealItem, MarketingRevealStagger } from '../../components/marketing/MarketingReveal'
-import { MARKETING_HERO } from '../../config/marketingImages'
-import { MARKETING_BRAND_NAME } from '../../config/marketingContact'
 import { MARKETING_SEO } from '../../config/marketingSeo'
+import { MARKETING_FAQS } from '../../config/marketingFaq'
+import { MARKETING_PLANS, MARKETING_PRICING_NOTE, formatMarketingPriceInr } from '../../config/marketingPricing'
 import {
+  MARKETING_CTA_CONTACT,
   MARKETING_CTA_PRIMARY,
-  MARKETING_CTA_SECONDARY,
   MARKETING_HERO_COPY,
-  MARKETING_ONBOARDING_STEPS,
+  MARKETING_PRICING_FOOTNOTES,
+  MARKETING_TRIAL_DAYS,
 } from '../../config/marketingCopy'
-import { useMarketingBrand } from '../../hooks/useMarketingBrand'
 import { trackCtaClick } from '../../utils/marketingAnalytics'
 
-const PROBLEMS = [
-  {
-    title: 'Spreadsheet versions',
-    body: 'No more “final_v7” workbooks. One shared pipeline means everyone trusts the same quote status.',
-  },
-  {
-    title: 'WhatsApp-only pipeline',
-    body: 'Deals stay in the company workspace — not on personal phones that leave when a rep leaves.',
-  },
-  {
-    title: 'Generic CRM rebuild',
-    body: 'Skip six months of custom objects. Modes, lanes, and quote lines are native to how forwarders sell.',
-  },
+/* Concept A · Editorial — white, thin Inter Tight, square edges, navy / blue / red. */
+
+const WRAP = 'mx-auto max-w-[1240px] px-4 sm:px-8'
+const EYEBROW = 'text-sm font-medium uppercase tracking-[0.18em]'
+const H2 = 'text-4xl font-extralight leading-[1.08] tracking-[-0.03em] sm:text-5xl'
+const BODY = 'text-[#33476B]'
+const BTN_PRIMARY =
+  'inline-block bg-[var(--lcm-primary,#1E90FF)] px-6 py-4 text-[19px] font-semibold text-white hover:bg-[var(--lcm-primary-hover,#1873CC)]'
+const BTN_OUTLINE =
+  'inline-block border border-[var(--lcm-navy,#0B2B5B)] px-6 py-4 text-[17px] font-medium text-[var(--lcm-navy,#0B2B5B)] hover:bg-[#F2F6FB]'
+
+const FACTS = [
+  { value: '3', label: 'channels captured — e-mail, WhatsApp, SMS' },
+  { value: '3', label: 'modes in one pipeline — air, ocean, road' },
+  { value: String(MARKETING_TRIAL_DAYS), unit: ' days', label: 'guided sandbox with your own lanes' },
+  { value: '1', unit: ' day', label: 'to review your demo request' },
 ]
 
-const ADVANTAGES = [
-  {
-    title: 'vs generic CRM',
-    body: 'Stop reinventing quotes. Use one dynamic pipeline for multimodal shipments so every enquiry reflects how forwarders actually work.',
-  },
-  {
-    title: 'vs spreadsheets',
-    body: 'Eliminate chasing email attachments. A shared pipeline with an audit trail means everyone sees the latest status without follow-ups.',
-  },
-  {
-    title: 'vs ERP bolt-ons',
-    body: 'Impress customers with a self-serve portal — shippers track shipments and invoices online, reducing support tickets. Connect accounting later; do not start in a warehouse suite.',
-  },
+const CAPTURE_STEPS = [
+  { n: '01', title: 'Message arrives', body: 'E-mail, WhatsApp or SMS from a contact on the client record.', visual: 'channels' },
+  { n: '02', title: 'Details extracted', body: 'Route, mode, containers, weight, Incoterms, ready date — each with a confidence score.', visual: 'bars' },
+  { n: '03', title: 'Checked', body: 'Duplicates flagged, follow-ups linked to the right enquiry, strangers ignored.', visual: 'dupe' },
+  { n: '04', title: 'You approve', body: 'One click turns the draft into a numbered enquiry, assigned to the right sales member.', visual: 'approve' },
 ]
+
+const WORKFLOW = [
+  { n: '01', title: 'Enquiry', body: 'captured or entered, with freight-native fields' },
+  { n: '02', title: 'Pricing', body: 'carrier rates and line items by the pricing desk' },
+  { n: '03', title: 'Quotation', body: 'branded PDF, approval trail, client portal' },
+  { n: '04', title: 'Invoice', body: 'raised from the accepted quote, payment tracked' },
+]
+
+const PIPELINE = [
+  { stage: 'New', tone: 'new', cards: [['Kaveri Exports', 'MAA → HAM · 2×40HC'], ['Coromandel Agro', 'CJB → BLR · Road'], ['Deccan Pharma', 'HYD → FRA · Air']] },
+  { stage: 'Pricing', tone: 'pricing', cards: [['Malabar Spices', 'COK → RTM · LCL'], ['Indus Textiles', 'NSA → NYC · 1×40HC']] },
+  { stage: 'Quoted', tone: 'quoted', cards: [['Vega Motors', 'MAA → SIN · Air']] },
+  { stage: 'Won', tone: 'won', cards: [['Orbit Retail', 'MUN → JEA · 3×20GP']] },
+]
+
+const CARD_TONE = {
+  new: 'border-l-[3px] border-l-[var(--lcm-primary,#1E90FF)] bg-white',
+  pricing: 'border-l-[3px] border-l-[var(--lcm-navy,#0B2B5B)] bg-white',
+  quoted: 'border-l-[3px] border-l-[var(--lcm-danger,#FF1E2A)] bg-white',
+  won: 'bg-[var(--lcm-navy,#0B2B5B)] text-white',
+}
+
+const CAPABILITIES = [
+  { title: 'Multimodal by default', body: 'Air, FCL, LCL and road with the fields each mode needs.', icon: 'M2 16h20M5 16l2-6h10l2 6M9 10V6h6v4' },
+  { title: 'Quote-ready lines', body: 'Pricing users add carrier rates; sales send a branded quotation.', icon: 'M4 3h16v18H4zM8 8h8M8 12h8M8 16h5' },
+  { title: 'Client portal', body: 'Shippers raise enquiries and track quotes without e-mailing you.', icon: 'M12 4a4 4 0 1 1 0 8a4 4 0 1 1 0-8zM4 21c1-4 4-6 8-6s7 2 8 6' },
+  { title: 'Targets and figures', body: 'Monthly targets per person and team, right on the dashboard.', icon: 'M4 19V5M4 19h16M8 15l4-4 3 3 5-6' },
+]
+
+const SECURITY = [
+  { title: 'Isolated workspaces', body: "Each company's data is separated at the database level." },
+  { title: 'Full audit trail', body: 'Who changed what, and when — on every record.' },
+  { title: 'People approve', body: 'AI drafts; only people or rules your manager sets approve.' },
+  { title: 'Undo for 30 days', body: 'Deleted records can be restored for a month.' },
+]
+
+function Icon({ d, className = '', stroke = 'currentColor', width = 1.4 }) {
+  return (
+    <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth={width}>
+      <path d={d} />
+    </svg>
+  )
+}
+
+function CaptureVisual({ kind }) {
+  if (kind === 'channels') {
+    return (
+      <div className="flex gap-2" aria-hidden="true">
+        {['M3 5h18v14H3zM3 6l9 7 9-7', 'M4 20l1.5-4A8 8 0 1 1 8 18.5L4 20z', 'M6 2h12v20H6zM10 18h4'].map((d) => (
+          <span key={d} className="grid h-9 w-9 place-items-center border border-[var(--lcm-navy,#0B2B5B)]">
+            <Icon d={d} className="h-[18px] w-[18px]" />
+          </span>
+        ))}
+      </div>
+    )
+  }
+  if (kind === 'bars') {
+    return (
+      <div className="flex h-9 items-end gap-1" aria-hidden="true">
+        <span className="h-3.5 w-2.5 bg-[#E6F4FF]" />
+        <span className="h-6 w-2.5 bg-[#9CCBFF]" />
+        <span className="h-8 w-2.5 bg-[var(--lcm-primary,#1E90FF)]" />
+        <span className="h-9 w-2.5 bg-[var(--lcm-navy,#0B2B5B)]" />
+      </div>
+    )
+  }
+  if (kind === 'dupe') {
+    return (
+      <div className="flex h-9 items-center gap-2" aria-hidden="true">
+        <span className="grid h-9 w-9 place-items-center border border-[var(--lcm-danger,#FF1E2A)] text-lg text-[var(--lcm-danger,#FF1E2A)]">=</span>
+        <span className="text-sm text-[#5A6B85]">duplicate?</span>
+      </div>
+    )
+  }
+  return (
+    <div className="flex h-9 items-center gap-2" aria-hidden="true">
+      <span className="grid h-9 w-9 place-items-center bg-[var(--lcm-navy,#0B2B5B)]">
+        <Icon d="M5 12l5 5 9-10" stroke="#FFFFFF" width={2} className="h-[18px] w-[18px]" />
+      </span>
+      <span className="text-sm text-[#5A6B85]">ENQ-000044</span>
+    </div>
+  )
+}
+
+/** Hero illustration: a client e-mail becoming an enquiry draft (sample data). */
+function HeroLeadVisual() {
+  const fields = [
+    ['Route', 'Chennai → Hamburg'],
+    ['Mode', 'Sea · FCL'],
+    ['Containers', '2 × 40HC'],
+    ['Incoterms', 'FOB'],
+  ]
+  return (
+    <figure className="m-0 border border-[#DCE4EF] bg-[#F2F6FB] p-6 sm:p-7">
+      <figcaption className="mb-4 text-[13px] font-medium uppercase tracking-[0.14em] text-[#5A6B85]">
+        Sample data · how a lead arrives
+      </figcaption>
+      <div className="border border-[#DCE4EF] bg-white px-5 py-4">
+        <div className="flex justify-between gap-3 text-sm text-[#5A6B85]">
+          <span>From: Priya Raman · Kaveri Exports</span>
+          <span>09:42</span>
+        </div>
+        <p className="mt-2.5 text-[17px] font-medium">RFQ: 2×40HC Chennai → Hamburg</p>
+        <p className={`mt-1.5 text-[15px] leading-normal ${BODY}`}>Cotton yarn, 38,000 kg, 120 cbm, FOB. Cargo ready 05 Dec.</p>
+      </div>
+      <div className="flex justify-center py-2.5" aria-hidden="true">
+        <svg width="18" height="28" viewBox="0 0 18 28" fill="none" stroke="#1E90FF" strokeWidth="1.5">
+          <path d="M9 0v26M2 19l7 7 7-7" />
+        </svg>
+      </div>
+      <div className="bg-[var(--lcm-navy,#0B2B5B)] p-5 text-white">
+        <div className="flex items-baseline justify-between">
+          <span className="text-[13px] font-medium uppercase tracking-[0.14em]">Enquiry draft</span>
+          <span className="text-sm">Confidence 93%</span>
+        </div>
+        <div className="mb-4 mt-2.5 h-[3px] bg-white/20">
+          <div className="h-[3px] w-[93%] bg-[var(--lcm-primary,#1E90FF)]" />
+        </div>
+        <dl className="m-0 grid grid-cols-2 gap-x-5 gap-y-3 text-[15px]">
+          {fields.map(([k, v]) => (
+            <div key={k}>
+              <dt className="text-xs uppercase tracking-[0.1em] text-[#C9D8EE]">{k}</dt>
+              <dd className="m-0">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-4 flex gap-2" aria-hidden="true">
+          <span className="bg-[var(--lcm-primary,#1E90FF)] px-3.5 py-2 text-[15px] font-medium">Approve</span>
+          <span className="border border-white/50 px-3.5 py-2 text-[15px]">Edit</span>
+        </div>
+      </div>
+    </figure>
+  )
+}
+
+/** Pipeline board illustration (sample data). */
+function PipelineMock() {
+  return (
+    <figure className="m-0 border border-[#C9D5E5] bg-white">
+      <div className="flex items-center justify-between bg-[var(--lcm-navy,#0B2B5B)] px-4 py-3.5 text-sm text-white">
+        <span className="font-medium">Enquiry pipeline</span>
+        <span className="text-[#C9D8EE]">Sample data</span>
+      </div>
+      <div className="overflow-x-auto">
+        <div className="min-w-[520px]">
+          <div className="grid grid-cols-4 border-b border-[#DCE4EF] text-xs uppercase tracking-[0.1em] text-[#5A6B85]">
+            {PIPELINE.map((c) => (
+              <div key={c.stage} className="px-3.5 py-3">
+                {c.stage}
+              </div>
+            ))}
+          </div>
+          <div className="grid min-h-[340px] grid-cols-4 gap-2.5 bg-[#F2F6FB] p-3.5">
+            {PIPELINE.map((c) => (
+              <div key={c.stage} className="flex flex-col gap-2.5">
+                {c.cards.map(([client, lane]) => (
+                  <div key={client} className={`p-2.5 text-[13px] ${CARD_TONE[c.tone]}`}>
+                    <div className="font-medium">{client}</div>
+                    <div className={c.tone === 'won' ? 'text-[#C9D8EE]' : 'text-[#5A6B85]'}>{lane}</div>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </figure>
+  )
+}
 
 /**
- * Cold-visitor landing — NgenSaaS freight sales CRM.
+ * Cold-visitor landing — NgenSaaS freight sales CRM (Concept A · Editorial).
  */
 export function LandingPage() {
-  const { name } = useMarketingBrand()
-  const brand = name || MARKETING_BRAND_NAME
-  const reduceMotion = useReducedMotion()
-
   return (
-    <MarketingLayout transparentHeader>
-      <MarketingDocumentMeta
-        title={MARKETING_SEO.home.title}
-        description={MARKETING_SEO.home.description}
-      />
+    <MarketingLayout>
+      <MarketingDocumentMeta title={MARKETING_SEO.home.title} description={MARKETING_SEO.home.description} />
       <MarketingJsonLd />
 
-      <section className="relative min-h-[100svh] overflow-hidden">
-        <img
-          src={MARKETING_HERO.src}
-          alt={MARKETING_HERO.alt}
-          width={MARKETING_HERO.width || 1920}
-          height={MARKETING_HERO.height || 1080}
-          fetchPriority="high"
-          loading="eager"
-          decoding="async"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(105deg, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.78) 48%, rgba(37,99,235,0.55) 100%)',
-          }}
-          aria-hidden
-        />
-        <div className="relative mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-center px-4 py-24 sm:px-8 lg:flex-row lg:items-center lg:gap-12">
-          <motion.div
-            className="flex-1"
-            initial={reduceMotion ? false : { opacity: 0, y: 48, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: reduceMotion ? 0 : 0.85, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <p className="text-xs font-bold uppercase tracking-[0.28em] text-[var(--lcm-danger,#dc2626)]">
-              {MARKETING_HERO_COPY.eyebrow}
-            </p>
-            <div className="mt-4 h-1 w-24 bg-[var(--lcm-danger,#dc2626)]" aria-hidden />
-            <h1 className="mt-6 max-w-2xl text-3xl font-bold leading-snug tracking-tight text-white sm:text-4xl md:text-[2.75rem] md:leading-snug">
-              {MARKETING_HERO_COPY.h1}
-            </h1>
-            <p className="mt-4 max-w-xl text-base leading-relaxed text-blue-100/95 sm:text-lg">
-              {MARKETING_HERO_COPY.subhead}
-            </p>
-            <p className="mt-3 text-sm font-medium uppercase tracking-wide text-blue-200/90">
-              {MARKETING_HERO_COPY.icpStrip}
-            </p>
-            <p className="mt-2 max-w-lg text-sm text-blue-100/75">{MARKETING_HERO_COPY.differentiation}</p>
-            <div className="mt-10 flex flex-wrap items-center gap-3">
-              <Link
-                to="/request-demo"
-                onClick={() => trackCtaClick(MARKETING_CTA_PRIMARY, 'hero')}
-                className="bg-[var(--lcm-primary,#2563eb)] px-6 py-3.5 text-sm font-bold text-white hover:bg-[var(--lcm-primary-hover,#1d4ed8)]"
-              >
-                {MARKETING_CTA_PRIMARY}
-              </Link>
-              <a
-                href="#workspace"
-                className="border border-white/50 bg-white/10 px-6 py-3.5 text-sm font-bold text-white backdrop-blur-sm hover:bg-white/20"
-              >
-                {MARKETING_CTA_SECONDARY}
-              </a>
+      {/* hero */}
+      <section id="top" className={`${WRAP} grid grid-cols-1 items-center gap-16 pb-16 pt-16 sm:pt-24 lg:grid-cols-2`}>
+        <MarketingReveal>
+          <p className={`${EYEBROW} flex items-center gap-2.5`}>
+            <span className="h-2.5 w-2.5 bg-[var(--lcm-danger,#FF1E2A)]" aria-hidden="true" />
+            {MARKETING_HERO_COPY.eyebrow}
+          </p>
+          <h1 className="mt-6 text-5xl font-extralight leading-[1.02] tracking-[-0.035em] sm:text-6xl lg:text-[72px]">
+            {MARKETING_HERO_COPY.h1Lead}
+            <br />
+            <span className="font-normal">{MARKETING_HERO_COPY.h1Strong}</span>
+          </h1>
+          <p className={`mt-7 max-w-[520px] text-xl leading-relaxed ${BODY}`}>{MARKETING_HERO_COPY.subhead}</p>
+          <div className="mt-9 flex flex-wrap gap-3">
+            <Link to="/request-demo" className={BTN_PRIMARY} onClick={() => trackCtaClick(MARKETING_CTA_PRIMARY, 'hero')}>
+              {MARKETING_CTA_PRIMARY}
+            </Link>
+            <a href="#workflow" className={BTN_OUTLINE}>
+              See the workflow
+            </a>
+          </div>
+          <p className="mt-6 text-[15px] text-[#5A6B85]">
+            {MARKETING_TRIAL_DAYS}-day guided sandbox · Demo requests reviewed within one business day
+          </p>
+          <p className="mt-1 text-[15px] text-[#5A6B85]">{MARKETING_HERO_COPY.icpStrip}</p>
+        </MarketingReveal>
+        <MarketingReveal>
+          <HeroLeadVisual />
+        </MarketingReveal>
+      </section>
+
+      {/* fact strip */}
+      <section aria-label="At a glance" className="border-y border-[#DCE4EF]">
+        <div className={`${WRAP} grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`}>
+          {FACTS.map((f, i) => (
+            <div
+              key={f.label}
+              className={`py-8 sm:px-6 ${i === 0 ? 'sm:pl-0' : ''} ${i < FACTS.length - 1 ? 'border-b border-[#DCE4EF] sm:border-b-0 lg:border-r' : ''}`}
+            >
+              <div className="text-5xl font-extralight leading-none">
+                {f.value}
+                {f.unit ? <span className="text-[22px]">{f.unit}</span> : null}
+              </div>
+              <div className={`mt-2 text-base ${BODY}`}>{f.label}</div>
             </div>
-          </motion.div>
-          <motion.div
-            className="mt-12 shrink-0 lg:mt-0"
-            initial={reduceMotion ? false : { opacity: 0, x: 32 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.85, delay: reduceMotion ? 0 : 0.15 }}
-          >
-            <MarketingHeroProductPreview />
-          </motion.div>
+          ))}
         </div>
       </section>
 
-      <section id="problems" className="border-b border-[var(--lcm-border,#e2e8f0)] bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-8 sm:py-16">
+      {/* lead capture */}
+      <section id="capture" className={`${WRAP} py-24 sm:py-28`}>
+        <MarketingReveal>
+          <p className={EYEBROW}>Lead auto-capture</p>
+          <h2 className={`${H2} mt-4 max-w-[820px] lg:text-[52px]`}>
+            Your clients keep writing the way they always have. The enquiry writes itself.
+          </h2>
+          <p className={`mt-6 max-w-[680px] text-[19px] leading-relaxed ${BODY}`}>
+            Link your work e-mail and business numbers once. NgenSaaS reads each message from a known client, extracts
+            the shipment and queues a draft for your review — it never approves on its own.
+          </p>
+        </MarketingReveal>
+        <MarketingRevealStagger as="ol" className="mt-14 grid grid-cols-1 border border-[#DCE4EF] sm:grid-cols-2 lg:grid-cols-4">
+          {CAPTURE_STEPS.map((s, i) => (
+            <MarketingRevealItem
+              as="li"
+              key={s.n}
+              className={`list-none p-7 ${i < CAPTURE_STEPS.length - 1 ? 'border-b border-[#DCE4EF] lg:border-b-0 lg:border-r' : ''}`}
+            >
+              <div className="mb-5">
+                <CaptureVisual kind={s.visual} />
+              </div>
+              <div className="text-[40px] font-extralight text-[var(--lcm-primary,#1E90FF)]">{s.n}</div>
+              <h3 className="mt-2 text-[21px] font-medium">{s.title}</h3>
+              <p className={`mt-2 text-base leading-relaxed ${BODY}`}>{s.body}</p>
+            </MarketingRevealItem>
+          ))}
+        </MarketingRevealStagger>
+      </section>
+
+      {/* workflow */}
+      <section id="workflow" className="border-y border-[#DCE4EF] bg-[#F2F6FB]">
+        <div className={`${WRAP} grid grid-cols-1 items-start gap-16 py-24 sm:py-28 lg:grid-cols-2`}>
           <MarketingReveal>
-            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--lcm-danger,#dc2626)]">
-              The desk problem
+            <p className={EYEBROW}>One workflow</p>
+            <h2 className={`${H2} mt-4`}>From the first message to the paid invoice.</h2>
+            <p className={`mt-6 text-lg leading-relaxed ${BODY}`}>
+              Sales, pricing and accounts work on the same record. No re-keying between a spreadsheet, a mailbox and a
+              billing tool.
             </p>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Why freight sales stalls
-            </h2>
+            <ol className="mt-9 border-t border-[#C9D5E5] p-0">
+              {WORKFLOW.map((w) => (
+                <li key={w.n} className="flex list-none gap-5 border-b border-[#C9D5E5] py-4">
+                  <span className="w-8 text-[15px] text-[#5A6B85]">{w.n}</span>
+                  <span className="text-lg">
+                    <strong className="font-medium">{w.title}</strong> — {w.body}
+                  </span>
+                </li>
+              ))}
+            </ol>
           </MarketingReveal>
-          <MarketingRevealStagger className="mt-10 grid gap-6 sm:grid-cols-3">
-            {PROBLEMS.map((p) => (
-              <MarketingRevealItem
-                key={p.title}
-                className="border border-[var(--lcm-border,#e2e8f0)] border-t-[3px] border-t-[var(--lcm-primary,#2563eb)] bg-[var(--lcm-bg,#f8fafc)] p-5"
-              >
-                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-900">{p.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{p.body}</p>
-              </MarketingRevealItem>
+          <MarketingReveal>
+            <PipelineMock />
+          </MarketingReveal>
+        </div>
+      </section>
+
+      {/* capabilities */}
+      <section id="features" className={`${WRAP} py-24 sm:py-28`}>
+        <MarketingReveal>
+          <h2 className={`${H2} max-w-[760px]`}>Built for the freight sales desk — not another ERP.</h2>
+        </MarketingReveal>
+        <MarketingRevealStagger className="mt-12 grid grid-cols-1 border-t border-[var(--lcm-navy,#0B2B5B)] sm:grid-cols-2 lg:grid-cols-4">
+          {CAPABILITIES.map((c) => (
+            <MarketingRevealItem key={c.title} className="py-8 pr-7">
+              <Icon d={c.icon} className="h-[30px] w-[30px] text-[var(--lcm-primary,#1E90FF)]" />
+              <h3 className="mb-1.5 mt-4 text-xl font-medium">{c.title}</h3>
+              <p className={`text-base leading-relaxed ${BODY}`}>{c.body}</p>
+            </MarketingRevealItem>
+          ))}
+        </MarketingRevealStagger>
+      </section>
+
+      {/* security */}
+      <section id="security" className="bg-[var(--lcm-navy,#0B2B5B)] text-white">
+        <div className={`${WRAP} grid grid-cols-1 gap-14 py-24 lg:grid-cols-2`}>
+          <MarketingReveal>
+            <p className={`${EYEBROW} text-[#9CCBFF]`}>Security</p>
+            <h2 className={`${H2} mt-4`}>Your rates and clients stay yours.</h2>
+          </MarketingReveal>
+          <ul className="m-0 grid grid-cols-1 gap-px bg-white/20 p-0 sm:grid-cols-2">
+            {SECURITY.map((s) => (
+              <li key={s.title} className="list-none bg-[var(--lcm-navy,#0B2B5B)] p-6">
+                <strong className="block text-lg font-medium">{s.title}</strong>
+                <span className="text-base leading-relaxed text-[#C9D8EE]">{s.body}</span>
+              </li>
             ))}
-          </MarketingRevealStagger>
+          </ul>
         </div>
       </section>
 
-      <MarketingProofBand />
-      <MarketingProductStage />
-      <MarketingServicesGrid />
-      <MarketingStatsStrip />
-      <MarketingComparisonTable />
-      <MarketingWhoForSection />
-      <MarketingReplaceSection />
-      <MarketingIntegrationsSection />
-      <MarketingSecuritySection />
-
-      <section id="why-us" className="bg-slate-950 text-white">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-20">
-          <MarketingReveal>
-            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--lcm-danger,#dc2626)]">
-              Differentiation
-            </p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Why {brand}</h2>
-            <p className="mt-3 max-w-2xl text-sm text-slate-300 sm:text-base">
-              Compared with the tools forwarders already wrestle with — and why a purpose-built
-              freight sales workspace wins on day one.
-            </p>
-          </MarketingReveal>
-          <MarketingRevealStagger className="mt-12 grid gap-6 md:grid-cols-3">
-            {ADVANTAGES.map((a) => (
-              <MarketingRevealItem
-                key={a.title}
-                className="border border-white/10 border-t-[3px] border-t-[var(--lcm-danger,#dc2626)] bg-slate-900 p-6"
+      {/* pricing */}
+      <section id="pricing" className={`${WRAP} py-24 sm:py-28`}>
+        <MarketingReveal>
+          <h2 className={H2}>Priced per seat, sized to your desk.</h2>
+          <p className="mt-4 text-[17px] text-[#5A6B85]">{MARKETING_PRICING_NOTE}</p>
+        </MarketingReveal>
+        <div className="mt-11 grid grid-cols-1 border border-[#DCE4EF] lg:grid-cols-3">
+          {MARKETING_PLANS.map((plan, i) => {
+            const featured = plan.featured
+            const enterprise = plan.id === 'business'
+            return (
+              <div
+                key={plan.id}
+                data-testid={`pricing-plan-${plan.id}`}
+                className={`flex flex-col p-9 ${featured ? 'bg-[var(--lcm-navy,#0B2B5B)] text-white' : ''} ${
+                  i < MARKETING_PLANS.length - 1 ? 'border-b border-[#DCE4EF] lg:border-b-0 lg:border-r' : ''
+                }`}
               >
-                <h3 className="text-sm font-bold uppercase tracking-wide text-white">{a.title}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-slate-300">{a.body}</p>
-              </MarketingRevealItem>
-            ))}
-          </MarketingRevealStagger>
-        </div>
-      </section>
-
-      <section className="bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-20">
-          <MarketingReveal>
-            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--lcm-primary,#2563eb)]">
-              Onboarding
-            </p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              How it works
-            </h2>
-            <p className="mt-3 max-w-2xl text-sm text-slate-600 sm:text-base">
-              Assisted onboarding with optional RFP upload. Demo requests are usually reviewed within{' '}
-              <strong className="font-semibold text-slate-800">one business day</strong>, then we
-              provision a 14-day guided sandbox — not open self-serve signup.
-            </p>
-          </MarketingReveal>
-          <MarketingRevealStagger as="ol" className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {MARKETING_ONBOARDING_STEPS.map((s) => (
-              <MarketingRevealItem
-                as="li"
-                key={s.n}
-                className="border border-[var(--lcm-border,#e2e8f0)] bg-[var(--lcm-bg,#f8fafc)] p-6"
-              >
-                <div className="text-5xl font-bold tabular-nums tracking-tight text-[var(--lcm-primary,#2563eb)]/25 sm:text-6xl">
-                  {s.n}
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-[15px] font-medium uppercase tracking-[0.14em]">{plan.name}</h3>
+                  {featured ? (
+                    <span className="bg-[var(--lcm-danger,#FF1E2A)] px-2 py-1 text-[13px] font-semibold text-white">Most chosen</span>
+                  ) : null}
                 </div>
-                <div className="-mt-3 text-lg font-bold text-slate-900">{s.t}</div>
-                <div className="mt-2 h-0.5 w-10 bg-[var(--lcm-danger,#dc2626)]" aria-hidden />
-                <p className="mt-3 text-sm leading-relaxed text-slate-600">{s.d}</p>
-                <ul className="mt-4 space-y-1.5 text-xs font-medium text-slate-500">
-                  {s.points.map((p) => (
-                    <li key={p} className="flex gap-2">
-                      <span className="text-[var(--lcm-primary,#2563eb)]" aria-hidden>
+                <div className="mt-5 text-[52px] font-extralight leading-none">{formatMarketingPriceInr(plan.fromPriceInr)}</div>
+                <div className={`mt-2 text-[15px] ${featured ? 'text-[#C9D8EE]' : 'text-[#5A6B85]'}`}>
+                  per seat / month · {plan.seats} seats{plan.audience ? ` · ${plan.audience}` : ''}
+                </div>
+                <ul className={`mt-6 flex-1 space-y-2 p-0 text-base ${featured ? 'text-[#E6F4FF]' : BODY}`}>
+                  {plan.features.map((f) => (
+                    <li key={f} className="flex list-none gap-2.5">
+                      <span aria-hidden="true" className={featured ? 'text-[#9CCBFF]' : 'text-[var(--lcm-primary,#1E90FF)]'}>
                         —
                       </span>
-                      {p}
+                      {f}
                     </li>
                   ))}
                 </ul>
-              </MarketingRevealItem>
+                {enterprise ? (
+                  <Link to="/contact" className={`mt-8 self-start ${BTN_OUTLINE} !py-3`} onClick={() => trackCtaClick(MARKETING_CTA_CONTACT, `pricing_${plan.id}`)}>
+                    {MARKETING_CTA_CONTACT}
+                  </Link>
+                ) : (
+                  <Link
+                    to="/request-demo"
+                    className={`mt-8 self-start ${featured ? BTN_PRIMARY : BTN_OUTLINE} !py-3`}
+                    onClick={() => trackCtaClick(MARKETING_CTA_PRIMARY, `pricing_${plan.id}`)}
+                  >
+                    {MARKETING_CTA_PRIMARY}
+                  </Link>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        <ul className="mt-6 space-y-1 p-0 text-sm text-[#5A6B85]">
+          {MARKETING_PRICING_FOOTNOTES.map((n) => (
+            <li key={n} className="list-none">
+              {n}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* faq */}
+      <section id="faq" className="border-t border-[#DCE4EF]">
+        <div className={`${WRAP} grid grid-cols-1 gap-14 py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]`}>
+          <h2 className={H2}>Questions forwarders ask first</h2>
+          <div className="border-t border-[var(--lcm-navy,#0B2B5B)]">
+            {MARKETING_FAQS.map((f) => (
+              <details key={f.q} className="group border-b border-[#DCE4EF] py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[19px] font-normal [&::-webkit-details-marker]:hidden">
+                  {f.q}
+                  <span aria-hidden="true" className="text-2xl font-extralight text-[var(--lcm-primary,#1E90FF)] transition-transform group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className={`mt-3 text-base leading-relaxed ${BODY}`}>{f.a}</p>
+              </details>
             ))}
-          </MarketingRevealStagger>
+          </div>
         </div>
       </section>
 
-      <MarketingPricing />
-      <MarketingFaqSection />
       <MarketingResourcesSection />
-      <MarketingCtaBand />
+
+      {/* cta */}
+      <section id="demo" className="bg-[var(--lcm-primary,#1E90FF)]">
+        <div className={`${WRAP} flex flex-wrap items-center justify-between gap-7 py-16`}>
+          <h2 className="max-w-[700px] text-4xl font-extralight leading-[1.1] tracking-[-0.03em] text-[var(--lcm-navy,#0B2B5B)] sm:text-[44px]">
+            See your own lanes in NgenSaaS this week.
+          </h2>
+          <Link
+            to="/request-demo"
+            className="bg-[var(--lcm-navy,#0B2B5B)] px-7 py-[18px] text-[19px] font-semibold text-white hover:bg-[#071E42]"
+            onClick={() => trackCtaClick(MARKETING_CTA_PRIMARY, 'cta_band')}
+          >
+            {MARKETING_CTA_PRIMARY}
+          </Link>
+        </div>
+      </section>
+
       <MarketingContactSection />
     </MarketingLayout>
   )
