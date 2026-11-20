@@ -64,7 +64,7 @@ export function MarketingLayout({ children, transparentHeader = false }) {
             : 'border-b border-transparent bg-transparent'
         }`}
       >
-        <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-4 py-4 sm:px-8">
+        <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-4 px-4 py-4 sm:px-8">
           <Link
             to="/"
             className={`min-w-0 shrink ${overHero ? '[&_p]:!text-white' : ''}`}
@@ -163,7 +163,7 @@ export function MarketingLayout({ children, transparentHeader = false }) {
       <main>{children}</main>
 
       <footer className="bg-[var(--lcm-navy,#0B2B5B)] text-white">
-        <div className="mx-auto grid max-w-[1240px] gap-10 px-4 py-14 sm:grid-cols-3 sm:px-8">
+        <div className="mx-auto grid max-w-[1360px] gap-10 px-4 py-14 sm:grid-cols-3 sm:px-8">
           <div>
             <div className="[&_p]:!text-white">
               <AppBrandMark size="portal" showName />

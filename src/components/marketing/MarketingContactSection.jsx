@@ -34,7 +34,7 @@ export function MarketingContactSection() {
       id="contact"
       className="border-t-4 border-[var(--lcm-danger,#dc2626)] bg-[var(--lcm-bg,#f8fafc)]"
     >
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-20">
+      <div className="mx-auto max-w-[1360px] px-4 py-14 sm:px-8 sm:py-16">
         <MarketingReveal className="mb-10 max-w-2xl">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--lcm-primary,#2563eb)]">
             Contact

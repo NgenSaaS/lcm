@@ -19,7 +19,7 @@ import { trackCtaClick } from '../../utils/marketingAnalytics'
 
 /* Concept A · Editorial — white, thin Inter Tight, square edges, navy / blue / red. */
 
-const WRAP = 'mx-auto max-w-[1240px] px-4 sm:px-8'
+const WRAP = 'mx-auto max-w-[1360px] px-4 sm:px-8'
 const EYEBROW = 'text-sm font-medium uppercase tracking-[0.18em]'
 const H2 = 'text-4xl font-extralight leading-[1.08] tracking-[-0.03em] sm:text-5xl'
 const BODY = 'text-[#33476B]'
@@ -27,6 +27,11 @@ const BTN_PRIMARY =
   'inline-block bg-[var(--lcm-primary,#1E90FF)] px-6 py-4 text-[19px] font-semibold text-white hover:bg-[var(--lcm-primary-hover,#1873CC)]'
 const BTN_OUTLINE =
   'inline-block border border-[var(--lcm-navy,#0B2B5B)] px-6 py-4 text-[17px] font-medium text-[var(--lcm-navy,#0B2B5B)] hover:bg-[#F2F6FB]'
+
+/** FAQ in two independent columns, so opening one answer only moves its own column. */
+const FAQ_SPLIT = Math.ceil(MARKETING_FAQS.length / 2)
+const FAQ_LEFT = MARKETING_FAQS.slice(0, FAQ_SPLIT)
+const FAQ_RIGHT = MARKETING_FAQS.slice(FAQ_SPLIT)
 
 const FACTS = [
   { value: '3', label: 'channels captured — e-mail, WhatsApp, SMS' },
@@ -221,7 +226,7 @@ export function LandingPage() {
       <MarketingJsonLd />
 
       {/* hero */}
-      <section id="top" className={`${WRAP} grid grid-cols-1 items-center gap-16 pb-16 pt-16 sm:pt-24 lg:grid-cols-2`}>
+      <section id="top" className={`${WRAP} grid grid-cols-1 items-center gap-12 pb-12 pt-12 sm:pt-16 lg:grid-cols-2`}>
         <MarketingReveal>
           <p className={`${EYEBROW} flex items-center gap-2.5`}>
             <span className="h-2.5 w-2.5 bg-[var(--lcm-danger,#FF1E2A)]" aria-hidden="true" />
@@ -270,7 +275,7 @@ export function LandingPage() {
       </section>
 
       {/* lead capture */}
-      <section id="capture" className={`${WRAP} py-24 sm:py-28`}>
+      <section id="capture" className={`${WRAP} py-16 sm:py-20`}>
         <MarketingReveal>
           <p className={EYEBROW}>Lead auto-capture</p>
           <h2 className={`${H2} mt-4 max-w-[820px] lg:text-[52px]`}>
@@ -281,7 +286,7 @@ export function LandingPage() {
             the shipment and queues a draft for your review — it never approves on its own.
           </p>
         </MarketingReveal>
-        <MarketingRevealStagger as="ol" className="mt-14 grid grid-cols-1 border border-[#DCE4EF] sm:grid-cols-2 lg:grid-cols-4">
+        <MarketingRevealStagger as="ol" className="mt-10 grid grid-cols-1 border border-[#DCE4EF] sm:grid-cols-2 lg:grid-cols-4">
           {CAPTURE_STEPS.map((s, i) => (
             <MarketingRevealItem
               as="li"
@@ -301,7 +306,7 @@ export function LandingPage() {
 
       {/* workflow */}
       <section id="workflow" className="border-y border-[#DCE4EF] bg-[#F2F6FB]">
-        <div className={`${WRAP} grid grid-cols-1 items-start gap-16 py-24 sm:py-28 lg:grid-cols-2`}>
+        <div className={`${WRAP} grid grid-cols-1 items-center gap-12 py-16 sm:py-20 lg:grid-cols-2`}>
           <MarketingReveal>
             <p className={EYEBROW}>One workflow</p>
             <h2 className={`${H2} mt-4`}>From the first message to the paid invoice.</h2>
@@ -327,11 +332,11 @@ export function LandingPage() {
       </section>
 
       {/* capabilities */}
-      <section id="features" className={`${WRAP} py-24 sm:py-28`}>
+      <section id="features" className={`${WRAP} py-16 sm:py-20`}>
         <MarketingReveal>
           <h2 className={`${H2} max-w-[760px]`}>Built for the freight sales desk — not another ERP.</h2>
         </MarketingReveal>
-        <MarketingRevealStagger className="mt-12 grid grid-cols-1 border-t border-[var(--lcm-navy,#0B2B5B)] sm:grid-cols-2 lg:grid-cols-4">
+        <MarketingRevealStagger className="mt-10 grid grid-cols-1 border-t border-[var(--lcm-navy,#0B2B5B)] sm:grid-cols-2 lg:grid-cols-4">
           {CAPABILITIES.map((c) => (
             <MarketingRevealItem key={c.title} className="py-8 pr-7">
               <Icon d={c.icon} className="h-[30px] w-[30px] text-[var(--lcm-primary,#1E90FF)]" />
@@ -344,10 +349,17 @@ export function LandingPage() {
 
       {/* security */}
       <section id="security" className="bg-[var(--lcm-navy,#0B2B5B)] text-white">
-        <div className={`${WRAP} grid grid-cols-1 gap-14 py-24 lg:grid-cols-2`}>
+        <div className={`${WRAP} grid grid-cols-1 items-center gap-12 py-16 sm:py-20 lg:grid-cols-2`}>
           <MarketingReveal>
             <p className={`${EYEBROW} text-[#9CCBFF]`}>Security</p>
             <h2 className={`${H2} mt-4`}>Your rates and clients stay yours.</h2>
+            <p className="mt-6 max-w-[520px] text-[17px] leading-relaxed text-[#C9D8EE]">
+              Each forwarder works in its own workspace on its own address. AI only drafts; your people approve,
+              and every change is recorded.
+            </p>
+            <a href="#resources" className="mt-7 inline-block border border-white/60 px-5 py-3 text-base font-medium text-white hover:bg-white/10">
+              Read the security standards
+            </a>
           </MarketingReveal>
           <ul className="m-0 grid grid-cols-1 gap-px bg-white/20 p-0 sm:grid-cols-2">
             {SECURITY.map((s) => (
@@ -361,12 +373,12 @@ export function LandingPage() {
       </section>
 
       {/* pricing */}
-      <section id="pricing" className={`${WRAP} py-24 sm:py-28`}>
+      <section id="pricing" className={`${WRAP} py-16 sm:py-20`}>
         <MarketingReveal>
           <h2 className={H2}>Priced per seat, sized to your desk.</h2>
           <p className="mt-4 text-[17px] text-[#5A6B85]">{MARKETING_PRICING_NOTE}</p>
         </MarketingReveal>
-        <div className="mt-11 grid grid-cols-1 border border-[#DCE4EF] lg:grid-cols-3">
+        <div className="mt-10 grid grid-cols-1 border border-[#DCE4EF] lg:grid-cols-3">
           {MARKETING_PLANS.map((plan, i) => {
             const featured = plan.featured
             const enterprise = plan.id === 'business'
@@ -426,19 +438,33 @@ export function LandingPage() {
 
       {/* faq */}
       <section id="faq" className="border-t border-[#DCE4EF]">
-        <div className={`${WRAP} grid grid-cols-1 gap-14 py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]`}>
-          <h2 className={H2}>Questions forwarders ask first</h2>
-          <div className="border-t border-[var(--lcm-navy,#0B2B5B)]">
-            {MARKETING_FAQS.map((f) => (
-              <details key={f.q} className="group border-b border-[#DCE4EF] py-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[19px] font-normal [&::-webkit-details-marker]:hidden">
-                  {f.q}
-                  <span aria-hidden="true" className="text-2xl font-extralight text-[var(--lcm-primary,#1E90FF)] transition-transform group-open:rotate-45">
-                    +
-                  </span>
-                </summary>
-                <p className={`mt-3 text-base leading-relaxed ${BODY}`}>{f.a}</p>
-              </details>
+        <div className={`${WRAP} py-16 sm:py-20`}>
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <div>
+              <h2 className={H2}>Questions forwarders ask first</h2>
+              <p className={`mt-4 max-w-[620px] text-[17px] leading-relaxed ${BODY}`}>
+                Trials, pricing, data and security — the short answers. Anything else, ask us directly.
+              </p>
+            </div>
+            <a href="#contact" className={`${BTN_OUTLINE} !py-3`}>
+              Ask a question
+            </a>
+          </div>
+          <div className="mt-10 grid grid-cols-1 gap-x-14 lg:grid-cols-2">
+            {[FAQ_LEFT, FAQ_RIGHT].map((column, i) => (
+              <div key={i} className={`border-t border-[var(--lcm-navy,#0B2B5B)] ${i === 1 ? 'border-t-0 lg:border-t' : ''}`}>
+                {column.map((f) => (
+                  <details key={f.q} className="group border-b border-[#DCE4EF] py-4">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[17px] font-normal [&::-webkit-details-marker]:hidden">
+                      {f.q}
+                      <span aria-hidden="true" className="text-2xl font-extralight text-[var(--lcm-primary,#1E90FF)] transition-transform group-open:rotate-45">
+                        +
+                      </span>
+                    </summary>
+                    <p className={`mt-3 text-base leading-relaxed ${BODY}`}>{f.a}</p>
+                  </details>
+                ))}
+              </div>
             ))}
           </div>
         </div>

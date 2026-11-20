@@ -1,5 +1,12 @@
 # Changelog — enterprise transformation
 
+## [Unreleased] — Landing page: tighter layout (2026-11-20)
+
+### Changed
+- Less empty space on ngensaas.shop: content width 1240 → 1360 px (header, footer, resources and contact aligned to it); section padding cut from 112 px to 80 px; page about 10% shorter.
+- FAQ: heading, intro and an "Ask a question" link across the top; questions in two independent columns instead of one column beside an empty one.
+- Security band: short summary and a link to the security standards under the heading.
+
 ## [Unreleased] — Platform admin on ngensaas.shop: 500s on CRM pages (2026-11-20)
 
 ### Fixed

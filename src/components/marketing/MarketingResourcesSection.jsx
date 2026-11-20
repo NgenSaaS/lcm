@@ -10,7 +10,7 @@ import { trackResourceDownload } from '../../utils/marketingAnalytics'
 export function MarketingResourcesSection() {
   return (
     <section id="resources" className="border-t border-[var(--lcm-border,#e2e8f0)] bg-[var(--lcm-bg,#f8fafc)]">
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-20">
+      <div className="mx-auto max-w-[1360px] px-4 py-14 sm:px-8 sm:py-16">
         <MarketingReveal className="max-w-2xl">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--lcm-primary,#2563eb)]">
             Resources
