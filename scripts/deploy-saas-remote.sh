@@ -104,9 +104,51 @@ fi
 echo "Local health OK"
 curl -fsS --max-time 15 "http://127.0.0.1:${WEB_PORT}/api/health"
 echo
-echo "Public smoke: ${SAAS_PUBLIC_URL}/api/health"
-curl -fsS --max-time 20 "${SAAS_PUBLIC_URL}/api/health" || echo "(public health soft-fail — check nginx/DNS)"
+
+# Public routing. The shared hrms-nginx container proxies ngensaas.shop to
+# logistics-crm-saas-web-1 by container name and resolves that name only when nginx starts or
+# reloads. `compose up` recreates the web container with a new IP, so without a reload nginx keeps
+# proxying to the old address and the site answers 502. Re-attach it to this stack's network and
+# reload (configuration files are not touched; a failing `nginx -t` skips the reload).
+NGINX_CONTAINER="${HRMS_NGINX_CONTAINER:-hrms-nginx-1}"
+if docker inspect "$NGINX_CONTAINER" >/dev/null 2>&1; then
+  docker network connect logistics-crm-saas_default "$NGINX_CONTAINER" 2>/dev/null || true
+  if docker exec "$NGINX_CONTAINER" nginx -t; then
+    docker exec "$NGINX_CONTAINER" nginx -s reload
+    echo "Reloaded $NGINX_CONTAINER (upstream re-resolved)"
+  else
+    echo "WARNING: nginx -t failed in $NGINX_CONTAINER — not reloading"
+  fi
+else
+  echo "WARNING: $NGINX_CONTAINER not found — public routing not refreshed (set HRMS_NGINX_CONTAINER)"
+fi
+
+# The deploy only counts when the public site answers (it used to report success on a 502).
+echo "Public health: ${SAAS_PUBLIC_URL}/api/health"
+public_ok=0
+for _ in $(seq 1 12); do
+  if curl -fsS --max-time 20 "${SAAS_PUBLIC_URL}/api/health" | grep -q '"status"'; then
+    public_ok=1
+    break
+  fi
+  sleep 5
+done
+if [[ "$public_ok" != "1" ]]; then
+  echo "ERROR: ${SAAS_PUBLIC_URL}/api/health is not answering through nginx (local health is OK)"
+  curl -sS --max-time 20 -o /dev/null -w "HTTP %{http_code}\n" "${SAAS_PUBLIC_URL}/api/health" || true
+  docker exec "$NGINX_CONTAINER" wget -qO- --timeout=5 http://logistics-crm-saas-web-1/api/health 2>&1 | head -c 300 || true
+  echo
+  docker logs "$NGINX_CONTAINER" --tail 30 2>&1 || true
+  exit 1
+fi
+curl -fsS --max-time 20 "${SAAS_PUBLIC_URL}/api/health"
 echo
+
+# Services stuck restarting (e.g. lead-ingest without its production secrets): show why.
+for svc in $("${COMPOSE[@]}" ps --services --status restarting 2>/dev/null || true); do
+  echo "WARNING: service '$svc' keeps restarting — last log lines:"
+  "${COMPOSE[@]}" logs "$svc" --tail 15 --no-log-prefix 2>&1 | tail -15 || true
+done
 echo "Public ready (soft - Kafka optional on this VPS):"
 curl -fsS --max-time 20 "${SAAS_PUBLIC_URL}/api/health/ready" || echo "(ready soft-fail ignored)"
 echo

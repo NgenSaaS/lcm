@@ -1,5 +1,12 @@
 # Changelog — enterprise transformation
 
+## [Unreleased] — Deploy: ngensaas.shop 502 after deploys (2026-11-20)
+
+### Fixed
+- **ngensaas.shop answered 502 after a successful deploy.** The shared `hrms-nginx` container proxies the site to `logistics-crm-saas-web-1` by name and resolves it only at start/reload; each deploy recreates the web container with a new IP, so nginx kept proxying to the old one. `scripts/deploy-saas-remote.sh` now re-attaches nginx to the SaaS network and reloads it (after `nginx -t`; no config files changed) once local health passes.
+- The public health check is now a hard gate (12 tries): a deploy no longer reports success while the public site is down, and it prints nginx diagnostics when it fails.
+- Services stuck restarting are listed with their last log lines (e.g. `lead-ingest` without `INTERNAL_API_SECRET`, `LEAD_INGEST_WEBHOOK_TOKEN`, `LEAD_INGEST_ADMIN_TOKEN` and an AI provider key, which it requires in production).
+
 ## [Unreleased] — Server-side document numbers (2026-11-20)
 
 **One database migration** (additive, with `.down.sql`): `20261120000001_document_numbering`. Runs with the normal `RUN_MIGRATIONS=true` start-up; no existing table or column changes.
