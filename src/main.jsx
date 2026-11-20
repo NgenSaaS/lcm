@@ -11,7 +11,8 @@ import { I18nProvider } from './i18n/I18nProvider.jsx'
 import { bindApiAuth } from './services/apiClient'
 import { useAppStore } from './store/useAppStore'
 import { STORAGE_KEY } from './services/storageService'
-import { bootstrapThemeFromPersistedState } from './theme/applyTheme'
+import { bootstrapThemeFromPersistedState, setMarketingSurface } from './theme/applyTheme'
+import { isMarketingHost } from './utils/marketingHost'
 
 /** Apply the persisted theme before first paint so there is no flash of default chrome. */
 function bootstrapDocumentThemeFromStorage() {
@@ -22,6 +23,17 @@ function bootstrapDocumentThemeFromStorage() {
   } catch {
     bootstrapThemeFromPersistedState(null)
   }
+}
+
+// Marketing pages (MarketingLayout) use their own light look; set it before first paint so
+// visitors never see the app theme flash on the landing page.
+const MARKETING_PATHS = new Set(['/', '/contact', '/privacy', '/terms', '/request-demo', '/thank-you'])
+if (
+  typeof window !== 'undefined' &&
+  isMarketingHost() &&
+  (MARKETING_PATHS.has(window.location.pathname) || window.location.pathname.startsWith('/resources/'))
+) {
+  setMarketingSurface(true)
 }
 
 bootstrapDocumentThemeFromStorage()

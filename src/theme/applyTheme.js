@@ -221,11 +221,52 @@ let lastInputSignature = ''
 let lastResolved = null
 
 /**
+ * Public marketing pages are designed for one fixed look — the light FreightDesk palette — and
+ * must not inherit a visitor's or the workspace's app theme. (The tricolor presets, e.g. the
+ * default Harbour, recolour every `bg-white` / `text-slate-*` on the page, which left marketing
+ * text white on white.) While this is on, every `applyThemeToDocument` call — including the
+ * app's own ThemeProvider writes — renders that look; turning it off re-applies the real theme.
+ */
+export const MARKETING_THEME = Object.freeze({ themeId: 'freightDesk', colorMode: 'light', overrides: null })
+let marketingSurface = false
+let lastRequested = null
+
+/** @param {boolean} on */
+export function setMarketingSurface(on) {
+  if (marketingSurface === Boolean(on)) return
+  marketingSurface = Boolean(on)
+  if (lastRequested) applyThemeToDocument(lastRequested)
+}
+
+export function isMarketingSurface() {
+  return marketingSurface
+}
+
+let marketingLayouts = 0
+
+/** Called by MarketingLayout while mounted; returns the release function for its cleanup. */
+export function retainMarketingSurface() {
+  marketingLayouts += 1
+  setMarketingSurface(true)
+  return () => {
+    marketingLayouts = Math.max(0, marketingLayouts - 1)
+    if (marketingLayouts === 0) setMarketingSurface(false)
+  }
+}
+
+/** After each navigation: marketing look only while a marketing layout is actually shown. */
+export function settleMarketingSurface() {
+  setMarketingSurface(marketingLayouts > 0)
+}
+
+/**
  * Write theme state to `<html>`. Cheap input signature short-circuits before
  * `resolveThemeVars` so duplicate ThemeProvider/store writes are free.
  */
-export function applyThemeToDocument(appearance) {
+export function applyThemeToDocument(requested) {
   if (typeof document === 'undefined') return null
+  lastRequested = requested ?? {}
+  const appearance = marketingSurface ? { ...lastRequested, ...MARKETING_THEME, prefersDark: false } : lastRequested
   const themeId = appearance?.themeId
   const colorMode = appearance?.colorMode
   const density = appearance?.density

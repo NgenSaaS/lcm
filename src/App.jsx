@@ -1,6 +1,7 @@
-import { Routes, Route, Navigate } from 'react-router'
+import { Routes, Route, Navigate, useLocation } from 'react-router'
 import { useEffect } from 'react'
 import { useAppStore } from './store/useAppStore'
+import { settleMarketingSurface } from './theme/applyTheme'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { PlatformAdminRoute } from './components/PlatformAdminRoute'
 import { RoleRoute, SalesPipelineRoute, SettingsRoute, BulkImportRoute, StaffOnlyRoute, ClientPortalRoute } from './components/RoleRoute'
@@ -89,6 +90,18 @@ function UsersJsonHydrate() {
   useEffect(() => {
     useAppStore.getState().hydrateUsersFromJson()
   }, [])
+  return null
+}
+
+/**
+ * Rendered after <Routes>, so its effect runs after the page's: the marketing look stays on only
+ * while a MarketingLayout is shown (e.g. it is dropped when "/" redirects a signed-in user).
+ */
+function MarketingSurfaceSettle() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    settleMarketingSurface()
+  }, [pathname])
   return null
 }
 
@@ -276,6 +289,7 @@ export default function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <MarketingSurfaceSettle />
     </>
   )
 }

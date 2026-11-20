@@ -8,6 +8,7 @@ import { MARKETING_CONTACT } from '../config/marketingContact'
 import { MARKETING_CTA_PRIMARY, MARKETING_CTA_CONTACT } from '../config/marketingCopy'
 import { useMarketingBrand } from '../hooks/useMarketingBrand'
 import { trackCtaClick, trackLoginClick } from '../utils/marketingAnalytics'
+import { retainMarketingSurface } from '../theme/applyTheme'
 
 const font = "font-[family-name:var(--font-lcm-sans,'Poppins',system-ui,sans-serif)]"
 
@@ -31,6 +32,9 @@ export function MarketingLayout({ children, transparentHeader = false }) {
   const [scrolled, setScrolled] = useState(false)
   const { name: brandName } = useMarketingBrand()
   const year = new Date().getFullYear()
+
+  // Marketing pages always use their own light look, whatever app theme is saved in this browser.
+  useEffect(() => retainMarketingSurface(), [])
 
   useEffect(() => {
     if (!transparentHeader) return
