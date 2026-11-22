@@ -41,7 +41,11 @@ pub const TOGGLEABLE_MODULES: &[&str] = &[
     "customs_partner",
     "compliance_toolkit",
     "accounting_sync",
+    "tally_agent",
 ];
+
+/// Paid add-ons: off until the platform switches them on for a workspace.
+const OPT_IN_MODULES: &[&str] = &["tally_agent"];
 
 /// Resolve enabled module codes for `/me` (always-on ∪ enabled toggleable rows).
 pub async fn enabled_modules_for_tenant(db: &sqlx::PgPool, tenant_id: &str) -> Vec<String> {
@@ -52,8 +56,10 @@ pub async fn enabled_modules_for_tenant(db: &sqlx::PgPool, tenant_id: &str) -> V
             .await
             .unwrap_or_default();
 
-    let mut map: std::collections::HashMap<&str, bool> =
-        TOGGLEABLE_MODULES.iter().map(|c| (*c, true)).collect();
+    let mut map: std::collections::HashMap<&str, bool> = TOGGLEABLE_MODULES
+        .iter()
+        .map(|c| (*c, !OPT_IN_MODULES.contains(c)))
+        .collect();
     for (code, enabled) in &rows {
         if map.contains_key(code.as_str()) {
             map.insert(code.as_str(), *enabled);

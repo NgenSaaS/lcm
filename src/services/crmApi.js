@@ -1035,3 +1035,69 @@ export async function apiSaveDocumentNumbering(body) {
   const { data } = await apiClient.put('/api/settings/document-numbering', body)
   return data
 }
+
+// ── TallyPrime Windows agent (paid add-on) ───────────────────────────────────────────────────
+
+export async function apiGetTallyAgent() {
+  const { data } = await apiClient.get('/api/integrations/tally-agent')
+  return data
+}
+
+export async function apiCreateTallyPairingCode() {
+  const { data } = await apiClient.post('/api/integrations/tally-agent/pairing-codes')
+  return data
+}
+
+/** Installer download: only through the signed-in workspace (never a public file). */
+export async function apiDownloadTallyAgentInstaller() {
+  try {
+    const res = await apiClient.get('/api/integrations/tally-agent/download', { responseType: 'blob' })
+    const name =
+      filenameFromDisposition(res.headers?.['content-disposition']) || 'NgenSaaS-Tally-Agent.msi'
+    const url = window.URL.createObjectURL(res.data)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = name
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    window.URL.revokeObjectURL(url)
+    return name
+  } catch (e) {
+    throw new Error((await messageFromAxiosError(e)) || 'Download failed')
+  }
+}
+
+export async function apiRevokeTallyAgent(agentId) {
+  const { data } = await apiClient.post(
+    `/api/integrations/tally-agent/agents/${encodeURIComponent(agentId)}/revoke`,
+  )
+  return data
+}
+
+export async function apiPauseTallyAgent(agentId, paused) {
+  const { data } = await apiClient.post(
+    `/api/integrations/tally-agent/agents/${encodeURIComponent(agentId)}/pause`,
+    { paused },
+  )
+  return data
+}
+
+export async function apiSaveTallyCompanies(companies) {
+  const { data } = await apiClient.put('/api/integrations/tally-agent/companies', { companies })
+  return data
+}
+
+export async function apiDeleteTallyCompany(companyId) {
+  await apiClient.delete(`/api/integrations/tally-agent/companies/${encodeURIComponent(companyId)}`)
+}
+
+/** Queue one invoice for the accounting connection (Tally: optionally a specific company). */
+export async function apiSendInvoiceToAccounting(invoiceId, { tallyCompanyId } = {}) {
+  const { data } = await apiClient.post(
+    `/api/integrations/accounting/sync/invoices/${encodeURIComponent(invoiceId)}`,
+    null,
+    { params: tallyCompanyId ? { tallyCompanyId } : {} },
+  )
+  return data
+}

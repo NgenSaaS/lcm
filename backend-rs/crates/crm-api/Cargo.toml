@@ -19,6 +19,7 @@ lcm-auth = { path = "../lcm-auth" }
 lcm-db = { path = "../lcm-db" }
 lcm-domain = { path = "../lcm-domain" }
 lcm-integrations = { path = "../lcm-integrations" }
+lcm-tally = { path = "../lcm-tally" }
 lcm-documents = { path = "../lcm-documents" }
 lcm-inbound = { path = "../lcm-inbound" }
 lcm-doc-extract = { path = "../lcm-doc-extract" }

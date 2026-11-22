@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  NgenSaaS Tally Agent installer (WiX Toolset v5: `wix build`).
+  - Installs tally-agent.exe per machine and registers it as an automatic (delayed) Windows service
+    that restarts on failure.
+  - Start menu: "NgenSaaS Tally Agent" opens the local setup page.
+  - Uninstall (not upgrade): runs `tally-agent.exe unpair`, which revokes this PC in the workspace
+    and deletes the device credential, so a reinstall needs a new pairing code from a signed-in
+    admin of the workspace.
+  Build:  wix build TallyAgent.wxs -d Version=0.1.0 -d AgentExe=path\to\tally-agent.exe -arch x64 -o NgenSaaS-Tally-Agent.msi
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="NgenSaaS Tally Agent"
+           Manufacturer="NgenSaaS"
+           Version="$(var.Version)"
+           UpgradeCode="7C3F4B2E-9A51-4E8B-B6F2-3D0A9E5C1B47"
+           Scope="perMachine"
+           Compressed="yes">
+    <SummaryInformation Description="Posts NgenSaaS invoices into TallyPrime on this PC" />
+    <MajorUpgrade DowngradeErrorMessage="A newer NgenSaaS Tally Agent is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="CompanyDir" Name="NgenSaaS">
+        <Directory Id="INSTALLFOLDER" Name="Tally Agent">
+          <Component Id="AgentService" Guid="5B8E2C14-6F3A-4D97-A1C0-8E4B7F2D9A61">
+            <File Id="AgentExe" Source="$(var.AgentExe)" Name="tally-agent.exe" KeyPath="yes" />
+            <ServiceInstall Id="AgentServiceInstall"
+                            Name="NgenSaaSTallyAgent"
+                            DisplayName="NgenSaaS Tally Agent"
+                            Description="Posts invoices from your NgenSaaS workspace into TallyPrime on this PC."
+                            Type="ownProcess"
+                            Start="auto"
+                            ErrorControl="normal"
+                            Account="LocalSystem"
+                            Arguments="service">
+              <ServiceConfig DelayedAutoStart="yes" OnInstall="yes" OnReinstall="yes" />
+            </ServiceInstall>
+            <ServiceControl Id="AgentServiceControl" Name="NgenSaaSTallyAgent" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="DataCompanyDir" Name="NgenSaaS">
+        <Directory Id="DATAFOLDER" Name="TallyAgent">
+          <Directory Id="UIFOLDER" Name="ui">
+            <Component Id="DataFolders" Guid="0D6B3F8A-4E21-4C7B-9A55-2F81C6E3D9B0">
+              <CreateFolder Directory="DATAFOLDER" />
+              <CreateFolder Directory="UIFOLDER" />
+              <RegistryValue Root="HKLM" Key="Software\NgenSaaS\TallyAgent" Name="dataFolder" Type="string" Value="[DATAFOLDER]" KeyPath="yes" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="MenuDir" Name="NgenSaaS">
+        <Component Id="MenuShortcut" Guid="E2A9D7C3-1B46-4F85-9C3E-6A7D0B8F4E12">
+          <Shortcut Id="SetupShortcut"
+                    Name="NgenSaaS Tally Agent"
+                    Description="Pair this PC, connect TallyPrime and turn sync on"
+                    Target="[INSTALLFOLDER]tally-agent.exe"
+                    Arguments="open"
+                    WorkingDirectory="INSTALLFOLDER" />
+          <RemoveFolder Id="RemoveMenuDir" On="uninstall" />
+          <RegistryValue Root="HKLM" Key="Software\NgenSaaS\TallyAgent" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <!-- Restart the service after a crash: 1st, 2nd and later failures, after 60 s; reset daily. -->
+    <CustomAction Id="SetRecovery"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[System64Folder]sc.exe&quot; failure NgenSaaSTallyAgent reset= 86400 actions= restart/60000/restart/60000/restart/60000"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <!-- Credential and settings: SYSTEM and Administrators only. The ui folder (setup-page token):
+         readable by signed-in users, so the Start-menu shortcut works without elevation. -->
+    <CustomAction Id="LockData"
+                  Directory="DATAFOLDER"
+                  ExeCommand="&quot;[System64Folder]cmd.exe&quot; /c &quot;&quot;[System64Folder]icacls.exe&quot; &quot;[DATAFOLDER].&quot; /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F &amp;&amp; &quot;[System64Folder]icacls.exe&quot; &quot;[UIFOLDER].&quot; /grant *S-1-5-32-545:(OI)(CI)RX&quot;"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <!-- Uninstall only: revoke this PC in the workspace and delete the credential. -->
+    <CustomAction Id="UnpairOnUninstall"
+                  FileRef="AgentExe"
+                  ExeCommand="unpair"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <!-- After install: open the setup page for the person installing. -->
+    <CustomAction Id="OpenSetup"
+                  FileRef="AgentExe"
+                  ExeCommand="open"
+                  Execute="immediate" Impersonate="yes" Return="asyncNoWait" />
+
+    <InstallExecuteSequence>
+      <Custom Action="UnpairOnUninstall" Before="StopServices" Condition='REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
+      <Custom Action="LockData" After="CreateFolders" Condition='NOT REMOVE' />
+      <Custom Action="SetRecovery" After="InstallServices" Condition='NOT REMOVE' />
+      <Custom Action="OpenSetup" After="InstallFinalize" Condition='NOT REMOVE AND NOT UILevel=2' />
+    </InstallExecuteSequence>
+
+    <Feature Id="Main" Title="NgenSaaS Tally Agent" Level="1">
+      <ComponentRef Id="AgentService" />
+      <ComponentRef Id="MenuShortcut" />
+      <ComponentRef Id="DataFolders" />
+    </Feature>
+  </Package>
+</Wix>

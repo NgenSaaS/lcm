@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NgenSaaS Tally Agent</title>
+<style>
+  :root { --navy:#0a1f44; --gold:#d4af37; --white:#ffffff; }
+  * { box-sizing:border-box; border-radius:0; }
+  body { margin:0; background:var(--navy); color:var(--white); font:300 16px/1.5 'Open Sans','Segoe UI',system-ui,sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:32px 24px 48px; }
+  h1 { font-weight:300; font-size:28px; margin:0 0 4px; letter-spacing:.01em; }
+  .sub { opacity:.78; margin:0 0 28px; }
+  section { border:1px solid var(--white); padding:20px; margin-bottom:16px; }
+  h2 { font-size:12px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; margin:0 0 12px; }
+  label { display:block; font-size:12px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; margin:12px 0 4px; }
+  input { width:100%; padding:10px 12px; background:var(--navy); color:var(--white); border:1px solid var(--white); font:inherit; }
+  input:focus { outline:2px solid var(--gold); outline-offset:1px; }
+  button { font:600 14px 'Open Sans','Segoe UI',sans-serif; padding:10px 16px; border:2px solid var(--white); background:var(--navy); color:var(--white); cursor:pointer; margin-top:14px; }
+  button.primary { background:var(--gold); border-color:var(--gold); color:var(--navy); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .state { display:grid; grid-template-columns:200px 1fr; gap:6px 12px; font-size:14px; }
+  .state dt { opacity:.78; }
+  .state dd { margin:0; }
+  .msg { margin-top:12px; font-size:14px; min-height:1.5em; }
+  .msg.err { border-left:3px solid var(--gold); padding-left:10px; }
+  .done { border-left:6px solid var(--gold); }
+  a { color:var(--gold); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>NgenSaaS Tally Agent</h1>
+  <p class="sub">Posts invoices from your NgenSaaS workspace into TallyPrime on this PC. Once sync is on, you can close this page: the agent keeps running in the background, also after a restart.</p>
+
+  <section id="s-pair">
+    <h2>1 · Pair with your workspace</h2>
+    <p id="pair-done" class="hidden">Paired with <b id="ws-name"></b> (<span id="ws-addr"></span>).</p>
+    <div id="pair-form">
+      <p>In your workspace, open <b>Settings → Accounting connection → Tally agent</b> and press <b>Make pairing code</b>. Only an admin or boss can do this, and each code works once.</p>
+      <label for="ws">Workspace address</label>
+      <input id="ws" placeholder="https://yourcompany.ngensaas.shop" autocomplete="off">
+      <label for="code">Pairing code</label>
+      <input id="code" placeholder="XXXX-XXXX-XXXX" autocomplete="off">
+      <button class="primary" id="pair-btn">Pair this PC</button>
+    </div>
+    <button id="unpair-btn" class="hidden">Unpair this PC</button>
+    <div class="msg" id="pair-msg"></div>
+  </section>
+
+  <section id="s-tally">
+    <h2>2 · Connect to TallyPrime</h2>
+    <p>Open TallyPrime and your company. In TallyPrime press <b>F1 → Settings → Connectivity</b> and set it to act as <b>Both</b> (or Server), port 9000.</p>
+    <label for="url">TallyPrime address</label>
+    <input id="url" value="http://127.0.0.1:9000" autocomplete="off">
+    <button id="tally-btn">Check connection</button>
+    <div class="msg" id="tally-msg"></div>
+  </section>
+
+  <section id="s-sync">
+    <h2>3 · Sync</h2>
+    <p>Choose the Tally company and ledgers in your workspace (<b>Settings → Accounting connection → Tally agent</b>). They are read from Tally automatically.</p>
+    <div class="row">
+      <button class="primary" id="enable-btn">Enable sync</button>
+      <button id="disable-btn" class="hidden">Pause sync on this PC</button>
+    </div>
+    <div class="msg" id="sync-msg"></div>
+  </section>
+
+  <section>
+    <h2>Status</h2>
+    <dl class="state" id="state"></dl>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || 'Something went wrong');
+  return data;
+}
+function say(id, text, err) { const el = $(id); el.textContent = text || ''; el.className = 'msg' + (err ? ' err' : ''); }
+function when(t) { return t ? new Date(t).toLocaleString() : '—'; }
+function yesNo(v, yes, no) { return v === true ? yes : v === false ? no : 'checking…'; }
+
+async function refresh() {
+  let s;
+  try { s = await api('/api/status'); } catch (e) { return; }
+  $('pair-form').classList.toggle('hidden', s.paired);
+  $('pair-done').classList.toggle('hidden', !s.paired);
+  $('unpair-btn').classList.toggle('hidden', !s.paired);
+  $('s-pair').classList.toggle('done', s.paired);
+  $('ws-name').textContent = s.workspaceName || 'your workspace';
+  $('ws-addr').textContent = s.workspaceAddress;
+  if (document.activeElement !== $('url') && s.tallyUrl) $('url').value = s.tallyUrl;
+  $('s-tally').classList.toggle('done', s.tallyReachable === true);
+  $('enable-btn').classList.toggle('hidden', s.enabled);
+  $('disable-btn').classList.toggle('hidden', !s.enabled);
+  $('enable-btn').disabled = !s.paired;
+  $('s-sync').classList.toggle('done', s.enabled);
+  const rows = [
+    ['Sync', s.enabled ? (s.pausedByWorkspace ? 'On here, paused in the workspace' : 'On') : 'Off'],
+    ['TallyPrime', yesNo(s.tallyReachable, 'Answering', 'Not answering')],
+    ['Open companies', (s.tallyCompanies || []).join(', ') || '—'],
+    ['Workspace', s.paired ? yesNo(s.workspaceReachable, 'Connected', 'Not reachable') : 'Not paired'],
+    ['Last invoice sent', s.lastSent ? s.lastSent + ' · ' + when(s.lastSentAt) : '—'],
+    ['Sent since start', String(s.sentSinceStart)],
+    ['Agent version', s.version + (s.updateRequired ? ' · update required: download the new version in your workspace' : '')],
+  ];
+  if (s.lastError) rows.push(['Last problem', s.lastError]);
+  $('state').innerHTML = '';
+  for (const [k, v] of rows) {
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = v;
+    $('state').append(dt, dd);
+  }
+}
+
+$('pair-btn').onclick = async () => {
+  say('pair-msg', 'Pairing…');
+  try {
+    await api('/api/pair', { workspaceAddress: $('ws').value, code: $('code').value });
+    $('code').value = '';
+    say('pair-msg', 'Paired.');
+  } catch (e) { say('pair-msg', e.message, true); }
+  refresh();
+};
+$('unpair-btn').onclick = async () => {
+  if (!confirm('Unpair this PC? Invoices stop going to Tally from here, and pairing again needs a new code from your workspace.')) return;
+  try { await api('/api/unpair', {}); say('pair-msg', 'Unpaired.'); } catch (e) { say('pair-msg', e.message, true); }
+  refresh();
+};
+$('tally-btn').onclick = async () => {
+  say('tally-msg', 'Checking…');
+  try {
+    const r = await api('/api/tally', { tallyUrl: $('url').value });
+    say('tally-msg', r.companies.length ? 'Connected. Open companies: ' + r.companies.join(', ') : 'Connected, but no company is open in TallyPrime.');
+  } catch (e) { say('tally-msg', e.message, true); }
+  refresh();
+};
+$('enable-btn').onclick = async () => {
+  say('sync-msg', 'Enabling…');
+  try { await api('/api/enable', { enabled: true }); say('sync-msg', 'Sync is on. You can close this page.'); } catch (e) { say('sync-msg', e.message, true); }
+  refresh();
+};
+$('disable-btn').onclick = async () => {
+  try { await api('/api/enable', { enabled: false }); say('sync-msg', 'Sync paused on this PC.'); } catch (e) { say('sync-msg', e.message, true); }
+  refresh();
+};
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

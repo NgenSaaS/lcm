@@ -177,7 +177,10 @@ services:
       XERO_REDIRECT_URI: ${XERO_REDIRECT_URI:-}
       XERO_WEBHOOK_KEY: ${XERO_WEBHOOK_KEY:-}
       DEMO_REQUEST_UPLOAD_DIR: ${DEMO_REQUEST_UPLOAD_DIR:-/app/uploads/demo-requests}
+      # Tally agent installer + manifest.json, copied by CI; served only to signed-in admins.
+      TALLY_AGENT_DIR: /app/tally-agent
     volumes:
+      - ./tally-agent:/app/tally-agent:ro
       - demo_request_uploads:/app/uploads/demo-requests
       - tenant_exports:/app/uploads/exports
       - import_uploads:/app/uploads/imports

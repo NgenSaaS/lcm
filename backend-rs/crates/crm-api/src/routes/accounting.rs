@@ -270,11 +270,19 @@ async fn retry_outbox(
     Json(json!({"id": job_id, "status": "pending"})).into_response()
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ManualSyncQ {
+    /// Tally agent: which Tally company to post to (default company when absent).
+    tally_company_id: Option<String>,
+}
+
 async fn sync_invoice_manual(
     State(state): State<AppState>,
     jar: CookieJar,
     headers: HeaderMap,
     Path(invoice_id): Path<String>,
+    Query(mq): Query<ManualSyncQ>,
 ) -> impl IntoResponse {
     let user = match require_staff(&state, &headers, &jar).await {
         Ok(u) => u,
@@ -306,7 +314,9 @@ async fn sync_invoice_manual(
         &inv_id,
         &user.tenant_id,
         SyncTrigger::Manual,
-        None,
+        mq.tally_company_id
+            .filter(|c| !c.trim().is_empty())
+            .map(|c| json!({ "tallyCompanyId": c })),
     )
     .await
     {

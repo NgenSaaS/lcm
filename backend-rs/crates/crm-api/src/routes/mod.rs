@@ -35,6 +35,7 @@ pub mod signup;
 pub mod spa_missing;
 pub mod staff;
 pub mod stubs;
+pub mod tally_agent;
 pub mod targets;
 pub mod users_analytics;
 pub mod workspace;
@@ -69,6 +70,7 @@ pub fn router() -> Router<AppState> {
         .merge(customs::router())
         .merge(compliance_ext::router())
         .merge(accounting_ext::router())
+        .merge(tally_agent::router())
         .merge(accounting::router())
         .merge(reports::router())
         .merge(carrier_intel::router())

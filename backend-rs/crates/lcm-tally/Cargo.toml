@@ -1,0 +1,10 @@
+[package]
+name = "lcm-tally"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "TallyPrime XML: sales voucher import requests and reply parsing (shared by crm-api and the Windows agent)"
+
+[dependencies]
+chrono = { workspace = true }
+serde = { workspace = true }

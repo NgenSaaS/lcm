@@ -45,6 +45,7 @@ pub const TOGGLEABLE_MODULES: &[&str] = &[
     "customs_partner",
     "compliance_toolkit",
     "accounting_sync",
+    "tally_agent",
 ];
 
 pub fn primary_admin_id() -> String {

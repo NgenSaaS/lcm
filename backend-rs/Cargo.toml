@@ -23,6 +23,8 @@ members = [
     "crates/worker-doc-extract",
     "crates/worker-auto-approve",
     "crates/lead-ingest",
+    "crates/lcm-tally",
+    "crates/tally-agent",
 ]
 
 [workspace.package]

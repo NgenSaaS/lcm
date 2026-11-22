@@ -20,6 +20,10 @@ export function InvoicesView() {
   const upsertInvoice = useAppStore((s) => s.upsertInvoice)
 
   const [hydrateStatus, setHydrateStatus] = useState('idle')
+  const [sending, setSending] = useState(false)
+  /** Tally companies when the workspace posts to more than one (managers only). */
+  const [tallyCompanies, setTallyCompanies] = useState([])
+  const [tallyCompanyId, setTallyCompanyId] = useState('')
   const printDetailRef = useRef(null)
 
   const client = useMemo(
@@ -65,6 +69,23 @@ export function InvoicesView() {
       cancelled = true
     }
   }, [id, invoice, upsertInvoice])
+
+  useEffect(() => {
+    if (!isApiMode()) return
+    let cancelled = false
+    crmApi
+      .apiGetTallyAgent()
+      .then((d) => {
+        if (cancelled || !d?.available) return
+        const list = d.companies || []
+        setTallyCompanies(list)
+        setTallyCompanyId(list.find((c) => c.isDefault)?.id || '')
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     if (hydrateStatus === 'missing') {
@@ -115,6 +136,48 @@ export function InvoicesView() {
               >
                 Collect payment
               </Button>
+            ) : null}
+            {isApiMode() ? (
+              <>
+                {tallyCompanies.length > 1 ? (
+                  <select
+                    aria-label="Tally company"
+                    className="border border-[var(--lcm-border)] bg-transparent px-2 text-sm"
+                    value={tallyCompanyId}
+                    onChange={(e) => setTallyCompanyId(e.target.value)}
+                  >
+                    {tallyCompanies.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.companyName}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={sending}
+                  data-testid="invoice-send-to-accounting"
+                  onClick={async () => {
+                    setSending(true)
+                    try {
+                      const r = await crmApi.apiSendInvoiceToAccounting(id, {
+                        tallyCompanyId: tallyCompanies.length > 1 ? tallyCompanyId : undefined,
+                      })
+                      toast.success(
+                        r?.status === 'delivered' ? 'Already sent to your accounting software' : 'Queued for your accounting software',
+                      )
+                    } catch (e) {
+                      const d = e?.response?.data?.detail
+                      toast.error(typeof d === 'string' ? d : e?.message || 'Could not send the invoice')
+                    } finally {
+                      setSending(false)
+                    }
+                  }}
+                >
+                  {sending ? 'Sending…' : 'Send to accounting'}
+                </Button>
+              </>
             ) : null}
             <Button to={`/invoices/${id}/edit`} variant="primary">
               Edit invoice

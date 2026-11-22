@@ -265,7 +265,8 @@ async fn module_catalog(
         {"code":"email_templates","label":"Email Templates","dependsOn":[],"alwaysOn":false,"description":"Outbound email templates","dependents":[]},
         {"code":"customs_partner","label":"Customs (partner)","dependsOn":["enquiries"],"alwaysOn":false,"description":"Partner-led ICEGATE/CHA customs jobs — references and handoff, not native filing","dependents":[]},
         {"code":"compliance_toolkit","label":"Compliance toolkit","dependsOn":["enquiries"],"alwaysOn":false,"description":"GSTIN/IEC validators, HS helper, doc readiness, DG prompts, compliance pack PDF","dependents":[]},
-        {"code":"accounting_sync","label":"Accounting sync","dependsOn":["invoices"],"alwaysOn":false,"description":"Push invoices/payments to QuickBooks, Zoho Books, or TallyPrime (outbox + adapters)","dependents":[]}
+        {"code":"accounting_sync","label":"Accounting sync","dependsOn":["invoices"],"alwaysOn":false,"description":"Push invoices/payments to QuickBooks, Zoho Books, or TallyPrime (outbox + adapters)","dependents":["tally_agent"]},
+        {"code":"tally_agent","label":"Tally agent (add-on)","dependsOn":["accounting_sync"],"alwaysOn":false,"description":"Paid add-on: Windows agent that posts invoices straight into TallyPrime","dependents":[]}
     ]);
     let toggleable = json!([
         "clients",
@@ -281,7 +282,8 @@ async fn module_catalog(
         "email_templates",
         "customs_partner",
         "compliance_toolkit",
-        "accounting_sync"
+        "accounting_sync",
+        "tally_agent"
     ]);
     Json(json!({ "modules": modules, "toggleable": toggleable })).into_response()
 }

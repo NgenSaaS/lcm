@@ -14,6 +14,8 @@ urlencode() {
 }
 
 mkdir -p "$DEPLOY_DIR"
+# Tally agent installer folder (filled by the publish-tally-agent CI job; mounted read-only into api).
+mkdir -p "$DEPLOY_DIR/tally-agent"
 cd "$DEPLOY_DIR"
 
 if [[ "$DEPLOY_DIR" == *logistics-crm-deploy* ]]; then

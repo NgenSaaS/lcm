@@ -211,6 +211,8 @@ mod recently_deleted_api_tests;
 #[cfg(test)]
 mod security_hardening_tests;
 #[cfg(test)]
+mod tally_agent_api_tests;
+#[cfg(test)]
 mod targets_api_tests;
 #[cfg(test)]
 mod tenant_isolation_tests;

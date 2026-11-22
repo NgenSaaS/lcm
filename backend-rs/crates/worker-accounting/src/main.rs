@@ -48,6 +48,8 @@ async fn drain_batch(pool: &PgPool) -> Result<usize> {
         r#"SELECT id FROM accounting_sync_outbox
            WHERE status = 'pending'
              AND (next_retry_at IS NULL OR next_retry_at <= NOW())
+             -- Tally jobs are collected by the tenant's Windows agent, not sent from here.
+             AND COALESCE(provider, '') <> 'tally_agent'
            ORDER BY created_at ASC
            FOR UPDATE SKIP LOCKED
            LIMIT 25"#,

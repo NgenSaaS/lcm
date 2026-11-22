@@ -1,5 +1,28 @@
 # Changelog — enterprise transformation
 
+## [Unreleased] — TallyPrime Windows agent, phase 1 (2026-11-22)
+
+Paid add-on module `tally_agent` (off until the platform turns it on for a workspace).
+
+### Added
+- **Windows agent** (`backend-rs/crates/tally-agent`): runs as the Windows service `NgenSaaSTallyAgent` (automatic, delayed start, restarts on failure). Its setup page opens on `127.0.0.1:47321` from the Start menu: pair with the workspace, check TallyPrime, turn sync on. It long-polls the workspace for invoice jobs and posts each voucher to TallyPrime's XML port. A journal of posted jobs stops a voucher being posted twice when an answer is lost.
+- **Installer** (`installer/TallyAgent.wxs`, WiX 5): per-machine MSI; Start-menu shortcut; data folder locked to SYSTEM and Administrators. Uninstalling (not upgrading) runs `tally-agent unpair`.
+- **Only inside the SaaS:** the installer is never a public file. CI copies it to the VPS, and the API serves it only to a signed-in admin or boss of a workspace with the add-on (`GET /api/integrations/tally-agent/download`).
+- **No reuse after uninstall:** pairing needs a one-time code (24 h) made by a signed-in admin. Uninstalling revokes the PC and deletes its credential. The credential is DPAPI-sealed to the machine, stored only as a hash in the CRM, and accepted only on its own workspace's address. A reinstall needs a new code.
+- **CRM:** Settings → Accounting connection gets provider "TallyPrime (Windows agent)" (defaults to "Only when I press Send") and a Tally agent panel. The panel covers download, pairing code, paired PCs (pause, revoke), Tally companies with ledger mapping (ledgers read from Tally), the queue, and failed invoices with Retry. Invoices get a **Send to accounting** button, with a company picker when there are several Tally companies.
+- **API:** `/api/integrations/tally-agent/*` (admin) and `/api/agent/v1/*` (pair, unpair, heartbeat, tally-ledgers, jobs, result).
+- **Voucher XML** (`crates/lcm-tally`): CGST and SGST inside the company's state (or for unregistered customers), IGST across states; optional round-off; stable `REMOTEID`; customer ledger created or updated first. Replies are parsed in UTF-8 or UTF-16.
+- Migration `20261122000001_tally_agent`: tables `accounting_agents`, `accounting_agent_pairing_codes` and `accounting_tally_companies` (RLS). Nullable `leased_until` and `leased_by` columns added to `accounting_sync_outbox`.
+
+### Changed
+- `worker-accounting` skips provider `tally_agent`; those jobs wait for the agent.
+- `POST /api/integrations/accounting/sync/invoices/{id}` accepts an optional `?tallyCompanyId=`.
+- CI: `tally-agent-windows` builds, tests and packages on Windows. It signs when `WINDOWS_CODESIGN_PFX_BASE64` and `WINDOWS_CODESIGN_PASSWORD` are set on the `saas` environment, otherwise it publishes an unsigned preview. `publish-tally-agent` copies the installer to the VPS. The api container mounts `./tally-agent` read-only.
+
+### Not yet (planned)
+- Self-update, a test voucher from the setup page, and credit notes and receipts.
+- A run against a licensed TallyPrime (phase 0 gate): tested here against a TallyPrime stand-in only.
+
 ## [Unreleased] — Sidebar grouped by workflow; Harbour sidebar matches the mockup (2026-11-22)
 
 ### Changed

@@ -648,6 +648,87 @@ jobs:
             echo "On the VPS: \`cat \"\$VPS_DEPLOY_PATH/BOOTSTRAP_CREDENTIALS.txt\"\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # TallyPrime Windows agent: build, test and package on Windows; sign when a certificate is
+  # configured. The installer is never public: it is copied to the VPS and served only by the API
+  # to signed-in workspace admins (GET /api/integrations/tally-agent/download).
+  tally-agent-windows:
+    name: Tally agent (Windows installer)
+    needs: [rust-backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/rust-backend-rewrite'
+    runs-on: windows-latest
+    environment: saas
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: backend-rs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test agent and Tally XML on Windows
+        run: cargo test -p lcm-tally -p tally-agent
+      - name: Build agent
+        run: cargo build --release -p tally-agent
+      - name: Install WiX
+        run: dotnet tool install --global wix --version 5.0.2
+      - name: Package, sign and describe
+        env:
+          PFX_B64: ${{ secrets.WINDOWS_CODESIGN_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Select-String -Path crates/tally-agent/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $exe = 'target/release/tally-agent.exe'
+          $signed = $false
+          $signtool = $null
+          if ($env:PFX_B64) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_B64))
+            $signtool = (Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter signtool.exe | Where-Object FullName -match '\\x64\\' | Select-Object -First 1).FullName
+            & $signtool sign /f $pfx /p $env:PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d "NgenSaaS Tally Agent" $exe
+            if ($LASTEXITCODE -ne 0) { throw 'signing the agent failed' }
+          } else {
+            Write-Host '::warning::WINDOWS_CODESIGN_PFX_BASE64 is not set: the installer is unsigned (Windows SmartScreen will warn).'
+          }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $msi = "NgenSaaS-Tally-Agent-$version.msi"
+          wix build crates/tally-agent/installer/TallyAgent.wxs -arch x64 -d "Version=$version" -d "AgentExe=$exe" -o "dist/$msi"
+          if ($LASTEXITCODE -ne 0) { throw 'wix build failed' }
+          if ($signtool) {
+            & $signtool sign /f $pfx /p $env:PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d "NgenSaaS Tally Agent" "dist/$msi"
+            if ($LASTEXITCODE -ne 0) { throw 'signing the installer failed' }
+            Remove-Item $pfx -Force
+            $signed = $true
+          }
+          $sha = (Get-FileHash "dist/$msi" -Algorithm SHA256).Hash.ToLower()
+          @{ file = $msi; version = $version; sha256 = $sha; signed = $signed; builtAt = (Get-Date).ToUniversalTime().ToString('o') } |
+            ConvertTo-Json | Set-Content -Encoding utf8 dist/manifest.json
+          Get-Content dist/manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tally-agent-dist
+          path: backend-rs/dist/
+          retention-days: 30
+
+  publish-tally-agent:
+    name: Publish Tally agent to ngensaas.shop (private)
+    needs: [tally-agent-windows, deploy-saas]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/rust-backend-rewrite'
+    runs-on: ubuntu-latest
+    environment: saas
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tally-agent-dist
+          path: tally-agent
+      - name: Copy installer to the VPS (served only through the API)
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: tally-agent/*
+          target: ${{ secrets.VPS_DEPLOY_PATH }}
+
   deploy-production:
     name: Deploy (production)
     needs: [build-and-push-rust, build-and-push-workers, build-and-push]

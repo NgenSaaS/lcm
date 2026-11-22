@@ -22,6 +22,18 @@ import { Select } from '../../components/ui/Select'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { toast } from 'sonner'
 import { apiClient } from '../../services/apiClient'
+import { TallyAgentPanel } from './TallyAgentPanel'
+
+/** Plain names for the stored provider codes (values unchanged). */
+const PROVIDER_LABELS = {
+  none: 'None',
+  fake: 'Test (no real sending)',
+  quickbooks: 'QuickBooks',
+  zoho_books: 'Zoho Books',
+  xero: 'Xero',
+  tally_prime: 'TallyPrime (file export)',
+  tally_agent: 'TallyPrime (Windows agent)',
+}
 
 /** Plain names for the stored send modes (values unchanged). */
 const SYNC_MODE_LABELS = {
@@ -179,15 +191,23 @@ export function AccountingSyncSettingsPage() {
             <span className="mb-1 block text-xs font-semibold text-slate-500">Provider</span>
             <Select
               value={form.provider}
-              onChange={(e) => setForm((f) => ({ ...f, provider: e.target.value }))}
+              onChange={(e) =>
+                setForm((f) => ({
+                  ...f,
+                  provider: e.target.value,
+                  // Tally agent starts safest: only invoices someone sends on purpose.
+                  syncMode: e.target.value === 'tally_agent' && f.provider !== 'tally_agent' ? 'manual' : f.syncMode,
+                }))
+              }
             >
-              {(form.providers.length ? form.providers : ['none', 'fake', 'quickbooks', 'zoho_books', 'xero', 'tally_prime']).map(
-                (p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ),
-              )}
+              {(form.providers.length
+                ? form.providers
+                : ['none', 'fake', 'quickbooks', 'zoho_books', 'xero', 'tally_prime', 'tally_agent']
+              ).map((p) => (
+                <option key={p} value={p}>
+                  {PROVIDER_LABELS[p] || p}
+                </option>
+              ))}
             </Select>
           </label>
           <label className="block">
@@ -276,6 +296,8 @@ export function AccountingSyncSettingsPage() {
           </div>
         </div>
       </Card>
+
+      <TallyAgentPanel />
 
       <Card title="Connect your accounting software" subtitle="Sign in to QuickBooks, Zoho or Xero to allow sending" accent="from-blue-800 to-slate-800">
         <div className="flex flex-wrap gap-2 text-sm">
