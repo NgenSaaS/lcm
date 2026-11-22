@@ -1,5 +1,17 @@
 # Changelog — enterprise transformation
 
+## [Unreleased] — Sidebar grouped by workflow; Harbour sidebar matches the mockup (2026-11-22)
+
+### Changed
+- **Sidebar grouping (all roles, by privilege).** The flat "Main menu" list is now: Dashboard · **Sales** (Enquiry inbox, Enquiries, Clients, Quotations, Invoices) · **Lead capture** (My channels, Auto-approval, Upload documents) · **Insights** (Reports, Targets) · **Operations** (Shipments, Customs, Compliance) · **Admin** (Users, Email templates, Accounting connection, Data import, Recently deleted, Audit logs, Security, Settings) · **Account** (Help, Logout). Each item keeps its existing role, privilege and module checks; a group appears only when the user can see at least one of its items. Platform admins keep a **Platform** group at the top.
+- **Admin group** is collapsible, remembers its state per browser, opens automatically on an admin page, and opens for the app tour.
+- **Data import**: "Bulk import" and "Import jobs" are one sidebar item ("Data import"), active on every `/import/*` page; the jobs list stays one click away ("View import jobs"). No route was removed.
+- **Harbour sidebar** (navy mode): gold only on the active item's bar; app name, monogram and section labels in white; section labels 12px; items in Open Sans Light; one collapse chevron instead of two plus a bar.
+
+### Tests
+- Unit: sidebar grouping (`src/layouts/sidebarGroups.test.js`).
+- E2E: nav helper opens the Admin group when needed; role-matrix smoke checks admin links with the group open. Smoke 36/36 locally.
+
 ## [Unreleased] — Landing page: tighter layout (2026-11-20)
 
 ### Changed

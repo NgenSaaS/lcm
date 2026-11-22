@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useNavigate, useLocation } from 'react-router'
+import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAppStore } from '../store/useAppStore'
 import { useEffectiveRole } from '../hooks/useEffectiveRole'
@@ -28,6 +28,7 @@ import { TrialTimer } from '../components/billing/TrialTimer'
 import { NotificationBell } from '../components/automation/NotificationBell'
 import { useMotion } from '../theme/useMotion'
 import { isDemoMode } from '../utils/demoMode'
+import { groupNavItems, readAdminOpen, writeAdminOpen } from './sidebarNav'
 
 const navDef = [
   { to: '/platform', labelKey: 'nav.platform', icon: 'platform', roles: ['admin', 'sales', 'pricing', 'boss'], platformAdminOnly: true },
@@ -47,8 +48,8 @@ const navDef = [
   { to: '/recently-deleted', labelKey: 'nav.recentlyDeleted', icon: 'recentlyDeleted', roles: ['admin', 'sales', 'pricing', 'boss'] },
   { to: '/targets', labelKey: 'nav.targets', icon: 'targets', roles: ['admin', 'boss'] },
   { to: '/accounting/settings', labelKey: 'nav.accounting', icon: 'accounting', roles: ['admin', 'boss'], module: 'accounting_sync' },
-  { to: '/import/upload', labelKey: 'nav.importUpload', icon: 'import', roles: ['admin'], module: 'bulk_import' },
-  { to: '/import/jobs', labelKey: 'nav.importJobs', icon: 'importJobs', roles: ['admin'], module: 'bulk_import' },
+  // One entry for bulk import: the upload page links to past jobs, and the item stays active on /import/*.
+  { to: '/import/upload', labelKey: 'nav.dataImport', icon: 'import', roles: ['admin'], module: 'bulk_import', activePrefix: '/import' },
   { to: '/users', labelKey: 'nav.users', icon: 'users', roles: ['admin', 'boss'] },
   { to: '/email-templates', labelKey: 'nav.emailTemplates', icon: 'mail', roles: ['admin', 'boss'], module: 'email_templates' },
   { to: '/help', labelKey: 'nav.help', icon: 'help', roles: ['admin', 'sales', 'pricing', 'boss'] },
@@ -57,73 +58,11 @@ const navDef = [
   { to: '/settings', labelKey: 'nav.settings', icon: 'settings', roles: ['boss'] },
 ]
 
-/** Sidebar order for everyone except `boss` (still filtered by each item's `roles`). */
-const navOrderNonBoss = [
-  '/platform',
-  '/dashboard',
-  '/clients',
-  '/enquiries',
-  '/automation/inbox',
-  '/automation/channels',
-  '/automation/policies',
-  '/ingest',
-  '/quotations',
-  '/invoices',
-  '/recently-deleted',
-  '/import/upload',
-  '/import/jobs',
-  '/shipments',
-  '/customs',
-  '/compliance',
-  '/reports',
-  '/targets',
-  '/users',
-  '/email-templates',
-  '/help',
-  '/security',
-  '/audit-logs',
-  '/settings',
-]
-
-/** Sidebar order for `boss` only. */
-const navOrderBoss = [
-  '/platform',
-  '/dashboard',
-  '/reports',
-  '/targets',
-  '/clients',
-  '/enquiries',
-  '/automation/inbox',
-  '/automation/channels',
-  '/automation/policies',
-  '/ingest',
-  '/quotations',
-  '/invoices',
-  '/recently-deleted',
-  '/import/upload',
-  '/import/jobs',
-  '/shipments',
-  '/customs',
-  '/compliance',
-  '/users',
-  '/email-templates',
-  '/help',
-  '/security',
-  '/audit-logs',
-  '/settings',
-]
-
-function sortNavForRole(items, role) {
-  const order = role === 'boss' ? navOrderBoss : navOrderNonBoss
-  const rank = (to) => {
-    const i = order.indexOf(to)
-    return i === -1 ? 999 : i
-  }
-  return [...items].sort((a, b) => rank(a.to) - rank(b.to))
-}
-
-function isNavActive(pathname, itemTo) {
+function isNavActive(pathname, item) {
+  const itemTo = typeof item === 'string' ? item : item.to
   if (itemTo === '/dashboard') return pathname === '/dashboard'
+  const prefix = typeof item === 'string' ? null : item.activePrefix
+  if (prefix && (pathname === prefix || pathname.startsWith(`${prefix}/`))) return true
   return pathname === itemTo || pathname.startsWith(`${itemTo}/`)
 }
 
@@ -135,7 +74,7 @@ function canSeeNavItem(item, role, isSuperUser, isPlatformAdmin, enabledModules,
   if (item.to === '/settings' || item.to === '/security' || item.to === '/audit-logs') {
     return canAccessSettings(role, isSuperUser)
   }
-  if (item.to === '/import/upload' || item.to === '/import/jobs') {
+  if (item.to === '/import/upload') {
     return canAccessBulkImport(role, isSuperUser)
   }
   return role ? item.roles.includes(role) : true
@@ -155,57 +94,103 @@ function NavItems({ onNavigate, collapsed }) {
   const location = useLocation()
   const { t } = useI18n()
 
-  const nav = sortNavForRole(
-    navDef.filter((item) =>
-      canSeeNavItem(item, role, isSuperUser, isPlatformAdmin, enabledModules, workspaceless),
-    ),
-    role,
+  const visible = navDef.filter((item) =>
+    canSeeNavItem(item, role, isSuperUser, isPlatformAdmin, enabledModules, workspaceless),
   )
+  const { groups, footer } = groupNavItems(visible)
+
+  const adminGroup = groups.find((g) => g.collapsible)
+  const onAdminPage = Boolean(adminGroup?.items.some((item) => isNavActive(location.pathname, item)))
+  const [adminOpen, setAdminOpen] = useState(readAdminOpen)
+  // The app tour points at admin items too, so it asks the group to open.
+  useEffect(() => {
+    const open = () => setAdminOpen(true)
+    window.addEventListener('lcm:nav-expand-all', open)
+    return () => window.removeEventListener('lcm:nav-expand-all', open)
+  }, [])
 
   const navItemBase =
-    'lcm-transition group flex cursor-pointer items-center gap-3 border-l-[3px] px-3 text-sm font-medium'
+    'app-chrome-nav-item lcm-transition group flex cursor-pointer items-center gap-3 border-l-[3px] px-3 text-sm font-medium'
   const navItemSizing = { minHeight: 'var(--lcm-density-control-h)' }
   const navItemState = (active) =>
     active
       ? 'border-[var(--lcm-primary)] bg-[var(--lcm-sidebar-active)] text-[var(--lcm-sidebar-active-text)]'
       : 'border-transparent text-[var(--lcm-sidebar-text-muted)] hover:bg-[var(--lcm-sidebar-hover)] hover:text-[var(--lcm-sidebar-text)]'
 
-  const linkClass = (itemTo) =>
-    `${navItemBase} ${navItemState(isNavActive(location.pathname, itemTo))} ${
+  const linkClass = (item) =>
+    `${navItemBase} ${navItemState(isNavActive(location.pathname, item))} ${
       collapsed ? 'justify-center px-2' : ''
     }`
   const iconClass =
     'text-[var(--lcm-sidebar-text-muted)] group-aria-[current=page]:text-[var(--lcm-sidebar-active-text)]'
   const navHeadingClass =
-    'app-chrome-nav-heading mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--lcm-sidebar-brand)]'
+    'app-chrome-nav-heading mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--lcm-sidebar-brand)]'
+
+  const renderItem = (item) => {
+    const active = isNavActive(location.pathname, item)
+    return (
+      <Link
+        key={item.to}
+        to={item.to}
+        onClick={onNavigate}
+        className={linkClass(item)}
+        style={navItemSizing}
+        aria-current={active ? 'page' : undefined}
+        title={collapsed ? t(item.labelKey) : undefined}
+        data-tour={`nav${item.to.replace(/\//g, '-')}`}
+        data-testid={`nav-${item.to.replace(/^\//, '').replace(/\//g, '-')}`}
+      >
+        <span className={iconClass}>{navIcons[item.icon]}</span>
+        {!collapsed ? <span>{t(item.labelKey)}</span> : null}
+      </Link>
+    )
+  }
 
   return (
-    <nav className={`flex flex-col ${collapsed ? 'items-stretch' : ''}`}>
-      {!collapsed ? <p className={navHeadingClass}>{t('nav.mainMenu')}</p> : null}
-      <div className="app-nav-list flex flex-col gap-0">
-        {nav.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.navEnd === true}
-            onClick={onNavigate}
-            className={linkClass(item.to)}
-            style={navItemSizing}
-            title={collapsed ? t(item.labelKey) : undefined}
-            data-tour={`nav${item.to.replace(/\//g, '-')}`}
-            data-testid={`nav-${item.to.replace(/^\//, '').replace(/\//g, '-')}`}
-          >
-            <span className={iconClass}>{navIcons[item.icon]}</span>
-            {!collapsed ? <span>{t(item.labelKey)}</span> : null}
-          </NavLink>
-        ))}
-      </div>
+    <nav className={`flex flex-col ${collapsed ? 'items-stretch' : ''}`} data-testid="app-sidebar-nav">
+      {groups.map((group, gi) => {
+        const isAdmin = Boolean(group.collapsible)
+        const open = !isAdmin || collapsed || adminOpen || onAdminPage
+        const listId = `nav-group-${group.id}`
+        return (
+          <div key={group.id} className={gi > 0 ? 'mt-5' : ''} data-testid={`nav-group-${group.id}`}>
+            {collapsed ? (
+              gi > 0 ? <div className="mb-2 border-t border-[var(--lcm-sidebar-border)]" /> : null
+            ) : isAdmin ? (
+              <button
+                type="button"
+                className={`${navHeadingClass} app-chrome-nav-group-toggle flex w-full cursor-pointer items-center justify-between border-0 bg-transparent py-1 text-left`}
+                aria-expanded={open}
+                aria-controls={listId}
+                disabled={onAdminPage}
+                onClick={() => {
+                  const next = !adminOpen
+                  setAdminOpen(next)
+                  writeAdminOpen(next)
+                }}
+                data-testid="nav-group-admin-toggle"
+              >
+                <span>{t(group.labelKey)}</span>
+                <span aria-hidden="true" className="text-sm font-light leading-none">{open ? '−' : '+'}</span>
+              </button>
+            ) : group.labelKey ? (
+              <p className={navHeadingClass}>{t(group.labelKey)}</p>
+            ) : null}
+            {open ? (
+              <div id={listId} className="app-nav-list flex flex-col gap-0">
+                {group.items.map(renderItem)}
+              </div>
+            ) : null}
+          </div>
+        )
+      })}
 
       {!collapsed ? (
         <p className={`${navHeadingClass} mt-6`}>{t('nav.account')}</p>
       ) : (
         <div className="my-3 border-t border-[var(--lcm-sidebar-border)]" />
       )}
+      {footer.map(renderItem)}
       {!isAuthed ? (
         <NavLink
           to="/login"

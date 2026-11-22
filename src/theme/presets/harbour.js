@@ -5,7 +5,7 @@
  * surfaces separated by 1px lines, and gold reserved for the next action.
  * Palette and pinned inks come from the shared three-colour factory.
  */
-import { tricolorPreset } from './tricolor.js'
+import { tricolorPreset, WHITE } from './tricolor.js'
 
 export const harbour = tricolorPreset({
   id: 'harbour',
@@ -17,4 +17,8 @@ export const harbour = tricolorPreset({
     mono: "'Open Sans Variable', 'Open Sans'",
     googleFonts: '',
   },
+  // Gold marks one thing in the sidebar: the active item's bar. Name, section labels and
+  // the active item's text stay white on navy.
+  dark: { sidebarActiveText: WHITE },
+  pinsDark: { sidebarBrand: WHITE, sidebarBrandAlt: WHITE },
 })

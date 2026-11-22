@@ -27,7 +27,7 @@ export function AppBrandMark({ size = 'sidebar', showName = true, className = ''
   const monogramClass =
     size === 'loginCorner'
       ? 'flex h-11 w-11 shrink-0 items-center justify-center border border-slate-200 bg-[var(--color-va-blue)] text-lg font-bold text-white shadow-sm dark:border-slate-600'
-      : 'flex h-10 w-10 shrink-0 items-center justify-center border border-[var(--color-va-sidebar-border)] bg-[var(--color-va-blue)] text-lg font-bold text-white shadow-sm'
+      : 'app-brand-monogram flex h-10 w-10 shrink-0 items-center justify-center border border-[var(--color-va-sidebar-border)] bg-[var(--color-va-blue)] text-lg font-bold text-white shadow-sm'
 
   const initial = (name || 'N').trim().charAt(0).toUpperCase() || 'N'
   const marketing = onMarketing || (typeof window !== 'undefined' && isMarketingHost())

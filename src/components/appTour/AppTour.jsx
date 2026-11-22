@@ -37,6 +37,8 @@ export function AppTour({ role, open, onClose }) {
   useEffect(() => {
     if (!open) return
     setIndex(0)
+    // Admin items sit in a collapsible sidebar group; open it so every step has its target.
+    window.dispatchEvent(new CustomEvent('lcm:nav-expand-all'))
   }, [open, role])
 
   useLayoutEffect(() => {

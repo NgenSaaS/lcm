@@ -6,11 +6,13 @@
  */
 import { expect, test } from '@playwright/test'
 import { prepareBrowserShell, loginAs, goToNav } from '../../helpers/index.js'
+import { expandSidebarAdmin } from '../../helpers/nav.js'
 import { roles, tenantSlug } from '../../fixtures/roles.js'
 import { BulkImportPage } from '../../pages/crm/OtherPages.js'
 
 async function tryOpenUpload(page) {
   await loginAs(page, { role: 'admin', expectPath: /\/(dashboard|platform|clients)/ })
+  await expandSidebarAdmin(page)
   const nav = page.getByTestId('nav-import-upload')
   const visible = await nav.isVisible({ timeout: 3_000 }).catch(() => false)
   test.skip(!visible, 'Bulk import requires admin + superUser (nav hidden)')
@@ -54,7 +56,7 @@ test.describe('bulk import pages @bulk-import-actions @crm @api @staging', () =>
 
   test('02 import jobs list soft @bulk-import-actions', async ({ page }) => {
     await tryOpenUpload(page)
-    const jobsNav = page.getByTestId('nav-import-jobs')
+    const jobsNav = page.getByRole('link', { name: /View import jobs/i })
     if (await jobsNav.isVisible().catch(() => false)) {
       await goToNav(page, 'Import jobs')
       await expect(page).toHaveURL(/\/import\/jobs/)

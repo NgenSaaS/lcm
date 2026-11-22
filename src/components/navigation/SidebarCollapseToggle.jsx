@@ -18,7 +18,7 @@ export function SidebarCollapseToggle({ collapsed, onClick }) {
       aria-label={label}
     >
       <span
-        className="inline-flex items-center gap-px py-3 opacity-70 transition-opacity group-hover:opacity-100"
+        className="sidebar-collapse-grip inline-flex items-center gap-px py-3 opacity-70 transition-opacity group-hover:opacity-100"
         style={{ borderLeft: '2px solid var(--lcm-sidebar-border)' }}
         aria-hidden
       >
@@ -28,7 +28,7 @@ export function SidebarCollapseToggle({ collapsed, onClick }) {
         />
         <FaIcon
           icon={chevron}
-          className="text-[12px] text-[var(--color-va-brand-word-2)] transition-colors group-hover:brightness-110"
+          className="sidebar-collapse-chevron-2 text-[12px] text-[var(--color-va-brand-word-2)] transition-colors group-hover:brightness-110"
         />
       </span>
     </button>

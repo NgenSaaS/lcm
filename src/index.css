@@ -1060,6 +1060,32 @@ html[data-tricolor] .app-chrome-sidebar [aria-current='page'] {
   box-shadow: inset 3px 0 0 var(--lcm-accent);
   font-weight: 600;
 }
+/* Sidebar: Light items, 12px white section labels, one collapse chevron, flat monogram */
+html[data-tricolor] .app-chrome-sidebar :is(.app-chrome-nav-item, [data-testid='nav-logout']):not([aria-current='page']),
+html[data-tricolor] .app-chrome-sidebar [data-testid='nav-logout'] * {
+  font-weight: 300 !important;
+}
+html[data-tricolor] .app-chrome-sidebar .app-chrome-nav-heading {
+  font-size: 0.75rem;
+  color: var(--lcm-sidebar-text);
+}
+html[data-tricolor] .app-chrome-nav-group-toggle:disabled {
+  cursor: default;
+  opacity: 1;
+}
+html[data-tricolor] .sidebar-collapse-chevron-2 {
+  display: none;
+}
+html[data-tricolor] .sidebar-collapse-grip {
+  border-left: 0 !important;
+}
+html[data-tricolor] .app-chrome-sidebar .app-brand-monogram {
+  background: transparent;
+  border: 1px solid var(--lcm-sidebar-text);
+  color: var(--lcm-sidebar-text);
+  font-weight: 300;
+  box-shadow: none;
+}
 html[data-tricolor][data-mode='light'] .app-chrome-sidebar [aria-current='page'] {
   box-shadow: none;
 }

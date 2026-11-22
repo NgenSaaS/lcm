@@ -12,6 +12,7 @@ test.describe('role matrix @smoke', () => {
     await loginAs(page, { role: 'sales' })
     const nav = new NavSidebar(page)
     await nav.expectVisible(['Dashboard', 'Clients', 'Enquiries', 'Quotations', 'Invoices'])
+    await nav.expandAdmin()
     await expect(nav.link('Settings')).toHaveCount(0)
     await expect(nav.link('Users')).toHaveCount(0)
   })
