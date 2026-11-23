@@ -18,6 +18,7 @@ import { PrivacyPage } from './pages/marketing/PrivacyPage'
 import { TermsPage } from './pages/marketing/TermsPage'
 import { MarketingResourcePage } from './pages/marketing/MarketingResourcePage'
 import { LoginPage } from './pages/Login'
+import { ImpersonatePage } from './pages/ImpersonatePage'
 import { WorkspaceNotFoundPage } from './pages/WorkspaceNotFound'
 import { ActivatePage } from './pages/Activate'
 import { PlatformPage } from './pages/Platform'
@@ -120,6 +121,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/impersonate" element={<ImpersonatePage />} />
         <Route
           path="/register"
           element={softHide ? <Navigate to="/login" replace /> : <RegisterPage />}

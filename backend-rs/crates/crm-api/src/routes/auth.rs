@@ -316,6 +316,11 @@ pub async fn me(
         _ => {}
     }
 
+    let impersonation = match crate::routes::impersonation::check_token(&state, &claims).await {
+        Ok(i) => i,
+        Err(e) => return e.into_response(),
+    };
+
     let user: Option<UserRow> = sqlx::query_as(
         r#"
         SELECT id, COALESCE(tenant_id, '') AS tenant_id, email, name, role, hashed_password,
@@ -365,6 +370,13 @@ pub async fn me(
         crate::routes::json_util::enabled_modules_for_tenant(&state.db, &user.tenant_id).await
     };
 
+    let impersonation = match &impersonation {
+        Some(check) => {
+            Some(crate::routes::impersonation::me_details(&state, &user.tenant_id, check).await)
+        }
+        None => None,
+    };
+
     Json(MeResponse {
         id: user.id,
         email: user.email,
@@ -382,6 +394,7 @@ pub async fn me(
         client_id: user.client_id,
         avatar_url,
         enabled_modules,
+        impersonation,
     })
     .into_response()
 }
@@ -509,6 +522,9 @@ pub async fn change_password(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    if let Err(e) = crate::routes::impersonation::refuse_when_impersonating(&user) {
+        return e.into_response();
+    }
     if user.role != "client_portal" {
         return (
             StatusCode::FORBIDDEN,
@@ -591,6 +607,14 @@ pub async fn logout(
     jar: CookieJar,
     headers: HeaderMap,
 ) -> impl IntoResponse {
+    if let Some(claims) = lcm_auth::extract_bearer(&headers)
+        .and_then(|t| decode_token(&state.auth, &t).ok())
+        .filter(|c| c.imp.is_some())
+    {
+        // The tab shares the super admin's cookies: end the impersonation, keep their session.
+        return crate::routes::impersonation::end_by_claims(&state, &headers, &claims, "logout")
+            .await;
+    }
     let fail_closed = state.environment == "production";
     let mut redis = state.redis.clone();
     if let Some(token) = extract_access_token(&headers, &jar) {

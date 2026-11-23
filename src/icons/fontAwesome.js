@@ -5,6 +5,7 @@
 import { config, library } from '@fortawesome/fontawesome-svg-core'
 import '@fortawesome/fontawesome-svg-core/styles.css'
 import {
+  faUserSecret,
   faBan,
   faBell,
   faInbox,
@@ -51,6 +52,7 @@ import {
 config.autoAddCss = false
 
 library.add(
+  faUserSecret,
   faBan,
   faBell,
   faInbox,
@@ -130,4 +132,5 @@ export const FA_TABLE = {
   ban: 'ban',
   check: 'check',
   users: 'users',
+  impersonate: 'user-secret',
 }

@@ -13,6 +13,7 @@ pub mod document_numbering;
 pub mod enquiries;
 pub mod enquiry_persist;
 pub mod health;
+pub mod impersonation;
 pub mod import_jobs;
 pub mod inbound_webhooks;
 pub mod internal_api;
@@ -62,6 +63,7 @@ pub fn router() -> Router<AppState> {
         .merge(settings::router())
         .merge(billing::router())
         .merge(payments::router())
+        .merge(impersonation::router())
         .merge(platform::router())
         .merge(platform_admin::router())
         .merge(import_jobs::router())

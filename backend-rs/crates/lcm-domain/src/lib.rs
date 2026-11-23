@@ -63,6 +63,10 @@ pub struct MeResponse {
     pub client_id: Option<String>,
     pub avatar_url: Option<String>,
     pub enabled_modules: Vec<String>,
+    /// Present when a super admin is impersonating this user (`actorName`, `expiresAt`, …).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<Object>)]
+    pub impersonation: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]

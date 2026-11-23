@@ -28,6 +28,11 @@ import { toast } from 'sonner'
 import { ListExportButton } from '../../components/export/ExportModal'
 import { fetchAllListRows } from '../../services/crmExport'
 import { InviteTeammateButton, PendingInvitesCard } from '../../components/users/TeamInvites'
+import {
+  ActiveImpersonationNotice,
+  ImpersonateDialog,
+  canImpersonateRow,
+} from '../../components/impersonation/ImpersonateAction'
 
 const columnHelper = createColumnHelper()
 
@@ -61,6 +66,10 @@ export function UsersList() {
   const fileInputRef = useRef(null)
   const [viewRow, setViewRow] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
+  const [impersonateRow, setImpersonateRow] = useState(null)
+  const [impersonationKey, setImpersonationKey] = useState(0)
+  const me = useAppStore((s) => s.auth?.user)
+  const canImpersonate = isApiMode() && me?.role === 'admin' && Boolean(me?.isSuperUser) && !me?.impersonation
 
   function setTab(next) {
     setSearchParams(next === TAB_CLIENT ? { tab: TAB_CLIENT } : {}, { replace: true })
@@ -184,6 +193,17 @@ export function UsersList() {
             <IconButton action="edit" title="Edit" onClick={() => navigate(`/users/${row.original.id}/edit?tab=${tab}`)}>
               {icons.pencil}
             </IconButton>
+            {canImpersonate && canImpersonateRow(row.original, me) ? (
+              <IconButton
+                action="assign"
+                title={`Impersonate ${row.original.name || row.original.email}`}
+                label="Impersonate"
+                data-testid={`impersonate-${row.original.id}`}
+                onClick={() => setImpersonateRow(row.original)}
+              >
+                {icons.impersonate}
+              </IconButton>
+            ) : null}
             {tab === TAB_APP ? (
               <IconButton action="delete" title="Delete" onClick={() => setDeleteId(row.original.id)}>
                 {icons.trash}
@@ -195,7 +215,7 @@ export function UsersList() {
       }),
     )
     return base
-  }, [navigate, tab, clientLabelById])
+  }, [navigate, tab, clientLabelById, canImpersonate, me])
 
   function downloadJson() {
     const json = getUsersJsonString()
@@ -285,6 +305,8 @@ export function UsersList() {
         ) : null}
       </div>
 
+      {canImpersonate ? <ActiveImpersonationNotice refreshKey={impersonationKey} /> : null}
+
       {isApiMode() && tab === TAB_APP ? <PendingInvitesCard /> : null}
 
       <div className="flex flex-wrap gap-2">
@@ -366,6 +388,12 @@ export function UsersList() {
       <Modal open={!!viewRow} title="User details" onClose={() => setViewRow(null)} wide>
         {viewRow ? <UserDetailView user={viewRow} /> : null}
       </Modal>
+
+      <ImpersonateDialog
+        user={impersonateRow}
+        onClose={() => setImpersonateRow(null)}
+        onStarted={() => setImpersonationKey((k) => k + 1)}
+      />
 
       <ConfirmDialog
         open={!!deleteId}

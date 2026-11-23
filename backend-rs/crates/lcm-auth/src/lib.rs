@@ -66,6 +66,12 @@ pub struct TokenClaims {
     pub iat: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tenant_id: Option<String>,
+    /// Impersonation: the super admin acting as `sub` (absent on normal tokens).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub act: Option<String>,
+    /// Impersonation: the `user_impersonations` row this token is bound to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imp: Option<String>,
 }
 
 pub fn create_access_token(
@@ -81,6 +87,35 @@ pub fn create_access_token(
         exp: (now + Duration::minutes(cfg.jwt_expire_minutes)).timestamp(),
         iat: now.timestamp(),
         tenant_id: tenant_id.map(|s| s.to_string()),
+        act: None,
+        imp: None,
+    };
+    Ok(encode(
+        &Header::new(cfg.jwt_algorithm),
+        &claims,
+        &EncodingKey::from_secret(cfg.jwt_secret.as_bytes()),
+    )?)
+}
+
+/// Short-lived access token for a super admin acting as `user_id` (no refresh token exists for
+/// it). Every request with it is checked against the impersonation row `imp_id`.
+pub fn create_impersonation_token(
+    cfg: &AuthConfig,
+    user_id: &str,
+    tenant_id: &str,
+    actor_id: &str,
+    imp_id: &str,
+    expires_at: chrono::DateTime<Utc>,
+) -> Result<String> {
+    let claims = TokenClaims {
+        sub: user_id.to_string(),
+        jti: Uuid::new_v4().to_string(),
+        typ: "access".into(),
+        exp: expires_at.timestamp(),
+        iat: Utc::now().timestamp(),
+        tenant_id: Some(tenant_id.to_string()),
+        act: Some(actor_id.to_string()),
+        imp: Some(imp_id.to_string()),
     };
     Ok(encode(
         &Header::new(cfg.jwt_algorithm),
@@ -98,6 +133,8 @@ pub fn create_refresh_token(cfg: &AuthConfig, user_id: &str) -> Result<String> {
         exp: (now + Duration::days(cfg.jwt_refresh_expire_days)).timestamp(),
         iat: now.timestamp(),
         tenant_id: None,
+        act: None,
+        imp: None,
     };
     Ok(encode(
         &Header::new(cfg.jwt_algorithm),
@@ -391,6 +428,8 @@ pub fn create_mfa_pending_token(
         exp: (now + Duration::minutes(5)).timestamp(),
         iat: now.timestamp(),
         tenant_id: tenant_id.map(|s| s.to_string()),
+        act: None,
+        imp: None,
     };
     Ok(encode(
         &Header::new(cfg.jwt_algorithm),
@@ -540,4 +579,12 @@ pub struct UserRow {
     pub is_platform_admin: bool,
     pub client_id: Option<String>,
     pub must_change_password: bool,
+    /// Set (by `require_authenticated`) when a super admin is impersonating this user.
+    #[sqlx(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub impersonated_by: Option<String>,
+    /// The impersonation row behind the current request, when impersonating.
+    #[sqlx(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub impersonation_id: Option<String>,
 }

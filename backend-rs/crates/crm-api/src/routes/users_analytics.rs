@@ -438,6 +438,16 @@ pub async fn update_user(
         {
             return e.into_response();
         }
+        if actor.impersonated_by.is_some()
+            && (body.password.as_deref().is_some_and(|p| !p.is_empty())
+                || body.is_super_user.is_some())
+        {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(json!({"detail": "Passwords and super-admin access cannot be changed while impersonating"})),
+            )
+                .into_response();
+        }
         let removes_super = role.is_some_and(|r| r != "admin") || body.is_super_user == Some(false);
         if let Err(e) = guard_super_admin_target(&state.db, &actor, &id, removes_super).await {
             return e.into_response();
@@ -936,6 +946,8 @@ mod staff_rule_tests {
             is_platform_admin: false,
             client_id: None,
             must_change_password: false,
+            impersonated_by: None,
+            impersonation_id: None,
         }
     }
 

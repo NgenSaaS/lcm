@@ -12,6 +12,36 @@ export async function apiLogin(email, password, { mfaCode, mfaToken } = {}) {
   return data
 }
 
+/** Super admin: start impersonating a user of the same workspace → one-time hand-off code. */
+export async function apiStartImpersonation(userId) {
+  const { data } = await apiClient.post(`/api/users/${encodeURIComponent(userId)}/impersonate`)
+  return data
+}
+
+/** Super admin: the open impersonation, if any → `{ active: {id, target, expiresAt} | null }`. */
+export async function apiGetActiveImpersonation() {
+  const { data } = await apiClient.get('/api/users/impersonation', { skipGlobalLoader: true })
+  return data
+}
+
+/** Super admin: end the open impersonation from their own tab. */
+export async function apiEndOwnImpersonation() {
+  const { data } = await apiClient.delete('/api/users/impersonation')
+  return data
+}
+
+/** Impersonation tab: swap the hand-off code (the browser's own session must be present). */
+export async function apiExchangeImpersonation(code) {
+  const { data } = await apiClient.post('/api/auth/impersonation/exchange', { code }, { skipGlobalLoader: true })
+  return data
+}
+
+/** Impersonation tab: end this impersonation. */
+export async function apiEndImpersonation() {
+  const { data } = await apiClient.post('/api/auth/impersonation/end', null, { skipGlobalLoader: true })
+  return data
+}
+
 export async function apiLogout() {
   try {
     await apiClient.post('/api/auth/logout', null, { skipGlobalLoader: true })

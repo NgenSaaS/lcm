@@ -62,6 +62,7 @@ pub async fn require_authenticated(
         }
         _ => {}
     }
+    let impersonation = crate::routes::impersonation::check_token(state, &claims).await?;
     let tid_claim = claims.tenant_id.clone();
     let user_result = if let Some(ref tid) = tid_claim {
         sqlx::query_as::<_, UserRow>(
@@ -91,7 +92,7 @@ pub async fn require_authenticated(
         .fetch_optional(&state.db)
         .await
     };
-    let user: UserRow = match user_result {
+    let mut user: UserRow = match user_result {
         Ok(Some(u)) => u,
         Ok(None) => {
             return Err((
@@ -107,6 +108,10 @@ pub async fn require_authenticated(
             ));
         }
     };
+    if let Some(imp) = impersonation {
+        user.impersonated_by = Some(imp.actor_id);
+        user.impersonation_id = Some(imp.imp_id);
+    }
     ensure_workspace_matches(state, headers, &user).await?;
     Ok(user)
 }

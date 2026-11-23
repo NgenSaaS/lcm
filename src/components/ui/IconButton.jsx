@@ -48,12 +48,14 @@ export function IconButton({
   disabled,
   onClick,
   children,
+  ...rest
 }) {
   const word = showLabel ? (label ?? shortActionLabel(title)) : ''
   // Keep destructive actions a little apart from the others to avoid mis-clicks.
   const spacing = action === 'delete' && showLabel ? 'ml-2' : ''
   return (
     <button
+      {...rest}
       type={type}
       title={title}
       aria-label={title}

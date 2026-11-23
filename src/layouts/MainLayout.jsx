@@ -29,6 +29,7 @@ import { NotificationBell } from '../components/automation/NotificationBell'
 import { useMotion } from '../theme/useMotion'
 import { isDemoMode } from '../utils/demoMode'
 import { groupNavItems, readAdminOpen, writeAdminOpen } from './sidebarNav'
+import { ImpersonationBanner } from '../components/impersonation/ImpersonationBanner'
 
 const navDef = [
   { to: '/platform', labelKey: 'nav.platform', icon: 'platform', roles: ['admin', 'sales', 'pricing', 'boss'], platformAdminOnly: true },
@@ -320,6 +321,7 @@ export function MainLayout() {
       </AnimatePresence>
 
       <div className="app-shell-main flex min-w-0 flex-1 flex-col">
+        <ImpersonationBanner />
         <header className="app-chrome-header lcm-elev-sm z-30 flex shrink-0 items-center justify-between gap-3 border-b border-[var(--lcm-border)] bg-[var(--lcm-header)] px-4 py-3.5 text-[var(--lcm-header-text)]">
           <div className="flex items-center gap-3">
             <Button

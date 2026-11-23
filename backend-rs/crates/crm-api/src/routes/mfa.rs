@@ -37,6 +37,9 @@ async fn enroll(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    if let Err(e) = crate::routes::impersonation::refuse_when_impersonating(&user) {
+        return e.into_response();
+    }
     let secret = generate_totp_secret();
     let enc = encrypt_secret(&secret);
     let _ = sqlx::query(
@@ -67,6 +70,9 @@ async fn confirm(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    if let Err(e) = crate::routes::impersonation::refuse_when_impersonating(&user) {
+        return e.into_response();
+    }
     let code = body.code.unwrap_or_default();
     let stored: Option<(String,)> =
         sqlx::query_as("SELECT secret_encrypted FROM user_mfa_secrets WHERE user_id = $1")
@@ -118,6 +124,9 @@ async fn disable(
         Ok(u) => u,
         Err(e) => return e.into_response(),
     };
+    if let Err(e) = crate::routes::impersonation::refuse_when_impersonating(&user) {
+        return e.into_response();
+    }
     let code = body.code.unwrap_or_default();
     let stored: Option<(String, bool)> = sqlx::query_as(
         "SELECT secret_encrypted, COALESCE(enabled,false) FROM user_mfa_secrets WHERE user_id = $1",

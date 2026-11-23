@@ -1,8 +1,9 @@
 import { clearAllFormDrafts } from '../utils/formDrafts'
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import { nanoid } from 'nanoid'
 import { STORAGE_KEY } from '../services/storageService'
+import { getImpersonation, isImpersonationTab, showImpersonationEnded } from '../services/impersonation'
 import {
   readUsers,
   createUserRecord,
@@ -603,6 +604,7 @@ export const useAppStore = create(
             tenantId: me.tenantId ?? me.tenant_id ?? null,
             tenantSlug: me.tenantSlug ?? me.tenant_slug ?? null,
             isPlatformAdmin: Boolean(me.isPlatformAdmin ?? me.is_platform_admin),
+            impersonation: me.impersonation || null,
             enabledModules: Array.isArray(me.enabledModules)
               ? me.enabledModules
               : Array.isArray(me.enabled_modules)
@@ -701,6 +703,12 @@ export const useAppStore = create(
         clearLastActivityAt()
         resetRequestLoading()
         set({ auth: initialAuth(), crmShellReady: false })
+        if (isApiMode() && getImpersonation()) {
+          // Logging out of an impersonated tab ends the impersonation only; the browser's own
+          // (super admin) session stays signed in.
+          void crmApi.apiLogout().finally(() => showImpersonationEnded('ended'))
+          return
+        }
         if (isApiMode()) {
           void crmApi.apiLogout()
         }
@@ -724,6 +732,7 @@ export const useAppStore = create(
             tenantId: me.tenantId ?? me.tenant_id ?? null,
             tenantSlug: me.tenantSlug ?? me.tenant_slug ?? null,
             isPlatformAdmin: Boolean(me.isPlatformAdmin ?? me.is_platform_admin),
+            impersonation: me.impersonation || null,
             enabledModules: Array.isArray(me.enabledModules)
               ? me.enabledModules
               : Array.isArray(me.enabled_modules)
@@ -1348,6 +1357,8 @@ export const useAppStore = create(
     }),
     {
       name: STORAGE_KEY,
+      // An impersonation tab keeps its state to itself (sessionStorage), never the super admin's.
+      storage: createJSONStorage(() => (isImpersonationTab() ? sessionStorage : localStorage)),
       version: 17,
       partialize: (state) => {
         const api = isApiMode()

@@ -9,6 +9,7 @@ import App from './App.jsx'
 import { QueryProvider } from './providers/QueryProvider.jsx'
 import { I18nProvider } from './i18n/I18nProvider.jsx'
 import { bindApiAuth } from './services/apiClient'
+import { getImpersonation, impersonationToken, showImpersonationEnded } from './services/impersonation'
 import { useAppStore } from './store/useAppStore'
 import { STORAGE_KEY } from './services/storageService'
 import { bootstrapThemeFromPersistedState, setMarketingSurface } from './theme/applyTheme'
@@ -39,8 +40,15 @@ if (
 bootstrapDocumentThemeFromStorage()
 
 bindApiAuth({
-  getToken: () => useAppStore.getState().auth?.token,
-  onUnauthorized: () => useAppStore.getState().logout(),
+  // An impersonation tab sends its own short-lived token; other tabs use the cookie session.
+  getToken: () => impersonationToken() || useAppStore.getState().auth?.token,
+  onUnauthorized: () => {
+    if (getImpersonation()) {
+      showImpersonationEnded('expired')
+      return
+    }
+    useAppStore.getState().logout()
+  },
 })
 
 createRoot(document.getElementById('root')).render(
