@@ -88,6 +88,52 @@ pub fn check_staff_write(
     Ok(())
 }
 
+/// Super admins are protected: only another super admin (or a platform admin) may change or
+/// delete one, and a workspace always keeps at least one super admin. `removes_super` is true when
+/// the change would take super-admin away (demotion, flag cleared, or deletion).
+async fn guard_super_admin_target(
+    db: &sqlx::PgPool,
+    actor: &lcm_auth::UserRow,
+    target_id: &str,
+    removes_super: bool,
+) -> Result<(), (StatusCode, Json<Value>)> {
+    let target_super: bool = sqlx::query_scalar(
+        "SELECT COALESCE(is_super_user, false) FROM users WHERE id = $1 AND tenant_id = $2",
+    )
+    .bind(target_id)
+    .bind(&actor.tenant_id)
+    .fetch_optional(db)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or(false);
+    if !target_super {
+        return Ok(());
+    }
+    if !(actor.is_super_user || actor.is_platform_admin) {
+        return Err(forbidden(
+            "Only a super admin can change or remove a super admin",
+        ));
+    }
+    if removes_super {
+        let others: i64 = sqlx::query_scalar(
+            r#"SELECT COUNT(*) FROM users
+               WHERE tenant_id = $1 AND id <> $2 AND role = 'admin' AND COALESCE(is_super_user, false)"#,
+        )
+        .bind(&actor.tenant_id)
+        .bind(target_id)
+        .fetch_one(db)
+        .await
+        .unwrap_or(0);
+        if others == 0 {
+            return Err(bad(
+                "A workspace must keep at least one super admin. Make another admin a super admin first.",
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// A new password (when one is given) must meet the platform password policy.
 pub fn check_new_password(pw: Option<&str>) -> Result<Option<String>, (StatusCode, Json<Value>)> {
     let Some(pw) = pw.filter(|p| !p.is_empty()) else {
@@ -392,6 +438,10 @@ pub async fn update_user(
         {
             return e.into_response();
         }
+        let removes_super = role.is_some_and(|r| r != "admin") || body.is_super_user == Some(false);
+        if let Err(e) = guard_super_admin_target(&state.db, &actor, &id, removes_super).await {
+            return e.into_response();
+        }
         let hash = match check_new_password(body.password.as_deref()) {
             Ok(h) => h,
             Err(e) => return e.into_response(),
@@ -483,6 +533,9 @@ pub async fn delete_user(
             Json(json!({"detail": "Cannot delete yourself"})),
         )
             .into_response();
+    }
+    if let Err(e) = guard_super_admin_target(&state.db, &actor, &id, true).await {
+        return e.into_response();
     }
     let n = sqlx::query("DELETE FROM users WHERE id = $1 AND tenant_id = $2")
         .bind(&id)

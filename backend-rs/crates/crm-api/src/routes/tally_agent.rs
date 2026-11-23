@@ -150,8 +150,12 @@ fn is_manager(u: &lcm_auth::UserRow) -> bool {
     u.role == "admin" || u.role == "boss" || u.is_super_user || u.is_platform_admin
 }
 
-/// Paid add-on: on only when the platform switched it on for this workspace.
+/// Paid add-on: on only when the platform switched it on for this workspace (always on in the
+/// platform owner's own workspace).
 async fn module_on(state: &AppState, tenant_id: &str) -> bool {
+    if crate::routes::json_util::is_platform_workspace(&state.db, tenant_id).await {
+        return true;
+    }
     sqlx::query_scalar::<_, bool>(
         "SELECT enabled FROM tenant_modules WHERE tenant_id = $1 AND module_code = $2",
     )

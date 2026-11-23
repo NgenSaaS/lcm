@@ -47,8 +47,26 @@ pub const TOGGLEABLE_MODULES: &[&str] = &[
 /// Paid add-ons: off until the platform switches them on for a workspace.
 const OPT_IN_MODULES: &[&str] = &["tally_agent"];
 
+/// The platform's own workspace: every module is always on there, whatever its switches say.
+pub async fn is_platform_workspace(db: &sqlx::PgPool, tenant_id: &str) -> bool {
+    !tenant_id.is_empty()
+        && crate::routes::platform_admin::management_tenant_id(db)
+            .await
+            .as_deref()
+            == Some(tenant_id)
+}
+
 /// Resolve enabled module codes for `/me` (always-on ∪ enabled toggleable rows).
 pub async fn enabled_modules_for_tenant(db: &sqlx::PgPool, tenant_id: &str) -> Vec<String> {
+    if is_platform_workspace(db, tenant_id).await {
+        let mut all: Vec<String> = ALWAYS_ON_MODULES
+            .iter()
+            .chain(TOGGLEABLE_MODULES.iter())
+            .map(|s| (*s).to_string())
+            .collect();
+        all.sort();
+        return all;
+    }
     let rows: Vec<(String, bool)> =
         sqlx::query_as("SELECT module_code, enabled FROM tenant_modules WHERE tenant_id = $1")
             .bind(tenant_id)

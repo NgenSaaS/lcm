@@ -10,6 +10,7 @@ import {
   selectIsPlatformAdmin,
   selectIsPrimaryPlatformAdmin,
 } from '../utils/authSession'
+import { PlatformWorkspaceCard } from './platform/PlatformWorkspaceCard'
 import {
   apiCreatePlatformTenant,
   apiCreatePlatformTenantAdmin,
@@ -691,6 +692,8 @@ export function PlatformPage() {
           </Button>
         </div>
       </div>
+
+      <PlatformWorkspaceCard onCreated={refresh} />
 
       <Card
         title="Workspaces"

@@ -218,3 +218,5 @@ mod targets_api_tests;
 mod tenant_isolation_tests;
 #[cfg(test)]
 mod workspace_api_tests;
+#[cfg(test)]
+mod workspace_owner_api_tests;

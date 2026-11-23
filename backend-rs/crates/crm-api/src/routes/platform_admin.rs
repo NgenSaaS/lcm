@@ -55,11 +55,24 @@ pub fn primary_admin_id() -> String {
         .unwrap_or_else(|| "u_platform_admin".into())
 }
 
-pub fn management_tenant_id() -> Option<String> {
+fn management_tenant_id_env() -> Option<String> {
     std::env::var("PLATFORM_MANAGEMENT_TENANT_ID")
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
+}
+
+/// The platform's own workspace (the "platform tenant"): `PLATFORM_MANAGEMENT_TENANT_ID` when
+/// set, otherwise the tenant marked `is_platform_workspace` (created from the platform console).
+pub async fn management_tenant_id(db: &sqlx::PgPool) -> Option<String> {
+    if let Some(id) = management_tenant_id_env() {
+        return Some(id);
+    }
+    sqlx::query_scalar::<_, String>("SELECT id FROM tenants WHERE is_platform_workspace LIMIT 1")
+        .fetch_optional(db)
+        .await
+        .ok()
+        .flatten()
 }
 
 fn err(status: StatusCode, detail: impl Into<String>) -> Response {
@@ -123,7 +136,8 @@ async fn update_tenant(
                 "Status must be active or suspended",
             );
         }
-        if s == "suspended" && management_tenant_id().as_deref() == Some(id.as_str()) {
+        if s == "suspended" && management_tenant_id(&state.db).await.as_deref() == Some(id.as_str())
+        {
             return err(
                 StatusCode::BAD_REQUEST,
                 "The management workspace cannot be suspended",
@@ -230,10 +244,10 @@ async fn set_platform_access(
             "Only the primary platform admin can change platform access",
         );
     }
-    let Some(mgmt) = management_tenant_id() else {
+    let Some(mgmt) = management_tenant_id(&state.db).await else {
         return err(
             StatusCode::FORBIDDEN,
-            "Platform access can only be granted to the management workspace, and none is configured (PLATFORM_MANAGEMENT_TENANT_ID)",
+            "Platform access can only be granted to the platform workspace, and none is set up yet",
         );
     };
     if tenant_id != mgmt {

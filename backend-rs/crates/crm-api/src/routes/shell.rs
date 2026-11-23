@@ -147,6 +147,9 @@ async fn row_json(db: &sqlx::PgPool, sql: &str, tenant_id: &str) -> serde_json::
 }
 
 async fn module_enabled(db: &sqlx::PgPool, tenant_id: &str, code: &str) -> bool {
+    if crate::routes::json_util::is_platform_workspace(db, tenant_id).await {
+        return true;
+    }
     let enabled: Option<bool> = sqlx::query_scalar(
         "SELECT enabled FROM tenant_modules WHERE tenant_id = $1 AND module_code = $2",
     )

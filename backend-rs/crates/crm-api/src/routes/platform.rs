@@ -22,6 +22,10 @@ pub fn router() -> Router<AppState> {
         )
         .route("/api/platform/modules", get(module_catalog))
         .route(
+            "/api/platform/workspace",
+            get(get_platform_workspace).post(create_platform_workspace),
+        )
+        .route(
             "/api/platform/tenants/{id}/modules",
             get(list_modules).put(put_modules),
         )
@@ -165,6 +169,174 @@ async fn create_tenant(
     }
 }
 
+// ── Platform workspace (the platform's own CRM workspace) ───────────────────────────────────
+
+async fn platform_workspace_json(state: &AppState) -> serde_json::Value {
+    let Some(id) = crate::routes::platform_admin::management_tenant_id(&state.db).await else {
+        return json!({ "workspace": null });
+    };
+    let row: Option<(String, Option<String>)> =
+        sqlx::query_as("SELECT slug, name FROM tenants WHERE id = $1")
+            .bind(&id)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten();
+    match row {
+        Some((slug, name)) => json!({
+            "workspace": {
+                "id": id, "slug": slug, "name": name, "loginUrl": tenant_login_url(&slug),
+            }
+        }),
+        None => json!({ "workspace": null, "misconfiguredId": id }),
+    }
+}
+
+async fn get_platform_workspace(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if let Err(e) = require_platform_admin(&state, &jar, &headers).await {
+        return e;
+    }
+    Json(platform_workspace_json(&state).await).into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PlatformWorkspaceBody {
+    slug: String,
+    #[serde(default)]
+    name: String,
+}
+
+/// Create the platform's own workspace. The calling platform admin becomes its first admin
+/// (super admin, set by the provisioner) under the same e-mail, and every module is on there.
+/// There is only ever one: a second call is refused.
+async fn create_platform_workspace(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    Json(body): Json<PlatformWorkspaceBody>,
+) -> impl IntoResponse {
+    let actor_id = match require_platform_admin(&state, &jar, &headers).await {
+        Ok(id) => id,
+        Err(e) => return e,
+    };
+    if crate::routes::platform_admin::management_tenant_id(&state.db)
+        .await
+        .is_some()
+    {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({"detail": "The platform workspace already exists"})),
+        )
+            .into_response();
+    }
+    let actor: Option<(String, Option<String>)> =
+        sqlx::query_as("SELECT email, name FROM users WHERE id = $1")
+            .bind(&actor_id)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten();
+    let Some((email, actor_name)) = actor else {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"detail":"Platform admin required"})),
+        )
+            .into_response();
+    };
+    let slug = body.slug.trim().to_lowercase();
+    if let Some(msg) = crate::routes::signup::slug_problem(&slug) {
+        return (StatusCode::BAD_REQUEST, Json(json!({"detail": msg}))).into_response();
+    }
+    let name = if body.name.trim().is_empty() {
+        "Platform workspace".to_string()
+    } else {
+        body.name.trim().to_string()
+    };
+    let p = match provision_tenant(
+        &state.db,
+        ProvisionInput {
+            slug: &slug,
+            name: &name,
+            admin_email: &email,
+            admin_name: actor_name.as_deref().unwrap_or(""),
+            admin_password: None,
+            plan: Some("business"),
+            mode: "production",
+            created_via: "platform",
+            trial_days: None,
+        },
+    )
+    .await
+    {
+        Ok(p) => p,
+        Err(err) => {
+            let msg = err.to_string();
+            let status = if msg.contains("already exists") || msg.contains("Invalid") {
+                StatusCode::CONFLICT
+            } else {
+                StatusCode::INTERNAL_SERVER_ERROR
+            };
+            return (status, Json(json!({"detail": msg}))).into_response();
+        }
+    };
+    // Mark it, and store every module switch as on so the console shows the real state.
+    let mut tx = match state.db.begin().await {
+        Ok(t) => t,
+        Err(_) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({"detail":"db"})),
+            )
+                .into_response()
+        }
+    };
+    let _ = unrestrict_rls(&mut tx).await;
+    if let Err(e) = sqlx::query("UPDATE tenants SET is_platform_workspace = true WHERE id = $1")
+        .bind(&p.tenant_id)
+        .execute(&mut *tx)
+        .await
+    {
+        tracing::error!(error = %e, "platform workspace: marking failed");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"detail":"The workspace was created but could not be marked as the platform workspace"})),
+        )
+            .into_response();
+    }
+    for code in crate::routes::json_util::TOGGLEABLE_MODULES {
+        let _ = sqlx::query(
+            r#"INSERT INTO tenant_modules (tenant_id, module_code, enabled) VALUES ($1, $2, true)
+               ON CONFLICT (tenant_id, module_code) DO UPDATE SET enabled = true"#,
+        )
+        .bind(&p.tenant_id)
+        .bind(code)
+        .execute(&mut *tx)
+        .await;
+    }
+    if tx.commit().await.is_err() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"detail":"db"})),
+        )
+            .into_response();
+    }
+    tracing::warn!(actor = %actor_id, tenant_id = %p.tenant_id, slug = %p.slug, "platform: platform workspace created");
+    Json(json!({
+        "workspace": {
+            "id": p.tenant_id, "slug": p.slug, "name": p.name, "loginUrl": tenant_login_url(&p.slug),
+        },
+        "adminEmail": p.admin_email,
+        "adminPassword": p.admin_password,
+        "loginUrl": tenant_login_url(&p.slug),
+    }))
+    .into_response()
+}
+
 #[utoipa::path(get, path = "/api/platform/tenants", tag = "platform", responses((status = 200)))]
 pub async fn list_tenants(
     State(state): State<AppState>,
@@ -216,7 +388,7 @@ pub async fn list_tenants(
     for (tid, code, enabled) in module_rows {
         modules.entry(tid).or_default().insert(code, json!(enabled));
     }
-    let mgmt = crate::routes::platform_admin::management_tenant_id();
+    let mgmt = crate::routes::platform_admin::management_tenant_id(&state.db).await;
     Json(json!({
         "items": rows.into_iter().map(|(id, slug, name, status, mode, expires, plan)| {
             let mods = modules.remove(&id).map(serde_json::Value::Object);

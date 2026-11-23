@@ -231,6 +231,18 @@ export async function apiListPlatformModules() {
   return data
 }
 
+/** The platform's own workspace: `{ workspace: {id, slug, name, loginUrl} | null }`. */
+export async function apiGetPlatformWorkspace() {
+  const { data } = await apiClient.get('/api/platform/workspace', { skipGlobalLoader: true })
+  return data
+}
+
+/** Create the platform workspace; the caller becomes its super admin. */
+export async function apiCreatePlatformWorkspace(body) {
+  const { data } = await apiClient.post('/api/platform/workspace', body)
+  return data
+}
+
 export async function apiCreatePlatformTenant(body) {
   const { data } = await apiClient.post('/api/platform/tenants', body)
   return data
