@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ribbon · NgenSaaS UI mockups</title>
+<link rel="icon" href="assets/favicon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+  body{margin:0;background:#FFFFFF;color:#0B2B5B;font:300 15px/1.55 'Inter Tight',system-ui,sans-serif}
+  *{box-sizing:border-box;border-radius:0}
+  main{max-width:1200px;margin:0 auto;padding:48px 32px 64px;display:flex;flex-direction:column;gap:36px}
+  .label{font-size:12px;font-weight:500;letter-spacing:.24em;color:#51627E}
+  h1{margin:8px 0 0;font-size:44px;font-weight:200;letter-spacing:-.01em}
+  h2{margin:0 0 12px;font-size:22px;font-weight:200}
+  .ribbon{display:flex;width:220px;height:3px}.ribbon i{flex:1}.r{background:#E1232B}.b{background:#1667D9}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+  .grid a{display:flex;flex-direction:column;gap:2px;border:1px solid #D6DDE8;padding:14px 16px;color:#0B2B5B;text-decoration:none}
+  .grid a:hover{border-color:#1667D9}
+  .grid small{color:#51627E}
+  .swatches{display:flex;flex-wrap:wrap;gap:0;border:1px solid #D6DDE8}
+  .swatches div{flex:1 1 150px;padding:14px;font-size:13px}
+  .assets{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-end}
+  .assets figure{margin:0;display:flex;flex-direction:column;gap:6px;font-size:13px;color:#51627E}
+</style>
+</head>
+<body>
+<main>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap">
+    <div><div class="label">NGENSAAS · THEME RIBBON</div><h1>Full UI mockups in the Ribbon theme</h1>
+    <p style="margin:8px 0 0;color:#51627E;max-width:760px">Built from the logo: navy frame, blue for every action, red only where money or time is at risk. Square corners everywhere; Inter Tight from 200 to 500, never bolder.</p></div>
+    <div class="ribbon"><i class="r"></i><i class="b"></i></div>
+  </div>
+
+  <div class="swatches">
+    <div style="background:#0B2B5B;color:#FFFFFF">Navy #0B2B5B<br>frame, text</div>
+    <div style="background:#1667D9;color:#FFFFFF">Blue #1667D9<br>actions, selected</div>
+    <div style="background:#E1232B;color:#FFFFFF">Red #E1232B<br>overdue, expiring</div>
+    <div style="background:#51627E;color:#FFFFFF">Slate #51627E<br>secondary text</div>
+    <div style="background:#D6DDE8">Rule #D6DDE8<br>lines</div>
+    <div style="background:#F4F6FA">Mist #F4F6FA<br>page ground</div>
+  </div>
+
+  <section><h2>Identity</h2><div class="grid">
+    <a href="logo.html"><span>Logo refresh</span><small>logo.html · before and after, lockups, icon</small></a>
+    <a href="theme.html"><span>Tokens and components</span><small>theme.html · colours, type, buttons, fields, status</small></a>
+  </div></section>
+
+  <section><h2>Workspace</h2><div class="grid">
+    <a href="login.html"><span>Sign in</span><small>login.html</small></a>
+    <a href="dashboard.html"><span>Dashboard · next move</span><small>dashboard.html</small></a>
+    <a href="inbox.html"><span>Enquiry inbox · review a draft</span><small>inbox.html</small></a>
+    <a href="quotation.html"><span>Quotation · choose a sailing</span><small>quotation.html</small></a>
+  </div></section>
+
+  <section><h2>Billing and Tally</h2><div class="grid">
+    <a href="invoice.html"><span>Invoice · send to accounting</span><small>invoice.html</small></a>
+    <a href="tally-settings.html"><span>Settings · Tally agent</span><small>tally-settings.html</small></a>
+    <a href="tally-agent-setup.html"><span>Tally agent setup page (on the PC)</span><small>tally-agent-setup.html</small></a>
+  </div></section>
+
+  <section><h2>Marketing and mobile</h2><div class="grid">
+    <a href="landing.html"><span>Landing page</span><small>landing.html</small></a>
+    <a href="android.html"><span>Android · next move, quote, client portal</span><small>android.html</small></a>
+  </div></section>
+
+  <section><h2>Logo files</h2><div class="assets">
+    <figure><img src="assets/logo-horizontal.svg" alt="Horizontal logo" width="280"><figcaption>logo-horizontal.svg</figcaption></figure>
+    <figure><img src="assets/logo-horizontal-on-navy.svg" alt="Horizontal logo on navy" width="280"><figcaption>logo-horizontal-on-navy.svg</figcaption></figure>
+    <figure><img src="assets/mark.svg" alt="Mark" width="64"><figcaption>mark.svg</figcaption></figure>
+    <figure><img src="assets/mark-on-navy.svg" alt="Mark on navy" width="64"><figcaption>mark-on-navy.svg</figcaption></figure>
+    <figure><img src="assets/mark-mono.svg" alt="One-colour mark" width="64"><figcaption>mark-mono.svg</figcaption></figure>
+    <figure><img src="assets/app-icon.svg" alt="App icon" width="64"><figcaption>app-icon.svg</figcaption></figure>
+    <figure><img src="assets/favicon.svg" alt="Favicon" width="32"><figcaption>favicon.svg</figcaption></figure>
+  </div></section>
+
+  <p style="color:#51627E;font-size:13px;margin:0">Sample data (Sundaram Textiles, Priya, ports, dates) is illustrative. Values in [BRACKETS] are placeholders for real figures. <a href="../index.html" style="color:#1667D9">All mockup sets</a></p>
+</main>
+</body>
+</html>

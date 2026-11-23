@@ -20,6 +20,7 @@ Static HTML mockups of the whole product in the chosen **Harbour** direction. Op
 | `lane-a-lanes/` | Direction A · Lanes as a full set (59 screens) — same hard rules |
 | `lane-b-desk/` | Direction B · Desk as a full set (59 screens) — same hard rules |
 | `lane-c-manifest/` | Direction C · Manifest as a full set (59 screens) — same hard rules |
+| `ribbon/` | **Ribbon** theme from the logo colours (navy, blue, red) and the refreshed logo — 11 screens + logo SVGs; see `ribbon/README.md` |
 
 Sample data (Sundaram Textiles, Ramesh, Priya, ports, rates) is illustrative. Values in `[BRACKETS]` are placeholders for real figures.
 The mockups follow the product rules: the AI drafts but never approves, sending to clients always needs a person, and unknown senders get no automatic draft.

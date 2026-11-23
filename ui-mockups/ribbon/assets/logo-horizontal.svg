@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" role="img" aria-label="NgenSaaS — Logistics · CRM · Multitenant">
+  <g transform="translate(0 12) scale(1.125)"><rect x="8" y="14" width="11" height="42" fill="#E1232B"/><rect x="45" y="14" width="11" height="42" fill="#1667D9"/><polygon points="19,14 30,14 45,56 34,56" fill="#0B2B5B"/><polygon points="45,10 62,2 54,19 51,13" fill="#1667D9"/></g>
+  <text x="92" y="58" font-family="'Inter Tight', 'Inter', Arial, sans-serif" font-weight="300" font-size="54" letter-spacing="-1"><tspan fill="#1667D9">Ngen</tspan><tspan fill="#E1232B">SaaS</tspan></text>
+  <rect x="94" y="70" width="156" height="2" fill="#E1232B"/><rect x="250" y="70" width="156" height="2" fill="#1667D9"/>
+  <text x="94" y="88" font-family="'Inter Tight', 'Inter', Arial, sans-serif" font-weight="500" font-size="10.5" letter-spacing="3.2" fill="#0B2B5B">LOGISTICS · CRM · MULTITENANT</text>
+</svg>
