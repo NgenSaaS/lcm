@@ -8,6 +8,19 @@ import {
 import { isMarketingHost } from '../../utils/marketingHost'
 
 /**
+ * Apex logo in both variants; `.app-brand-logo` rules in index.css show one.
+ * @param {{ surface: 'sidebar' | 'page', className?: string, alt?: string }} props
+ */
+export function BrandLogoPair({ surface, className = '', alt = '' }) {
+  return (
+    <>
+      <img src={defaultBrandLogoUrl()} alt={alt} data-logo-tone="light" data-logo-surface={surface} className={`app-brand-logo ${className}`} />
+      <img src={defaultBrandLogoUrl({ onDark: true })} alt={alt} data-logo-tone="dark" data-logo-surface={surface} className={`app-brand-logo ${className}`} />
+    </>
+  )
+}
+
+/**
  * @param {{ size?: 'sidebar' | 'login' | 'loginCorner' | 'loginPanel' | 'portal' | 'compact', showName?: boolean, className?: string }} props
  */
 export function AppBrandMark({ size = 'sidebar', showName = true, className = '' }) {
@@ -36,7 +49,13 @@ export function AppBrandMark({ size = 'sidebar', showName = true, className = ''
     ? defaultBrandLogoUrl({ onDark: false })
     : logoUrl || ''
 
-  const fullLogoNode = effectiveLogo ? (
+  // Apex host: carry both logo variants and let CSS pick the one that reads on the
+  // surface behind it — sidebar tone in the sidebar, colour mode everywhere else.
+  const toneAware = marketing
+  const surface = size === 'sidebar' ? 'sidebar' : 'page'
+  const fullLogoNode = toneAware ? (
+    <BrandLogoPair surface={surface} className={`${imgClass} border-0 outline-none shadow-none`} />
+  ) : effectiveLogo ? (
     <img src={effectiveLogo} alt="" className={`${imgClass} border-0 outline-none shadow-none`} />
   ) : (
     <div className={monogramClass} aria-hidden>

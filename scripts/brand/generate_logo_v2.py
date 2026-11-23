@@ -196,10 +196,13 @@ os.makedirs(OUT, exist_ok=True)
 files = {
   'ngensaas-logo-horizontal.svg': horizontal('h'),
   'ngensaas-logo-horizontal-on-navy.svg': horizontal('hd', dark=True, bg=P['navy']),
+  'ngensaas-logo-horizontal-on-dark.svg': horizontal('ht', dark=True),
   'ngensaas-logo-stacked.svg': stacked('s'),
   'ngensaas-logo-stacked-on-navy.svg': stacked('sd', dark=True, bg=P['navy']),
+  'ngensaas-logo-stacked-on-dark.svg': stacked('st', dark=True),
   'ngensaas-emblem.svg': emblem_only('e'),
   'ngensaas-emblem-on-navy.svg': emblem_only('ed', dark=True, bg=P['navy']),
+  'ngensaas-emblem-on-dark.svg': emblem_only('et', dark=True),
   'ngensaas-logo-flat.svg': horizontal('f', flat=True),
   'ngensaas-logo-mono-navy.svg': horizontal('mn', mono=P['navy']),
   'ngensaas-logo-mono-white.svg': horizontal('mw', mono=P['white'], bg=P['navy']),

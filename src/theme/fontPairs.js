@@ -21,6 +21,15 @@ export const FONT_PAIRS = [
     selfHosted: true,
   },
   {
+    id: 'interTight',
+    label: 'Inter Tight',
+    description: 'Ribbon — Inter Tight at thin weights (200–500).',
+    sans: "'Inter Tight Variable', 'Inter Tight'",
+    mono: "'Inter Tight Variable', 'Inter Tight'",
+    googleFonts: '',
+    selfHosted: true,
+  },
+  {
     id: 'geist',
     label: 'Geist',
     description: 'Desk — Geist with Geist Mono for keys and codes.',

@@ -9,6 +9,7 @@
 // Explicit extensions keep this module runnable under plain node, which the
 // theme contrast audit (scripts/theme-audit.mjs) relies on.
 import { harbour } from './harbour.js'
+import { ribbon } from './ribbon.js'
 import { lanes } from './lanes.js'
 import { desk } from './desk.js'
 import { manifest } from './manifest.js'
@@ -20,7 +21,7 @@ import { apex } from './apex.js'
 import { vuexy } from './vuexy.js'
 import { phoenix } from './phoenix.js'
 
-export const THEME_PRESETS = [harbour, lanes, desk, manifest, freightDesk, freightOps, metronic, tailAdmin, apex, vuexy, phoenix]
+export const THEME_PRESETS = [harbour, ribbon, lanes, desk, manifest, freightDesk, freightOps, metronic, tailAdmin, apex, vuexy, phoenix]
 
 /** Harbour (navy) is the product default since 17 Nov 2026; its light mode is the white theme. */
 export const DEFAULT_THEME_ID = harbour.id

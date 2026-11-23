@@ -1,7 +1,8 @@
 import { motion } from 'framer-motion'
 import { splitAppNameForSidebar } from '../../services/appBranding'
 import { LOGIN_FREIGHT_IMAGES } from '../../config/loginFreightImages'
-import { BRAND_LOGO_HEADER, BRAND_COLORS } from '../../config/brandAssets'
+import { BRAND_COLORS } from '../../config/brandAssets'
+import { BrandLogoPair } from '../branding/AppBrandMark'
 import { isMarketingHost } from '../../utils/marketingHost'
 
 function ImageTile({ image, className = '' }) {
@@ -28,8 +29,8 @@ function AppNameHeading({ appName, className = '' }) {
   if (showKitLogo) {
     return (
       <div className={className}>
-        <img
-          src={BRAND_LOGO_HEADER}
+        <BrandLogoPair
+          surface="page"
           alt={appName || 'NgenSaaS'}
           className="h-12 w-auto max-w-[280px] border-0 object-contain outline-none shadow-none sm:h-14 xl:h-16"
         />

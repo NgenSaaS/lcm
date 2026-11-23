@@ -1412,3 +1412,72 @@ html[data-tricolor][data-mode='light'] .app-chrome-header :is([class*='text-[var
   text-decoration: underline;
   font-weight: 600;
 }
+
+/* Logo variant by surface (BrandLogoPair renders both on the apex host): white
+ * wordmark on a navy sidebar or a dark page, navy wordmark otherwise. */
+.app-brand-logo[data-logo-tone='dark'] { display: none; }
+html[data-sidebar-tone='dark'] .app-brand-logo[data-logo-surface='sidebar'][data-logo-tone='light'],
+html[data-mode='dark'] .app-brand-logo[data-logo-surface='page'][data-logo-tone='light'] { display: none; }
+html[data-sidebar-tone='dark'] .app-brand-logo[data-logo-surface='sidebar'][data-logo-tone='dark'],
+html[data-mode='dark'] .app-brand-logo[data-logo-surface='page'][data-logo-tone='dark'] { display: block; }
+
+/*
+ * Ribbon chrome (preset `ribbon`): logo colours — navy, action blue, signal red.
+ * Thin type is the rule: Inter Tight 300 body, nothing heavier than 500.
+ * The logo's red/blue ribbon: a 3px split line under the header and a 4px split
+ * bar on the active sidebar item. Corners stay square (global radius law).
+ */
+html[data-theme='ribbon'] body {
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+}
+html[data-theme='ribbon'] :is(h1, h2, h3, h4, th, label, button, strong, b, .font-medium, .font-semibold, .font-bold, .font-extrabold, .font-black) {
+  font-weight: 500;
+}
+html[data-theme='ribbon'] h1 {
+  font-weight: 300;
+  letter-spacing: -0.015em;
+}
+html[data-theme='ribbon'] :is(h2, h3) {
+  font-weight: 400;
+}
+html[data-theme='ribbon'] :is(.app-form-label, .app-chrome-nav-heading, .app-detail-section-title) {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+html[data-theme='ribbon'] .va-canvas {
+  background-image: none;
+}
+html[data-theme='ribbon'] .app-chrome-header {
+  border-bottom-color: transparent;
+  background-image: linear-gradient(90deg, #e1232b 0 50%, #1667d9 50% 100%);
+  background-size: 100% 3px;
+  background-position: left bottom;
+  background-repeat: no-repeat;
+}
+html[data-theme='ribbon'] .app-chrome-sidebar .app-chrome-nav-item {
+  font-weight: 300;
+}
+html[data-theme='ribbon'] .app-chrome-sidebar [aria-current='page'] {
+  font-weight: 500;
+  border-left-width: 4px;
+  border-image: linear-gradient(to bottom, #ff5a60 0 50%, #3d8bff 50% 100%) 1;
+  background-color: rgb(255 255 255 / 0.08);
+}
+html[data-theme='ribbon'] .app-chrome-sidebar .app-chrome-nav-heading {
+  color: var(--lcm-sidebar-text-muted);
+}
+html[data-theme='ribbon'] .app-chrome-sidebar .app-brand-monogram {
+  background: transparent;
+  border-color: rgb(255 255 255 / 0.4);
+}
+html[data-theme='ribbon'] :focus-visible {
+  outline: 2px solid var(--lcm-primary);
+  outline-offset: 1px;
+}
+/* Red is for alerts only under Ribbon: the current breadcrumb reads in navy. */
+html[data-theme='ribbon'] nav[aria-label='Breadcrumb'] :is(.text-red-600, .dark\:text-red-400) {
+  color: var(--lcm-text);
+}

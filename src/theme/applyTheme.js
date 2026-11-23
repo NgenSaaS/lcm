@@ -18,6 +18,7 @@ import {
   normalizeAnimationSpeed,
   normalizeDensity,
   normalizeHex,
+  relativeLuminance,
 } from './tokens.js'
 import { DEFAULT_THEME_ID, getPreset, normalizeThemeId } from './presets/index.js'
 import { DEFAULT_FONT_PAIR_ID, normalizeFontPairId, resolveFontPair } from './fontPairs.js'
@@ -300,6 +301,8 @@ export function applyThemeToDocument(requested) {
   // Navy / gold / white family: shared palette clamp + square-everything rules.
   if (resolved.preset.tricolor) root.setAttribute('data-tricolor', '')
   else root.removeAttribute('data-tricolor')
+  // Logo variant hook: a dark sidebar panel needs the on-dark (white wordmark) logo.
+  root.setAttribute('data-sidebar-tone', relativeLuminance(resolved.vars['--lcm-sidebar'] || '#ffffff') < 0.2 ? 'dark' : 'light')
   root.classList.toggle('dark', resolved.mode === 'dark')
   root.style.colorScheme = resolved.mode
 
