@@ -110,7 +110,7 @@ export function CustomsPartnerSettingsPage() {
               onChange={(e) => setForm((f) => ({ ...f, portalUrlTemplate: e.target.value }))}
               placeholder="https://partner.example/jobs/{jobId}"
             />
-            <span className="mt-1 block text-xs text-slate-400">
+            <span className="mt-1 block text-xs text-slate-500">
               Tokens: {'{jobId}'}, {'{partnerJobId}'}, {'{icegateRef}'}
             </span>
           </label>

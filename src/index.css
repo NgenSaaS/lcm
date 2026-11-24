@@ -1154,15 +1154,23 @@ html[data-tricolor] :is([class^='bg-blue-'], [class*=' bg-blue-'], [class^='bg-s
   background-color: var(--lcm-accent);
   color: var(--lcm-accent-contrast);
 }
-/* Decorative gradients collapse to flat gold; anything drawn on them uses navy ink */
-html[data-tricolor] :is([class^='bg-gradient-'], [class*=' bg-gradient-'], [class^='bg-linear-'], [class*=' bg-linear-']) {
+/* Decorative (coloured) gradients collapse to flat gold; anything drawn on them uses navy ink.
+ * Neutral gradients (from-white / from-slate / gray / zinc / neutral / stone) are cards and
+ * panels, not decoration: they stay on the surface colour with normal text — never gold
+ * (white-on-gold detail tiles, 2.1:1). */
+html[data-tricolor] :is([class^='bg-gradient-'], [class*=' bg-gradient-'], [class^='bg-linear-'], [class*=' bg-linear-']):not([class*='from-white']):not([class*='from-slate-']):not([class*='from-gray-']):not([class*='from-zinc-']):not([class*='from-neutral-']):not([class*='from-stone-']) {
   color: var(--lcm-accent-contrast) !important; /* beats the dark: text clamps below */
   --hi-accent: var(--lcm-accent-contrast);
 }
-html[data-tricolor] :is([class*='from-'], [class^='bg-gradient-'], [class*=' bg-gradient-'], [class^='bg-linear-'], [class*=' bg-linear-']) {
+html[data-tricolor] :is([class*='from-'], [class^='bg-gradient-'], [class*=' bg-gradient-'], [class^='bg-linear-'], [class*=' bg-linear-']):not([class*='from-white']):not([class*='from-slate-']):not([class*='from-gray-']):not([class*='from-zinc-']):not([class*='from-neutral-']):not([class*='from-stone-']) {
   --tw-gradient-from: var(--lcm-accent) !important;
   --tw-gradient-via: var(--lcm-accent) !important;
   --tw-gradient-to: var(--lcm-accent) !important;
+}
+html[data-tricolor] :is([class*='from-white'], [class*='from-slate-'], [class*='from-gray-'], [class*='from-zinc-'], [class*='from-neutral-'], [class*='from-stone-']):is([class*='bg-gradient-'], [class*='bg-linear-']) {
+  --tw-gradient-from: var(--lcm-surface) !important;
+  --tw-gradient-via: var(--lcm-surface) !important;
+  --tw-gradient-to: var(--lcm-surface) !important;
 }
 html[data-tricolor] .app-request-loader__bar {
   background: var(--lcm-accent);
@@ -1270,6 +1278,11 @@ html[data-tricolor] .login-hero {
 html[data-tricolor] .login-hero-overlay {
   background: rgba(10, 31, 68, 0.9) !important;
 }
+/* Photo captions would show through the 90 % wash as ghost text over the headline; the same
+ * four modes are listed in the panel itself. */
+html[data-tricolor] .login-hero-tile-label {
+  display: none;
+}
 html[data-tricolor] .login-hero-bullet {
   background: #d4af37 !important;
 }
@@ -1337,7 +1350,15 @@ html[data-chrome='desk'] .lcm-card:hover { transform: none; box-shadow: 5px 5px 
 html[data-chrome='desk'] .lcm-card > div[aria-hidden]:first-child { height: 0; }
 html[data-chrome='desk'] .lcm-card h3 { font-weight: 600; font-size: 0.95rem; }
 /* tables are dense and the hovered row is highlighted like a marker pen */
-html[data-chrome='desk'] tbody tr:hover > td { background: var(--lcm-accent); color: var(--lcm-accent-contrast); }
+html[data-chrome='desk'] tbody tr:hover > td {
+  background: var(--lcm-accent); color: var(--lcm-accent-contrast);
+  /* everything in the gold row reads in navy, whatever colour class it carries (was white on gold) */
+  --lcm-text: var(--lcm-accent-contrast); --lcm-text-muted: var(--lcm-accent-contrast);
+  --hb-strong: var(--lcm-accent-contrast); --hi-accent: var(--lcm-accent-contrast);
+}
+html[data-chrome='desk'] tbody tr:hover > td :not(button, button *, a.lcm-btn, a.lcm-btn *, .lcm-badge, .lcm-badge *, input, select, textarea) {
+  color: var(--lcm-accent-contrast);
+}
 html[data-chrome='desk'] td { padding-top: 0.45rem; padding-bottom: 0.45rem; }
 html[data-chrome='desk'] :is(kbd, .kbd) {
   font-family: var(--font-chrome-mono); font-size: 0.7rem; border: 1px solid currentColor; padding: 0 0.3rem;
@@ -1480,4 +1501,34 @@ html[data-theme='ribbon'] :focus-visible {
 /* Red is for alerts only under Ribbon: the current breadcrumb reads in navy. */
 html[data-theme='ribbon'] nav[aria-label='Breadcrumb'] :is(.text-red-600, .dark\:text-red-400) {
   color: var(--lcm-text);
+}
+
+/*
+ * Dark mode legibility (all themes). Older screens use plain Tailwind greys meant for white
+ * pages: `text-slate-500/400` with no `dark:` variant reads at ~2.9–3.6:1 on dark surfaces, and
+ * `hover:bg-slate-50` without a `dark:hover:` variant turns a dark control near-white under
+ * light text (1.4:1). Both follow the theme tokens instead.
+ */
+html[data-mode='dark'] :is(.text-slate-500, .text-slate-400, .text-gray-500, .text-gray-400):not([class*='dark:text-']) {
+  color: var(--lcm-text-muted);
+}
+html[data-mode='dark'] :is([class*='hover:bg-white'], [class*='hover:bg-slate-50'], [class*='hover:bg-slate-100'], [class*='hover:bg-gray-50'], [class*='hover:bg-gray-100']):not([class*='dark:hover:bg-']):hover {
+  background-color: var(--lcm-table-hover);
+  color: var(--lcm-text);
+}
+html[data-mode='dark'] :is([class*='dark:text-slate-500'], [class*='dark:text-slate-600'], [class*='dark:text-gray-500'], [class*='dark:text-gray-600']) {
+  color: var(--lcm-text-muted);
+}
+html[data-mode='dark'] :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-orange-600, .text-orange-700):not([class*='dark:text-']) {
+  color: #fcd34d; /* amber-300: warnings stay amber and readable on dark surfaces */
+}
+html[data-tricolor][data-mode='dark'] :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-orange-600, .text-orange-700):not([class*='dark:text-']) {
+  color: var(--hb-strong);
+}
+/* Brand fills carry the theme's own ink: `text-white` on a light primary (lilac, gold) fails. */
+:is([class*='bg-[var(--color-va-blue)]'], [class*='bg-[var(--lcm-primary)]'], [class*='bg-[var(--lcm-accent)]']).text-white:not([class*='hover:bg-']) {
+  color: var(--lcm-primary-contrast);
+}
+:is([class*='file:bg-[var(--color-va-blue)]'])::file-selector-button {
+  color: var(--lcm-primary-contrast);
 }

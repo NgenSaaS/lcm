@@ -52,6 +52,7 @@ export const ribbon = {
     tableHover: '#eef4fd',
     text: RIBBON_NAVY,
     textMuted: '#51627e',
+    headerTextMuted: '#51627e',
     link: RIBBON_BLUE,
     icon: '#51627e',
   },

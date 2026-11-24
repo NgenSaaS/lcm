@@ -89,3 +89,5 @@ backend-rs/target/
 *.tmp.txt
 debug-*.log
 .claude-work/
+contrast-audit.json
+contrast-shots/

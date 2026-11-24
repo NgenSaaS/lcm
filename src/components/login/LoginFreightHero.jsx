@@ -16,7 +16,7 @@ function ImageTile({ image, className = '' }) {
         decoding="async"
       />
       <div className="absolute inset-0 bg-slate-900/20" aria-hidden />
-      <span className="absolute bottom-3 left-3 border border-white/30 bg-slate-900/50 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
+      <span aria-hidden className="login-hero-tile-label absolute bottom-3 left-3 border border-white/30 bg-slate-900/50 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
         {image.label}
       </span>
     </div>
