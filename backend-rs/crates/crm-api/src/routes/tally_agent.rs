@@ -168,6 +168,7 @@ async fn module_on(state: &AppState, tenant_id: &str) -> bool {
     .unwrap_or(false)
 }
 
+#[allow(clippy::result_large_err)] // axum Response as the error is intentional (Clippy 1.100+ also checks async fns)
 async fn require_admin(
     state: &AppState,
     headers: &HeaderMap,
@@ -807,6 +808,7 @@ fn bearer(headers: &HeaderMap) -> Option<&str> {
 
 /// Device credential → agent. Refused when revoked, on another workspace's address, or when the
 /// add-on is off.
+#[allow(clippy::result_large_err)] // axum Response as the error is intentional (Clippy 1.100+ also checks async fns)
 async fn require_agent(state: &AppState, headers: &HeaderMap) -> Result<Agent, Response> {
     let unauthorized = || {
         err(
@@ -1243,6 +1245,7 @@ async fn mark_job(
 }
 
 /// Hand out up to 10 waiting jobs, each leased to this agent for two minutes.
+#[allow(clippy::result_large_err)] // axum Response as the error is intentional (Clippy 1.100+ also checks async fns)
 async fn lease_once(state: &AppState, agent: &Agent) -> Result<Vec<Value>, Response> {
     let mut tx = tenant_tx(state, &agent.tenant_id)
         .await
