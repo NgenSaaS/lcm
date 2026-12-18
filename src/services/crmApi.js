@@ -268,6 +268,12 @@ export async function apiGetPlatformWorkspace() {
 }
 
 /** Create the platform workspace; the caller becomes its super admin. */
+/** Move this (workspace-less) platform admin account into the platform workspace. */
+export async function apiJoinPlatformWorkspace() {
+  const { data } = await apiClient.post('/api/platform/workspace/join')
+  return data
+}
+
 export async function apiCreatePlatformWorkspace(body) {
   const { data } = await apiClient.post('/api/platform/workspace', body)
   return data

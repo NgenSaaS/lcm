@@ -175,6 +175,9 @@ async fn platform_workspace_is_created_once_with_the_owner_as_super_admin_and_al
     assert_eq!(st, StatusCode::OK, "{v}");
     let tid = v["workspace"]["id"].as_str().unwrap().to_string();
     assert_eq!(v["adminEmail"], format!("{pa}@auto.test"));
+    // The platform admin's own account moved in: no second account, no one-time password.
+    assert_eq!(v["attached"], true, "{v}");
+    assert!(v["adminPassword"].is_null(), "{v}");
 
     // Only one.
     let (st, _) = call(
@@ -191,14 +194,68 @@ async fn platform_workspace_is_created_once_with_the_owner_as_super_admin_and_al
 
     // The owner's workspace account is its super admin, and every module is on — even a paid
     // add-on switched off afterwards.
-    let (owner_id, is_super): (String, bool) = sqlx::query_as(
-        "SELECT id, is_super_user FROM users WHERE tenant_id = $1 AND role = 'admin'",
+    let (owner_id, is_super, is_pa): (String, bool, bool) = sqlx::query_as(
+        "SELECT id, is_super_user, is_platform_admin FROM users WHERE tenant_id = $1 AND role = 'admin'",
     )
     .bind(&tid)
     .fetch_one(&p)
     .await
     .unwrap();
     assert!(is_super);
+    assert!(is_pa, "keeps platform rights");
+    assert_eq!(owner_id, pa, "same account, same id");
+    // The existing session (no workspace in its token) now resolves to the workspace.
+    let (st, me) = call(&fx.app, staff("GET", "/api/auth/me", &pa_t, None)).await;
+    assert_eq!(st, StatusCode::OK, "{me}");
+    assert_eq!(me["tenantId"], tid, "{me}");
+    let (st, _) = call(&fx.app, staff("GET", "/api/clients", &pa_t, None)).await;
+    assert_eq!(st, StatusCode::OK, "CRM pages work for the platform admin");
+    let (_, v) = call(
+        &fx.app,
+        staff("GET", "/api/platform/workspace", &pa_t, None),
+    )
+    .await;
+    assert_eq!(v["youAreMember"], true, "{v}");
+
+    // A second workspace-less platform admin can join; one already in it is a no-op.
+    let pa2 = format!("u_pb_{}", fx.tag);
+    sqlx::query(
+        r#"INSERT INTO users (id, tenant_id, email, name, role, hashed_password, is_super_user,
+               is_platform_admin, must_change_password, created_at)
+           VALUES ($1,NULL,$2,'Pia Platform','admin','x',false,true,false,NOW())"#,
+    )
+    .bind(&pa2)
+    .bind(format!("{pa2}@auto.test"))
+    .execute(&p)
+    .await
+    .unwrap();
+    let pa2_t = create_access_token(&state.auth, &pa2, None).unwrap();
+    let (_, v) = call(
+        &fx.app,
+        staff("GET", "/api/platform/workspace", &pa2_t, None),
+    )
+    .await;
+    assert_eq!(v["youAreMember"], false, "{v}");
+    let (st, v) = call(
+        &fx.app,
+        staff("POST", "/api/platform/workspace/join", &pa2_t, None),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["joined"], true);
+    let (st, v) = call(
+        &fx.app,
+        staff("POST", "/api/platform/workspace/join", &pa2_t, None),
+    )
+    .await;
+    assert_eq!((st, v["joined"].clone()), (StatusCode::OK, json!(false)));
+    // Tenant staff cannot join.
+    let (st, _) = call(
+        &fx.app,
+        staff("POST", "/api/platform/workspace/join", &fx.token, None),
+    )
+    .await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
     sqlx::query("UPDATE tenant_modules SET enabled = false WHERE tenant_id = $1 AND module_code = 'tally_agent'")
         .bind(&tid)
         .execute(&p)

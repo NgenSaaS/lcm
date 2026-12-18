@@ -10,7 +10,7 @@ use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use axum_extra::extract::CookieJar;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::path::PathBuf;
 use uuid::Uuid;
 
@@ -24,6 +24,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/platform/workspace",
             get(get_platform_workspace).post(create_platform_workspace),
+        )
+        .route(
+            "/api/platform/workspace/join",
+            post(join_platform_workspace),
         )
         .route(
             "/api/platform/tenants/{id}/modules",
@@ -197,10 +201,24 @@ async fn get_platform_workspace(
     jar: CookieJar,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(e) = require_platform_admin(&state, &jar, &headers).await {
-        return e;
-    }
-    Json(platform_workspace_json(&state).await).into_response()
+    let actor_id = match require_platform_admin(&state, &jar, &headers).await {
+        Ok(id) => id,
+        Err(e) => return e,
+    };
+    let mut v = platform_workspace_json(&state).await;
+    let mine: Option<Option<String>> =
+        sqlx::query_scalar("SELECT tenant_id FROM users WHERE id = $1")
+            .bind(&actor_id)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten();
+    let in_ws = match (&v["workspace"]["id"], mine.flatten()) {
+        (Value::String(w), Some(t)) => *w == t,
+        _ => false,
+    };
+    v["youAreMember"] = json!(in_ws);
+    Json(v).into_response()
 }
 
 #[derive(Deserialize)]
@@ -234,14 +252,14 @@ async fn create_platform_workspace(
         )
             .into_response();
     }
-    let actor: Option<(String, Option<String>)> =
-        sqlx::query_as("SELECT email, name FROM users WHERE id = $1")
+    let actor: Option<(String, Option<String>, Option<String>)> =
+        sqlx::query_as("SELECT email, name, tenant_id FROM users WHERE id = $1")
             .bind(&actor_id)
             .fetch_optional(&state.db)
             .await
             .ok()
             .flatten();
-    let Some((email, actor_name)) = actor else {
+    let Some((email, actor_name, actor_tenant)) = actor else {
         return (
             StatusCode::FORBIDDEN,
             Json(json!({"detail":"Platform admin required"})),
@@ -318,6 +336,19 @@ async fn create_platform_workspace(
         .execute(&mut *tx)
         .await;
     }
+    // A platform admin without a workspace moves into it (same account and password): the
+    // apex sign-in then opens the full CRM plus the Platform console.
+    let attached = actor_tenant.as_deref().unwrap_or("").is_empty();
+    if attached {
+        if let Err(e) = attach_platform_admin(&mut tx, &actor_id, &email, &p.tenant_id).await {
+            tracing::error!(error = %e, "platform workspace: attaching the platform admin failed");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({"detail":"The workspace could not be set up"})),
+            )
+                .into_response();
+        }
+    }
     if tx.commit().await.is_err() {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -325,16 +356,148 @@ async fn create_platform_workspace(
         )
             .into_response();
     }
-    tracing::warn!(actor = %actor_id, tenant_id = %p.tenant_id, slug = %p.slug, "platform: platform workspace created");
+    tracing::warn!(actor = %actor_id, tenant_id = %p.tenant_id, slug = %p.slug, attached, "platform: platform workspace created");
     Json(json!({
         "workspace": {
             "id": p.tenant_id, "slug": p.slug, "name": p.name, "loginUrl": tenant_login_url(&p.slug),
         },
+        "attached": attached,
         "adminEmail": p.admin_email,
-        "adminPassword": p.admin_password,
+        "adminPassword": if attached { None } else { Some(p.admin_password) },
         "loginUrl": tenant_login_url(&p.slug),
     }))
     .into_response()
+}
+
+/// Move a workspace-less platform admin into the platform workspace as its super admin. The
+/// account keeps its id, e-mail, password and platform rights. The workspace's own admin with the
+/// same e-mail (made by the provisioner) is removed, or set aside when records point at it.
+async fn attach_platform_admin(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    actor_id: &str,
+    email: &str,
+    tenant_id: &str,
+) -> Result<(), sqlx::Error> {
+    let twins: Vec<String> = sqlx::query_scalar(
+        "SELECT id FROM users WHERE tenant_id = $1 AND lower(email) = lower($2) AND id <> $3",
+    )
+    .bind(tenant_id)
+    .bind(email)
+    .bind(actor_id)
+    .fetch_all(&mut **tx)
+    .await?;
+    for twin in twins {
+        sqlx::query("SAVEPOINT pw_twin").execute(&mut **tx).await?;
+        let deleted = sqlx::query("DELETE FROM users WHERE id = $1")
+            .bind(&twin)
+            .execute(&mut **tx)
+            .await;
+        if deleted.is_ok() {
+            sqlx::query("RELEASE SAVEPOINT pw_twin")
+                .execute(&mut **tx)
+                .await?;
+            continue;
+        }
+        // Records point at it: keep the row, but free the e-mail and lock it.
+        sqlx::query("ROLLBACK TO SAVEPOINT pw_twin")
+            .execute(&mut **tx)
+            .await?;
+        let (local, domain) = email.split_once('@').unwrap_or((email, "invalid"));
+        sqlx::query(
+            r#"UPDATE users SET email = $2, is_super_user = false, must_change_password = true,
+                   hashed_password = 'disabled'
+               WHERE id = $1"#,
+        )
+        .bind(&twin)
+        .bind(format!(
+            "{local}+replaced-{}@{domain}",
+            &twin[twin.len().saturating_sub(6)..]
+        ))
+        .execute(&mut **tx)
+        .await?;
+    }
+    sqlx::query(
+        r#"UPDATE users SET tenant_id = $2, role = 'admin', is_super_user = true
+           WHERE id = $1 AND tenant_id IS NULL AND COALESCE(is_platform_admin, false)"#,
+    )
+    .bind(actor_id)
+    .bind(tenant_id)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+/// A workspace-less platform admin joins the existing platform workspace (e.g. one created
+/// before accounts were attached automatically).
+async fn join_platform_workspace(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    let actor_id = match require_platform_admin(&state, &jar, &headers).await {
+        Ok(id) => id,
+        Err(e) => return e,
+    };
+    let Some(tid) = crate::routes::platform_admin::management_tenant_id(&state.db).await else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"detail": "Create the platform workspace first"})),
+        )
+            .into_response();
+    };
+    let actor: Option<(String, Option<String>)> =
+        sqlx::query_as("SELECT email, tenant_id FROM users WHERE id = $1")
+            .bind(&actor_id)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten();
+    let Some((email, actor_tenant)) = actor else {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"detail":"Platform admin required"})),
+        )
+            .into_response();
+    };
+    match actor_tenant.as_deref() {
+        Some(t) if t == tid => return Json(json!({"ok": true, "joined": false})).into_response(),
+        Some(t) if !t.is_empty() => {
+            return (
+                StatusCode::CONFLICT,
+                Json(json!({"detail": "Your account already belongs to another workspace"})),
+            )
+                .into_response()
+        }
+        _ => {}
+    }
+    let mut tx = match state.db.begin().await {
+        Ok(t) => t,
+        Err(_) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({"detail":"db"})),
+            )
+                .into_response()
+        }
+    };
+    let _ = unrestrict_rls(&mut tx).await;
+    if let Err(e) = attach_platform_admin(&mut tx, &actor_id, &email, &tid).await {
+        tracing::error!(error = %e, "platform workspace: join failed");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"detail":"Could not join the platform workspace"})),
+        )
+            .into_response();
+    }
+    if tx.commit().await.is_err() {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"detail":"db"})),
+        )
+            .into_response();
+    }
+    tracing::warn!(actor = %actor_id, tenant_id = %tid, "platform: platform admin joined the platform workspace");
+    Json(json!({"ok": true, "joined": true})).into_response()
 }
 
 #[utoipa::path(get, path = "/api/platform/tenants", tag = "platform", responses((status = 200)))]
