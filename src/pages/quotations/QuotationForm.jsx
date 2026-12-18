@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import { LineItemRemoveButton } from '../../components/forms/LineItemRemoveButton'
 import {
@@ -9,7 +9,9 @@ import {
 } from '../../components/forms/DocumentLineItemsRow'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
-import { FormField } from '../../components/forms/FormField'
+import { FormField, RequiredLegend } from '../../components/forms/FormField'
+import { ErrorSummary } from '../../components/forms/ErrorSummary'
+import { useFormDraft } from '../../hooks/useFormDraft'
 import { FormActions } from '../../components/forms/FormActions'
 import { SearchableSelect } from '../../components/forms/SearchableSelect'
 import { Card } from '../../components/ui/Card'
@@ -39,6 +41,8 @@ export function QuotationForm({
   subtitle,
   accent,
   listPath = '/quotations',
+  /** When set, unsaved input is kept on this device and offered back next time. */
+  draftName = null,
 }) {
   const navigate = useNavigate()
   const { clients } = useFormClients()
@@ -48,6 +52,18 @@ export function QuotationForm({
   const snapshotRef = useRef(cloneForm(defaultValues))
   const [form, setForm] = useState(() => cloneForm(defaultValues))
   const [errors, setErrors] = useState({})
+  const [submitAttempted, setSubmitAttempted] = useState(false)
+  const errorSummaryRef = useRef(null)
+  const draft = useFormDraft(draftName || 'quotation-unused', form, {
+    enabled: Boolean(draftName),
+    isEmpty: (f) => !f.clientId && !(f.items || []).some((it) => String(it.name || '').trim()),
+    onRestore: (data) => setForm(cloneForm({ ...defaultValues, ...data })),
+  })
+
+  // After the first failed save, re-check as people type so messages clear once fixed.
+  useEffect(() => {
+    if (submitAttempted) setErrors(validateQuotation(form))
+  }, [form, submitAttempted])
   const [priceModalOpen, setPriceModalOpen] = useState(false)
   const [pendingEnquiry, setPendingEnquiry] = useState(null)
   const [previousEnquiryId, setPreviousEnquiryId] = useState(() => defaultValues.enquiryId || '')
@@ -207,13 +223,22 @@ export function QuotationForm({
     e.preventDefault()
     const v = validateQuotation(form)
     setErrors(v)
-    if (Object.keys(v).length) return
-    onSubmitRecord(buildQuotationPayload(form))
+    setSubmitAttempted(true)
+    if (Object.keys(v).length) {
+      requestAnimationFrame(() => {
+        errorSummaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        errorSummaryRef.current?.focus({ preventScroll: true })
+      })
+      return
+    }
+    // The page clears the draft once the server accepts the save.
+    onSubmitRecord(buildQuotationPayload(form), { clearDraft: draft.clear })
   }
 
   function reset() {
     setForm(cloneForm(snapshotRef.current))
     setErrors({})
+    setSubmitAttempted(false)
   }
 
   return (
@@ -226,9 +251,39 @@ export function QuotationForm({
         onCancel={onPriceSelectionCancel}
       />
       <Card title={title} subtitle={subtitle} accent={accent}>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      {draft.pendingDraft ? (
+        <div className="lcm-error-summary mb-4" style={{ borderColor: 'var(--lcm-info)', background: 'var(--lcm-info-soft)', color: 'var(--lcm-info-ink)' }}>
+          <p className="text-sm font-semibold">You have an unsaved quotation from {draft.pendingDraft.savedAtLabel} on this device.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button type="button" variant="primary" onClick={draft.restore}>
+              Continue draft
+            </Button>
+            <Button type="button" variant="ghost" onClick={draft.discard}>
+              Start fresh
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <RequiredLegend />
+        <ErrorSummary
+          ref={errorSummaryRef}
+          errors={errors}
+          labels={Object.fromEntries(
+            Object.keys(errors).map((k) => {
+              const m = /^item_(\d+)_name$/.exec(k)
+              return [k, k === 'clientId' ? 'Client' : m ? `Line ${Number(m[1]) + 1} item name` : 'Line items']
+            }),
+          )}
+          targets={Object.fromEntries(
+            Object.keys(errors).map((k) => {
+              const m = /^item_(\d+)_name$/.exec(k)
+              return [k, m ? `n-${m[1]}` : k]
+            }),
+          )}
+        />
         <div className="grid gap-4 md:grid-cols-2">
-          <FormField label="Quote ID" htmlFor="quoteId" hint="Auto-generated if empty">
+          <FormField label="Quote number" htmlFor="quoteId" hint="Leave blank and we number it for you.">
             <Input id="quoteId" value={form.quoteId} onChange={(e) => setField('quoteId', e.target.value)} />
           </FormField>
           <FormField label="Client" htmlFor="clientId" error={errors.clientId} required>
@@ -359,7 +414,7 @@ export function QuotationForm({
             />
           </FormField>
           <div className="rounded-none bg-slate-100 p-4 text-sm dark:bg-slate-800">
-            <p className="font-semibold text-slate-800 dark:text-slate-100">Totals (auto)</p>
+            <p className="font-semibold text-slate-800 dark:text-slate-100">Totals (update as you type)</p>
             <p>Subtotal: ${totals.subtotal.toFixed(2)}</p>
             <p>Tax: ${totals.taxTotal.toFixed(2)}</p>
             <p>Before discount: ${totals.total.toFixed(2)}</p>
@@ -367,7 +422,7 @@ export function QuotationForm({
           </div>
         </div>
 
-        <FormActions onReset={reset} onCancel={() => navigate(listPath)}>
+        <FormActions onReset={reset} onCancel={() => navigate(listPath)} sticky status={draft.statusText}>
           <Button type="submit" variant="primary">
             {submitLabel}
           </Button>

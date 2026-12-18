@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { createColumnHelper } from '@tanstack/react-table'
 import { isApiMode } from '../../services/apiMode'
 import { apiPortalInvoices } from '../../services/crmApi'
@@ -12,6 +12,8 @@ import { icons } from '../../components/icons/TableActionIcons'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { toast } from 'sonner'
 import { PortalApiRequired } from './PortalApiRequired'
+import { PortalPageHeader } from './PortalPageHeader'
+import { useI18n } from '../../i18n/I18nProvider'
 
 const columnHelper = createColumnHelper()
 
@@ -23,6 +25,7 @@ function payTone(s) {
 
 export function PortalInvoicesList() {
   const navigate = useNavigate()
+  const { t } = useI18n()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -93,12 +96,9 @@ export function PortalInvoicesList() {
   if (loading) return <Skeleton className="h-64" />
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Your invoices</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400">View-only invoices and download PDF documents.</p>
-      </div>
-      <Card title="Invoices" accent="from-amber-500 to-slate-800">
+    <div className="space-y-4">
+      <PortalPageHeader title={t('portal.invoices.title')} subtitle={t('portal.invoices.subtitle')} />
+      <Card title={t('portal.nav.invoices')} accent="from-amber-500 to-slate-800">
         <DataTable columns={columns} data={rows} pageSize={10} />
       </Card>
     </div>

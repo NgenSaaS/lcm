@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router'
 import { useAppStore } from '../../store/useAppStore'
 import { QuotationForm } from './QuotationForm'
 import { mapQuotationToForm } from './quotationShared'
@@ -196,7 +196,7 @@ export function QuotationsEdit() {
           placeholderContextInternal={mailContextInternal || mailContextExternal}
           allowAudienceToggle
           defaultTo={defaultMailTo}
-          title="Share quotation (Brevo)"
+          title="Send quotation by e-mail"
         />
       ) : null}
     </div>

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { createColumnHelper } from '@tanstack/react-table'
 import { format, parseISO } from 'date-fns'
 import { useAppStore } from '../../store/useAppStore'
@@ -12,8 +12,10 @@ import { icons } from '../../components/icons/TableActionIcons'
 import { canUseSalesPipeline } from '../../utils/permissions'
 import { Modal } from '../../components/ui/Modal'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { toastDeletedWithUndo } from '../../utils/undoDelete'
 import { Badge } from '../../components/ui/Badge'
 import { useHydrated } from '../../hooks/useHydrated'
+import { ListPageBody } from '../../components/tables/ListPageBody'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { isInvoiceOverdue } from '../../utils/metrics'
 import { InvoiceDetailView } from '../../components/detailViews/ReadableEntityDetails'
@@ -56,8 +58,11 @@ export function InvoicesList() {
     loadingMore,
     hasMore,
     loadMore,
+    reload: reloadInvoices,
+    error: listError,
   } = useCrmPaginatedList(fetchInvoices, { enabled: isApiMode() })
   const invoices = isApiMode() ? apiInvoices : storeInvoices
+  const pageLoading = isApiMode() ? listLoading : !hydrated
 
   const [viewRow, setViewRow] = useState(null)
   const { detail: viewDetail, loading: viewLoading } = useDetailOnView(
@@ -137,21 +142,12 @@ export function InvoicesList() {
     [navigate, resolveClientLabel],
   )
 
-  if (!hydrated || (isApiMode() && listLoading)) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-10 w-48" />
-        <Skeleton className="h-96" />
-      </div>
-    )
-  }
-
   return (
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Invoices</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">List view — create from the right.</p>
+          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Invoices</h1>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">List view — create from the right.</p>
         </div>
         {role && canUseSalesPipeline(role) ? (
           <div className="flex flex-wrap gap-2">
@@ -164,6 +160,29 @@ export function InvoicesList() {
               quotations={quotations}
               users={users}
             />
+            {isApiMode() ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    const blob = await crmApi.apiExportInvoicesGlCsv({ paid: 'all' })
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.download = 'invoices-gl.csv'
+                    a.click()
+                    URL.revokeObjectURL(url)
+                    toast.success('Accounting export downloaded')
+                  } catch (e) {
+                    const d = e?.response?.data?.detail
+                    toast.error(typeof d === 'string' ? d : e?.message || 'GL export failed')
+                  }
+                }}
+              >
+                Export for accounting (CSV)
+              </Button>
+            ) : null}
             <Button to="/invoices/new" variant="primary">
               Create invoice
             </Button>
@@ -190,14 +209,21 @@ export function InvoicesList() {
         }
         accent="from-blue-600 to-red-600"
       >
-        <DataTable columns={columns} data={invoices} pageSize={8} />
-        {isApiMode() && hasMore ? (
-          <div className="mt-4 flex justify-center">
-            <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
-              {loadingMore ? 'Loading…' : `Load more (${invoices.length} / ${crmCounts?.invoices ?? '…'})`}
-            </Button>
-          </div>
-        ) : null}
+        <ListPageBody
+          loading={pageLoading}
+          error={isApiMode() ? listError : null}
+          onRetry={reloadInvoices}
+          loadingSubtitle="Loading invoices…"
+        >
+          <DataTable columns={columns} data={invoices} pageSize={8} />
+          {isApiMode() && hasMore ? (
+            <div className="mt-4 flex justify-center">
+              <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
+                {loadingMore ? 'Loading…' : `Load more (${invoices.length} / ${crmCounts?.invoices ?? '…'})`}
+              </Button>
+            </div>
+          ) : null}
+        </ListPageBody>
       </Card>
 
       <Modal open={!!viewRow} title="Invoice details" onClose={() => setViewRow(null)} wide>
@@ -231,13 +257,15 @@ export function InvoicesList() {
       <ConfirmDialog
         open={!!deleteId}
         title="Delete invoice?"
-        message="Removes this invoice from local storage."
+        message="The invoice, its lines and its shipments are removed. You can undo this for 30 days from Recently deleted."
         onClose={() => setDeleteId(null)}
         onConfirm={() => {
           void (async () => {
             try {
-              await deleteInvoice(deleteId)
-              toast.success('Deleted')
+              const res = await deleteInvoice(deleteId)
+              toastDeletedWithUndo('invoice', res, isApiMode() ? reloadInvoices : undefined)
+              // The server list does not drop the row by itself.
+              if (isApiMode()) void reloadInvoices()
             } catch (e) {
               const d = e?.response?.data?.detail
               toast.error(typeof d === 'string' ? d : e?.message || 'Delete failed')

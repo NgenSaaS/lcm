@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Logistics CRM — Self-Serve GA + Audit Box Pathway</title>
+  <style>
+    :root {
+      --blue: #2563eb;
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-300: #cbd5e1;
+      --slate-500: #64748b;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-800: #1e293b;
+      --slate-900: #0f172a;
+      --green: #16a34a;
+      --green-bg: #f0fdf4;
+      --green-border: #bbf7d0;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+      --info-bg: #eff6ff;
+      --info-border: #bfdbfe;
+      --max-w: 960px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--slate-800);
+      background: var(--slate-100);
+    }
+
+    .page {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    .report-header {
+      background: var(--slate-900);
+      color: #fff;
+      padding: 2.5rem 2rem;
+      margin: -2rem -1.5rem 2rem;
+    }
+    .report-header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+    }
+    .report-header .meta {
+      font-size: 0.875rem;
+      color: var(--slate-300);
+    }
+
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--slate-200);
+    }
+    h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--slate-800);
+      margin: 1.5rem 0 0.75rem;
+    }
+    h4 {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--slate-800);
+      margin: 1rem 0 0.5rem;
+    }
+    p { margin: 0.75rem 0; }
+    strong { font-weight: 600; }
+    ol, ul { margin: 0.5rem 0 0.5rem 1.25rem; }
+    li { margin: 0.35rem 0; font-size: 0.9375rem; }
+    code {
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 0.8125rem;
+      background: var(--slate-100);
+      padding: 0.1rem 0.35rem;
+      border-radius: 3px;
+    }
+
+    .callout {
+      padding: 1rem 1.25rem;
+      border-left: 4px solid;
+      margin: 1.25rem 0;
+      background: #fff;
+    }
+    .callout-info { border-color: var(--blue); background: var(--info-bg); }
+    .callout-warning { border-color: var(--amber); background: var(--amber-bg); }
+    .callout-success { border-color: var(--green); background: var(--green-bg); }
+    .callout-danger { border-color: var(--red); background: var(--red-bg); }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      margin: 1.25rem 0;
+    }
+    @media (max-width: 700px) {
+      .score-grid { grid-template-columns: 1fr; }
+    }
+    .score-card {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 1rem;
+      text-align: center;
+    }
+    .score-card .value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .score-card .label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--slate-500);
+      margin-top: 0.35rem;
+    }
+    .score-card .hint {
+      font-size: 0.8125rem;
+      color: var(--slate-600);
+      margin-top: 0.5rem;
+      text-align: left;
+      line-height: 1.4;
+    }
+    .score-overall { background: var(--slate-900); color: #fff; border-color: var(--slate-900); }
+    .score-overall .label, .score-overall .hint { color: var(--slate-300); }
+    .score-good .value { color: var(--green); }
+    .score-warn .value { color: var(--amber); }
+
+    .pill {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .pill-success { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+    .pill-warning { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .pill-danger { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+    .pill-neutral { background: var(--slate-100); color: var(--slate-600); border: 1px solid var(--slate-200); }
+    .pill-info { background: var(--info-bg); color: var(--blue); border: 1px solid var(--info-border); }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1rem 0;
+      border: 1px solid var(--slate-200);
+      background: #fff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    th, td {
+      padding: 0.65rem 0.85rem;
+      text-align: left;
+      border-bottom: 1px solid var(--slate-200);
+      vertical-align: top;
+    }
+    th {
+      background: var(--slate-50);
+      font-weight: 600;
+      color: var(--slate-700);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      margin: 1rem 0;
+    }
+    @media (max-width: 700px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 1.25rem;
+    }
+    .card h3 {
+      margin-top: 0;
+      font-size: 0.875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--slate-500);
+    }
+    .card ul { margin-left: 1rem; }
+    .card li { font-size: 0.875rem; }
+
+    .pathway-flow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      margin: 1rem 0 1.5rem;
+      font-size: 0.8125rem;
+    }
+    .pathway-step {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 0.5rem 0.75rem;
+      font-weight: 600;
+      color: var(--slate-800);
+    }
+    .pathway-arrow { color: var(--slate-400); font-weight: 700; }
+
+    .roadmap-item {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 1rem;
+      padding: 1rem 0;
+      border-bottom: 1px solid var(--slate-200);
+    }
+    .roadmap-item:last-child { border-bottom: none; }
+    .roadmap-phase {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--blue);
+      padding-top: 0.15rem;
+    }
+
+    .checklist { list-style: none; margin-left: 0; }
+    .checklist li {
+      padding: 0.35rem 0 0.35rem 1.5rem;
+      position: relative;
+      font-size: 0.875rem;
+    }
+    .checklist li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      color: var(--green);
+      font-weight: 700;
+    }
+    .checklist.gaps li::before {
+      content: "!";
+      color: var(--red);
+    }
+    .checklist.partial li::before {
+      content: "~";
+      color: var(--amber);
+    }
+
+    .toc {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 1rem 1.25rem;
+      margin: 1.25rem 0;
+    }
+    .toc ol {
+      margin: 0.5rem 0 0 1.25rem;
+      font-size: 0.875rem;
+    }
+    .toc a { color: var(--blue); text-decoration: none; }
+    .toc a:hover { text-decoration: underline; }
+
+    .substep {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 1rem 1.25rem;
+      margin: 0.75rem 0;
+    }
+    .substep h4 { margin-top: 0; }
+
+    .exit {
+      margin: 1rem 0;
+      padding: 0.85rem 1rem;
+      background: var(--green-bg);
+      border: 1px solid var(--green-border);
+      font-size: 0.875rem;
+    }
+
+    .report-footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--slate-200);
+      font-size: 0.8125rem;
+      color: var(--slate-500);
+    }
+
+    @media print {
+      body { background: #fff; }
+      .report-header { margin: 0 0 1.5rem; }
+      .page { padding: 0; max-width: none; }
+      .card, .table-wrap, .callout, .substep { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <header class="report-header">
+      <h1>Logistics CRM — Self-Serve GA + Audit Box Pathway</h1>
+      <p class="meta">
+        Industry-standard production plan · public landing → time-limited tenants · header TTL timer ·
+        30 July 2026 · companion to <code style="background:#1e293b;color:#cbd5e1">market-readiness-report.html</code> (82/100)
+      </p>
+    </header>
+
+    <div class="callout callout-info">
+      <strong>Intent:</strong> Market readiness correctly flags <em>self-serve General Availability</em> and
+      <em>regulated enterprise RFP</em> as not ready. Closing that gap is largely an operations + product-surface problem:
+      spin the <strong>same production containers</strong> with tenant-level modes (<code>sandbox</code> / <code>audit</code> / <code>production</code>),
+      a hard <strong>time limit</strong>, and a visible <strong>header countdown</strong>. Prospects arrive from a public landing page,
+      register, and request a trial or diligence box — not via a separate forked “demo stack.”
+    </div>
+
+    <div class="callout callout-success">
+      <strong>Implementation status (29 July 2026):</strong> P0–P3 code landed
+      (<code>mode</code>/<code>expires_at</code>, <code>TrialTimer</code>, public signup/verify, audit queue,
+      tenant Stripe checkout + webhook promote). Enable with
+      <code>SELF_SERVE_SIGNUP_ENABLED=true</code>; flip
+      <code>BILLING_ENFORCE_SUBSCRIPTIONS=true</code> only on the soaked GA edge.
+      P4 reap/wipe remains open.
+    </div>
+
+    <div class="callout callout-warning">
+      <strong>Scope of this document:</strong> Production pathway and acceptance criteria for engineering/ops.
+      Completing the checklist below is what unlocks a future “self-serve GA ready” claim.
+    </div>
+
+    <div class="score-grid">
+      <div class="score-card score-overall">
+        <div class="value">Reuse</div>
+        <div class="label">Infra posture</div>
+        <div class="hint">Same <code>lcm-prod</code> images; tenant <code>mode</code> + flags. No demo fork.</div>
+      </div>
+      <div class="score-card score-good">
+        <div class="value">14 / 30d</div>
+        <div class="label">Sandbox / Audit TTL</div>
+        <div class="hint">Sandbox auto after email verify; audit via request + platform approve.</div>
+      </div>
+      <div class="score-card score-warn">
+        <div class="value">Enforce</div>
+        <div class="label">GA edge</div>
+        <div class="hint"><code>BILLING_ENFORCE_SUBSCRIPTIONS=true</code> on the public edge after convert path is live.</div>
+      </div>
+    </div>
+
+    <nav class="toc" aria-label="Table of contents">
+      <strong>Contents</strong>
+      <ol>
+        <li><a href="#exec">Executive summary</a></li>
+        <li><a href="#current">Current vs target</a></li>
+        <li><a href="#journey">Customer journey</a></li>
+        <li><a href="#modes">Tenant modes &amp; TTL</a></li>
+        <li><a href="#landing">Landing &amp; registration</a></li>
+        <li><a href="#timer">Header timer UX</a></li>
+        <li><a href="#security">Security &amp; compliance</a></li>
+        <li><a href="#phases">Phased build plan</a></li>
+        <li><a href="#accept">Acceptance criteria / exit checklist</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="exec">1. Executive summary</h2>
+    <p>
+      Logistics CRM already runs as multi-tenant SaaS with Postgres RLS, platform tenant provisioning,
+      Stripe plan seeds, and <code>trial_ends_at</code> rows. What is missing for industry-standard self-serve GA is the
+      <strong>public funnel</strong>, explicit <strong>sandbox / audit modes</strong>, <strong>TTL enforcement UX</strong>, and
+      <strong>billing enforce</strong> on the conversion edge.
+    </p>
+    <p>
+      This pathway closes “self-serve GA not ready” for assisted-to-unassisted SMB onboarding.
+      It does <strong>not</strong> by itself make regulated enterprise RFPs ready — SOC Type I attestation and an
+      <em>external</em> penetration report remain deal-gated Gaps (see
+      <a href="market-readiness-report.html">market-readiness-report.html</a>).
+      Audit boxes give RFP buyers a time-boxed diligence workspace with evidence pack links, without implying SOC certification.
+    </p>
+
+    <div class="pathway-flow" aria-label="High-level pathway">
+      <span class="pathway-step">Public landing</span>
+      <span class="pathway-arrow">→</span>
+      <span class="pathway-step">Register / Request</span>
+      <span class="pathway-arrow">→</span>
+      <span class="pathway-step">Email verify + abuse checks</span>
+      <span class="pathway-arrow">→</span>
+      <span class="pathway-step">Sandbox 14d or Audit 30d</span>
+      <span class="pathway-arrow">→</span>
+      <span class="pathway-step">Header TTL timer</span>
+      <span class="pathway-arrow">→</span>
+      <span class="pathway-step">Stripe convert or expire</span>
+    </div>
+
+    <h2 id="current">2. Current vs target</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Today</th>
+            <th>Target</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Public marketing / landing</td>
+            <td><span class="pill pill-success">Shipped</span> — apex/www <code>/</code> landing + <code>/register</code></td>
+            <td><code>www</code> landing with <em>Start free trial</em> + <em>Request audit box</em></td>
+          </tr>
+          <tr>
+            <td>Self-serve registration</td>
+            <td><span class="pill pill-warning">Partial</span> — APIs shipped; enable <code>SELF_SERVE_SIGNUP_ENABLED</code></td>
+            <td><code>/register</code> + public trial APIs behind kill-switch</td>
+          </tr>
+          <tr>
+            <td>Tenant provision</td>
+            <td><span class="pill pill-success">Shipped</span> — Platform UI + API + self-serve verify</td>
+            <td>Reuse <code>tenant_provision</code> for auto-sandbox and approved audits</td>
+          </tr>
+          <tr>
+            <td><code>expires_at</code> / mode</td>
+            <td><span class="pill pill-success">Shipped</span> — <code>mode</code>, <code>expires_at</code>, <code>created_via</code> + header <code>TrialTimer</code></td>
+            <td>Canonical TTL; soft warn → hard lock</td>
+          </tr>
+          <tr>
+            <td>Entitlement 402 on expired trial</td>
+            <td><span class="pill pill-warning">Code-ready</span> when <code>BILLING_ENFORCE_SUBSCRIPTIONS</code> on</td>
+            <td>Enforce on GA edge; header countdown before lock</td>
+          </tr>
+          <tr>
+            <td>Billing / plans</td>
+            <td><span class="pill pill-warning">Shipped / Local-off</span> — tenant <code>POST /api/billing/checkout</code> Convert</td>
+            <td>Convert via Stripe; enforce true for public GA</td>
+          </tr>
+          <tr>
+            <td>Sandbox / audit modes</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td><code>mode ∈ {sandbox, audit, production}</code></td>
+          </tr>
+          <tr>
+            <td>Header TTL timer</td>
+            <td><span class="pill pill-success">Shipped</span> — <code>TrialTimer</code> in MainLayout</td>
+            <td>Staff chrome countdown + Upgrade CTA</td>
+          </tr>
+          <tr>
+            <td>Audit request queue</td>
+            <td><span class="pill pill-success">Shipped</span> — public request + Platform approve/reject</td>
+            <td>30d audit tenants after approve</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>Reuse (do not rebuild)</h3>
+        <ul class="checklist">
+          <li><code>tenants.trial_ends_at</code> + subscription trial rows</li>
+          <li><code>tenant_provision.py</code> + Platform APIs</li>
+          <li><code>entitlements.py</code> seat/feature/trial gates</li>
+          <li>Stripe checkout + plan seeds (<code>starter</code> / <code>growth</code> / <code>business</code>)</li>
+          <li>Postgres RLS and subdomain resolution</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Must add</h3>
+        <ul class="checklist gaps">
+          <li>Public landing + register / audit-request routes</li>
+          <li>Email verify + anti-abuse (CAPTCHA, rate limits, disposable domains)</li>
+          <li>Tenant <code>mode</code>, <code>expires_at</code>, <code>created_via</code></li>
+          <li>Header countdown + grace / hard-lock UX</li>
+          <li>Audit request queue in Platform</li>
+          <li>Expired-tenant reap / wipe runbook + job</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 id="journey">3. Customer journey</h2>
+
+    <div class="substep">
+      <h4>3.1 Landing (public)</h4>
+      <ul>
+        <li>Hosted on marketing apex (<code>www.{ROOT_DOMAIN}</code>) — not on tenant subdomains.</li>
+        <li>Primary CTA: <strong>Start free trial</strong> → sandbox funnel.</li>
+        <li>Secondary CTA: <strong>Request audit box</strong> → diligence funnel for RFP / security review.</li>
+        <li>Footer links: Privacy, ToS, AUP, subprocessors (existing <code>docs/legal/</code> stubs).</li>
+      </ul>
+    </div>
+
+    <div class="substep">
+      <h4>3.2 Sandbox funnel (GA trial)</h4>
+      <ol>
+        <li>Collect company name, desired slug, work email, full name, country, approximate seats.</li>
+        <li>CAPTCHA + disposable-email block + IP/email rate limits.</li>
+        <li>Send verification email; refuse provision until verified.</li>
+        <li>On verify: call existing provision path with <code>mode=sandbox</code>, <code>created_via=self_serve</code>,
+            <code>expires_at = now + SANDBOX_DEFAULT_DAYS</code> (14).</li>
+        <li>Redirect to <code>https://{slug}.{ROOT_DOMAIN}/login</code> with first-login password set / invite activate.</li>
+        <li>In-app: header timer + Upgrade CTA → Stripe checkout → <code>mode=production</code>.</li>
+      </ol>
+    </div>
+
+    <div class="substep">
+      <h4>3.3 Audit box funnel (RFP diligence)</h4>
+      <ol>
+        <li>Public form: company, contact, NDA acknowledgement, RFP deadline, requested evidence scope.</li>
+        <li>Create <code>audit_request</code> row (pending); email confirmation + Platform notification.</li>
+        <li>Platform admin reviews within SLA (target: 1 business day).</li>
+        <li>On approve: provision <code>mode=audit</code>, <code>expires_at = now + 30d</code>, heightened audit logging,
+            read-only evidence pack links (Trust Center stub / <code>docs/soc2/</code> vuln-scan evidence — no fake SOC badge).</li>
+        <li>On reject: email reason; retain request for 90 days for abuse analysis.</li>
+      </ol>
+    </div>
+
+    <div class="exit">
+      <strong>Convert or expire:</strong> Stripe success webhook clears trial entitlement and sets <code>mode=production</code>.
+      At TTL: soft warn → read-only → hard lock (402 / suspended). Optional one renewal for sandbox only.
+    </div>
+
+    <h2 id="modes">4. Tenant modes &amp; TTL</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Mode</th>
+            <th>How created</th>
+            <th>Default TTL</th>
+            <th>Caps / behaviour</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>sandbox</code></td>
+            <td>Self-serve after email verify</td>
+            <td><strong>14 days</strong></td>
+            <td>Starter plan limits; watermark optional; one renewal request max</td>
+          </tr>
+          <tr>
+            <td><code>audit</code></td>
+            <td>Platform approve from public request</td>
+            <td><strong>30 days</strong></td>
+            <td>Heightened audit log; evidence links; no production customer data import by default</td>
+          </tr>
+          <tr>
+            <td><code>production</code></td>
+            <td>Platform / Stripe convert / paid</td>
+            <td>None (subscription-governed)</td>
+            <td><code>BILLING_ENFORCE_SUBSCRIPTIONS</code> applies</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Recommended data model (additive)</h3>
+    <ul>
+      <li><code>tenants.mode</code> — <code>sandbox | audit | production</code> (check constraint).</li>
+      <li><code>tenants.expires_at</code> — canonical TTL (keep <code>trial_ends_at</code> synced or migrate reads).</li>
+      <li><code>tenants.created_via</code> — <code>self_serve | platform | convert</code>.</li>
+      <li><code>audit_requests</code> — pending / approved / rejected queue with SLA timestamps.</li>
+    </ul>
+
+    <h3>Expiry ladder (industry standard)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Window</th>
+            <th>UX</th>
+            <th>API</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>≤ 7 days remaining</td>
+            <td>Header amber timer + email digest</td>
+            <td>Full write</td>
+          </tr>
+          <tr>
+            <td>≤ 48 hours</td>
+            <td>Persistent banner; Upgrade / Extend CTAs</td>
+            <td>Full write</td>
+          </tr>
+          <tr>
+            <td>≤ 24 hours</td>
+            <td>Modal once per session</td>
+            <td>Full write</td>
+          </tr>
+          <tr>
+            <td>0 – grace (−24h optional)</td>
+            <td>Read-only chrome; “Trial ended”</td>
+            <td>Mutations return 402 / 403</td>
+          </tr>
+          <tr>
+            <td>Past grace</td>
+            <td>Hard lock login message + reactivation path</td>
+            <td><code>status=suspended</code>; reap job schedules wipe</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="landing">5. Landing &amp; registration</h2>
+
+    <h3>5.1 Routes (target)</h3>
+    <ul>
+      <li><code>GET /</code> (www) — marketing landing</li>
+      <li><code>GET/POST /register</code> — sandbox signup</li>
+      <li><code>GET /verify-email?token=…</code> — activate provision</li>
+      <li><code>GET/POST /request-audit</code> — audit box request</li>
+      <li><code>GET /workspace-not-found</code> — already exists; reuse messaging</li>
+    </ul>
+
+    <h3>5.2 API sketch (public, rate-limited)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Endpoint</th>
+            <th>Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>POST /api/public/signup</code></td>
+            <td>Start sandbox; CAPTCHA + verify email outbox; no tenant yet</td>
+          </tr>
+          <tr>
+            <td><code>POST /api/public/signup/verify</code></td>
+            <td>Consume token → provision sandbox tenant</td>
+          </tr>
+          <tr>
+            <td><code>POST /api/public/audit-requests</code></td>
+            <td>Create pending audit request</td>
+          </tr>
+          <tr>
+            <td><code>GET /api/billing/subscription</code></td>
+            <td>Existing — drive header timer + Upgrade CTA (auth)</td>
+          </tr>
+          <tr>
+            <td>Platform audit approve / reject</td>
+            <td>Extend Platform APIs; reuse <code>tenant_provision</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>5.3 Anti-abuse controls</h3>
+    <ul>
+      <li>Email verification mandatory before provision.</li>
+      <li>Disposable / high-risk domain blocklist (maintainable list).</li>
+      <li>CAPTCHA (Turnstile / reCAPTCHA) on signup and audit request.</li>
+      <li>Rate limits: per IP and per email (SlowAPI / Redis — already in stack).</li>
+      <li>Slug uniqueness + reserved-word deny list.</li>
+      <li>Sandbox seat/module caps aligned to <code>starter</code> plan.</li>
+      <li>Kill-switch: <code>SELF_SERVE_SIGNUP_ENABLED=false</code> returns 503 with waitlist copy.</li>
+    </ul>
+
+    <h3>5.4 Environment flags</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Flag</th>
+            <th>Default (prod GA edge)</th>
+            <th>Role</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>SELF_SERVE_SIGNUP_ENABLED</code></td>
+            <td><code>true</code> when landing live</td>
+            <td>Master kill-switch for open registration</td>
+          </tr>
+          <tr>
+            <td><code>SANDBOX_DEFAULT_DAYS</code></td>
+            <td><code>14</code></td>
+            <td>Sandbox TTL</td>
+          </tr>
+          <tr>
+            <td><code>AUDIT_DEFAULT_DAYS</code></td>
+            <td><code>30</code></td>
+            <td>Audit box TTL</td>
+          </tr>
+          <tr>
+            <td><code>BILLING_ENFORCE_SUBSCRIPTIONS</code></td>
+            <td><code>true</code> on public GA edge</td>
+            <td>Expire trials / entitlement gates</td>
+          </tr>
+          <tr>
+            <td><code>STRIPE_*</code> + price IDs</td>
+            <td>Required</td>
+            <td>Convert sandbox → production</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="timer">6. Header timer UX</h2>
+    <p>
+      Place countdown in the staff header right cluster of
+      <code>src/layouts/MainLayout.jsx</code> (alongside theme / version). Portal chrome is out of scope for SaaS trial.
+    </p>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>Timer behaviour</h3>
+        <ul>
+          <li>Source: <code>expires_at</code> / subscription <code>trialEndsAt</code></li>
+          <li>Copy: <em>Trial ends in 3d 4h</em> → <em>Ends tomorrow</em> → <em>Ends in 2h</em></li>
+          <li>Colour: neutral → amber (≤7d) → red (≤24h)</li>
+          <li>CTA: <strong>Upgrade</strong> opens Stripe checkout</li>
+          <li>Sandbox only: <strong>Request extension</strong> (once)</li>
+          <li><code>aria-live="polite"</code> on value changes near expiry</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Lock screens</h3>
+        <ul>
+          <li>Grace: read-only banner; nav still works for export/retrieve</li>
+          <li>Hard lock: login shows “Workspace suspended — reactivate”</li>
+          <li>Platform can unsuspend / convert with payment</li>
+          <li>Never silently delete without email notice + wipe SLA</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 id="security">7. Security &amp; compliance</h2>
+
+    <div class="callout callout-success">
+      <strong>Non-negotiable:</strong> Sandbox and audit tenants use the <em>same</em> RLS, cookie auth, CSRF, and fail-closed denylist
+      as production. Time-limited is a billing/ops overlay — not a softer security tier.
+    </div>
+
+    <ul>
+      <li><strong>Isolation:</strong> Postgres RLS + JWT tenant claims unchanged; slug Host resolution only.</li>
+      <li><strong>Audit mode:</strong> Force CRM mutation audit for all staff actions; retain logs ≥ tenant TTL + 90 days.</li>
+      <li><strong>Evidence pack:</strong> Link internal vuln-scan / security FAQ only — never display fake SOC badges.</li>
+      <li><strong>Legal:</strong> Signup requires ToS + AUP + privacy acceptance (timestamped). Audit request requires NDA acknowledgement.</li>
+      <li><strong>PII:</strong> Expired tenants: soft-delete → wipe/archive per retention schedule; honour <code>legal_hold</code>.</li>
+      <li><strong>Still blocks regulated RFPs:</strong> SOC Type I attestation Gap; external pen Gap — diligence box ≠ certification.</li>
+    </ul>
+
+    <h2 id="phases">8. Phased build plan</h2>
+
+    <div class="card">
+      <div class="roadmap-item">
+        <div class="roadmap-phase">P0</div>
+        <div>
+          <strong>Flags + timer on provisioned trials</strong><br>
+          Add <code>mode</code> / <code>expires_at</code>; wire MainLayout countdown against existing <code>trial_ends_at</code>;
+          document env flags. Platform-created trials get visible TTL first (no public signup yet).
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">P1</div>
+        <div>
+          <strong>Public landing + sandbox signup</strong><br>
+          www landing, register, email verify, CAPTCHA, rate limits, auto-provision sandbox (14d), kill-switch.
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">P2</div>
+        <div>
+          <strong>Audit request queue</strong><br>
+          Public request form; Platform approve/reject; 30d audit tenants; evidence pack links; SLA metrics.
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">P3</div>
+        <div>
+          <strong>Enforce billing + convert</strong><br>
+          Stripe convert UX; flip <code>BILLING_ENFORCE_SUBSCRIPTIONS</code> on public GA edge; expiry ladder enforced in API.
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">P4</div>
+        <div>
+          <strong>Reap / wipe + Trust Center</strong><br>
+          Scheduled job for expired tenants; wipe SLA; Trust Center page linking verified docs (still deal-gated for SOC).
+        </div>
+      </div>
+    </div>
+
+    <h3>Ops runbooks (required before flip)</h3>
+    <ol>
+      <li>Approve / reject audit request (Platform).</li>
+      <li>Extend sandbox once (support).</li>
+      <li>Suspend / reactivate tenant.</li>
+      <li>Reap expired tenants and confirm wipe.</li>
+      <li>Disable self-serve via kill-switch under abuse.</li>
+    </ol>
+
+    <h2 id="accept">9. Acceptance criteria / exit checklist</h2>
+    <p>
+      Use this list before updating market readiness to claim <strong>self-serve GA ready</strong>.
+      Regulated RFP / SOC claims remain separately gated.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Criterion</th>
+            <th>Pass condition</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Landing live</td>
+            <td>www serves CTAs; TLS; legal links; no broken register</td>
+          </tr>
+          <tr>
+            <td>Sandbox provision</td>
+            <td>Verified email → tenant in &lt; 2 minutes; Host <code>{slug}.{ROOT_DOMAIN}</code> works</td>
+          </tr>
+          <tr>
+            <td>Header timer</td>
+            <td>Countdown visible; colour stages; Upgrade opens Stripe</td>
+          </tr>
+          <tr>
+            <td>TTL enforce</td>
+            <td>With enforce on: expired sandbox cannot mutate; clear lock UX</td>
+          </tr>
+          <tr>
+            <td>Convert</td>
+            <td>Successful checkout → <code>mode=production</code>; timer cleared</td>
+          </tr>
+          <tr>
+            <td>Audit box</td>
+            <td>Request → approve → 30d tenant; evidence links load; elevated audit trails present</td>
+          </tr>
+          <tr>
+            <td>Abuse controls</td>
+            <td>CAPTCHA, rate limits, disposable block, kill-switch verified in staging</td>
+          </tr>
+          <tr>
+            <td>Reap</td>
+            <td>Expired tenant wiped/archived per SLA; legal_hold respected</td>
+          </tr>
+          <tr>
+            <td>Rollback</td>
+            <td><code>SELF_SERVE_SIGNUP_ENABLED=false</code> stops new signups without downtime</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout-info">
+      <strong>Readiness implication:</strong> After P0–P3 exit on staging + one soak week on production,
+      re-score market readiness Self-serve GA gate from <em>Not yet</em> toward <em>Ready</em>.
+      Enterprise RFP stays <em>No</em> until SOC attestation + external pen are filed — audit boxes support diligence, they do not replace attestation.
+    </div>
+
+    <div class="callout callout-success">
+      <strong>Immediate engineering start (highest ROI):</strong> P0 — expose TTL in header for platform-provisioned trials
+      and add <code>mode</code>/<code>expires_at</code> columns. That validates the “timer in prod chrome” thesis before opening public signup.
+    </div>
+
+    <footer class="report-footer">
+      <p>Logistics CRM Self-Serve GA + Audit Box Pathway — 30 July 2026 · pathway shipped in app code (flags Local-off).</p>
+      <p>
+        Companion scores: <a href="market-readiness-report.html">market-readiness-report.html</a> (Overall 82/100) ·
+        build order: <a href="market-ready-implementation-path.html">market-ready-implementation-path.html</a>.
+      </p>
+      <p>
+        Related code anchors: <code>backend/app/models/tenant.py</code> ·
+        <code>backend/app/services/tenant_provision.py</code> ·
+        <code>backend/app/services/entitlements.py</code> ·
+        <code>src/layouts/MainLayout.jsx</code> ·
+        <code>src/pages/Platform.jsx</code> ·
+        <code>BILLING_ENFORCE_SUBSCRIPTIONS</code>
+      </p>
+    </footer>
+
+  </div>
+</body>
+</html>

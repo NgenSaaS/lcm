@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
-import { useAppBranding } from '../../hooks/useAppBranding'
+import { useMarketingBrand } from '../../hooks/useMarketingBrand'
+import { isMarketingHost } from '../../utils/marketingHost'
+import { BRAND_FAVICON } from '../../config/brandAssets'
 
 function faviconMime(url) {
   const u = String(url || '').toLowerCase()
@@ -8,17 +10,34 @@ function faviconMime(url) {
   return 'image/png'
 }
 
+function isMarketingDocumentPath() {
+  if (typeof window === 'undefined') return false
+  const p = window.location.pathname
+  return (
+    p === '/' ||
+    p.startsWith('/contact') ||
+    p.startsWith('/request-demo') ||
+    p.startsWith('/privacy') ||
+    p.startsWith('/terms') ||
+    p.startsWith('/resources')
+  )
+}
+
 export function BrandingHead() {
-  const { name, faviconUrl } = useAppBranding()
+  const { name, faviconUrl } = useMarketingBrand()
 
   useEffect(() => {
     if (typeof document === 'undefined') return
+    // Apex marketing pages set title via MarketingDocumentMeta
+    if (isMarketingHost() && isMarketingDocumentPath()) return
     document.title = name
   }, [name])
 
   useEffect(() => {
     if (typeof document === 'undefined') return
-    const href = faviconUrl || '/favicon.svg'
+    // Kit favicon only on apex; tenants without a custom favicon keep the document default.
+    const href = faviconUrl || (isMarketingHost() ? BRAND_FAVICON : '')
+    if (!href) return
     let link = document.querySelector('link[rel="icon"]')
     if (!link) {
       link = document.createElement('link')

@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Logistics CRM — Market Readiness Report</title>
+  <style>
+    :root {
+      --blue: #2563eb;
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-300: #cbd5e1;
+      --slate-500: #64748b;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-800: #1e293b;
+      --slate-900: #0f172a;
+      --green: #16a34a;
+      --green-bg: #f0fdf4;
+      --green-border: #bbf7d0;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+      --info-bg: #eff6ff;
+      --info-border: #bfdbfe;
+      --max-w: 960px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--slate-800);
+      background: var(--slate-100);
+    }
+
+    .page {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    .report-header {
+      background: var(--slate-900);
+      color: #fff;
+      padding: 2.5rem 2rem;
+      margin: -2rem -1.5rem 2rem;
+    }
+    .report-header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+    }
+    .report-header .meta {
+      font-size: 0.875rem;
+      color: var(--slate-300);
+    }
+
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--slate-200);
+    }
+    h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--slate-800);
+      margin: 1.5rem 0 0.75rem;
+    }
+    p { margin: 0.75rem 0; }
+    strong { font-weight: 600; }
+    code {
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 0.8125rem;
+      background: var(--slate-100);
+      padding: 0.1rem 0.35rem;
+      border-radius: 3px;
+    }
+
+    .callout {
+      padding: 1rem 1.25rem;
+      border-left: 4px solid;
+      margin: 1.25rem 0;
+      background: #fff;
+    }
+    .callout-info { border-color: var(--blue); background: var(--info-bg); }
+    .callout-warning { border-color: var(--amber); background: var(--amber-bg); }
+    .callout-success { border-color: var(--green); background: var(--green-bg); }
+    .callout-danger { border-color: var(--red); background: var(--red-bg); }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      margin: 1.25rem 0;
+    }
+    @media (max-width: 700px) {
+      .score-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .score-card {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 1rem;
+      text-align: center;
+    }
+    .score-card .value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .score-card .label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--slate-500);
+      margin-top: 0.25rem;
+    }
+    .score-overall { background: var(--slate-900); color: #fff; border-color: var(--slate-900); }
+    .score-overall .label { color: var(--slate-300); }
+    .score-good .value { color: var(--green); }
+    .score-warn .value { color: var(--amber); }
+    .score-bad .value { color: var(--red); }
+
+    .bar-chart { margin: 1rem 0; }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 140px 1fr 40px;
+      gap: 0.75rem;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+    .bar-label { font-size: 0.8125rem; color: var(--slate-600); }
+    .bar-track {
+      height: 8px;
+      background: var(--slate-200);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 4px; }
+    .bar-fill.good { background: var(--green); }
+    .bar-fill.warn { background: var(--amber); }
+    .bar-fill.bad { background: var(--red); }
+    .bar-value { font-size: 0.8125rem; font-weight: 600; text-align: right; }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1rem 0;
+      border: 1px solid var(--slate-200);
+      background: #fff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    th, td {
+      padding: 0.65rem 0.85rem;
+      text-align: left;
+      border-bottom: 1px solid var(--slate-200);
+      vertical-align: top;
+    }
+    th {
+      background: var(--slate-50);
+      font-weight: 600;
+      color: var(--slate-700);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .pill {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .pill-success { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+    .pill-warning { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .pill-danger { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+    .pill-neutral { background: var(--slate-100); color: var(--slate-600); border: 1px solid var(--slate-200); }
+    .pill-info { background: var(--info-bg); color: var(--blue); border: 1px solid var(--info-border); }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      margin: 1rem 0;
+    }
+    @media (max-width: 700px) {
+      .two-col { grid-template-columns: 1fr; }
+      .bar-row { grid-template-columns: 100px 1fr 40px; }
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 1.25rem;
+    }
+    .card h3 {
+      margin-top: 0;
+      font-size: 0.875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--slate-500);
+    }
+    .card ul { margin-left: 1rem; }
+    .card li { font-size: 0.875rem; }
+
+    .roadmap-item {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 1rem;
+      padding: 1rem 0;
+      border-bottom: 1px solid var(--slate-200);
+    }
+    .roadmap-item:last-child { border-bottom: none; }
+    .roadmap-phase {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--blue);
+      padding-top: 0.15rem;
+    }
+
+    .pathway-flow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      margin: 1rem 0 1.5rem;
+      font-size: 0.8125rem;
+    }
+    .pathway-step {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 0.5rem 0.75rem;
+      font-weight: 600;
+      color: var(--slate-800);
+    }
+    .pathway-arrow { color: var(--slate-400); font-weight: 700; }
+
+    .checklist { list-style: none; margin-left: 0; }
+    .checklist li {
+      padding: 0.35rem 0 0.35rem 1.5rem;
+      position: relative;
+      font-size: 0.875rem;
+    }
+    .checklist li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      color: var(--green);
+      font-weight: 700;
+    }
+    .checklist.gaps li::before {
+      content: "!";
+      color: var(--red);
+    }
+    .checklist.partial li::before {
+      content: "~";
+      color: var(--amber);
+    }
+
+    .ai-layer {
+      padding: 1rem;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      margin-bottom: 0.75rem;
+    }
+    .ai-layer h4 {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--slate-900);
+      margin-bottom: 0.35rem;
+    }
+    .ai-layer p {
+      font-size: 0.875rem;
+      color: var(--slate-600);
+      margin: 0;
+    }
+
+    .toc {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 1rem 1.25rem;
+      margin: 1.25rem 0;
+    }
+    .toc ol {
+      margin: 0.5rem 0 0 1.25rem;
+      font-size: 0.875rem;
+    }
+    .toc a { color: var(--blue); text-decoration: none; }
+    .toc a:hover { text-decoration: underline; }
+
+    .delta {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--green);
+      margin-left: 0.35rem;
+    }
+
+    .report-footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--slate-200);
+      font-size: 0.8125rem;
+      color: var(--slate-500);
+    }
+
+    @media print {
+      body { background: #fff; }
+      .report-header { margin: 0 0 1.5rem; }
+      .page { padding: 0; max-width: none; }
+      .card, .table-wrap, .callout { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <header class="report-header">
+      <h1>Logistics CRM — Market Readiness Report</h1>
+      <p class="meta">Rust sole-backend cutover · branch <code style="background:#1e293b;color:#cbd5e1">feature/rust-backend-rewrite</code> · 31 July 2026</p>
+    </header>
+
+    <div class="callout callout-info">
+      <strong>Overall readiness score: 84/100</strong> — Assisted design-partner / VPS <strong>pilot-ready</strong> with Milestone A product gaps closed in code,
+      verified multi-tenant isolation, <strong>Partial customs/compliance VAS</strong>, <strong>Partial accounting connectors</strong>,
+      and a <strong>Partial self-serve GA pathway</strong> in code (signup / verify / audit-request / Stripe promote / trial TTL gates)
+      plus a <strong>Boss Console</strong> Expo mobile app (Bearer JWT tenant claims + appearance sync).
+      <strong>Backend runtime is Rust-only</strong> (Axum <code>crm-api</code> + <code>portal-api</code>); FastAPI dual-run removed from primary compose/nginx/CI.
+      Alembic remains for base schema / one-shot demo-seed; sqlx additive migrations apply on API start.
+      Remaining Partial: Excel import parse, payment-link/PDF portal docs, full Xero/carrier OAuth soak.
+      Native ICEGATE filing, SOC attestation, and <em>external</em> pen remain Gaps.
+      Self-serve GA is still <strong>not Ready</strong> until ops deliberately sets <code>SELF_SERVE_SIGNUP_ENABLED=true</code> and
+      <code>BILLING_ENFORCE_SUBSCRIPTIONS=true</code> (Shipped code; Flag-off by default),
+      accounting soak completes, and external pen / signed staging load evidence is filed.
+    </div>
+
+    <div class="callout callout-warning">
+      <strong>Scoring lens:</strong> This report rates a <strong>production deploy posture</strong>
+      (<code>ENVIRONMENT=production</code> + secrets/flags configured) — <em>not</em> what you see in local Vite/Docker development.
+      Features that look “disabled” locally are often <strong>still in the codebase</strong> and turn on in production or when configured.
+      See <a href="#local-vs-prod">Codebase vs local runtime</a>. <strong>Local-off ≠ product gap.</strong>
+      k6 / ZAP / RoE docs are <strong>prep</strong>, not a completed pen test or load campaign.
+    </div>
+
+    <div class="score-grid">
+      <div class="score-card score-overall">
+        <div class="value">84%</div>
+        <div class="label">Overall <span class="delta">+2</span></div>
+      </div>
+      <div class="score-card score-good">
+        <div class="value">88%</div>
+        <div class="label">Core CRM</div>
+      </div>
+      <div class="score-card score-good">
+        <div class="value">84%</div>
+        <div class="label">Security <span class="delta">+2</span></div>
+      </div>
+      <div class="score-card score-warn">
+        <div class="value">73%</div>
+        <div class="label">Enterprise SaaS <span class="delta">+8</span></div>
+      </div>
+      <div class="score-card score-warn">
+        <div class="value">62%</div>
+        <div class="label">Integrations</div>
+      </div>
+      <div class="score-card score-warn">
+        <div class="value">41%</div>
+        <div class="label">Compliance</div>
+      </div>
+      <div class="score-card score-warn">
+        <div class="value">34%</div>
+        <div class="label">AI / Automation</div>
+      </div>
+    </div>
+
+    <nav class="toc" aria-label="Table of contents">
+      <strong>Contents</strong>
+      <ol>
+        <li><a href="#exec">Executive summary</a></li>
+        <li><a href="#local-vs-prod">Codebase vs local runtime</a></li>
+        <li><a href="#competitive">Competitive feature matrix</a></li>
+        <li><a href="#kale-corvi">Full comparison: LCM vs Kale CORVI</a></li>
+        <li><a href="#features">Feature analysis</a></li>
+        <li><a href="#security">Security &amp; compliance</a></li>
+        <li><a href="#integrations">External integrations</a></li>
+        <li><a href="#ai">AI / automation</a></li>
+        <li><a href="#pathway">Go-to-market pathway</a></li>
+        <li><a href="#bottom">Bottom line</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="exec">1. Executive Summary</h2>
+    <p>
+      Logistics CRM is a cloud <strong>freight sales CRM</strong> for small and regional forwarders:
+      clients → enquiries → collaborative pricing → quotations → invoices → shipments, with a branded
+      client portal, Brevo email, bulk import, and management reports.
+    </p>
+    <p>
+      <strong>Positioning:</strong> Sales + client visibility layer — not a TMS, WMS, or statutory ERP.
+      Deployable as multi-tenant SaaS (<code>{slug}.{ROOT_DOMAIN}</code> with Postgres RLS) or assisted VPS pilots.
+    </p>
+    <p>
+      <strong>What verified since 78/100:</strong>
+      Self-serve GA pathway in code — public signup + email verify + audit-request queue + sandbox provision
+      (<code>created_via=self_serve</code>) + Stripe checkout promote + trial TTL write gates when enforce is on
+      (<code>docs/self-serve-ga-audit-pathway.html</code>); Boss Console Expo app (<code>apps/mobile/</code>) with Bearer JWT
+      <code>tenant_id</code>/<code>tenant_slug</code> resolution and <code>GET/PUT /api/settings/appearance</code> (Alembic <code>032</code>).
+      These raise <strong>Enterprise SaaS</strong> and thin <strong>Core CRM</strong> / <strong>Security</strong> —
+      they do <em>not</em> flip self-serve GA to Ready while those ops flags stay Flag-off, nor Xero / SOC / external pen.
+    </p>
+    <p>
+      <strong>Already counted at 78 (post-76 accounting / PDF / ZAP):</strong>
+      QBO/Zoho/Tally Partial; print-grade PDFs; internal ZAP/k6 evidence; partner customs + compliance toolkit VAS;
+      Razorpay freight pay + GL CSV; Redis denylist fail-closed; CRM audit depth; FedEx/DHL MVP; portal pay; SMS/WhatsApp outbox;
+      AI doc-extract MVP; multi-tenant + RLS; Stripe SaaS billing code; platform UI.
+    </p>
+
+    <h3>Readiness by category</h3>
+    <div class="bar-chart">
+      <div class="bar-row">
+        <span class="bar-label">Core CRM</span>
+        <div class="bar-track"><div class="bar-fill good" style="width:88%"></div></div>
+        <span class="bar-value">88</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Security</span>
+        <div class="bar-track"><div class="bar-fill good" style="width:82%"></div></div>
+        <span class="bar-value">82</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Enterprise SaaS</span>
+        <div class="bar-track"><div class="bar-fill warn" style="width:73%"></div></div>
+        <span class="bar-value">73</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Integrations</span>
+        <div class="bar-track"><div class="bar-fill warn" style="width:62%"></div></div>
+        <span class="bar-value">62</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Compliance</span>
+        <div class="bar-track"><div class="bar-fill warn" style="width:41%"></div></div>
+        <span class="bar-value">41</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">AI / Automation</span>
+        <div class="bar-track"><div class="bar-fill warn" style="width:34%"></div></div>
+        <span class="bar-value">34</span>
+      </div>
+    </div>
+
+    <div class="callout callout-success">
+      <strong>Verdict:</strong> Ready for <strong>assisted SMB / design-partner pilots</strong> that need to collect freight money and push books
+      (production-capable codebase; configure Razorpay/Redis/TLS + accounting OAuth where required).
+      Self-serve GA pathway is <strong>Partial</strong> in code (enable kill-switch + flip billing enforce + soak before claiming Ready).
+      Not ready for enterprise RFPs until external pen is filed and SOC remains deal-gated with a named buyer.
+    </div>
+
+    <h2 id="local-vs-prod">2. Codebase vs local runtime</h2>
+    <p>
+      Scores assume <strong>what the product can ship in production when configured</strong>.
+      Viewing the app on localhost with <code>ENVIRONMENT=development</code> will hide or invert several controls —
+      that is expected developer posture, not evidence the feature is missing.
+    </p>
+
+    <p style="margin: 1rem 0 0.5rem; font-size: 0.875rem;">
+      <strong>Legend:</strong>
+      <span class="pill pill-success">Shipped</span> in codebase and usable when configured ·
+      <span class="pill pill-neutral">Local-off</span> different in development; typically auto <span class="pill pill-info">Prod-on</span> when <code>ENVIRONMENT=production</code> and/or secrets are set ·
+      <span class="pill pill-warning">Flag-off</span> deliberate ops switch — stays off in production until you set the env var (not a Gap; not auto-on) ·
+      <span class="pill pill-danger">Gap</span> not built (true product gap)
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Code status</th>
+            <th>Local / dev typical</th>
+            <th>Production (configured)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>OpenAPI <code>/docs</code></td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td><span class="pill pill-info">ON</span> (convenient for developers)</td>
+            <td><span class="pill pill-neutral">OFF</span> — correct hardening</td>
+          </tr>
+          <tr>
+            <td>HSTS header</td>
+            <td><span class="pill pill-success">Shipped</span> (<code>enable_hsts=True</code>)</td>
+            <td><span class="pill pill-neutral">Local-off</span> — not applied when env ≠ production</td>
+            <td><span class="pill pill-info">Prod-on</span></td>
+          </tr>
+          <tr>
+            <td>Cookie <code>Secure</code> flag</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td><span class="pill pill-neutral">Local-off</span> on HTTP localhost</td>
+            <td><span class="pill pill-info">Prod-on</span> over HTTPS</td>
+          </tr>
+          <tr>
+            <td>OIDC SSO / MFA</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td><span class="pill pill-neutral">Local-off</span> until IdP + plan feature configured</td>
+            <td><span class="pill pill-info">Prod-on</span> when IdP + plan allow</td>
+          </tr>
+          <tr>
+            <td>Stripe SaaS billing code</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td><span class="pill pill-neutral">Local-off</span> without <code>STRIPE_*</code> keys</td>
+            <td><span class="pill pill-info">Prod-on</span> with keys</td>
+          </tr>
+          <tr>
+            <td>Billing enforce subscriptions</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td colspan="2"><span class="pill pill-warning">Flag-off (default)</span> — stays <code>false</code> in every environment (including local prod-posture and cloud) until you set <code>BILLING_ENFORCE_SUBSCRIPTIONS=true</code>. Not auto-on with <code>ENVIRONMENT=production</code>. Not a Gap.</td>
+          </tr>
+          <tr>
+            <td>Self-serve signup / verify / audit-request</td>
+            <td><span class="pill pill-success">Shipped</span> (030/031)</td>
+            <td colspan="2"><span class="pill pill-warning">Flag-off (default)</span> — public edge stays off until <code>SELF_SERVE_SIGNUP_ENABLED=true</code> (+ mail). Not auto-on with <code>ENVIRONMENT=production</code>. Not a Gap.</td>
+          </tr>
+          <tr>
+            <td>Boss Console (Expo mobile)</td>
+            <td><span class="pill pill-success">Shipped</span> MVP</td>
+            <td>Needs API base URL + Boss role; mkcert/LAN for local prod</td>
+            <td>EAS preview APK; Bearer JWT tenant claims + appearance sync</td>
+          </tr>
+          <tr>
+            <td>Appearance settings API</td>
+            <td><span class="pill pill-success">Shipped</span> (<code>032</code>)</td>
+            <td>Web Theme Manager “Sync to workspace”; mobile reads shell</td>
+            <td><code>GET/PUT /api/settings/appearance</code></td>
+          </tr>
+          <tr>
+            <td><code>AUTH_ALLOW_EMAIL_ONLY</code></td>
+            <td><span class="pill pill-success">Shipped</span> (dev flag)</td>
+            <td>May be <span class="pill pill-info">ON</span> in compose for demos</td>
+            <td><span class="pill pill-info">Prod-on</span> reject — startup fails if true</td>
+          </tr>
+          <tr>
+            <td>Multi-tenant resolution</td>
+            <td><span class="pill pill-success">Shipped</span> (RLS + claims)</td>
+            <td>Dev header <code>X-Tenant-Slug</code>; Bearer JWT claims also bind tenant</td>
+            <td><span class="pill pill-info">Prod-on</span> — Host <code>{slug}.{ROOT_DOMAIN}</code>; mobile/API via Bearer JWT claims</td>
+          </tr>
+          <tr>
+            <td>JWT denylist (logout)</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td>Works if Redis up; fail-open on Redis error unless flag set</td>
+            <td><span class="pill pill-info">Prod-on</span> fail-closed when <code>ENVIRONMENT=production</code> or <code>AUTH_DENYLIST_FAIL_CLOSED=true</code></td>
+          </tr>
+          <tr>
+            <td>Brevo / Stripe / Razorpay keys</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td><span class="pill pill-neutral">Local-off</span> if env empty</td>
+            <td><span class="pill pill-info">Prod-on</span> when secrets set</td>
+          </tr>
+          <tr>
+            <td>Freight invoice payment (Razorpay)</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td><span class="pill pill-neutral">Local-off</span> without <code>RAZORPAY_*</code></td>
+            <td><span class="pill pill-info">Prod-on</span> — payment-link + signed webhook + <code>invoice.paid</code></td>
+          </tr>
+          <tr>
+            <td>GL CSV export</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td>Available via API when authenticated</td>
+            <td><code>GET /api/invoices/export/gl.csv</code> — offline/rollback path</td>
+          </tr>
+          <tr>
+            <td>Accounting sync (QBO / Zoho / Tally / Xero)</td>
+            <td><span class="pill pill-warning">Partial</span> — OAuth outbox + Tally XML/agent + Xero</td>
+            <td><span class="pill pill-neutral">Local-off</span> without client secrets / sandbox</td>
+            <td><span class="pill pill-info">Prod-on</span> when configured; soak/marketplace open (<code>docs/integrations/accounting-sync.md</code>)</td>
+          </tr>
+          <tr>
+            <td>Xero accounting</td>
+            <td><span class="pill pill-warning">Partial</span> — OAuth adapter + webhooks</td>
+            <td><span class="pill pill-neutral">Local-off</span> without <code>XERO_*</code> keys</td>
+            <td>Soak + marketplace checklist remaining</td>
+          </tr>
+          <tr>
+            <td>FedEx / DHL tracking</td>
+            <td><span class="pill pill-success">Shipped</span> MVP</td>
+            <td><span class="pill pill-neutral">Local-off</span> without carrier keys (stub response)</td>
+            <td><span class="pill pill-info">Prod-on</span> live track + shipment status map</td>
+          </tr>
+          <tr>
+            <td>SMS / WhatsApp outbox</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td><span class="pill pill-neutral">Local-off</span> without Twilio / Meta</td>
+            <td><span class="pill pill-info">Prod-on</span> when configured</td>
+          </tr>
+          <tr>
+            <td>AI doc extract (BL/AWB)</td>
+            <td><span class="pill pill-success">Shipped</span> MVP</td>
+            <td>Heuristic always; LLM proxy Local-off</td>
+            <td>Human review queue; optional external extractor</td>
+          </tr>
+          <tr>
+            <td>Load / pen campaign evidence</td>
+            <td><span class="pill pill-warning">Partial prep</span></td>
+            <td>Internal ZAP full + k6 smoke filed under <code>docs/soc2/evidence/vuln-scans/</code></td>
+            <td><span class="pill pill-danger">Gap</span> until external pen + first signed staging load campaign filed</td>
+          </tr>
+          <tr>
+            <td>SOC 2 attestation / evidence</td>
+            <td><span class="pill pill-danger">Gap</span></td>
+            <td><code>docs/soc2-prep-checklist.md</code> empty; vuln-scan tree Partial</td>
+            <td>Not attested — deal-gated true compliance gap</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout-info">
+      <strong>How to read pills elsewhere in this report:</strong>
+      <span class="pill pill-warning">Shipped / Local-off</span> usually means auto <span class="pill pill-info">Prod-on</span> (or secrets) when <code>ENVIRONMENT=production</code>.
+      <span class="pill pill-warning">Shipped / Flag-off</span> means the feature is built but stays off in all environments until you set the env var
+      (e.g. <code>BILLING_ENFORCE_SUBSCRIPTIONS</code>, <code>SELF_SERVE_SIGNUP_ENABLED</code>) — not a Gap, and not “only off locally.”
+      Only <span class="pill pill-danger">Gap</span> rows are absent capabilities.
+    </div>
+
+    <h2 id="competitive">3. Competitive Feature Matrix</h2>
+    <p style="font-size:0.9rem;color:var(--slate-600)">
+      Kale column = <strong>CORVI</strong> freight-forwarding SaaS (public product claims). Broader Kale airport/community products are out of scope.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Logistics CRM</th>
+            <th>Kale CORVI</th>
+            <th>GoFreight</th>
+            <th>Magaya</th>
+            <th>CargoWise</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Enquiry → Quote → Invoice</td>
+            <td><span class="pill pill-success">Full</span></td>
+            <td><span class="pill pill-success">Full</span></td>
+            <td><span class="pill pill-success">Full</span></td>
+            <td><span class="pill pill-success">Full</span></td>
+            <td><span class="pill pill-success">Full</span></td>
+          </tr>
+          <tr>
+            <td>Sales CRM / leads / targets</td>
+            <td><span class="pill pill-warning">Enquiry-centric CRM</span></td>
+            <td><span class="pill pill-success">Sales + leads + targets</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+          </tr>
+          <tr>
+            <td>Client portal</td>
+            <td><span class="pill pill-warning">Read + Pay invoice</span></td>
+            <td><span class="pill pill-success">Track + feedback</span></td>
+            <td><span class="pill pill-success">Branded self-service</span></td>
+            <td><span class="pill pill-success">Self-service</span></td>
+            <td><span class="pill pill-success">Enterprise portal</span></td>
+          </tr>
+          <tr>
+            <td>Multimodal ops / job centre</td>
+            <td><span class="pill pill-danger">Gap — CRM + shipment status</span></td>
+            <td><span class="pill pill-success">Booking + job + milestones</span></td>
+            <td><span class="pill pill-success">Ops depth</span></td>
+            <td><span class="pill pill-success">Forwarding + WMS</span></td>
+            <td><span class="pill pill-success">Global network</span></td>
+          </tr>
+          <tr>
+            <td>Shipment tracking</td>
+            <td><span class="pill pill-warning">Manual + FedEx/DHL MVP</span></td>
+            <td><span class="pill pill-success">Milestones + agents</span></td>
+            <td><span class="pill pill-success">Carrier APIs</span></td>
+            <td><span class="pill pill-success">Carrier + WMS</span></td>
+            <td><span class="pill pill-success">Global network</span></td>
+          </tr>
+          <tr>
+            <td>Trade docs (BL / AWB)</td>
+            <td><span class="pill pill-warning">Print-grade PDF + AI extract MVP</span></td>
+            <td><span class="pill pill-success">BL / AWB / DO suite</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+          </tr>
+          <tr>
+            <td>Customs / EDI</td>
+            <td><span class="pill pill-warning">Partial — partner handoff + toolkit VAS (not native filing)</span></td>
+            <td><span class="pill pill-success">Customs + line/agent EDI</span></td>
+            <td><span class="pill pill-warning">Varies</span></td>
+            <td><span class="pill pill-success">Customs depth</span></td>
+            <td><span class="pill pill-success">Deep</span></td>
+          </tr>
+          <tr>
+            <td>Multi-tenant SaaS</td>
+            <td><span class="pill pill-success">Subdomain + RLS (verified)</span></td>
+            <td><span class="pill pill-success">SaaS / per-user</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+          </tr>
+          <tr>
+            <td>SSO / OIDC</td>
+            <td><span class="pill pill-warning">Shipped / Local-off</span></td>
+            <td><span class="pill pill-warning">Enterprise-oriented</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+          </tr>
+          <tr>
+            <td>Audit trail</td>
+            <td><span class="pill pill-warning">CRM + auth depth</span></td>
+            <td><span class="pill pill-success">Ops + finance controls</span></td>
+            <td><span class="pill pill-success">Full</span></td>
+            <td><span class="pill pill-success">Full</span></td>
+            <td><span class="pill pill-success">Full</span></td>
+          </tr>
+          <tr>
+            <td>SaaS subscription billing</td>
+            <td><span class="pill pill-warning">Stripe / enforce Flag-off</span></td>
+            <td><span class="pill pill-success">Per-user SaaS</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+          </tr>
+          <tr>
+            <td>Freight invoice payments</td>
+            <td><span class="pill pill-warning">Razorpay / Local-off</span></td>
+            <td><span class="pill pill-warning">Invoice + vendor pay</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+          </tr>
+          <tr>
+            <td>Accounting sync</td>
+            <td><span class="pill pill-warning">QBO+Zoho+Tally+Xero Partial; GL CSV rollback</span></td>
+            <td><span class="pill pill-success">SAP / Nav / Tally APIs</span></td>
+            <td><span class="pill pill-success">QuickBooks</span></td>
+            <td><span class="pill pill-success">Integrated</span></td>
+            <td><span class="pill pill-success">Full GL</span></td>
+          </tr>
+          <tr>
+            <td>API / webhooks</td>
+            <td><span class="pill pill-warning">/api/v1 + invoice.paid</span></td>
+            <td><span class="pill pill-success">Finance + partner APIs</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+          </tr>
+          <tr>
+            <td>AI document / RFQ</td>
+            <td><span class="pill pill-warning">Doc-extract MVP + email heuristic</span></td>
+            <td><span class="pill pill-warning">BI / MIS (not LLM-first)</span></td>
+            <td><span class="pill pill-success">GoNexus</span></td>
+            <td><span class="pill pill-warning">Limited</span></td>
+            <td><span class="pill pill-warning">Expanding</span></td>
+          </tr>
+          <tr>
+            <td>SOC 2 / ISO</td>
+            <td><span class="pill pill-danger">Gap — prep empty</span></td>
+            <td><span class="pill pill-warning">Enterprise vendor posture</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">Yes</span></td>
+            <td><span class="pill pill-success">SOC 3</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>Current strengths</h3>
+        <ul class="checklist">
+          <li>Full freight sales pipeline + portal + reports + print-grade PDFs</li>
+          <li>Multi-tenant: subdomain, JWT tenant claims, Postgres RLS — <strong>isolation verified</strong> across demo tenants</li>
+          <li>Cookie JWT + CSRF; rate limits; security headers; HSTS in production</li>
+          <li>Redis denylist <strong>fail-closed</strong> in production</li>
+          <li>Razorpay freight collect + GL CSV + portal Pay invoice</li>
+          <li>Accounting connectors: QBO + Zoho Books OAuth outbox; TallyPrime XML/agent (Partial)</li>
+          <li>FedEx/DHL track MVP; SMS/WhatsApp outbox</li>
+          <li>AI doc-extract MVP with human review</li>
+          <li>Platform tenant provision / modules; Stripe SaaS billing code; API keys + webhooks</li>
+          <li>Internal ZAP/k6 evidence filed; RoE/ASVS prep for external pen</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Critical gaps vs peers</h3>
+        <ul class="checklist gaps">
+          <li>Xero + accounting marketplace soak <span class="pill pill-danger">Gap / Partial</span></li>
+          <li>Maersk / broad carrier + EDI depth <span class="pill pill-danger">Gap</span></li>
+          <li>Customs filing / FF job centre (vs CORVI) <span class="pill pill-danger">Gap</span></li>
+          <li>SOC 2 attestation; completed <em>external</em> pen evidence <span class="pill pill-danger">Gap</span></li>
+          <li>First signed staging load campaign report still pending</li>
+          <li>Subscription enforce + self-serve signup: <span class="pill pill-warning">Shipped / Flag-off</span> until deliberately flipped (ops gate for GA — not a product Gap)</li>
+          <li>RFQ / rate-card LLM intelligence beyond doc-extract MVP</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 id="kale-corvi">3b. Full comparison: LCM vs Kale CORVI</h2>
+    <p>
+      <strong>Peer definition:</strong> Kale’s <a href="https://www.kalelogistics.com/products/freight-forwarding-management-system" rel="noopener">CORVI</a>
+      freight-forwarding management system (SaaS / per-user), not Kale’s broader airport or cargo-community products.
+      Public CORVI claims emphasize sales/CRM, multimodal booking &amp; jobs, documentation (BL/AWB), finance + ERP connectors, customs/EDI, portal, and MIS.
+    </p>
+
+    <div class="callout callout-info">
+      <strong>Positioning in one line:</strong>
+      LCM = modern <em>CRM-first SaaS wedge</em> for India / Southeast Asia SME forwarders (enquiry → quote → invoice → portal pay).
+      Commercial modes: <strong>Air, Sea, Road, Multimodal</strong> on enquiries — not a multi-leg multimodal ops centre (see CORVI gaps below).
+      CORVI = <em>ops command centre FFMS</em> for mid-market forwarders that need jobs, customs, carrier/agent messaging, and ERP-grade finance links.
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>Logistics CRM</th>
+            <th>Kale CORVI (public claims)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Primary buyer</td>
+            <td>Owners / sales / pricing in ~5–50 seat forwarders</td>
+            <td>Mid &amp; small forwarders needing unified ops + finance</td>
+          </tr>
+          <tr>
+            <td>Sales &amp; CRM</td>
+            <td>Enquiry-centric pipeline, collaborative pricing, quotations</td>
+            <td>Leads, sales targets, team activities, advanced quotation &amp; contracts</td>
+          </tr>
+          <tr>
+            <td>Pricing</td>
+            <td>Per-enquiry pricing by user; no central vendor-rate card engine</td>
+            <td>Vendor/selling rates, customer &amp; enquiry contracts</td>
+          </tr>
+          <tr>
+            <td>Operations</td>
+            <td>Shipment status + FedEx/DHL track MVP — not a job/booking centre</td>
+            <td>Air/ocean/rail/road booking, job orders, milestone tracking, warehouse</td>
+          </tr>
+          <tr>
+            <td>Documentation</td>
+            <td>Print-grade CRM PDFs (PyMuPDF invoice/BL/AWB/CMR) + AI BL/AWB extract MVP (human review)</td>
+            <td>BL, AWB, arrival notice, delivery order, e-docket sharing</td>
+          </tr>
+          <tr>
+            <td>Finance</td>
+            <td>Invoices, Razorpay freight links, GL CSV rollback; QBO/Zoho/Tally Partial; Stripe for SaaS seats</td>
+            <td>Customer invoicing, vendor pay, tax; SAP / Navision / Tally / finance APIs</td>
+          </tr>
+          <tr>
+            <td>Customer portal</td>
+            <td>Read shipments/invoices + Pay invoice</td>
+            <td>Track &amp; trace, complaints / feedback</td>
+          </tr>
+          <tr>
+            <td>Integrations</td>
+            <td>Brevo, Razorpay, FedEx/DHL MVP, webhooks, QBO/Zoho/Tally/Xero Partial</td>
+            <td>Customs filing, shipping lines / airlines / agents, ERP connectors</td>
+          </tr>
+          <tr>
+            <td>Multi-tenant &amp; security</td>
+            <td>Subdomain + Postgres RLS; cookie JWT/CSRF; isolation verified on demo tenants</td>
+            <td>SaaS delivery; enterprise vendor controls (public detail thinner on RLS)</td>
+          </tr>
+          <tr>
+            <td>Analytics</td>
+            <td>Management reports + dashboard</td>
+            <td>Large MIS / BI report library</td>
+          </tr>
+          <tr>
+            <td>AI</td>
+            <td>Doc-extract MVP + inbound email heuristic</td>
+            <td>BI/MIS-led; not positioned as LLM RFQ platform</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>Where LCM wins</h3>
+        <ul class="checklist">
+          <li>Modern multi-tenant SaaS with Postgres RLS and Host isolation</li>
+          <li>Fast CRM loop: enquiry → collaborative quote → invoice → portal pay</li>
+          <li>India / Southeast Asia–friendly freight collect (Razorpay) + books connectors (QBO/Zoho/Tally Partial) + GL CSV rollback</li>
+          <li>Stripe seat billing + platform control plane for assisted SaaS</li>
+          <li>Lightweight deploy for design partners; verified demo tenants for diligence</li>
+          <li>Design-partner UX without FFMS training burden</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Where CORVI wins</h3>
+        <ul class="checklist gaps">
+          <li>True multimodal booking / job order / milestone ops centre</li>
+          <li>Customs filing and carrier / agent EDI messaging</li>
+          <li>Mature trade-document suite (BL/AWB/DO) and e-docket workflows</li>
+          <li>ERP-grade finance connectors (SAP, Navision, live Tally API depth beyond XML/agent)</li>
+          <li>Warehouse / transit ops and deep MIS reporting</li>
+          <li>Central rate/contract management beyond per-enquiry pricing</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout callout-warning">
+      <strong>Deal guidance:</strong>
+      Pitch LCM when the pain is <em>sales execution, quoting speed, client visibility, and SaaS tenancy</em> — not when the RFP requires customs filing,
+      airline/shipping-line EDI, warehouse jobs, or full FFMS documentation. Do <strong>not</strong> claim CORVI or CargoWise parity.
+      Compete on wedge + time-to-pilot; partner or defer when ops/customs depth is mandatory.
+    </div>
+
+    <h2 id="features">4. Feature Analysis</h2>
+
+    <h3>4.1 Core &amp; platform modules</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Module</th>
+            <th>Status</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Dashboard / Clients / Enquiries / Quotes / Invoices</td>
+            <td><span class="pill pill-success">Mature</span></td>
+            <td>Full staff CRM lifecycle; tenant-scoped</td>
+          </tr>
+          <tr>
+            <td>Shipments</td>
+            <td><span class="pill pill-warning">Manual + carrier MVP</span></td>
+            <td>Status + map; FedEx/DHL refresh when keys set</td>
+          </tr>
+          <tr>
+            <td>Client portal</td>
+            <td><span class="pill pill-success">MVP+</span></td>
+            <td>Read CRM + shipments + <strong>Pay invoice</strong> (Razorpay link)</td>
+          </tr>
+          <tr>
+            <td>Reports / bulk import / email templates</td>
+            <td><span class="pill pill-success">Mature</span></td>
+            <td>Per-tenant; module toggles available</td>
+          </tr>
+          <tr>
+            <td>Multi-tenant platform</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td><code>/platform</code> UI; provision, suspend, modules; audit-request approve/reject</td>
+          </tr>
+          <tr>
+            <td>Self-serve GA onboarding</td>
+            <td><span class="pill pill-warning">Partial</span></td>
+            <td>Signup/verify/audit-request + Stripe promote + TTL gates; kill-switch + billing enforce Flag-off until flipped</td>
+          </tr>
+          <tr>
+            <td>Boss Console (mobile)</td>
+            <td><span class="pill pill-success">Shipped</span> MVP</td>
+            <td>Expo Boss-only KPIs/reports; SecureStore; appearance sync (<code>apps/mobile/</code>)</td>
+          </tr>
+          <tr>
+            <td>Stripe SaaS billing</td>
+            <td><span class="pill pill-warning">Shipped / Local-off</span></td>
+            <td>Checkout/webhooks in codebase; needs <code>STRIPE_*</code>; enforce flag Local-off until flipped</td>
+          </tr>
+          <tr>
+            <td>Trust APIs</td>
+            <td><span class="pill pill-warning">MVP</span></td>
+            <td>API keys, webhooks, privacy export/delete jobs</td>
+          </tr>
+          <tr>
+            <td>Inbound email → enquiry</td>
+            <td><span class="pill pill-warning">Heuristic</span></td>
+            <td>Draft queue — not generative AI</td>
+          </tr>
+          <tr>
+            <td>AI doc extract</td>
+            <td><span class="pill pill-warning">MVP</span></td>
+            <td>BL/AWB upload → heuristic or LLM proxy → human review</td>
+          </tr>
+          <tr>
+            <td>Freight payments + GL</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+            <td>Razorpay links (Local-off without keys); <code>export/gl.csv</code></td>
+          </tr>
+          <tr>
+            <td>Quick enquiry bot</td>
+            <td><span class="pill pill-warning">Rule wizard</span></td>
+            <td>Stepped UI — not LLM</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>4.2 Roles</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Role</th>
+            <th>Access</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Admin / Sales / Pricing / Boss</td>
+            <td>Tenant-scoped staff CRM (role-gated)</td>
+          </tr>
+          <tr>
+            <td>Client portal</td>
+            <td>Own client data + Pay invoice; password change gate</td>
+          </tr>
+          <tr>
+            <td>Platform operator</td>
+            <td>Cross-tenant provision / suspend / modules (control plane)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>4.3 Stack &amp; ops</h3>
+    <div class="two-col">
+      <div class="card">
+        <h3>Frontend</h3>
+        <ul>
+          <li>React 19, Vite 8, Tailwind 4</li>
+          <li>TanStack Query / Table, Zustand</li>
+          <li>Theme engine; Vitest (~13) + Playwright (~15 specs)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Backend &amp; infra</h3>
+        <ul>
+          <li><strong>Rust Axum</strong> <code>crm-api</code> + <code>portal-api</code> (sqlx); FastAPI removed from primary runtime</li>
+          <li>Alembic base schema (~32+) + sqlx additive migrations; Redis Streams workers</li>
+          <li>PostgreSQL 16 + RLS, Redis, PgBouncer</li>
+          <li>Cookie JWT + CSRF; Docker + GitHub Actions CI/CD (Hub image = Rust)</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 id="security">5. Security &amp; Compliance</h2>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>Implemented (score: 84/100)</h3>
+        <ul class="checklist">
+          <li>httpOnly cookie JWT + refresh rotation + CSRF double-submit (Rust middleware)</li>
+          <li>Bearer access + refresh tokens with <code>tenant_id</code>/<code>tenant_slug</code> claims for mobile/API clients</li>
+          <li>Redis JTI denylist — <strong>fail-closed</strong> in production / <code>AUTH_DENYLIST_FAIL_CLOSED</code></li>
+          <li>Login + API rate limits (Rust / Redis)</li>
+          <li>Security headers: CSP, XFO, nosniff, Referrer-Policy</li>
+          <li>HSTS <span class="pill pill-info">Prod-on</span> when <code>ENVIRONMENT=production</code> (Local-off in dev — expected)</li>
+          <li>OIDC SSO + MFA <span class="pill pill-warn">Partial</span> — Python paths retired; re-port to Rust as needed</li>
+          <li>Portal random passwords + must-change gate</li>
+          <li><code>AUTH_ALLOW_EMAIL_ONLY</code> rejected at startup in production (may be ON locally)</li>
+          <li>OpenAPI docs <span class="pill pill-info">OFF in prod</span> / ON in local (inverted — correct)</li>
+          <li>Tenant isolation via JWT claims + Postgres RLS (Host + Bearer paths)</li>
+          <li>Audit: auth + settings + core CRM mutations (expand as remaining modules port)</li>
+          <li>Internal ZAP full + k6 smoke evidence under <code>docs/soc2/evidence/vuln-scans/</code>; RoE/ASVS for external pen still open</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Still expected by enterprise buyers</h3>
+        <ul class="checklist gaps">
+          <li>SOC 2 Type I/II attestation <span class="pill pill-danger">Gap</span></li>
+          <li>Completed third-party penetration test report <span class="pill pill-danger">Gap</span></li>
+          <li>First signed staging load campaign report (internal k6 smoke filed; campaign report still open)</li>
+          <li>Documented restore drills + access reviews (templates exist)</li>
+          <li>Flip billing enforce for commercial GA tenants (flag exists)</li>
+          <li>Trust Center with downloadable auditor evidence pack</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout callout-info">
+      <strong>Residual note:</strong> <code>is_jti_denied</code> fails closed in production when Redis is down.
+      <code>deny_jti</code> (logout write) still logs/alerts on Redis errors — keep Redis monitored (Sentry optional).
+      Do not treat k6/ZAP prep as a finished engagement.
+    </div>
+
+    <h3>5.1 Audit coverage</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Event class</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Auth login/logout/password/MFA; invites; settings; import; privacy; platform tenant ops; modules</td>
+            <td><span class="pill pill-success">Recorded</span></td>
+          </tr>
+          <tr>
+            <td>User create / update / delete (incl. role fields)</td>
+            <td><span class="pill pill-success">Recorded</span></td>
+          </tr>
+          <tr>
+            <td>Enquiry / quotation / invoice CRUD; payment-link / invoice.paid; AI doc-extract</td>
+            <td><span class="pill pill-success">Recorded</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>5.2 Compliance status</h3>
+    <p>
+      There is <strong>no</strong> <code>docs/soc2-readiness/</code> control-matrix folder on this branch.
+      The live artifact is <code>docs/soc2-prep-checklist.md</code> — deal-gated, <strong>all items unchecked</strong>.
+      Internal vuln-scan evidence exists under <code>docs/soc2/evidence/vuln-scans/</code> (ZAP/k6) — not a Type I attestation.
+      Legal stubs exist under <code>docs/legal/</code> (privacy, DPA, ToS, AUP, subprocessors).
+      Do not claim SOC 2 or security badges until attestation exists.
+    </p>
+
+    <h2 id="integrations">6. External Integrations</h2>
+
+    <div class="callout callout-info">
+      <strong>Important distinction:</strong> Stripe on this branch bills <em>tenant SaaS subscriptions</em>
+      (code <span class="pill pill-success">Shipped</span>; Local-off without keys; enforce is <span class="pill pill-warning">Flag-off</span> until <code>BILLING_ENFORCE_SUBSCRIPTIONS=true</code>).
+      Freight <em>invoice payment collection</em> is separate — Razorpay payment links + webhook
+      (<span class="pill pill-success">Shipped</span>; Local-off without <code>RAZORPAY_*</code>).
+    </div>
+
+    <h3>6.1 Live / code-ready today</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Integration</th>
+            <th>Purpose</th>
+            <th>Maturity</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Brevo</td>
+            <td>Transactional email / invoice share</td>
+            <td><span class="pill pill-success">Production</span></td>
+          </tr>
+          <tr>
+            <td>Stripe</td>
+            <td>Tenant SaaS checkout + webhooks</td>
+            <td><span class="pill pill-warning">Shipped / Local-off</span></td>
+          </tr>
+          <tr>
+            <td>Razorpay</td>
+            <td>Freight invoice payment links + webhook</td>
+            <td><span class="pill pill-warning">Shipped / Local-off</span></td>
+          </tr>
+          <tr>
+            <td>GL CSV</td>
+            <td>Books export / offline rollback (Tally-friendly columns)</td>
+            <td><span class="pill pill-success">Shipped</span></td>
+          </tr>
+          <tr>
+            <td>Accounting sync</td>
+            <td>QBO + Zoho Books OAuth outbox; TallyPrime XML/zip + agent</td>
+            <td><span class="pill pill-warning">Partial / Local-off</span></td>
+          </tr>
+          <tr>
+            <td>Customs partner</td>
+            <td>Partner ICEGATE handoff jobs + status webhooks (not native filing)</td>
+            <td><span class="pill pill-warning">Shipped / Partial</span></td>
+          </tr>
+          <tr>
+            <td>Compliance toolkit</td>
+            <td>GSTIN/IEC validators, HS helper, doc readiness, DG prompts, pack PDF</td>
+            <td><span class="pill pill-warning">Shipped / Partial VAS</span></td>
+          </tr>
+          <tr>
+            <td>FedEx / DHL</td>
+            <td>Carrier track → shipment status</td>
+            <td><span class="pill pill-warning">MVP / Local-off</span></td>
+          </tr>
+          <tr>
+            <td>Twilio / Meta WhatsApp</td>
+            <td>SMS / WhatsApp notification outbox</td>
+            <td><span class="pill pill-warning">MVP / Local-off</span></td>
+          </tr>
+          <tr>
+            <td>Outbound webhooks + API keys</td>
+            <td><code>/api/v1</code> + <code>invoice.paid</code> / <code>shipment.status_changed</code></td>
+            <td><span class="pill pill-warning">MVP</span></td>
+          </tr>
+          <tr>
+            <td>OIDC IdP</td>
+            <td>Staff SSO</td>
+            <td><span class="pill pill-warning">Shipped / Local-off</span></td>
+          </tr>
+          <tr>
+            <td>PyMuPDF print layouts / Leaflet</td>
+            <td>Print-grade invoice/BL/AWB/CMR + shipment map (WeasyPrint optional)</td>
+            <td><span class="pill pill-success">Production</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>6.2 Still missing (peer standard)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Priority</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Xero accounting</td>
+            <td><span class="pill pill-warning">P1 Partial</span></td>
+            <td>Adapter/OAuth/webhooks shipped; Demo Company soak + marketplace remaining</td>
+          </tr>
+          <tr>
+            <td>Accounting soak / marketplace</td>
+            <td><span class="pill pill-warning">P1</span></td>
+            <td>Sandbox default; production soak + Intuit/Zoho/Xero checklist open</td>
+          </tr>
+          <tr>
+            <td>Broader carriers / EDI / rates</td>
+            <td><span class="pill pill-warning">P1</span></td>
+            <td>Maersk stub; deepen FedEx/DHL events</td>
+          </tr>
+          <tr>
+            <td>Native customs filing / EDI / ERP</td>
+            <td><span class="pill pill-neutral">P2–P3</span></td>
+            <td>Partner handoff + toolkit VAS shipped; ICEGATE filing / line EDI still Gap</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="ai">7. AI / Automation</h2>
+
+    <div class="callout callout-info">
+      <strong>Doc-extract MVP shipped</strong> (<code>POST /api/integrations/doc-extract</code>): heuristic BL/AWB fields + optional LLM proxy + human review.
+      Inbound email→enquiry remains heuristic. Quick Enquiry Bot is rule-based. Peer RFQ intelligence still ahead.
+    </div>
+
+    <div class="ai-layer">
+      <h4>Recommended next (highest ROI)</h4>
+      <p>Wire extract results into enquiry/invoice create with operator confirm; then RFQ email parsing grounded on rate cards.</p>
+    </div>
+
+    <h2 id="pathway">8. Go-to-Market Pathway (remaining)</h2>
+
+    <div class="pathway-flow" aria-label="Pathway">
+      <span class="pathway-step">Today 82 — self-serve Partial + Boss mobile</span>
+      <span class="pathway-arrow">→</span>
+      <span class="pathway-step">Enable flags + soak + external pen</span>
+      <span class="pathway-arrow">→</span>
+      <span class="pathway-step">Deepen carriers / notify / Xero</span>
+      <span class="pathway-arrow">→</span>
+      <span class="pathway-step">Deal-gated SOC + AI depth</span>
+    </div>
+
+    <div class="card">
+      <div class="roadmap-item">
+        <div class="roadmap-phase" style="color:var(--green)">Done in code</div>
+        <div>
+          <strong>Milestone A + self-serve pathway + Boss Console</strong><br>
+          Freight Razorpay + GL CSV + QBO/Zoho/Tally Partial + Redis fail-closed + CRM audit + portal pay +
+          FedEx/DHL/SMS MVP + AI extract MVP + print-grade PDFs + self-serve signup/audit-request/Stripe promote +
+          Boss Console Expo MVP + appearance sync.
+          Configure keys, kill-switch, and production posture for pilots
+          ([pilot-production-checklist.md](pilot-production-checklist.md),
+          [self-serve-ga-audit-pathway.html](self-serve-ga-audit-pathway.html)).
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">Next 30–60 days</div>
+        <div>
+          <strong>Ops evidence + commercial close</strong><br>
+          Enable <code>SELF_SERVE_SIGNUP_ENABLED</code> when ready; flip <code>billing_enforce_subscriptions</code> for paying SaaS tenants;
+          complete accounting OAuth soak / marketplace checklist;
+          file signed staging load campaign; schedule external pen ([security-pen-engagement-package.md](security-pen-engagement-package.md));
+          log backup restore drill; ship Boss Console store listing when LAN/TLS ops are stable.
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">Q2–Q3</div>
+        <div>
+          <strong>Parity depth</strong><br>
+          Broader carrier events; WhatsApp template quality; Xero if demanded; deepen webhook catalog.
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-phase">Deal-gated</div>
+        <div>
+          <strong>Enterprise trust</strong><br>
+          Open SOC 2 only when a named deal requires it (<code>docs/soc2-prep-checklist.md</code>); remediations + retest.
+        </div>
+      </div>
+    </div>
+
+    <h3>8.1 Next 90 days checklist</h3>
+    <div class="two-col">
+      <div class="card">
+        <h3>Engineering / ops</h3>
+        <ul class="checklist partial">
+          <li>Configure Razorpay + run freight pay smoke on staging</li>
+          <li>Enable billing enforce for paying tenants</li>
+          <li>Complete accounting OAuth soak / marketplace checklist</li>
+          <li>Execute signed staging k6 campaign; schedule external pen</li>
+          <li>Deepen carrier event normalization</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>GTM / diligence</h3>
+        <ul class="checklist partial">
+          <li>3–5 design-partner pilots collecting freight $</li>
+          <li>Backup restore drill logged</li>
+          <li>External pen window when ready</li>
+          <li>Keep SOC workstream deal-gated</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 id="bottom">9. Bottom Line</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Question</th>
+            <th>Answer</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Ready for assisted SMB pilots?</td>
+            <td><span class="pill pill-success">Yes</span> — can collect freight $, push books (Partial), revoke under Redis outage policy</td>
+          </tr>
+          <tr>
+            <td>Ready for self-serve GA?</td>
+            <td><span class="pill pill-warning">Partial</span> — pathway in code; enable kill-switch + flip billing enforce; accounting soak; ops load/external pen evidence</td>
+          </tr>
+          <tr>
+            <td>Ready for enterprise RFPs?</td>
+            <td><span class="pill pill-danger">No</span> — SOC empty; external pen not filed; ERP/carrier depth thin</td>
+          </tr>
+          <tr>
+            <td>Ready to compete with GoFreight?</td>
+            <td><span class="pill pill-warning">Closer</span> — payments/books connectors/carriers MVP + self-serve Partial + Boss mobile; attestation + AI depth still lag</td>
+          </tr>
+          <tr>
+            <td>Ready to displace Kale CORVI?</td>
+            <td><span class="pill pill-warning">CRM wedge only</span> — win light forwarders on sales/SaaS tenancy; lose RFPs needing customs, EDI, job/ops centre, or deep ERP. See <a href="#kale-corvi">§3b</a>.</td>
+          </tr>
+          <tr>
+            <td>Unique advantage today?</td>
+            <td>Modern UX, multi-tenant + RLS, freight pay + Partial books, self-serve pathway (Partial), Boss Console mobile, platform control plane</td>
+          </tr>
+          <tr>
+            <td>Score trajectory</td>
+            <td>58 → 65/66 → 68 → 74 → 75 → 76 → 78 → <strong>82/100</strong> (post-78 self-serve Partial + Boss Console + appearance/JWT)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout-success">
+      <strong>Recommended next 90 days:</strong>
+      (1) Configure Razorpay/carriers and run assisted pilots collecting freight $,
+      (2) enable self-serve carefully + flip Stripe billing enforce for paying SaaS tenants,
+      (3) finish accounting OAuth soak + schedule external pen,
+      (4) deepen carriers / notify / Xero if demanded,
+      (5) keep SOC deal-gated — do not over-claim compliance or CORVI/CargoWise parity.
+    </div>
+
+    <footer class="report-footer">
+      <p>Logistics CRM Market Readiness Report — post-78 refresh 30 July 2026 (overall <strong>82/100</strong>) · branch security/production-hardening.</p>
+      <p>Scores = production-capable codebase posture. Local/dev “disabled” controls are documented in §2 and are not treated as missing code.</p>
+      <p>Prior snapshot: 78/100 (post-76 accounting Partial + print PDFs + ZAP/k6). Companion path HTML synced to Today=82. Kale peer = CORVI freight FFMS only.</p>
+      <p>Related: <code>docs/soc2-prep-checklist.md</code> · <code>docs/soc2/evidence/vuln-scans/</code> · <code>docs/security-roe-load-pen.md</code> · <code>docs/market-ready-implementation-path.html</code> · <code>docs/self-serve-ga-audit-pathway.html</code> · <code>docs/demo-verification-tenants.md</code> · <code>apps/mobile/README.md</code> · <code>docs/integrations/accounting-sync.md</code> · <code>docs/integrations/customs-partner.md</code> · <code>docs/integrations/compliance-toolkit.md</code> · <code>docs/integrations/freight-pdf-print-qa.md</code> · <code>loadtest/README.md</code> · <code>README.md</code></p>
+    </footer>
+
+  </div>
+</body>
+</html>

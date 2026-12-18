@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
@@ -11,14 +11,21 @@ import { LocationSelectWithAdd } from '../../components/locations/LocationSelect
 import { CityInputWithAdd } from '../../components/locations/CityInputWithAdd'
 import { useLocationRegistry } from '../../hooks/useLocationRegistry'
 import {
-  addCustomCity,
+  addCustomCityAsync,
   addCustomCountry,
-  addCustomState,
+  addCustomStateAsync,
   getMergedCitiesForCountry,
   getMergedCountries,
   getMergedStatesForCountry,
 } from '../../services/locationRegistry'
+import { toast } from 'sonner'
 import { validateClient, cloneForm } from './clientShared'
+import { validateGstin, validateIec } from '../../utils/complianceIds'
+import { apiValidateComplianceIds } from '../../services/crmApi'
+import { isApiMode } from '../../services/apiMode'
+import { useAppStore } from '../../store/useAppStore'
+import { selectEnabledModules } from '../../utils/authSession'
+import { isModuleEnabled } from '../../utils/tenantModules'
 
 export function ClientForm({
   defaultValues,
@@ -30,11 +37,15 @@ export function ClientForm({
   listPath = '/clients',
 }) {
   const navigate = useNavigate()
+  const enabledModules = useAppStore(selectEnabledModules)
+  const toolkitOn = isModuleEnabled(enabledModules, 'compliance_toolkit')
   const snapshotRef = useRef(cloneForm(defaultValues))
   const [form, setForm] = useState(() => cloneForm(defaultValues))
   const [errors, setErrors] = useState({})
   const { refresh, version } = useLocationRegistry()
   const countries = useMemo(() => getMergedCountries(), [version])
+  const gstHint = toolkitOn ? validateGstin(form.gstTaxId) : null
+  const iecHint = toolkitOn ? validateIec(form.iecCode) : null
   const countryOptions = useMemo(() => {
     const base = countries.map((c) => ({ value: c.code, label: `${c.name} (${c.code})` }))
     if (form.country && !base.some((o) => o.value === form.country)) {
@@ -62,11 +73,24 @@ export function ClientForm({
     })
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
     const v = validateClient(form)
     setErrors(v)
     if (Object.keys(v).length) return
+    if (toolkitOn && isApiMode()) {
+      try {
+        const res = await apiValidateComplianceIds({ gstin: form.gstTaxId, iec: form.iecCode })
+        if (res?.blocksSave) {
+          toast.error(res.gstin?.message || res.iec?.message || 'Fix GSTIN/IEC before saving')
+          return
+        }
+        if (!res?.gstin?.ok && form.gstTaxId) toast.warning(res.gstin?.message || 'GSTIN looks invalid')
+        else if (!res?.iec?.ok && form.iecCode) toast.warning(res.iec?.message || 'IEC looks invalid')
+      } catch {
+        /* soft path — local hints still show */
+      }
+    }
     onSubmitRecord(form)
   }
 
@@ -161,11 +185,20 @@ export function ClientForm({
           onAddCustom={
             form.country
               ? async (name) => {
-                  const r = addCustomState(form.country, name)
-                  if (!r) return false
-                  refresh()
-                  setField('state', r.name)
-                  return true
+                  try {
+                    const r = await addCustomStateAsync(form.country, name)
+                    if (!r) {
+                      toast.error('Could not add state (empty, missing country, or duplicate)')
+                      return false
+                    }
+                    refresh()
+                    setField('state', r.name)
+                    toast.success('State added')
+                    return true
+                  } catch (e) {
+                    toast.error(e?.response?.data?.detail || e?.message || 'Failed to add state')
+                    return false
+                  }
                 }
               : undefined
           }
@@ -180,17 +213,40 @@ export function ClientForm({
           onAddCustom={
             form.country
               ? async (cityName) => {
-                  const r = addCustomCity(form.country, cityName)
-                  if (!r) return false
-                  refresh()
-                  setField('city', cityName)
-                  return true
+                  try {
+                    const r = await addCustomCityAsync(form.country, cityName)
+                    if (!r) {
+                      toast.error('Could not add city (empty, missing country, or duplicate)')
+                      return false
+                    }
+                    refresh()
+                    setField('city', cityName)
+                    toast.success('City added')
+                    return true
+                  } catch (e) {
+                    toast.error(e?.response?.data?.detail || e?.message || 'Failed to add city')
+                    return false
+                  }
                 }
               : undefined
           }
         />
         <FormField label="GST / Tax ID" htmlFor="gstTaxId">
           <Input id="gstTaxId" value={form.gstTaxId} onChange={(e) => setField('gstTaxId', e.target.value)} />
+          {gstHint && !gstHint.ok ? (
+            <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{gstHint.message}</p>
+          ) : null}
+        </FormField>
+        <FormField label="IEC code" htmlFor="iecCode">
+          <Input
+            id="iecCode"
+            value={form.iecCode}
+            onChange={(e) => setField('iecCode', e.target.value)}
+            placeholder="Importer-Exporter Code"
+          />
+          {iecHint && !iecHint.ok ? (
+            <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{iecHint.message}</p>
+          ) : null}
         </FormField>
         <FormField label="Industry" htmlFor="industry">
           <Input id="industry" value={form.industry} onChange={(e) => setField('industry', e.target.value)} />

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
@@ -136,7 +136,7 @@ export function UserForm({
                 value={form.password || ''}
                 onChange={(e) => setField('password', e.target.value)}
                 error={errors.password}
-                placeholder="Min. 8 characters (optional)"
+                placeholder="12+ characters with A-Z, 0-9 and a symbol (optional)"
               />
             </FormField>
             <FormField label="Confirm password" htmlFor="confirmPassword" error={errors.confirmPassword}>
@@ -169,7 +169,7 @@ export function UserForm({
               <img
                 src={form.avatar_url.trim()}
                 alt=""
-                className="h-14 w-14 rounded-full border border-slate-200 bg-slate-50 object-cover dark:border-slate-600 dark:bg-slate-800"
+                className="allow-round h-14 w-14 border border-[var(--lcm-border)] bg-[var(--lcm-table-header)] object-cover"
                 loading="lazy"
                 referrerPolicy="no-referrer"
               />

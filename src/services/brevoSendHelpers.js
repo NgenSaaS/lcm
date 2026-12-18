@@ -45,7 +45,8 @@ export function validateBrevoSendReady(brevoSettings, recipients, opts = {}) {
   }
   if (!opts.apiMode) {
     const key = String(brevoSettings?.apiKey || '').trim()
-    if (!key) {
+    const keySet = Boolean(brevoSettings?.apiKeySet)
+    if (!key && !keySet) {
       return { ok: false, error: 'Brevo API key is empty. Add it in Settings → Brevo.' }
     }
   }

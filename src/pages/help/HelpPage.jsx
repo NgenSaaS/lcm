@@ -28,13 +28,37 @@ function extractHeadings(markdown) {
   return heads
 }
 
+const HEADING_ID = /^(#{1,6}\s+.+?)\s+\{#([^}]+)\}\s*$/gm
+
+/**
+ * Manual pages mark headings with `{#anchor}`. Strip the marker from the visible text
+ * (UX-01: it was showing in titles) and keep the anchor as the heading id.
+ */
+function splitHeadingIds(markdown) {
+  const ids = new Map()
+  const clean = String(markdown || '').replace(HEADING_ID, (_, head, id) => {
+    ids.set(head.replace(/^#+\s+/, '').trim(), id)
+    return head
+  })
+  return { clean, ids }
+}
+
+function textOf(children) {
+  if (typeof children === 'string') return children
+  if (Array.isArray(children)) return children.map(textOf).join('')
+  if (children && typeof children === 'object' && children.props) return textOf(children.props.children)
+  return ''
+}
+
 function MarkdownBody({ markdown }) {
+  const { clean, ids } = splitHeadingIds(markdown)
+  const idFor = (children) => ids.get(textOf(children).trim()) || slugify(children)
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       components={{
         h1: ({ children }) => {
-          const id = slugify(children)
+          const id = idFor(children)
           return (
             <h1 id={id} className="mb-4 text-2xl font-bold text-slate-900 dark:text-white">
               {children}
@@ -42,7 +66,7 @@ function MarkdownBody({ markdown }) {
           )
         },
         h2: ({ children }) => {
-          const id = slugify(children)
+          const id = idFor(children)
           return (
             <h2 id={id} className="mb-3 mt-8 scroll-mt-24 text-lg font-bold text-slate-900 dark:text-white">
               {children}
@@ -50,7 +74,7 @@ function MarkdownBody({ markdown }) {
           )
         },
         h3: ({ children }) => {
-          const id = slugify(children)
+          const id = idFor(children)
           return (
             <h3 id={id} className="mb-2 mt-6 scroll-mt-24 text-base font-semibold text-slate-800 dark:text-slate-100">
               {children}
@@ -70,7 +94,7 @@ function MarkdownBody({ markdown }) {
         ),
       }}
     >
-      {markdown}
+      {clean}
     </ReactMarkdown>
   )
 }

@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button'
 import { toast } from 'sonner'
 import { isApiMode } from '../../services/apiMode'
 import { apiGetCrmBranding, apiPutCrmBranding } from '../../services/crmApi'
+import { useSettingsSection } from '../../components/settings/SettingsChanges'
 import { useAppStore } from '../../store/useAppStore'
 import { useEffectiveRole } from '../../hooks/useEffectiveRole'
 import { useIsSuperUser } from '../../hooks/useIsSuperUser'
@@ -55,7 +56,7 @@ export function SettingsApplicationBranding() {
   async function save() {
     if (!canEdit) {
       toast.error('Only admin or management can change branding')
-      return
+      return false
     }
     const payload = normalizeAppBranding(form)
     if (isApiMode()) {
@@ -70,17 +71,28 @@ export function SettingsApplicationBranding() {
         })
         setAppBranding(normalizeAppBranding(saved))
         toast.success('Application branding saved')
+        return true
       } catch (e) {
         const d = e?.response?.data?.detail
         toast.error(typeof d === 'string' ? d : e?.message || 'Save failed')
+        return false
       } finally {
         setSaving(false)
       }
-    } else {
-      setAppBranding(payload)
-      toast.success('Application branding saved locally')
     }
+    setAppBranding(payload)
+    toast.success('Application branding saved on this device')
+    return true
   }
+
+  useSettingsSection('branding', {
+    title: 'Application branding',
+    order: 2,
+    dirty:
+      canEdit && !loading && JSON.stringify(normalizeAppBranding(form)) !== JSON.stringify(normalizeAppBranding(appBranding)),
+    save,
+    discard: () => setForm(normalizeAppBranding(appBranding)),
+  })
 
   function field(id, label, hint, child) {
     return (
@@ -181,14 +193,14 @@ export function SettingsApplicationBranding() {
           {field(
             'doc-header',
             'Company header block',
-            'Legal name, address, tax IDs — shown on bill of lading and related PDFs.',
+            'Legal name, address, GSTIN — used on tax invoices and BL. Optional: add a line BANK: then account / IFSC / UPI for the invoice bank block.',
             <Textarea
               id="doc-header"
               rows={5}
               value={form.documentHeader}
               disabled={!canEdit}
               onChange={(e) => setForm((f) => ({ ...f, documentHeader: e.target.value }))}
-              placeholder="Company legal name&#10;Address line…"
+              placeholder={"Company legal name\nAddress\nGSTIN: 27AAAAA0000A1Z5\nBANK:\nA/c … IFSC …"}
             />,
           )}
           {canEdit && !loading ? (

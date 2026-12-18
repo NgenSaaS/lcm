@@ -3,7 +3,7 @@ import { isApiMode } from '../../services/apiMode'
 import * as crmApi from '../../services/crmApi'
 import { useFormClients } from '../../hooks/useFormClients'
 import { useRecordsForClient } from '../../hooks/useRecordsForClient'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import { LineItemRemoveButton } from '../../components/forms/LineItemRemoveButton'
 import {

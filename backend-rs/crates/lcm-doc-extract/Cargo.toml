@@ -1,0 +1,24 @@
+[package]
+name = "lcm-doc-extract"
+version.workspace = true
+edition.workspace = true
+description = "ZIP-safe hybrid PDF/vision extraction for staff document ingest"
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+lcm-db = { path = "../lcm-db" }
+pdf-extract.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }

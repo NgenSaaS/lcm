@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { useAppStore } from '../../store/useAppStore'
+import { selectIsAuthenticated } from '../../utils/authSession'
 import {
   LAST_ACTIVITY_STORAGE_KEY,
   clearLastActivityAt,
@@ -25,7 +26,7 @@ const MOUSEMOVE_THROTTLE_MS = 1_000
  * Syncs last activity across browser tabs via localStorage.
  */
 export function IdleSessionGuard() {
-  const token = useAppStore((s) => s.auth.token)
+  const isAuthed = useAppStore(selectIsAuthenticated)
   const logout = useAppStore((s) => s.logout)
   const navigate = useNavigate()
 
@@ -52,7 +53,7 @@ export function IdleSessionGuard() {
   }, [logout, navigate])
 
   useEffect(() => {
-    if (!token) {
+    if (!isAuthed) {
       setWarnOpen(false)
       loggingOutRef.current = false
       return undefined
@@ -122,17 +123,17 @@ export function IdleSessionGuard() {
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.clearInterval(tick)
     }
-  }, [token, bumpActivity, performIdleLogout])
+  }, [isAuthed, bumpActivity, performIdleLogout])
 
   useEffect(() => {
-    if (!token || !warnOpen) return undefined
+    if (!isAuthed || !warnOpen) return undefined
     const update = () => setSecondsLeft(secondsUntilIdleLogout(readLastActivityAt()))
     update()
     const id = window.setInterval(update, 1000)
     return () => window.clearInterval(id)
-  }, [token, warnOpen])
+  }, [isAuthed, warnOpen])
 
-  if (!token) return null
+  if (!isAuthed) return null
 
   return (
     <Modal open={warnOpen} onClose={bumpActivity} title="Session expiring soon">

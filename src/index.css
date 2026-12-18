@@ -1,18 +1,29 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap');
-
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Tailwind theme tokens. Runtime chrome (FreightDesk vs Vuestic) overrides --font-sans, canvas, sidebar via html[data-chrome].
- * Vuestic reference: https://admin-demo.vuestic.dev/dashboard
+ * Tailwind theme tokens.
+ *
+ * The theme engine (src/theme/*) writes the full `--lcm-*` set plus the legacy
+ * `--color-va-*` aliases onto <html> at runtime; the values below are the
+ * no-JS / pre-hydration fallbacks. Never hardcode chrome colours in components
+ * — read var(--lcm-*) so a preset swap propagates for free.
+ * See docs/theme/THEME_ENGINE.md.
+ *
+ * Typefaces: system fallbacks here; the active Google Font pair is loaded
+ * asynchronously via `ensureThemeFonts` (display=swap) — no blocking @import.
  */
 @theme {
+  --radius-none: 0px;
+  --radius-xs: 0px;
   --radius-sm: 0px;
   --radius-md: 0px;
   --radius-lg: 0px;
   --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-full: 0px;
   --font-sans:
     'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans',
     'Liberation Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
@@ -34,6 +45,103 @@
   --color-va-brand-word-2: #dc2626;
 }
 
+/*
+ * Semantic token fallbacks (FreightDesk light). Runtime writes override these
+ * as inline custom properties on <html>.
+ */
+:root {
+  --lcm-primary: #2563eb;
+  --lcm-primary-hover: #1d4ed8;
+  --lcm-primary-soft: #eff6ff;
+  --lcm-primary-contrast: #ffffff;
+  --lcm-primary-ink: #1e50bc;
+  --lcm-secondary: #475569;
+  --lcm-secondary-soft: #f1f5f9;
+  --lcm-secondary-contrast: #ffffff;
+  --lcm-accent: #0f766e;
+  --lcm-accent-soft: #eefbf8;
+  --lcm-accent-contrast: #ffffff;
+  --lcm-accent-ink: #0c5f58;
+
+  --lcm-success: #16a34a;
+  --lcm-success-soft: #dcfce7;
+  --lcm-success-contrast: #ffffff;
+  --lcm-success-ink: #14532d;
+  --lcm-warning: #d97706;
+  --lcm-warning-soft: #fef3c7;
+  --lcm-warning-contrast: #ffffff;
+  --lcm-warning-ink: #92400e;
+  --lcm-danger: #ef4444;
+  --lcm-danger-hover: #dc2626;
+  --lcm-danger-soft: #fee2e2;
+  --lcm-danger-contrast: #ffffff;
+  --lcm-danger-ink: #991b1b;
+  --lcm-info: #0284c7;
+  --lcm-info-soft: #e0f2fe;
+  --lcm-info-contrast: #ffffff;
+  --lcm-info-ink: #075985;
+
+  --lcm-bg: #eef1f6;
+  --lcm-surface: #ffffff;
+  --lcm-surface-elevated: #ffffff;
+  --lcm-card: #ffffff;
+  --lcm-header: #ffffff;
+  --lcm-header-text: #0f172a;
+  --lcm-header-text-muted: #64748b;
+  --lcm-sidebar: #f1f5f9;
+  --lcm-sidebar-hover: #e2e8f0;
+  --lcm-sidebar-active: #dbe6fb;
+  --lcm-sidebar-active-text: #2563eb;
+  --lcm-sidebar-text: #0f172a;
+  --lcm-sidebar-text-muted: #556174;
+  --lcm-sidebar-border: #e2e8f0;
+  --lcm-sidebar-brand: #2563eb;
+  --lcm-sidebar-brand-alt: #dc2626;
+  --lcm-border: #e2e8f0;
+  --lcm-border-strong: #cbd5e1;
+
+  --lcm-table-header: #f8f9fb;
+  --lcm-table-hover: #eff6ff;
+  --lcm-table-stripe: #f8fafc;
+
+  --lcm-text: #0f172a;
+  --lcm-text-muted: #556174;
+  --lcm-text-inverse: #ffffff;
+  --lcm-link: #2563eb;
+  --lcm-icon: #64748b;
+
+  --lcm-focus-ring: rgb(37 99 235 / 0.35);
+  --lcm-ring: rgb(37 99 235 / 0.2);
+  --lcm-overlay: rgb(15 23 42 / 0.55);
+  --lcm-scrim: rgb(15 23 42 / 0.2);
+  --lcm-shadow-sm: 0 1px 2px rgb(15 23 42 / 0.056);
+  --lcm-shadow-md: 0 4px 12px rgb(15 23 42 / 0.072);
+  --lcm-shadow-lg: 0 18px 40px rgb(15 23 42 / 0.112);
+  --lcm-hover-intensity: 1;
+  --lcm-shadow-intensity: 0.8;
+
+  --lcm-canvas-glow-primary: rgb(37 99 235 / 0.055);
+  --lcm-canvas-glow-accent: rgb(15 118 110 / 0.04);
+
+  /* Density: control/row sizing only — never the spacing or type scale. */
+  --lcm-density-control-h: 2.5rem;
+  --lcm-density-row-h: 3rem;
+  --lcm-density-gap: 0.75rem;
+  --lcm-density-pad-x: 0.875rem;
+  --lcm-density-pad-y: 0.625rem;
+  --lcm-density-cell-pad-y: 0.75rem;
+
+  /* Motion: ease-out only, clamped to the 150–300ms house range. */
+  --lcm-motion-fast: 150ms;
+  --lcm-motion-medium: 220ms;
+  --lcm-motion-slow: 300ms;
+  --lcm-motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --lcm-motion-scale: 1;
+
+  --lcm-font-sans: var(--font-sans);
+  --lcm-font-mono: var(--font-chrome-mono);
+}
+
 @layer base {
   html {
     @apply antialiased;
@@ -41,13 +149,20 @@
   }
 
   body {
-    @apply m-0 min-h-svh text-slate-800;
-    background-color: var(--color-va-canvas);
+    @apply m-0 min-h-svh;
+    color: var(--lcm-text);
+    background-color: var(--lcm-bg);
   }
 
-  .dark body {
-    @apply text-slate-100;
-    background-color: var(--color-va-canvas-dark);
+  /*
+   * Zero-radius law. Sharp edges are a product identity rule, not a default:
+   * a preset, a utility class or a third-party stylesheet must not soften them.
+   * True circles opt out via `.allow-round` (see allowlist below).
+   */
+  *,
+  *::before,
+  *::after {
+    border-radius: 0 !important;
   }
 
   #root {
@@ -59,6 +174,154 @@
   #root {
     width: 100%;
     max-width: none;
+  }
+
+  /* Focus is always visible and always uses the live primary. */
+  :focus-visible {
+    outline: 2px solid var(--lcm-primary);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--lcm-primary);
+    color: var(--lcm-primary-contrast);
+  }
+}
+
+/*
+ * Circle allowlist — the only elements allowed to break the zero-radius law.
+ * Unlayered so it outranks the `@layer base` reset above.
+ */
+.allow-round,
+.allow-round::before,
+.allow-round::after,
+.app-request-loader__logo-ring::after,
+.qeb-fab,
+.qeb-fab-wrap,
+.qeb-fab-ring,
+.qeb-fab-img {
+  border-radius: 9999px !important;
+}
+/* …except in the navy / gold / white family, where nothing is round. */
+html[data-tricolor] :is(.qeb-fab, .qeb-fab-wrap, .qeb-fab-ring, .qeb-fab-img) {
+  border-radius: 0 !important;
+  clip-path: none !important;
+  -webkit-clip-path: none !important;
+}
+
+/*
+ * Theme component classes live in `@layer components` so per-call-site Tailwind
+ * utilities (`text-xs`, `w-20`, …) still win, unlike unlayered CSS which would
+ * silently outrank them.
+ */
+@layer components {
+  /* ---- Density: control heights and table row rhythm ---- */
+  .lcm-control {
+    min-height: var(--lcm-density-control-h);
+    padding-inline: var(--lcm-density-pad-x);
+    padding-block: var(--lcm-density-pad-y);
+  }
+
+  .crm-data-table thead th,
+  .crm-data-table tbody tr:not(.crm-data-table__spacer) td {
+    padding-block: var(--lcm-density-cell-pad-y);
+  }
+
+  .crm-data-table tbody tr:not(.crm-data-table__spacer) {
+    height: var(--lcm-density-row-h);
+  }
+
+  /* Virtual scroll padding must be exact, so it inherits no density metrics. */
+  .crm-data-table__spacer td {
+    padding: 0;
+  }
+
+  /*
+   * Elevation. Named classes rather than `shadow-[var(--lcm-shadow-sm)]` because
+   * Tailwind cannot infer whether a bare `var()` is a shadow or a colour.
+   */
+  .lcm-elev-sm {
+    box-shadow: var(--lcm-shadow-sm);
+  }
+
+  .lcm-elev-md {
+    box-shadow: var(--lcm-shadow-md);
+  }
+
+  .lcm-elev-lg {
+    box-shadow: var(--lcm-shadow-lg);
+  }
+
+  /*
+   * Form control chrome — one definition shared by Input, Select and Textarea so
+   * focus, hover, error and density behaviour cannot drift between them.
+   * Error state is driven by `aria-invalid`, which screen readers need anyway.
+   */
+  .lcm-field {
+    width: 100%;
+    min-height: var(--lcm-density-control-h);
+    padding-inline: var(--lcm-density-pad-x);
+    padding-block: var(--lcm-density-pad-y);
+    border: 1px solid var(--lcm-border);
+    background: var(--lcm-surface);
+    color: var(--lcm-text);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    box-shadow: var(--lcm-shadow-sm);
+    transition:
+      border-color var(--lcm-motion-fast) var(--lcm-motion-ease),
+      box-shadow var(--lcm-motion-fast) var(--lcm-motion-ease);
+  }
+
+  .lcm-field::placeholder {
+    color: var(--lcm-text-muted);
+  }
+
+  .lcm-field:hover:not(:disabled) {
+    border-color: var(--lcm-primary);
+  }
+
+  .lcm-field:focus {
+    outline: none;
+    border-color: var(--lcm-primary);
+    box-shadow: 0 0 0 2px var(--lcm-ring);
+  }
+
+  .lcm-field:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .lcm-field[aria-invalid='true'] {
+    border-color: var(--lcm-danger);
+  }
+
+  .lcm-field[aria-invalid='true']:focus {
+    box-shadow: 0 0 0 2px var(--lcm-danger-soft);
+  }
+
+  .lcm-field[data-confidence='low'] {
+    border-color: var(--lcm-warning);
+    box-shadow: 0 0 0 2px var(--lcm-warning-soft);
+  }
+
+  .lcm-field[data-confidence='low']:focus {
+    border-color: var(--lcm-warning);
+    box-shadow: 0 0 0 2px var(--lcm-warning-soft);
+  }
+
+  /* ---- Motion: one easing, timing from the animation-speed setting ---- */
+  .lcm-transition {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--lcm-motion-fast);
+    transition-timing-function: var(--lcm-motion-ease);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lcm-field,
+    .lcm-transition {
+      transition-duration: 1ms;
+    }
   }
 }
 
@@ -84,6 +347,122 @@
   width: 100%;
   max-width: none;
   min-height: min-content;
+  color: var(--lcm-text, #0f172a);
+}
+
+/*
+ * Theme-aligned scrollbars — sharp (radius 0), primary-blue thumb, quiet track.
+ * Document scroll + DataTable wrappers + any .lcm-scrollbar pane.
+ * Chrome on Windows often ignores viewport (html) scrollbar styling; overflow
+ * panes must carry these rules directly (sidebar + DataTable).
+ */
+html,
+body,
+.lcm-scrollbar,
+.crm-table-scroll,
+.crm-data-table__scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--lcm-primary) var(--lcm-border);
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.lcm-scrollbar::-webkit-scrollbar,
+.crm-table-scroll::-webkit-scrollbar,
+.crm-data-table__scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track,
+.lcm-scrollbar::-webkit-scrollbar-track,
+.crm-table-scroll::-webkit-scrollbar-track,
+.crm-data-table__scroll::-webkit-scrollbar-track {
+  background: var(--lcm-border);
+  border-radius: 0;
+}
+
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb,
+.lcm-scrollbar::-webkit-scrollbar-thumb,
+.crm-table-scroll::-webkit-scrollbar-thumb,
+.crm-data-table__scroll::-webkit-scrollbar-thumb {
+  background: var(--lcm-primary);
+  border-radius: 0;
+  border: 1px solid var(--lcm-card);
+}
+
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover,
+.lcm-scrollbar::-webkit-scrollbar-thumb:hover,
+.crm-table-scroll::-webkit-scrollbar-thumb:hover,
+.crm-data-table__scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--lcm-primary-hover, var(--lcm-primary));
+}
+
+html::-webkit-scrollbar-corner,
+body::-webkit-scrollbar-corner,
+.lcm-scrollbar::-webkit-scrollbar-corner,
+.crm-table-scroll::-webkit-scrollbar-corner,
+.crm-data-table__scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Sidebar scroller — muted thumb so collapse toggle stays visible */
+.lcm-scrollbar-sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--lcm-sidebar-brand) var(--lcm-sidebar);
+  padding-right: 0.25rem;
+}
+
+.lcm-scrollbar-sidebar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.lcm-scrollbar-sidebar::-webkit-scrollbar-track {
+  background: var(--lcm-sidebar);
+  border-radius: 0;
+}
+
+.lcm-scrollbar-sidebar::-webkit-scrollbar-thumb {
+  background: var(--lcm-sidebar-brand);
+  border-radius: 0;
+  border: 1px solid var(--lcm-sidebar);
+}
+
+.lcm-scrollbar-sidebar::-webkit-scrollbar-thumb:hover {
+  background: var(--lcm-primary-hover, var(--lcm-primary));
+}
+
+.lcm-scrollbar-sidebar::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Sonner — sharp edges + theme tokens (zero-radius law already applies) */
+[data-sonner-toaster] {
+  --normal-bg: var(--lcm-surface);
+  --normal-border: var(--lcm-border-strong);
+  --normal-text: var(--lcm-text);
+  --success-bg: var(--lcm-success-soft);
+  --success-border: var(--lcm-success);
+  --success-text: var(--lcm-success-ink);
+  --error-bg: var(--lcm-danger-soft);
+  --error-border: var(--lcm-danger);
+  --error-text: var(--lcm-danger-ink);
+  --warning-bg: var(--lcm-warning-soft);
+  --warning-border: var(--lcm-warning);
+  --warning-text: var(--lcm-warning-ink);
+  --info-bg: var(--lcm-info-soft);
+  --info-border: var(--lcm-info);
+  --info-text: var(--lcm-info-ink);
+}
+
+[data-sonner-toast] {
+  border-width: 1px !important;
+  border-style: solid !important;
+  box-shadow: var(--lcm-shadow-md) !important;
 }
 
 /* Module pages (create/edit forms) — full width of main column */
@@ -100,6 +479,7 @@
   max-width: 100%;
   min-width: 0;
   overflow-x: auto;
+  overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
 }
@@ -136,102 +516,53 @@
   padding-top: 1.25rem;
 }
 
-/* ---- Chrome: Vuestic (system fonts, original surfaces) ---- */
-html[data-chrome='vuestic'] {
-  --font-sans:
-    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', 'Liberation Sans', Arial,
-    sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
-  --font-chrome-mono: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, monospace;
-  --color-va-sidebar-active: #eff6ff;
-  --color-va-canvas: #f5f7fb;
-  --color-va-canvas-dark: #1a1d2e;
-}
-
-/* .dark lives on <html>, so use html.dark — not .dark html */
-html.dark[data-chrome='vuestic'] {
-  --color-va-sidebar: #ffffff;
-  --color-va-sidebar-border: #e2e8f0;
-  --color-va-sidebar-hover: #f1f5f9;
-}
-
-html.dark {
-  --color-va-brand-word-1: #60a5fa;
-  --color-va-brand-word-2: #f87171;
-}
-
-/* Login: theme blue + red brand text (hero + form), not dark-mode tints or overlay pastels */
+/* Login brand wordmark tracks the active primary in both modes */
 .login-freight-hero-brand,
 .login-brand-colors {
-  --color-va-brand-word-1: var(--color-va-blue);
-  --color-va-brand-word-2: #dc2626;
+  --color-va-brand-word-1: var(--lcm-primary);
+  --color-va-brand-word-2: var(--lcm-danger);
 }
 
-/* ---- Chrome: FreightDesk — IBM Plex app-wide; sidebar follows light/dark ---- */
-html[data-chrome='freightDesk'] {
-  --font-sans:
-    'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans',
-    'Liberation Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-    'Noto Color Emoji';
-  --font-chrome-mono: 'IBM Plex Mono', ui-monospace, monospace;
+/*
+ * Some presets run a dark navigation rail in light mode, so brand ink inside the
+ * sidebar resolves against the panel rather than the page.
+ */
+.app-chrome-sidebar {
+  --color-va-brand-word-1: var(--lcm-sidebar-brand);
+  --color-va-brand-word-2: var(--lcm-sidebar-brand-alt);
 }
 
-html[data-chrome='freightDesk'] {
+/*
+ * Typography families come from the active preset. `data-chrome` survives only
+ * as the typography-personality hook: the FreightDesk family renders form
+ * labels and section titles as monospace micro-caps.
+ */
+html,
+body,
+#root {
   font-family: var(--font-sans);
 }
 
-html[data-chrome='freightDesk'] body {
-  font-family: var(--font-sans);
-}
-
-/* Inherit Plex everywhere (incl. portals mounted on body, e.g. Sonner) */
-html[data-chrome='freightDesk'] body *,
-html[data-chrome='freightDesk'] body *::before,
-html[data-chrome='freightDesk'] body *::after {
+/* Inherit the preset face everywhere, incl. portals mounted on body (Sonner) */
+body *,
+body *::before,
+body *::after {
   font-family: inherit;
 }
 
-html[data-chrome='freightDesk'] #root {
-  font-family: var(--font-sans);
-}
-
-html[data-chrome='freightDesk'] aside,
-html[data-chrome='freightDesk'] header.sticky {
-  font-family: var(--font-sans);
-}
-
-html[data-chrome='freightDesk'] .font-mono,
-html[data-chrome='freightDesk'] code,
-html[data-chrome='freightDesk'] kbd,
-html[data-chrome='freightDesk'] pre,
-html[data-chrome='freightDesk'] .app-form-label,
-html[data-chrome='freightDesk'] .app-chrome-nav-heading,
-html[data-chrome='freightDesk'] .app-chrome-brand-meta {
+.font-mono,
+code,
+kbd,
+pre,
+.app-form-label,
+.app-chrome-nav-heading,
+.app-chrome-brand-meta {
   font-family: var(--font-chrome-mono), ui-monospace, monospace;
 }
 
-/* FreightDesk light: light sidebar panel */
-html[data-chrome='freightDesk']:not(.dark) {
-  --color-va-sidebar: #f1f5f9;
-  --color-va-sidebar-border: #e2e8f0;
-  --color-va-sidebar-hover: #e2e8f0;
-  --color-va-sidebar-active: rgba(37, 99, 235, 0.12);
-}
-
-/* FreightDesk dark: dark sidebar panel */
-html.dark[data-chrome='freightDesk'] {
-  --color-va-sidebar: #14161c;
-  --color-va-sidebar-border: #2a2f3d;
-  --color-va-sidebar-hover: #1c202b;
-  --color-va-sidebar-active: rgba(59, 130, 246, 0.14);
-}
-
-/* Form field labels — theme blue across all modules */
+/* Form field labels — track the active primary across all modules */
 .app-form-label {
-  color: var(--color-va-blue);
-}
-
-.dark .app-form-label {
-  color: #60a5fa;
+  color: var(--lcm-primary);
 }
 
 /* Form labels: monospace micro-caps in FreightDesk only */
@@ -246,43 +577,25 @@ html[data-chrome='vuestic'] .app-form-label {
   letter-spacing: 0.05em;
 }
 
-/* Main content canvas */
+/* Main content canvas — atmosphere from the live primary/accent, never flat */
 .va-canvas {
-  background-color: var(--color-va-canvas);
+  color: var(--lcm-text, #0f172a);
+  background-color: var(--lcm-bg, #eef1f6);
   background-image:
-    radial-gradient(ellipse 120% 80% at 100% -20%, rgba(37, 99, 235, 0.06), transparent 50%),
-    radial-gradient(ellipse 80% 60% at 0% 100%, rgba(37, 99, 235, 0.04), transparent 45%);
+    radial-gradient(ellipse 110% 75% at 100% -10%, var(--lcm-canvas-glow-primary), transparent 55%),
+    radial-gradient(ellipse 85% 55% at 0% 100%, var(--lcm-canvas-glow-accent), transparent 50%);
 }
 
-.dark .va-canvas {
-  background-color: var(--color-va-canvas-dark);
-  background-image:
-    radial-gradient(ellipse 120% 80% at 100% -20%, rgba(37, 99, 235, 0.1), transparent 50%),
-    radial-gradient(ellipse 80% 60% at 0% 100%, rgba(37, 99, 235, 0.06), transparent 45%);
-}
-
-html[data-chrome='freightDesk'] .va-canvas {
-  background-image:
-    radial-gradient(ellipse 100% 70% at 100% 0%, rgba(37, 99, 235, 0.045), transparent 55%),
-    radial-gradient(ellipse 90% 50% at 0% 100%, rgba(15, 23, 42, 0.03), transparent 50%);
-}
-
-html.dark[data-chrome='freightDesk'] .va-canvas {
-  background-image:
-    radial-gradient(ellipse 100% 70% at 100% 0%, rgba(96, 165, 250, 0.07), transparent 55%),
-    radial-gradient(ellipse 90% 50% at 0% 100%, rgba(15, 23, 42, 0.25), transparent 50%);
-}
-
-/* FreightDesk: tables & selects use same Plex stack and body text size */
-html[data-chrome='freightDesk'] .crm-data-table,
-html[data-chrome='freightDesk'] .crm-data-table table {
+/* Tables, selects and toasts share the preset face and body text size */
+.crm-data-table,
+.crm-data-table table {
   font-family: var(--font-sans);
   font-size: 0.875rem;
   line-height: 1.5;
 }
 
-html[data-chrome='freightDesk'] select,
-html[data-chrome='freightDesk'] textarea {
+select,
+textarea {
   font-family: inherit;
 }
 
@@ -292,9 +605,9 @@ html[data-chrome='freightDesk'] .app-detail-section-title {
   letter-spacing: 0.12em;
 }
 
-html[data-chrome='freightDesk'] [data-sonner-toaster],
-html[data-chrome='freightDesk'] [data-sonner-toast],
-html[data-chrome='freightDesk'] [data-sonner-toast] * {
+[data-sonner-toaster],
+[data-sonner-toast],
+[data-sonner-toast] * {
   font-family: var(--font-sans) !important;
 }
 
@@ -459,16 +772,16 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   opacity: 0;
   transform: scaleX(0.08);
   transform-origin: left center;
-  /* Theme: red (brand word 2) through 50%, then blue (primary) */
+  /* Theme: danger through 50%, then primary */
   background: linear-gradient(
     90deg,
-    var(--color-va-brand-word-2) 0%,
-    var(--color-va-brand-word-2) 48%,
-    var(--color-va-blue) 52%,
-    var(--color-va-blue) 100%
+    var(--lcm-danger) 0%,
+    var(--lcm-danger) 48%,
+    var(--lcm-primary) 52%,
+    var(--lcm-primary) 100%
   );
-  box-shadow: 0 1px 8px rgba(37, 99, 235, 0.35);
-  transition: opacity 0.15s ease;
+  box-shadow: 0 1px 8px var(--lcm-focus-ring);
+  transition: opacity var(--lcm-motion-fast) var(--lcm-motion-ease);
 }
 
 .app-request-loader__bar.is-visible {
@@ -500,14 +813,10 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   gap: 1rem;
   padding: 1.5rem;
   pointer-events: none;
-  background: rgba(15, 23, 42, 0.18);
+  background: var(--lcm-scrim);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
-  animation: app-request-loader-fade-in 0.25s ease-out;
-}
-
-.dark .app-request-loader__overlay {
-  background: rgba(2, 6, 23, 0.42);
+  animation: app-request-loader-fade-in var(--lcm-motion-slow) var(--lcm-motion-ease);
 }
 
 .app-request-loader__brand {
@@ -531,8 +840,8 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   content: '';
   position: absolute;
   inset: 0;
-  border: 2px solid rgba(37, 99, 235, 0.25);
-  border-top-color: var(--color-va-blue);
+  border: 2px solid var(--lcm-ring);
+  border-top-color: var(--lcm-primary);
   animation: app-request-loader-spin 1s linear infinite;
 }
 
@@ -540,8 +849,7 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   content: '';
   position: absolute;
   inset: 6px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 30% 25%, rgba(37, 99, 235, 0.14), transparent 65%);
+  background: radial-gradient(circle at 30% 25%, var(--lcm-focus-ring), transparent 65%);
   animation: app-request-loader-pulse 1.6s ease-in-out infinite;
 }
 
@@ -563,12 +871,12 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   justify-content: center;
   width: 3.25rem;
   height: 3.25rem;
-  border: 1px solid var(--color-va-sidebar-border);
-  background: var(--color-va-blue);
-  color: #fff;
+  border: 1px solid var(--lcm-border);
+  background: var(--lcm-primary);
+  color: var(--lcm-primary-contrast);
   font-size: 1.35rem;
   font-weight: 700;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+  box-shadow: var(--lcm-shadow-md);
 }
 
 .app-request-loader__favicon {
@@ -609,27 +917,21 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #64748b;
-}
-
-.dark .app-request-loader__status {
-  color: #94a3b8;
+  color: var(--lcm-text-muted);
 }
 
 .app-request-loader__status-text {
-  background: linear-gradient(90deg, #64748b 0%, #334155 45%, #64748b 90%);
+  background: linear-gradient(
+    90deg,
+    var(--lcm-text-muted) 0%,
+    var(--lcm-text) 45%,
+    var(--lcm-text-muted) 90%
+  );
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   animation: app-request-loader-shimmer 2s linear infinite;
-}
-
-.dark .app-request-loader__status-text {
-  background: linear-gradient(90deg, #94a3b8 0%, #e2e8f0 45%, #94a3b8 90%);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
 }
 
 .app-request-loader__dots span {
@@ -715,4 +1017,518 @@ html[data-chrome='freightDesk'] [data-sonner-toast] * {
   .app-request-loader__overlay {
     animation: none !important;
   }
+}
+
+/*
+ * Harbour chrome (default preset). Three colours only — navy, gold, white —
+ * Open Sans Light body with SemiBold uppercase labels, flat surfaces with 1px
+ * rules, and gold reserved for the next action and the active place.
+ * Navy theme = dark mode; White theme = light mode (gold never used as text).
+ */
+html[data-tricolor] body {
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+}
+html[data-tricolor] :is(h1, h2, h3, h4, th, label, button, .font-semibold, .font-bold, strong, b) {
+  font-weight: 600;
+}
+html[data-tricolor] h1 {
+  font-weight: 300;
+  letter-spacing: -0.01em;
+}
+html[data-tricolor] .app-form-label,
+html[data-tricolor] .app-chrome-nav-heading,
+html[data-tricolor] .app-detail-section-title {
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+html[data-tricolor] .app-form-label {
+  color: var(--lcm-text);
+}
+html[data-tricolor] .va-canvas {
+  background-image: none;
+}
+/* Muted text: same ink, lower emphasis by opacity instead of a fourth colour */
+html[data-tricolor] :is(.text-\[var\(--lcm-text-muted\)\], .text-\[var\(--lcm-sidebar-text-muted\)\]) {
+  opacity: 0.78;
+}
+/* Active nav: gold bar on navy; solid gold block with navy ink on white */
+html[data-tricolor] .app-chrome-sidebar [aria-current='page'] {
+  box-shadow: inset 3px 0 0 var(--lcm-accent);
+  font-weight: 600;
+}
+/* Sidebar: Light items, 12px white section labels, one collapse chevron, flat monogram */
+html[data-tricolor] .app-chrome-sidebar :is(.app-chrome-nav-item, [data-testid='nav-logout']):not([aria-current='page']),
+html[data-tricolor] .app-chrome-sidebar [data-testid='nav-logout'] * {
+  font-weight: 300 !important;
+}
+html[data-tricolor] .app-chrome-sidebar .app-chrome-nav-heading {
+  font-size: 0.75rem;
+  color: var(--lcm-sidebar-text);
+}
+html[data-tricolor] .app-chrome-nav-group-toggle:disabled {
+  cursor: default;
+  opacity: 1;
+}
+html[data-tricolor] .sidebar-collapse-chevron-2 {
+  display: none;
+}
+html[data-tricolor] .sidebar-collapse-grip {
+  border-left: 0 !important;
+}
+html[data-tricolor] .app-chrome-sidebar .app-brand-monogram {
+  background: transparent;
+  border: 1px solid var(--lcm-sidebar-text);
+  color: var(--lcm-sidebar-text);
+  font-weight: 300;
+  box-shadow: none;
+}
+html[data-tricolor][data-mode='light'] .app-chrome-sidebar [aria-current='page'] {
+  box-shadow: none;
+}
+/* Icons: gold cargo block becomes navy wherever the surface itself is gold */
+html[data-tricolor] { --hi-accent: var(--lcm-accent); }
+html[data-tricolor][data-mode='light'] .app-chrome-sidebar [aria-current='page'],
+html[data-tricolor] .bg-\[var\(--lcm-primary\)\],
+html[data-tricolor] .bg-\[var\(--lcm-accent\)\] {
+  --hi-accent: var(--lcm-primary-contrast);
+}
+/* Focus: gold ring on navy, navy ring on white */
+html[data-tricolor] :focus-visible {
+  outline: 2px solid var(--lcm-accent);
+  outline-offset: 2px;
+}
+html[data-tricolor][data-mode='light'] :focus-visible {
+  outline-color: var(--lcm-text);
+}
+/* Links on white: navy with a gold underline */
+html[data-tricolor][data-mode='light'] a:not([class*='bg-']) {
+  text-decoration-color: var(--lcm-accent);
+  text-underline-offset: 3px;
+}
+/* Toasts (Sonner richColors) — keep within the palette */
+html[data-tricolor] [data-sonner-toast] {
+  background: var(--lcm-surface) !important;
+  color: var(--lcm-text) !important;
+  border: 1px solid var(--lcm-border) !important;
+  box-shadow: none !important;
+}
+html[data-tricolor] [data-sonner-toast][data-type='error'],
+html[data-tricolor] [data-sonner-toast][data-type='warning'] {
+  border-left: 4px solid var(--lcm-accent) !important;
+}
+
+/*
+ * Harbour palette clamp. Older screens still carry hard-coded Tailwind colours
+ * (slate/blue/red/green/amber). Under Harbour they are folded onto the three
+ * brand colours so no fourth colour reaches the screen. Unlayered on purpose:
+ * it must beat @layer utilities. Other presets are untouched.
+ */
+html[data-tricolor] {
+  --hb-strong: var(--lcm-accent); /* attention ink: gold on navy */
+  --color-va-brand-word-1: var(--lcm-text);
+  --color-va-brand-word-2: var(--hb-strong);
+}
+html[data-tricolor][data-mode='light'] {
+  --hb-strong: var(--lcm-text); /* navy on white — gold is never text on white */
+}
+html[data-tricolor] :is([class^='text-slate-'], [class*=' text-slate-'], [class^='text-gray-'], [class*=' text-gray-'], [class^='text-zinc-'], [class*=' text-zinc-'], [class^='text-neutral-'], [class*=' text-neutral-'], [class^='text-stone-'], [class*=' text-stone-'], [class^='text-blue-'], [class*=' text-blue-'], [class^='text-sky-'], [class*=' text-sky-'], [class^='text-indigo-'], [class*=' text-indigo-'], [class^='text-cyan-'], [class*=' text-cyan-'], [class^='text-teal-'], [class*=' text-teal-'], [class^='text-violet-'], [class*=' text-violet-'], [class^='text-purple-'], [class*=' text-purple-'], [class^='text-green-'], [class*=' text-green-'], [class^='text-emerald-'], [class*=' text-emerald-'], [class^='text-lime-'], [class*=' text-lime-']) {
+  color: var(--lcm-text);
+}
+html[data-tricolor] :is([class^='text-red-'], [class*=' text-red-'], [class^='text-rose-'], [class*=' text-rose-'], [class^='text-pink-'], [class*=' text-pink-'], [class^='text-amber-'], [class*=' text-amber-'], [class^='text-yellow-'], [class*=' text-yellow-'], [class^='text-orange-'], [class*=' text-orange-']) {
+  color: var(--hb-strong);
+}
+html[data-tricolor] :is([class^='border-slate-'], [class*=' border-slate-'], [class^='border-gray-'], [class*=' border-gray-'], [class^='border-zinc-'], [class*=' border-zinc-'], [class^='border-neutral-'], [class*=' border-neutral-'], [class^='border-stone-'], [class*=' border-stone-'], [class^='divide-slate-'], [class*=' divide-slate-'], [class^='divide-gray-'], [class*=' divide-gray-'], [class^='border-blue-'], [class*=' border-blue-'], [class^='border-green-'], [class*=' border-green-'], [class^='border-emerald-'], [class*=' border-emerald-']) {
+  border-color: var(--lcm-border);
+}
+html[data-tricolor] :is([class^='border-red-'], [class*=' border-red-'], [class^='border-rose-'], [class*=' border-rose-'], [class^='border-amber-'], [class*=' border-amber-'], [class^='border-yellow-'], [class*=' border-yellow-'], [class^='border-orange-'], [class*=' border-orange-']) {
+  border-color: var(--lcm-accent);
+}
+html[data-tricolor] :is([class^='bg-slate-'], [class*=' bg-slate-'], [class^='bg-gray-'], [class*=' bg-gray-'], [class^='bg-zinc-'], [class*=' bg-zinc-'], [class^='bg-neutral-'], [class*=' bg-neutral-'], [class^='bg-stone-'], [class*=' bg-stone-'], [class^='bg-white'], [class*=' bg-white']) {
+  background-color: var(--lcm-surface);
+}
+html[data-tricolor] :is([class^='bg-blue-'], [class*=' bg-blue-'], [class^='bg-sky-'], [class*=' bg-sky-'], [class^='bg-indigo-'], [class*=' bg-indigo-'], [class^='bg-green-'], [class*=' bg-green-'], [class^='bg-emerald-'], [class*=' bg-emerald-'], [class^='bg-red-'], [class*=' bg-red-'], [class^='bg-rose-'], [class*=' bg-rose-'], [class^='bg-amber-'], [class*=' bg-amber-'], [class^='bg-yellow-'], [class*=' bg-yellow-'], [class^='bg-orange-'], [class*=' bg-orange-']) {
+  background-color: var(--lcm-accent);
+  color: var(--lcm-accent-contrast);
+}
+/* Decorative (coloured) gradients collapse to flat gold; anything drawn on them uses navy ink.
+ * Neutral gradients (from-white / from-slate / gray / zinc / neutral / stone) are cards and
+ * panels, not decoration: they stay on the surface colour with normal text — never gold
+ * (white-on-gold detail tiles, 2.1:1). */
+html[data-tricolor] :is([class^='bg-gradient-'], [class*=' bg-gradient-'], [class^='bg-linear-'], [class*=' bg-linear-']):not([class*='from-white']):not([class*='from-slate-']):not([class*='from-gray-']):not([class*='from-zinc-']):not([class*='from-neutral-']):not([class*='from-stone-']) {
+  color: var(--lcm-accent-contrast) !important; /* beats the dark: text clamps below */
+  --hi-accent: var(--lcm-accent-contrast);
+}
+html[data-tricolor] :is([class*='from-'], [class^='bg-gradient-'], [class*=' bg-gradient-'], [class^='bg-linear-'], [class*=' bg-linear-']):not([class*='from-white']):not([class*='from-slate-']):not([class*='from-gray-']):not([class*='from-zinc-']):not([class*='from-neutral-']):not([class*='from-stone-']) {
+  --tw-gradient-from: var(--lcm-accent) !important;
+  --tw-gradient-via: var(--lcm-accent) !important;
+  --tw-gradient-to: var(--lcm-accent) !important;
+}
+html[data-tricolor] :is([class*='from-white'], [class*='from-slate-'], [class*='from-gray-'], [class*='from-zinc-'], [class*='from-neutral-'], [class*='from-stone-']):is([class*='bg-gradient-'], [class*='bg-linear-']) {
+  --tw-gradient-from: var(--lcm-surface) !important;
+  --tw-gradient-via: var(--lcm-surface) !important;
+  --tw-gradient-to: var(--lcm-surface) !important;
+}
+html[data-tricolor] .app-request-loader__bar {
+  background: var(--lcm-accent);
+}
+/* White theme: primary-as-text (gold) becomes navy; gold stays for fills and rules */
+html[data-tricolor][data-mode='light'] :is([class*='text-[var(--lcm-primary)]'], [class*='text-[var(--color-va-blue)]'], [class*='text-[var(--color-va-primary)]'], [class*='text-[var(--lcm-accent)]'], [style^='color: var(--lcm-primary)'], [style*='; color: var(--lcm-primary)'], [style^='color: var(--lcm-accent)'], [style*='; color: var(--lcm-accent)']) {
+  color: var(--lcm-text);
+}
+/* `dark:` variants of the same utilities (navy mode) */
+html[data-tricolor][data-mode='dark'] :is([class*='dark:text-slate-'], [class*='dark:text-gray-'], [class*='dark:text-zinc-'], [class*='dark:text-neutral-'], [class*='dark:text-stone-'], [class*='dark:text-blue-'], [class*='dark:text-sky-'], [class*='dark:text-indigo-'], [class*='dark:text-cyan-'], [class*='dark:text-teal-'], [class*='dark:text-violet-'], [class*='dark:text-purple-'], [class*='dark:text-green-'], [class*='dark:text-emerald-'], [class*='dark:text-lime-']) {
+  color: var(--lcm-text);
+}
+html[data-tricolor][data-mode='dark'] :is([class*='dark:text-red-'], [class*='dark:text-rose-'], [class*='dark:text-pink-'], [class*='dark:text-amber-'], [class*='dark:text-yellow-'], [class*='dark:text-orange-']) {
+  color: var(--hb-strong);
+}
+html[data-tricolor][data-mode='dark'] :is([class*='dark:border-slate-'], [class*='dark:border-gray-'], [class*='dark:border-zinc-'], [class*='dark:border-neutral-'], [class*='dark:border-stone-'], [class*='dark:divide-slate-'], [class*='dark:divide-gray-'], [class*='dark:border-blue-'], [class*='dark:border-green-'], [class*='dark:border-emerald-']) {
+  border-color: var(--lcm-border);
+}
+html[data-tricolor][data-mode='dark'] :is([class*='dark:border-red-'], [class*='dark:border-rose-'], [class*='dark:border-amber-'], [class*='dark:border-yellow-'], [class*='dark:border-orange-']) {
+  border-color: var(--lcm-accent);
+}
+html[data-tricolor][data-mode='dark'] :is([class*='dark:bg-slate-'], [class*='dark:bg-gray-'], [class*='dark:bg-zinc-'], [class*='dark:bg-neutral-'], [class*='dark:bg-stone-'], [class*='dark:bg-white']) {
+  background-color: var(--lcm-surface);
+}
+html[data-tricolor][data-mode='dark'] :is([class*='dark:bg-blue-'], [class*='dark:bg-sky-'], [class*='dark:bg-indigo-'], [class*='dark:bg-green-'], [class*='dark:bg-emerald-'], [class*='dark:bg-red-'], [class*='dark:bg-rose-'], [class*='dark:bg-amber-'], [class*='dark:bg-yellow-'], [class*='dark:bg-orange-']) {
+  background-color: var(--lcm-accent);
+  color: var(--lcm-accent-contrast);
+}
+
+/* Harbour: brand-coloured fills carry navy ink (never white on gold) */
+html[data-tricolor] :is([class*='bg-[var(--color-va-blue)]'], [class*='bg-[var(--lcm-primary)]'], [class*='bg-[var(--lcm-accent)]']):not([class*='hover:bg-']) {
+  color: var(--lcm-primary-contrast);
+  --hi-accent: var(--lcm-primary-contrast);
+}
+html[data-tricolor] ::file-selector-button {
+  background: var(--lcm-accent);
+  color: var(--lcm-accent-contrast);
+  border: 0;
+}
+/* Harbour: enquiry route banner (POL → POD) */
+html[data-tricolor] .fd-route-banner,
+html[data-tricolor] .fd-route-banner__mid,
+html[data-tricolor] .fd-route-banner__pol,
+html[data-tricolor] .fd-route-banner__pod {
+  background: var(--lcm-surface);
+  border-color: var(--lcm-border);
+}
+html[data-tricolor] .fd-route-banner :is(.fd-route-banner__pol, .fd-route-banner__pod, .fd-route-banner__mid) :is(.fd-route-banner__label, .fd-route-banner__code, .fd-route-banner__mode),
+html[data-tricolor] .fd-route-banner .fd-route-banner__mode {
+  color: var(--lcm-text);
+}
+html[data-tricolor] .fd-route-banner .fd-route-banner__pod .fd-route-banner__label {
+  color: var(--hb-strong);
+}
+/* Harbour: FreightDesk enquiry skin variables follow the theme tokens */
+html[data-tricolor] :is(.fd-skin-portal, .fd-route-banner) {
+  --fd-accent: var(--lcm-accent);
+  --fd-bg2: var(--lcm-surface);
+  --fd-bg3: var(--lcm-surface);
+  --fd-line: var(--lcm-border);
+  --fd-t1: var(--lcm-text);
+  --fd-t2: var(--lcm-text);
+  --fd-t3: var(--lcm-text);
+}
+html[data-tricolor] .recharts-legend-item-text {
+  color: var(--lcm-text) !important;
+}
+html[data-tricolor] .recharts-default-tooltip {
+  background: var(--lcm-surface) !important;
+  border-color: var(--lcm-border) !important;
+}
+html[data-tricolor] .recharts-tooltip-item,
+html[data-tricolor] .recharts-tooltip-label {
+  color: var(--lcm-text) !important;
+}
+html[data-tricolor] .fd-route-banner__line {
+  background: var(--lcm-accent);
+}
+html[data-tricolor] .fd-route-banner__line::after {
+  border-left-color: var(--lcm-accent);
+}
+
+/* Harbour: quick-enquiry mark drawn in the surrounding ink */
+html[data-tricolor] .qe-icon :is(path, rect) {
+  fill: currentColor;
+  stroke: currentColor;
+}
+html[data-tricolor] .qe-icon .qe-icon__plus {
+  fill: none;
+  stroke: var(--lcm-accent);
+}
+
+/*
+ * Harbour sign-in brand panel: always navy (in both themes), photos under a
+ * near-solid navy wash, white type, gold bullets and a gold rule.
+ */
+html[data-tricolor] .login-hero {
+  --lcm-text: #ffffff;
+  --lcm-border: #ffffff;
+  --lcm-surface: #0a1f44;
+  --hb-strong: #d4af37;
+  color: #ffffff;
+  border-left: 3px solid #d4af37;
+}
+html[data-tricolor] .login-hero-overlay {
+  background: rgba(10, 31, 68, 0.9) !important;
+}
+/* Photo captions would show through the 90 % wash as ghost text over the headline; the same
+ * four modes are listed in the panel itself. */
+html[data-tricolor] .login-hero-tile-label {
+  display: none;
+}
+html[data-tricolor] .login-hero-bullet {
+  background: #d4af37 !important;
+}
+html[data-tricolor] .login-hero li {
+  background: transparent;
+  backdrop-filter: none;
+}
+/* Two-word app name (sidebar, sign-in): first word in the ink, second in the attention ink */
+html[data-tricolor] :is(.login-freight-hero-brand, .login-brand-colors) {
+  --color-va-brand-word-1: var(--lcm-text);
+  --color-va-brand-word-2: var(--hb-strong);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * Directions A · Lanes, B · Desk, C · Manifest (three-colour family).
+ * The palette clamp above ([data-tricolor]) keeps every one of them to navy,
+ * gold and white; the blocks below give each its own chrome. Square corners
+ * everywhere (global law); Manifest uses cut corners where it shapes anything.
+ * ═════════════════════════════════════════════════════════════════════════ */
+
+/* ── A · Lanes: transit-map chart room ─────────────────────────────────── */
+html[data-chrome='lanes'] body { font-weight: 400; }
+html[data-chrome='lanes'] .app-page h1 { font-weight: 300; letter-spacing: -0.01em; }
+html[data-chrome='lanes'] .app-chrome-header { border-bottom: 4px solid var(--lcm-border); }
+/* the nav is a metro line: a 4px line with square stations */
+html[data-chrome='lanes'] .app-nav-list { position: relative; }
+html[data-chrome='lanes'] .app-nav-list::before {
+  content: ''; position: absolute; left: 13px; top: 6px; bottom: 6px;
+  border-left: 4px solid var(--lcm-sidebar-text);
+}
+html[data-chrome='lanes'] .app-nav-list > a { position: relative; padding-left: 34px !important; box-shadow: none; }
+html[data-chrome='lanes'] .app-nav-list > a::before {
+  content: ''; position: absolute; left: 10px; top: 50%; margin-top: -5px;
+  width: 10px; height: 10px; background: var(--lcm-sidebar-text);
+}
+html[data-chrome='lanes'] .app-nav-list > a[aria-current='page'] { background: transparent; color: var(--lcm-sidebar-text); font-weight: 600; }
+html[data-chrome='lanes'] .app-nav-list > a[aria-current='page']::before {
+  left: 6px; margin-top: -9px; width: 18px; height: 18px; background: var(--lcm-accent);
+}
+html[data-chrome='lanes'] .app-nav-list > a[aria-current='page']::after {
+  content: ''; position: absolute; right: 0; top: 6px; bottom: 6px; border-right: 4px solid var(--lcm-accent);
+}
+html[data-chrome='lanes'] .app-chrome-nav-heading { padding-left: 34px; }
+/* panels: square station marker before the title, 4px under-rule on the shell */
+html[data-chrome='lanes'] .lcm-card > div[aria-hidden]:first-child { height: 0; }
+html[data-chrome='lanes'] .lcm-card h3 { display: flex; align-items: center; gap: 10px; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+html[data-chrome='lanes'] .lcm-card h3::before { content: ''; width: 10px; height: 10px; flex-shrink: 0; background: var(--lcm-text); }
+html[data-chrome='lanes'] .lcm-card { border-bottom-width: 4px; }
+html[data-chrome='lanes'] :is(td, .tabular-nums) { font-variant-numeric: tabular-nums; }
+html[data-chrome='lanes'] .lcm-badge { font-family: var(--font-chrome-mono); letter-spacing: 0.06em; }
+
+/* ── B · Desk: keyboard-first paper desk ───────────────────────────────── */
+html[data-chrome='desk'] body { font-weight: 400; }
+html[data-chrome='desk'] .app-page h1 { font-weight: 500; letter-spacing: -0.02em; }
+html[data-chrome='desk'] .app-chrome-header { border-bottom: 2px solid var(--lcm-border); }
+html[data-chrome='desk'] .app-nav-list > a[aria-current='page'] {
+  background: var(--lcm-accent); color: var(--lcm-accent-contrast); box-shadow: none; font-weight: 600;
+}
+html[data-chrome='desk'] .app-nav-list > a[aria-current='page'] * { color: var(--lcm-accent-contrast); --hi-accent: var(--lcm-accent-contrast); }
+/* the one action gets a hard offset shadow; cards are flat paper with a 1px rule */
+html[data-chrome='desk'] .lcm-btn--primary { box-shadow: 3px 3px 0 var(--lcm-text); }
+html[data-chrome='desk'] .lcm-btn--primary:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--lcm-text); }
+html[data-chrome='desk'] .lcm-card { box-shadow: none; }
+html[data-chrome='desk'] .lcm-card:hover { transform: none; box-shadow: 5px 5px 0 var(--lcm-accent); }
+html[data-chrome='desk'] .lcm-card > div[aria-hidden]:first-child { height: 0; }
+html[data-chrome='desk'] .lcm-card h3 { font-weight: 600; font-size: 0.95rem; }
+/* tables are dense and the hovered row is highlighted like a marker pen */
+html[data-chrome='desk'] tbody tr:hover > td {
+  background: var(--lcm-accent); color: var(--lcm-accent-contrast);
+  /* everything in the gold row reads in navy, whatever colour class it carries (was white on gold) */
+  --lcm-text: var(--lcm-accent-contrast); --lcm-text-muted: var(--lcm-accent-contrast);
+  --hb-strong: var(--lcm-accent-contrast); --hi-accent: var(--lcm-accent-contrast);
+}
+html[data-chrome='desk'] tbody tr:hover > td :not(button, button *, a.lcm-btn, a.lcm-btn *, .lcm-badge, .lcm-badge *, input, select, textarea) {
+  color: var(--lcm-accent-contrast);
+}
+html[data-chrome='desk'] td { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+html[data-chrome='desk'] :is(kbd, .kbd) {
+  font-family: var(--font-chrome-mono); font-size: 0.7rem; border: 1px solid currentColor; padding: 0 0.3rem;
+}
+html[data-chrome='desk'] .lcm-badge { font-family: var(--font-chrome-mono); text-transform: none; letter-spacing: 0; }
+html[data-chrome='desk'] mark { background: var(--lcm-accent); color: var(--lcm-accent-contrast); }
+
+/* ── C · Manifest: freight paperwork ───────────────────────────────────── */
+html[data-chrome='manifest'] body { font-weight: 400; }
+html[data-chrome='manifest'] :is(.app-page h1, .app-page h2) {
+  font-weight: 800; font-stretch: 80%; text-transform: uppercase; letter-spacing: 0.01em; line-height: 1.05;
+}
+html[data-chrome='manifest'] .app-chrome-header {
+  border-bottom: 3px double var(--lcm-header-text);
+  font-family: var(--font-chrome-mono);
+}
+/* sheets: double-ruled paper; the title is a mono, spaced caption */
+html[data-chrome='manifest'] .lcm-card { border: 3px double var(--lcm-border); box-shadow: none; }
+html[data-chrome='manifest'] .lcm-card:hover { transform: none; }
+html[data-chrome='manifest'] .lcm-card > div[aria-hidden]:first-child { height: 0; }
+html[data-chrome='manifest'] .lcm-card h3 {
+  font-family: var(--font-chrome-mono); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+  border-bottom: 2px solid var(--lcm-border); padding-bottom: 0.5rem;
+}
+html[data-chrome='manifest'] th { font-family: var(--font-chrome-mono); letter-spacing: 0.08em; border-bottom: 2px solid var(--lcm-border); }
+/* statuses are rubber stamps */
+html[data-chrome='manifest'] .lcm-badge {
+  font-family: var(--font-chrome-mono); font-weight: 700; border-width: 2px;
+  outline: 1px solid currentColor; outline-offset: 2px; transform: rotate(-3deg); margin: 3px 4px;
+}
+/* the index: ledger lines, numbered feel, gold tab on the active section */
+html[data-chrome='manifest'] .app-nav-list > a { border-bottom: 1px solid var(--lcm-sidebar-border); font-family: var(--font-chrome-mono); font-size: 0.8125rem; box-shadow: none; }
+html[data-chrome='manifest'] .app-nav-list > a[aria-current='page'] {
+  background: var(--lcm-accent); color: var(--lcm-accent-contrast); font-weight: 700; margin-right: -6px;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+html[data-chrome='manifest'] .app-nav-list > a[aria-current='page'] * { color: var(--lcm-accent-contrast); --hi-accent: var(--lcm-accent-contrast); }
+html[data-chrome='manifest'] .app-chrome-sidebar { border-right: 6px solid var(--lcm-accent); }
+html[data-chrome='manifest'] .lcm-btn { font-family: var(--font-chrome-mono); text-transform: uppercase; letter-spacing: 0.06em; }
+html[data-chrome='manifest'] .lcm-btn--primary { box-shadow: 4px 4px 0 var(--lcm-text); }
+/* Inverted header band (Manifest white theme): brand-as-text keeps the header ink */
+html[data-tricolor][data-mode='light'] .app-chrome-header :is([class*='text-[var(--lcm-primary)]'], [class*='text-[var(--color-va-blue)]'], [class*='text-[var(--lcm-accent)]']) {
+  color: var(--lcm-header-text);
+}
+
+/* UX-04 — sticky save bar for long forms. Leaves room on the right for the floating
+   quick-enquiry button so it never covers Save. */
+.lcm-sticky-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  margin-top: 1rem;
+  padding: 0.75rem 6rem 0.75rem 1rem;
+  background: var(--lcm-surface, #fff);
+  border-top: 1px solid var(--lcm-border-strong, #cbd5e1);
+  box-shadow: 0 -6px 16px rgba(15, 23, 42, 0.08);
+}
+@media (max-width: 640px) {
+  .lcm-sticky-actions {
+    padding-right: 5rem;
+  }
+}
+
+/* UX-02 — error summary shown above a form after a failed save. */
+.lcm-error-summary {
+  border: 1px solid var(--lcm-danger, #dc2626);
+  background: var(--lcm-danger-soft, #fef2f2);
+  color: var(--lcm-danger-ink, #991b1b);
+  padding: 0.75rem 1rem;
+}
+.lcm-error-summary a {
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+/* Logo variant by surface (BrandLogoPair renders both on the apex host): white
+ * wordmark on a navy sidebar or a dark page, navy wordmark otherwise. */
+.app-brand-logo[data-logo-tone='dark'] { display: none; }
+html[data-sidebar-tone='dark'] .app-brand-logo[data-logo-surface='sidebar'][data-logo-tone='light'],
+html[data-mode='dark'] .app-brand-logo[data-logo-surface='page'][data-logo-tone='light'] { display: none; }
+html[data-sidebar-tone='dark'] .app-brand-logo[data-logo-surface='sidebar'][data-logo-tone='dark'],
+html[data-mode='dark'] .app-brand-logo[data-logo-surface='page'][data-logo-tone='dark'] { display: block; }
+
+/*
+ * Ribbon chrome (preset `ribbon`): logo colours — navy, action blue, signal red.
+ * Thin type is the rule: Inter Tight 300 body, nothing heavier than 500.
+ * The logo's red/blue ribbon: a 3px split line under the header and a 4px split
+ * bar on the active sidebar item. Corners stay square (global radius law).
+ */
+html[data-theme='ribbon'] body {
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+}
+html[data-theme='ribbon'] :is(h1, h2, h3, h4, th, label, button, strong, b, .font-medium, .font-semibold, .font-bold, .font-extrabold, .font-black) {
+  font-weight: 500;
+}
+html[data-theme='ribbon'] h1 {
+  font-weight: 300;
+  letter-spacing: -0.015em;
+}
+html[data-theme='ribbon'] :is(h2, h3) {
+  font-weight: 400;
+}
+html[data-theme='ribbon'] :is(.app-form-label, .app-chrome-nav-heading, .app-detail-section-title) {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+html[data-theme='ribbon'] .va-canvas {
+  background-image: none;
+}
+html[data-theme='ribbon'] .app-chrome-header {
+  border-bottom-color: transparent;
+  background-image: linear-gradient(90deg, #e1232b 0 50%, #1667d9 50% 100%);
+  background-size: 100% 3px;
+  background-position: left bottom;
+  background-repeat: no-repeat;
+}
+html[data-theme='ribbon'] .app-chrome-sidebar .app-chrome-nav-item {
+  font-weight: 300;
+}
+html[data-theme='ribbon'] .app-chrome-sidebar [aria-current='page'] {
+  font-weight: 500;
+  border-left-width: 4px;
+  border-image: linear-gradient(to bottom, #ff5a60 0 50%, #3d8bff 50% 100%) 1;
+  background-color: rgb(255 255 255 / 0.08);
+}
+html[data-theme='ribbon'] .app-chrome-sidebar .app-chrome-nav-heading {
+  color: var(--lcm-sidebar-text-muted);
+}
+html[data-theme='ribbon'] .app-chrome-sidebar .app-brand-monogram {
+  background: transparent;
+  border-color: rgb(255 255 255 / 0.4);
+}
+html[data-theme='ribbon'] :focus-visible {
+  outline: 2px solid var(--lcm-primary);
+  outline-offset: 1px;
+}
+/* Red is for alerts only under Ribbon: the current breadcrumb reads in navy. */
+html[data-theme='ribbon'] nav[aria-label='Breadcrumb'] :is(.text-red-600, .dark\:text-red-400) {
+  color: var(--lcm-text);
+}
+
+/*
+ * Dark mode legibility (all themes). Older screens use plain Tailwind greys meant for white
+ * pages: `text-slate-500/400` with no `dark:` variant reads at ~2.9–3.6:1 on dark surfaces, and
+ * `hover:bg-slate-50` without a `dark:hover:` variant turns a dark control near-white under
+ * light text (1.4:1). Both follow the theme tokens instead.
+ */
+html[data-mode='dark'] :is(.text-slate-500, .text-slate-400, .text-gray-500, .text-gray-400):not([class*='dark:text-']) {
+  color: var(--lcm-text-muted);
+}
+html[data-mode='dark'] :is([class*='hover:bg-white'], [class*='hover:bg-slate-50'], [class*='hover:bg-slate-100'], [class*='hover:bg-gray-50'], [class*='hover:bg-gray-100']):not([class*='dark:hover:bg-']):hover {
+  background-color: var(--lcm-table-hover);
+  color: var(--lcm-text);
+}
+html[data-mode='dark'] :is([class*='dark:text-slate-500'], [class*='dark:text-slate-600'], [class*='dark:text-gray-500'], [class*='dark:text-gray-600']) {
+  color: var(--lcm-text-muted);
+}
+html[data-mode='dark'] :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-orange-600, .text-orange-700):not([class*='dark:text-']) {
+  color: #fcd34d; /* amber-300: warnings stay amber and readable on dark surfaces */
+}
+html[data-tricolor][data-mode='dark'] :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-orange-600, .text-orange-700):not([class*='dark:text-']) {
+  color: var(--hb-strong);
+}
+/* Brand fills carry the theme's own ink: `text-white` on a light primary (lilac, gold) fails. */
+:is([class*='bg-[var(--color-va-blue)]'], [class*='bg-[var(--lcm-primary)]'], [class*='bg-[var(--lcm-accent)]']).text-white:not([class*='hover:bg-']) {
+  color: var(--lcm-primary-contrast);
+}
+:is([class*='file:bg-[var(--color-va-blue)]'])::file-selector-button {
+  color: var(--lcm-primary-contrast);
 }

@@ -1,16 +1,20 @@
+/**
+ * Status pill. Tone names are historical (`blue`, `green`, …) but each now maps
+ * to a semantic token pair, so badges re-colour with the active theme.
+ */
 const tones = {
-  neutral: 'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-700/80 dark:text-slate-100 dark:border-slate-600',
-  yellow: 'bg-amber-100 text-amber-900 border border-amber-200 dark:bg-amber-900/40 dark:text-amber-200 dark:border-amber-700/50',
-  blue: 'bg-[var(--color-va-blue-soft)] text-[var(--color-va-blue)] border border-blue-200/80 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/50',
-  green: 'bg-emerald-100 text-emerald-900 border border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-200 dark:border-emerald-700/50',
-  red: 'bg-rose-100 text-rose-900 border border-rose-200 dark:bg-rose-900/40 dark:text-rose-200 dark:border-rose-700/50',
-  violet: 'bg-violet-100 text-violet-900 border border-violet-200 dark:bg-violet-950/50 dark:text-violet-200 dark:border-violet-800/50',
+  neutral: 'bg-[var(--lcm-secondary-soft)] text-[var(--lcm-text)] border-[var(--lcm-border-strong)]',
+  blue: 'bg-[var(--lcm-primary-soft)] text-[var(--lcm-primary-ink)] border-[var(--lcm-primary)]',
+  green: 'bg-[var(--lcm-success-soft)] text-[var(--lcm-success-ink)] border-[var(--lcm-success)]',
+  yellow: 'bg-[var(--lcm-warning-soft)] text-[var(--lcm-warning-ink)] border-[var(--lcm-warning)]',
+  red: 'bg-[var(--lcm-danger-soft)] text-[var(--lcm-danger-ink)] border-[var(--lcm-danger)]',
+  violet: 'bg-[var(--lcm-accent-soft)] text-[var(--lcm-accent-ink)] border-[var(--lcm-accent)]',
 }
 
 export function Badge({ children, tone = 'neutral', className = '' }) {
   return (
     <span
-      className={`inline-flex items-center rounded-none px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${tones[tone] || tones.neutral} ${className}`}
+      className={`lcm-badge lcm-badge--${tone} inline-flex items-center border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${tones[tone] || tones.neutral} ${className}`}
     >
       {children}
     </span>

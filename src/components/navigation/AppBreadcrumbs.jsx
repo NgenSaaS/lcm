@@ -1,11 +1,19 @@
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router'
 import { useI18n } from '../../i18n/I18nProvider.jsx'
 
 /** @typedef {{ to?: string, labelKey?: string, label?: string }} Crumb */
 
 const SECTION = {
+  platform: { list: '/platform', listKey: 'breadcrumb.platform' },
   reports: { list: '/reports', listKey: 'breadcrumb.reports' },
   shipments: { list: '/shipments', listKey: 'breadcrumb.shipments' },
+  customs: {
+    list: '/customs',
+    listKey: 'breadcrumb.customs',
+    viewKey: 'breadcrumb.viewCustomsJob',
+    settingsKey: 'breadcrumb.customsSettings',
+  },
+  compliance: { list: '/compliance', listKey: 'breadcrumb.compliance' },
   clients: {
     list: '/clients',
     listKey: 'breadcrumb.clients',
@@ -21,6 +29,7 @@ const SECTION = {
     viewKey: 'breadcrumb.viewEnquiry',
     pricingKey: 'breadcrumb.linePricing',
   },
+  ingest: { list: '/ingest', listKey: 'breadcrumb.ingest' },
   quotations: {
     list: '/quotations',
     listKey: 'breadcrumb.quotations',
@@ -42,6 +51,10 @@ const SECTION = {
     editKey: 'breadcrumb.editUser',
   },
   settings: { list: '/settings', listKey: 'breadcrumb.settings' },
+  security: { list: '/security', listKey: 'breadcrumb.security' },
+  'audit-logs': { list: '/audit-logs', listKey: 'breadcrumb.auditLogs' },
+  'recently-deleted': { list: '/recently-deleted', listKey: 'breadcrumb.recentlyDeleted' },
+  targets: { list: '/targets', listKey: 'breadcrumb.targets' },
   'email-templates': { list: '/email-templates', listKey: 'breadcrumb.emailTemplates' },
 }
 
@@ -64,6 +77,11 @@ function crumbsForPath(pathname) {
   const out = [{ to: '/dashboard', labelKey: 'breadcrumb.dashboard' }]
 
   const sectionKey = parts[0]
+  if (sectionKey === 'automation') {
+    const key = { inbox: 'nav.automationInbox', channels: 'nav.automationChannels', policies: 'nav.automationPolicies' }[parts[1]]
+    out.push(key ? { labelKey: key } : { label: humanizeSegment(parts[1] || 'automation') })
+    return out
+  }
   const cfg = SECTION[sectionKey]
   if (!cfg) {
     let acc = ''
@@ -104,6 +122,11 @@ function crumbsForPath(pathname) {
 
   if (sectionKey === 'enquiries' && parts[2] === 'pricing') {
     out.push({ labelKey: cfg.pricingKey ?? 'breadcrumb.linePricing' })
+    return out
+  }
+
+  if (sectionKey === 'customs' && parts[1] === 'settings') {
+    out.push({ labelKey: cfg.settingsKey ?? 'breadcrumb.customsSettings' })
     return out
   }
 

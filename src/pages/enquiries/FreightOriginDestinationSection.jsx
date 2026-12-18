@@ -6,10 +6,11 @@ import { Select } from '../../components/ui/Select'
 import { Textarea } from '../../components/ui/Textarea'
 import { PICKUP_DELIVERY_TYPES } from './enquiryShared'
 import {
-  addCustomCity,
+  addCustomCityAsync,
   addCustomCountry,
-  addCustomState,
+  addCustomStateAsync,
 } from '../../services/locationRegistry'
+import { toast } from 'sonner'
 
 /** Origin + destination fields (formerly §4), embedded in Cargo details. */
 export function FreightOriginDestinationSection({
@@ -33,7 +34,7 @@ export function FreightOriginDestinationSection({
       <section className="space-y-4">
         <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Origin</p>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Country → state → city; port codes from JSON + your additions
+          Choose country, then state and city. Add a port or city if it is missing.
         </p>
         <div className="grid gap-4 md:grid-cols-2">
           <LocationSelectWithAdd
@@ -72,11 +73,20 @@ export function FreightOriginDestinationSection({
             onAddCustom={
               form.originCountry
                 ? async (name) => {
-                    const r = addCustomState(form.originCountry, name)
-                    if (!r) return false
-                    refresh()
-                    setField('originState', r.name)
-                    return true
+                    try {
+                      const r = await addCustomStateAsync(form.originCountry, name)
+                      if (!r) {
+                        toast.error('Could not add state (empty, missing country, or duplicate)')
+                        return false
+                      }
+                      refresh()
+                      setField('originState', r.name)
+                      toast.success('State added')
+                      return true
+                    } catch (e) {
+                      toast.error(e?.response?.data?.detail || e?.message || 'Failed to add state')
+                      return false
+                    }
                   }
                 : undefined
             }
@@ -91,11 +101,20 @@ export function FreightOriginDestinationSection({
             onAddCustom={
               form.originCountry
                 ? async (cityName) => {
-                    const r = addCustomCity(form.originCountry, cityName)
-                    if (!r) return false
-                    refresh()
-                    setField('originCity', cityName)
-                    return true
+                    try {
+                      const r = await addCustomCityAsync(form.originCountry, cityName)
+                      if (!r) {
+                        toast.error('Could not add city (empty, missing country, or duplicate)')
+                        return false
+                      }
+                      refresh()
+                      setField('originCity', cityName)
+                      toast.success('City added')
+                      return true
+                    } catch (e) {
+                      toast.error(e?.response?.data?.detail || e?.message || 'Failed to add city')
+                      return false
+                    }
                   }
                 : undefined
             }
@@ -103,7 +122,7 @@ export function FreightOriginDestinationSection({
           <PortCodeInputWithAdd
             id="originPortCode"
             label={templateUi.originPortLabel}
-            hint="Sea = UNLOCODE (e.g. INNSA). Air = IATA 3-letter (e.g. MAA). Options follow service type (air/sea/road)."
+            hint="Sea: 5-letter port code, e.g. INNSA (Nhava Sheva). Air: 3-letter airport code, e.g. MAA (Chennai)."
             value={form.originPortCode}
             onChange={(v) => setField('originPortCode', v)}
             portOptions={originPortOpts}
@@ -167,11 +186,20 @@ export function FreightOriginDestinationSection({
             onAddCustom={
               form.destCountry
                 ? async (name) => {
-                    const r = addCustomState(form.destCountry, name)
-                    if (!r) return false
-                    refresh()
-                    setField('destState', r.name)
-                    return true
+                    try {
+                      const r = await addCustomStateAsync(form.destCountry, name)
+                      if (!r) {
+                        toast.error('Could not add state (empty, missing country, or duplicate)')
+                        return false
+                      }
+                      refresh()
+                      setField('destState', r.name)
+                      toast.success('State added')
+                      return true
+                    } catch (e) {
+                      toast.error(e?.response?.data?.detail || e?.message || 'Failed to add state')
+                      return false
+                    }
                   }
                 : undefined
             }
@@ -186,11 +214,20 @@ export function FreightOriginDestinationSection({
             onAddCustom={
               form.destCountry
                 ? async (name) => {
-                    const r = addCustomCity(form.destCountry, name)
-                    if (!r) return false
-                    refresh()
-                    setField('destCity', name)
-                    return true
+                    try {
+                      const r = await addCustomCityAsync(form.destCountry, name)
+                      if (!r) {
+                        toast.error('Could not add city (empty, missing country, or duplicate)')
+                        return false
+                      }
+                      refresh()
+                      setField('destCity', name)
+                      toast.success('City added')
+                      return true
+                    } catch (e) {
+                      toast.error(e?.response?.data?.detail || e?.message || 'Failed to add city')
+                      return false
+                    }
                   }
                 : undefined
             }
@@ -198,7 +235,7 @@ export function FreightOriginDestinationSection({
           <PortCodeInputWithAdd
             id="destPortCode"
             label={templateUi.destPortLabel}
-            hint="Sea = UNLOCODE. Air = IATA. Options follow service type."
+            hint="Sea: 5-letter port code. Air: 3-letter airport code."
             value={form.destPortCode}
             onChange={(v) => setField('destPortCode', v)}
             portOptions={destPortOpts}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router'
 import { createColumnHelper } from '@tanstack/react-table'
 import { format, parseISO } from 'date-fns'
 import { useAppStore } from '../../store/useAppStore'
@@ -27,6 +27,12 @@ import { isClientPortalUser } from './userShared'
 import { toast } from 'sonner'
 import { ListExportButton } from '../../components/export/ExportModal'
 import { fetchAllListRows } from '../../services/crmExport'
+import { InviteTeammateButton, PendingInvitesCard } from '../../components/users/TeamInvites'
+import {
+  ActiveImpersonationNotice,
+  ImpersonateDialog,
+  canImpersonateRow,
+} from '../../components/impersonation/ImpersonateAction'
 
 const columnHelper = createColumnHelper()
 
@@ -60,20 +66,25 @@ export function UsersList() {
   const fileInputRef = useRef(null)
   const [viewRow, setViewRow] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
+  const [impersonateRow, setImpersonateRow] = useState(null)
+  const [impersonationKey, setImpersonationKey] = useState(0)
+  const me = useAppStore((s) => s.auth?.user)
+  const canImpersonate = isApiMode() && me?.role === 'admin' && Boolean(me?.isSuperUser) && !me?.impersonation
 
   function setTab(next) {
     setSearchParams(next === TAB_CLIENT ? { tab: TAB_CLIENT } : {}, { replace: true })
   }
 
   useEffect(() => {
-    if (!hydrated) return
-    if (!isApiMode()) {
-      const filtered = (storeUsers || []).filter((u) =>
-        tab === TAB_CLIENT ? isClientPortalUser(u) : !isClientPortalUser(u),
-      )
-      setRows(filtered)
-      return
-    }
+    if (!hydrated || isApiMode()) return
+    const filtered = (storeUsers || []).filter((u) =>
+      tab === TAB_CLIENT ? isClientPortalUser(u) : !isClientPortalUser(u),
+    )
+    setRows(filtered)
+  }, [hydrated, tab, storeUsers])
+
+  useEffect(() => {
+    if (!hydrated || !isApiMode()) return
     const mapUser = (u) => ({
       id: u.id,
       email: u.email,
@@ -109,7 +120,7 @@ export function UsersList() {
     }
 
     fetchPage(0, false)
-  }, [hydrated, tab, storeUsers])
+  }, [hydrated, tab])
 
   const clientLabelById = useMemo(() => {
     const m = new Map()
@@ -182,6 +193,17 @@ export function UsersList() {
             <IconButton action="edit" title="Edit" onClick={() => navigate(`/users/${row.original.id}/edit?tab=${tab}`)}>
               {icons.pencil}
             </IconButton>
+            {canImpersonate && canImpersonateRow(row.original, me) ? (
+              <IconButton
+                action="assign"
+                title={`Impersonate ${row.original.name || row.original.email}`}
+                label="Impersonate"
+                data-testid={`impersonate-${row.original.id}`}
+                onClick={() => setImpersonateRow(row.original)}
+              >
+                {icons.impersonate}
+              </IconButton>
+            ) : null}
             {tab === TAB_APP ? (
               <IconButton action="delete" title="Delete" onClick={() => setDeleteId(row.original.id)}>
                 {icons.trash}
@@ -193,7 +215,7 @@ export function UsersList() {
       }),
     )
     return base
-  }, [navigate, tab, clientLabelById])
+  }, [navigate, tab, clientLabelById, canImpersonate, me])
 
   function downloadJson() {
     const json = getUsersJsonString()
@@ -230,9 +252,13 @@ export function UsersList() {
     reader.readAsText(file)
   }
 
-  if (!hydrated) {
+  if (!hydrated && !isApiMode()) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-8">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Users</h1>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">Loading users…</p>
+        </div>
         <Skeleton className="h-10 w-48" />
         <Skeleton className="h-96" />
       </div>
@@ -257,11 +283,11 @@ export function UsersList() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Users</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Users</h1>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">
             {tab === TAB_APP
               ? 'Internal staff accounts (admin, sales, pricing, management).'
-              : 'Client portal logins — created automatically when you add a CRM client. Email is the username; initial password is the MD5 hash of that email.'}
+              : 'Client portal logins — created automatically when you add a CRM client. The e-mail is the username; a random initial password is shown once when the client is created and must be changed at first sign-in.'}
           </p>
         </div>
         {tab === TAB_APP ? (
@@ -271,12 +297,17 @@ export function UsersList() {
               loadAllRows={() => fetchAllListRows((opts) => apiListUsers('app', opts))}
               storeRows={(storeUsers || []).filter((u) => !isClientPortalUser(u))}
             />
+            {isApiMode() ? <InviteTeammateButton /> : null}
             <Button to="/users/new" variant="primary">
               Create app user
             </Button>
           </div>
         ) : null}
       </div>
+
+      {canImpersonate ? <ActiveImpersonationNotice refreshKey={impersonationKey} /> : null}
+
+      {isApiMode() && tab === TAB_APP ? <PendingInvitesCard /> : null}
 
       <div className="flex flex-wrap gap-2">
         {tabBtn(TAB_APP, 'App users')}
@@ -289,7 +320,7 @@ export function UsersList() {
           isApiMode()
             ? total > rows.length
               ? `Showing ${rows.length} of ${total}`
-              : `${rows.length} account(s) from the API`
+              : `${rows.length} ${rows.length === 1 ? 'person' : 'people'}`
             : `${rows.length} user(s) — local JSON (${USERS_JSON_STORAGE_KEY})`
         }
         accent="from-indigo-600 to-slate-800"
@@ -306,10 +337,10 @@ export function UsersList() {
             tab === TAB_APP ? (
               <>
                 <Button type="button" variant="neutral" onClick={() => fileInputRef.current?.click()}>
-                  Import JSON
+                  Import users (file)
                 </Button>
                 <Button type="button" variant="outline" onClick={downloadJson}>
-                  Export JSON
+                  Export users (file)
                 </Button>
               </>
             ) : null
@@ -357,6 +388,12 @@ export function UsersList() {
       <Modal open={!!viewRow} title="User details" onClose={() => setViewRow(null)} wide>
         {viewRow ? <UserDetailView user={viewRow} /> : null}
       </Modal>
+
+      <ImpersonateDialog
+        user={impersonateRow}
+        onClose={() => setImpersonateRow(null)}
+        onStarted={() => setImpersonationKey((k) => k + 1)}
+      />
 
       <ConfirmDialog
         open={!!deleteId}

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import {
   getRequestLoadingSnapshot,
-  subscribeRequestLoading,
+  resetRequestLoading,
   trackRequestEnd,
   trackRequestStart,
   withRequestLoading,
@@ -52,12 +52,14 @@ describe('requestLoading', () => {
     expect(a).toBe(b)
   })
 
-  it('notifies subscribers', () => {
-    const fn = vi.fn()
-    const unsub = subscribeRequestLoading(fn)
-    expect(fn).toHaveBeenCalled()
+  it('resetRequestLoading clears a stuck overlay', () => {
     trackRequestStart()
-    expect(fn.mock.calls.at(-1)[0].pending).toBe(1)
-    unsub()
+    trackRequestStart()
+    vi.advanceTimersByTime(250)
+    expect(getRequestLoadingSnapshot().visible).toBe(true)
+    expect(getRequestLoadingSnapshot().pending).toBe(2)
+    resetRequestLoading()
+    expect(getRequestLoadingSnapshot().pending).toBe(0)
+    expect(getRequestLoadingSnapshot().visible).toBe(false)
   })
 })

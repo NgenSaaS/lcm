@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router'
 import { useAppStore } from '../../store/useAppStore'
 import { isApiMode } from '../../services/apiMode'
 import * as crmApi from '../../services/crmApi'
@@ -99,7 +99,7 @@ function EnquiriesEditBody({ id, enquiry, defaults, client, authUser, brevoSetti
           onSubmitRecord={handleSubmit}
           submitLabel="Save enquiry"
           title="Edit enquiry"
-          subtitle="Update fields."
+          subtitle="Change any detail, then save."
           accent="from-[var(--color-va-blue)] to-slate-700"
         />
 
@@ -113,7 +113,7 @@ function EnquiriesEditBody({ id, enquiry, defaults, client, authUser, brevoSetti
             placeholderContextInternal={mailContextInternal || mailContextExternal}
             allowAudienceToggle
             defaultTo={defaultMailTo}
-            title="Share enquiry (Brevo)"
+            title="Share enquiry by e-mail"
           />
         ) : null}
       </div>

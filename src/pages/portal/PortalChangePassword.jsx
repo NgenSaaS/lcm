@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { useAppStore } from '../../store/useAppStore'
 import { apiChangePassword } from '../../services/crmApi'
 import { Card } from '../../components/ui/Card'

@@ -2,6 +2,7 @@ import { nanoid } from 'nanoid'
 import { useAppStore } from '../../store/useAppStore'
 import { resolveCountryCode } from '../../services/locationRegistry'
 import { inferEnquiryTemplate } from './enquiryTemplateConfig'
+import { isApiMode } from '../../services/apiMode'
 
 export { inferEnquiryTemplate }
 
@@ -220,6 +221,21 @@ export const PRIORITY_OPTIONS = ['Low', 'Normal', 'High', 'Critical', 'Urgent']
 
 export const SOURCE_OPTIONS = ['website', 'call', 'email', 'referral', 'quick_bot', 'other']
 
+/** Readable names for stored lead-source codes (codes are unchanged). */
+export const SOURCE_LABELS = {
+  website: 'Website',
+  call: 'Phone call',
+  email: 'E-mail',
+  referral: 'Referral',
+  quick_bot: 'Quick enquiry',
+  other: 'Other',
+}
+
+export function sourceLabel(code) {
+  const k = String(code || '').trim()
+  return SOURCE_LABELS[k] || k
+}
+
 /** Mode / load types depend on service; options shown in UI by serviceType. */
 export const SEA_MODE_TYPES = ['FCL', 'LCL', 'Break-bulk']
 export const ROAD_MODE_TYPES = ['FTL', 'LTL']
@@ -284,7 +300,8 @@ export function modeOptionsForService(serviceType) {
   if (serviceType === 'sea') return SEA_MODE_TYPES
   if (serviceType === 'road') return ROAD_MODE_TYPES
   if (serviceType === 'air') return AIR_MODE_TYPES
-  return [...SEA_MODE_TYPES, ...ROAD_MODE_TYPES]
+  // Multimodal: combined commercial details — include all mode/load types
+  return [...SEA_MODE_TYPES, ...AIR_MODE_TYPES, ...ROAD_MODE_TYPES]
 }
 
 /** HTML datetime-local value ↔ stored ISO (for enquiry workflow fields). */
@@ -426,6 +443,11 @@ export function emptyEnquiry() {
 
     ...emptyFreightEnquiryFields(),
   }
+}
+
+/** Prefill enquiry form from AI extract JSON (EnquiryWrite-shaped `fields`). */
+export function formFromExtracted(extracted) {
+  return mapEnquiryToForm({ ...emptyEnquiry(), ...(extracted || {}) })
 }
 
 export function mapEnquiryToForm(e) {
@@ -735,7 +757,8 @@ export function buildEnquiryPayload(form) {
 
   return {
     ...form,
-    enquiryId: form.enquiryId?.trim() || useAppStore.getState().consumeNextDisplayCode('enquiry'),
+    // With the backend the server assigns the number on save (one sequence per workspace).
+    enquiryId: form.enquiryId?.trim() || (isApiMode() ? '' : useAppStore.getState().consumeNextDisplayCode('enquiry')),
     inquiryDate: form.inquiryDate || undefined,
     enquiryTemplate: form.enquiryTemplate || inferEnquiryTemplate(form.serviceType, form.shipmentType),
     salesChannel: String(form.salesChannel || '').trim() || undefined,

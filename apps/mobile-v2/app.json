@@ -1,0 +1,71 @@
+{
+  "expo": {
+    "name": "nGenSaaS Field",
+    "slug": "ngensaas-field",
+    "version": "1.0.2",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "ngensaasfield",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "shop.ngensaas.field",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Unlock nGenSaaS Field with Face ID after you sign in."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0B2B5B",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "shop.ngensaas.field",
+      "predictiveBackGestureEnabled": true,
+      "permissions": [
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow nGenSaaS Field to use Face ID."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F2F6FB",
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#0B2B5B",
+            "image": "./assets/splash-icon.png"
+          }
+        }
+      ],
+      "expo-sharing"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "rootDomain": "ngensaas.shop",
+      "apiPrefix": "/api",
+      "eas": {
+        "projectId": "bec851de-404b-4a8d-979d-db10bfa9481c"
+      }
+    },
+    "owner": "praburaj06"
+  }
+}

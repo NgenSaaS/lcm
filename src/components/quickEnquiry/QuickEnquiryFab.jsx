@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { QuickEnquiryIcon } from './QuickEnquiryIcon'
+import { HarbourIcon } from '../../icons/harbour/HarbourIcon'
+import { isTricolorTheme } from '../../theme/presets'
 import { LightningField } from './LightningField'
 import { QuickEnquiryWizard } from './QuickEnquiryWizard'
 import { useEffectiveRole } from '../../hooks/useEffectiveRole'
 import { useAppStore } from '../../store/useAppStore'
+import { isWorkspacelessPlatformAdmin } from '../../utils/authSession'
+import { isApiMode } from '../../services/apiMode'
 import { canUseSalesPipeline } from '../../utils/permissions'
 import './quickEnquiryBot.css'
 
@@ -12,6 +15,7 @@ const STORAGE_KEY = 'logistics-crm-qeb-fab-pos'
 const FAB_SIZE = 64
 const EDGE = 20
 const DRAG_THRESHOLD = 8
+const FAB_BOT_SRC = '/images/quick-enquiry-bot.png'
 
 function clamp(n, min, max) {
   return Math.min(max, Math.max(min, n))
@@ -38,6 +42,7 @@ export function QuickEnquiryFab() {
   const role = useEffectiveRole()
   const enabled = useAppStore((s) => s.quickEnquiryBotEnabled !== false)
   const authUser = useAppStore((s) => s.auth.user)
+  const themeId = useAppStore((s) => s.themeId)
   const [open, setOpen] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [pos, setPos] = useState(() => readStoredPos() ?? defaultPos())
@@ -53,7 +58,12 @@ export function QuickEnquiryFab() {
   const posRef = useRef(pos)
   posRef.current = pos
 
-  const mayShow = Boolean(authUser) && enabled && canUseSalesPipeline(role)
+  // Platform operators without a workspace have no enquiries or clients to work with.
+  const mayShow =
+    Boolean(authUser) &&
+    enabled &&
+    canUseSalesPipeline(role) &&
+    !(isApiMode() && isWorkspacelessPlatformAdmin(authUser))
 
   const persistPos = useCallback((p) => {
     try {
@@ -118,13 +128,14 @@ export function QuickEnquiryFab() {
   }
 
   if (!mayShow) return null
+  const harbour = isTricolorTheme(themeId)
 
   const fabUi = (
     <>
       {!open ? (
         <div className="qeb-fab-anchor no-print" style={{ right: pos.right, bottom: pos.bottom }}>
-          <div className="qeb-fab-wrap">
-            <span className="qeb-fab-ring" aria-hidden />
+          <div className={`qeb-fab-wrap ${harbour ? '' : 'allow-round'}`}>
+            {harbour ? null : <span className="qeb-fab-ring allow-round" aria-hidden />}
             <button
               type="button"
               onPointerDown={onPointerDown}
@@ -133,12 +144,23 @@ export function QuickEnquiryFab() {
               onPointerCancel={onPointerUp}
               title="Quick enquiry — drag to move"
               aria-label="Quick enquiry — drag to move, click to open"
-              className={`qeb-fab touch-none select-none ${isDragging ? 'qeb-fab--dragging' : ''}`}
+              className={`qeb-fab ${harbour ? '' : 'allow-round'} touch-none select-none ${isDragging ? 'qeb-fab--dragging' : ''}`}
             >
-              <QuickEnquiryIcon className="h-8 w-8" variant="on-blue" showCrate={false} />
+              {harbour ? (
+                <HarbourIcon name="enquiry" size={30} />
+              ) : (
+                <img
+                  src={FAB_BOT_SRC}
+                  alt=""
+                  width={FAB_SIZE}
+                  height={FAB_SIZE}
+                  className="qeb-fab-img allow-round"
+                  draggable={false}
+                />
+              )}
             </button>
           </div>
-          <LightningField active={!isDragging} />
+          {harbour ? null : <LightningField active={!isDragging} />}
         </div>
       ) : null}
       <QuickEnquiryWizard open={open} onClose={() => setOpen(false)} />

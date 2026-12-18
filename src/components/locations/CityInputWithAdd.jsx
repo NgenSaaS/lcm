@@ -3,6 +3,8 @@ import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { FormField } from '../forms/FormField'
+import { FaIcon } from '../ui/FaIcon'
+import { toast } from 'sonner'
 
 /** Text input with datalist suggestions and + to save a new city for this country. */
 export function CityInputWithAdd({
@@ -34,6 +36,8 @@ export function CityInputWithAdd({
         setOpen(false)
         setDraft('')
       }
+    } catch (e) {
+      toast.error(e?.message || 'Could not add city')
     } finally {
       setBusy(false)
     }
@@ -70,7 +74,7 @@ export function CityInputWithAdd({
               }}
               disabled={disabled}
             >
-              +
+              <FaIcon icon="plus" />
             </Button>
           ) : null}
         </div>

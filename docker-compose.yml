@@ -3,10 +3,10 @@
 #
 # Usage:
 #   docker compose up --build
-#   Frontend: http://localhost:5173  (proxies /api → api:8000)
-#   API docs: http://localhost:8000/docs
+#   Frontend: http://localhost:5173  (proxies /api → api:8080, /api/portal → portal-api:8081)
+#   API docs: http://localhost:8080/docs (non-production)
 #
-# Env: copy backend/.env.example → backend/.env and adjust
+# Env: see vps/.env.saas.example / .env.deploy.example; API is Rust crm-api
 
 services:
   postgres:
@@ -125,48 +125,67 @@ services:
           cpus: '1'
           memory: 512M
 
+  # One-shot: give the unprivileged app user (uid 10001) ownership of the upload volumes.
+  # Needed once for volumes created before the images stopped running as root; harmless after.
+  volume-init:
+    image: busybox:1.36
+    user: "0:0"
+    network_mode: none
+    command: ["sh", "-c", "chown -R 10001:10001 /vol && echo upload volumes ready"]
+    volumes:
+      - import_uploads:/vol/imports
+      - doc_extract_uploads:/vol/doc-extract
+      - tenant_exports:/vol/exports
+    restart: "no"
+
   api:
     build:
-      context: ./backend
+      context: ./backend-rs
       dockerfile: Dockerfile
+      args:
+        BIN: crm-api
     container_name: lcm_api
     environment:
-      # Database
-      DATABASE_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@pgbouncer:5432/logistics
-      DATABASE_DIRECT_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
-      DATABASE_READ_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
-      # Redis with authentication
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
       REDIS_URL: redis://:${REDIS_PASSWORD:-dev-redis-password}@redis:6379/0
-      # Security
-      JWT_SECRET: ${JWT_SECRET:-dev-only-change-in-production}
+      JWT_SECRET: ${JWT_SECRET:-nF7xQ9Lm2Vw8ZaK5rP1HsD4YcE6tBjXuX8mK2qNpL4vYs9HcR7tDf1ZwEa5JuBgM}
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:80
-      AUTH_ALLOW_EMAIL_ONLY: "true"  # Set to false in production
+      AUTH_ALLOW_EMAIL_ONLY: "true"
+      RATE_LIMIT_LOGIN_ATTEMPTS: "100"
+      RATE_LIMIT_LOGIN_WINDOW_MINUTES: "15"
+      RATE_LIMIT_GENERAL_REQUESTS: "1000"
+      DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
+      ROOT_DOMAIN: ${ROOT_DOMAIN:-}
       ENVIRONMENT: development
-      # API Keys
-      BREVO_API_KEY: ${BREVO_API_KEY:-}
-      # PDF
-      PDF_ENGINE: ${PDF_ENGINE:-weasyprint}
+      PORT: "8080"
+      RUN_MIGRATIONS: "true"
       WEASYPRINT_SERVICE_URL: ${WEASYPRINT_SERVICE_URL:-http://weasyprint:8080}
-      # Database pooling
+      BULK_IMPORT_UPLOAD_DIR: /app/uploads/imports
+      DOC_EXTRACT_UPLOAD_DIR: /app/uploads/doc-extract
+      DOC_EXTRACT_LLM_TIMEOUT_SECS: "25"
+      INBOUND_LLM_ENABLED: ${INBOUND_LLM_ENABLED:-false}
+      INBOUND_LLM_API_URL: ${INBOUND_LLM_API_URL:-}
+      INBOUND_LLM_API_KEY: ${INBOUND_LLM_API_KEY:-}
+      INBOUND_LLM_MODEL: ${INBOUND_LLM_MODEL:-gpt-4o-mini}
       DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
-      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
-      # Caching
       LIST_PAGE_CACHE_TTL_SECONDS: ${LIST_PAGE_CACHE_TTL_SECONDS:-90}
-      LIST_COUNT_CACHE_TTL_SECONDS: ${LIST_COUNT_CACHE_TTL_SECONDS:-300}
-      SHELL_CACHE_TTL_SECONDS: ${SHELL_CACHE_TTL_SECONDS:-180}
-      USER_AUTH_CACHE_TTL_SECONDS: ${USER_AUTH_CACHE_TTL_SECONDS:-300}
-      DB_POOL_RECYCLE_SECONDS: ${DB_POOL_RECYCLE_SECONDS:-1800}
-      # Workers
-      UVICORN_WORKERS: "1"
-      BULK_IMPORT_WORKER_ENABLED: "false"
-      # Logging
-      LOG_LEVEL: INFO
+      # Enquiry automation + workspace features (local defaults; never reuse in production)
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-local-dev-internal-api-secret-0123456789}
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-local-dev-settings-encryption-key-0123456789}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      TENANT_EXPORT_DIR: /app/uploads/exports
     volumes:
-      - ./backend:/app
-      - import_uploads:/app/uploads
+      - import_uploads:/app/uploads/imports
+      - doc_extract_uploads:/app/uploads/doc-extract
+      - tenant_exports:/app/uploads/exports
     ports:
-      - "8000:8000"
+      - "8080:8080"
     depends_on:
+      volume-init:
+        condition: service_completed_successfully
       pgbouncer:
         condition: service_started
       postgres:
@@ -179,31 +198,44 @@ services:
       - lcm_network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 40s
-    command: >
-      sh -c "pip install --no-cache-dir -r /app/requirements.txt &&
-      DATABASE_URL=$$DATABASE_DIRECT_URL alembic upgrade head &&
-      uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --workers 1"
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 1G
-        reservations:
-          cpus: '1'
-          memory: 512M
+      start_period: 60s
+
+  portal-api:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: portal-api
+    container_name: lcm_portal_api
+    environment:
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      JWT_SECRET: ${JWT_SECRET:-nF7xQ9Lm2Vw8ZaK5rP1HsD4YcE6tBjXuX8mK2qNpL4vYs9HcR7tDf1ZwEa5JuBgM}
+      ENVIRONMENT: development
+      PORT: "8081"
+      DEFAULT_TENANT_SLUG: ${DEFAULT_TENANT_SLUG:-default}
+      WEASYPRINT_SERVICE_URL: ${WEASYPRINT_SERVICE_URL:-http://weasyprint:8080}
+    ports:
+      - "8081:8081"
+    depends_on:
+      - api
+      - weasyprint
+    networks:
+      - lcm_network
+    restart: unless-stopped
 
   web:
     image: node:22-alpine
     container_name: lcm_web
     working_dir: /app
     environment:
-      VITE_PROXY_API: http://api:8000
+      VITE_PROXY_API: http://api:8080
+      VITE_PROXY_PORTAL: http://portal-api:8081
       VITE_USE_BACKEND_API: "true"
+      VITE_DEV_TENANT_SLUG: ${VITE_DEV_TENANT_SLUG:-alpha}
     volumes:
       - .:/app
       - web_node_modules:/app/node_modules
@@ -223,38 +255,131 @@ services:
 
   bulk-import-worker:
     build:
-      context: ./backend
+      context: ./backend-rs
       dockerfile: Dockerfile
+      args:
+        BIN: worker-bulk-import
     container_name: lcm_bulk_import_worker
     environment:
-      DATABASE_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@pgbouncer:5432/logistics
-      DATABASE_DIRECT_URL: postgresql+psycopg://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
       REDIS_URL: redis://:${REDIS_PASSWORD:-dev-redis-password}@redis:6379/0
-      JWT_SECRET: ${JWT_SECRET:-dev-only-change-in-production}
-      BULK_IMPORT_WORKER_ENABLED: "true"
-      BULK_IMPORT_ROW_DELAY_SECONDS: "0"
+      JWT_SECRET: ${JWT_SECRET:-nF7xQ9Lm2Vw8ZaK5rP1HsD4YcE6tBjXuX8mK2qNpL4vYs9HcR7tDf1ZwEa5JuBgM}
       ENVIRONMENT: development
+      BULK_IMPORT_UPLOAD_DIR: /app/uploads/imports
     volumes:
-      - ./backend:/app
-      - import_uploads:/app/uploads
+      - import_uploads:/app/uploads/imports
     depends_on:
-      pgbouncer:
-        condition: service_started
-      postgres:
-        condition: service_healthy
-      redis:
+      - api
+      - redis
+      - postgres
+    networks:
+      - lcm_network
+    restart: unless-stopped
+
+  doc-extract-worker:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: worker-doc-extract
+    container_name: lcm_doc_extract_worker
+    environment:
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      REDIS_URL: redis://:${REDIS_PASSWORD:-dev-redis-password}@redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:-nF7xQ9Lm2Vw8ZaK5rP1HsD4YcE6tBjXuX8mK2qNpL4vYs9HcR7tDf1ZwEa5JuBgM}
+      ENVIRONMENT: development
+      DOC_EXTRACT_UPLOAD_DIR: /app/uploads/doc-extract
+      DOC_EXTRACT_LLM_TIMEOUT_SECS: "25"
+      INBOUND_LLM_ENABLED: ${INBOUND_LLM_ENABLED:-false}
+      INBOUND_LLM_API_URL: ${INBOUND_LLM_API_URL:-}
+      INBOUND_LLM_API_KEY: ${INBOUND_LLM_API_KEY:-}
+      INBOUND_LLM_MODEL: ${INBOUND_LLM_MODEL:-gpt-4o-mini}
+    volumes:
+      - doc_extract_uploads:/app/uploads/doc-extract
+    depends_on:
+      - api
+      - redis
+      - postgres
+    networks:
+      - lcm_network
+    restart: unless-stopped
+
+  worker-auto-approve:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: worker-auto-approve
+    container_name: lcm_worker_auto_approve
+    environment:
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      ENVIRONMENT: development
+      AUTO_APPROVE_INTERVAL_SECS: ${AUTO_APPROVE_INTERVAL_SECS:-60}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
+    depends_on:
+      api:
         condition: service_healthy
     networks:
       - lcm_network
     restart: unless-stopped
-    command: >
-      sh -c "pip install --no-cache-dir -r /app/requirements.txt &&
-      python -m app.bulk_import.worker_main"
-    deploy:
-      resources:
-        limits:
-          cpus: '1'
-          memory: 512M
+
+  # Inbound e-mail / WhatsApp / SMS → enquiry drafts. LLM_PROVIDER=fake needs no API key and is
+  # refused in production; set LLM_PROVIDER=claude|openai and the keys to use a real model.
+  lead-ingest:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: lead-ingest
+    container_name: lcm_lead_ingest
+    environment:
+      ENVIRONMENT: development
+      PORT: "8090"
+      LEAD_INGEST_DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      CRM_INTERNAL_URL: http://api:8080
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-local-dev-internal-api-secret-0123456789}
+      LEAD_INGEST_WEBHOOK_TOKEN: ${LEAD_INGEST_WEBHOOK_TOKEN:-local-dev-webhook-token-0123456789}
+      LEAD_INGEST_ADMIN_TOKEN: ${LEAD_INGEST_ADMIN_TOKEN:-local-dev-admin-token-0123456789}
+      LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+      LLM_FALLBACK_PROVIDER: ${LLM_FALLBACK_PROVIDER:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "8090:8090"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - lcm_network
+    restart: unless-stopped
+
+  demo-seed:
+    profiles: ["seed"]
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: lcm-seed
+    environment:
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      DATABASE_DIRECT_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@postgres:5432/logistics
+      ROOT_DOMAIN: ${ROOT_DOMAIN:-}
+      PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}
+      PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:-}
+      DEMO_TENANT_ADMIN_PASSWORD: ${DEMO_TENANT_ADMIN_PASSWORD:-Demo#Verify2026!}
+      DEMO_PORTAL_PASSWORD: ${DEMO_PORTAL_PASSWORD:-Demo#Portal2026!}
+      DEMO_STAFF_PASSWORD: ${DEMO_STAFF_PASSWORD:-demo}
+      DEMO_SEED_FORCE: ${DEMO_SEED_FORCE:-0}
+      # Local dev only: allow the published demo passwords above (never set in staging/prod).
+      DEMO_SEED_ALLOW_WEAK_PASSWORDS: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - lcm_network
+    restart: "no"
 
 volumes:
   pg_data:
@@ -264,6 +389,9 @@ volumes:
   web_node_modules:
     driver: local
   import_uploads:
+    driver: local
+  doc_extract_uploads:
+  tenant_exports:
     driver: local
 
 networks:

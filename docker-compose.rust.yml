@@ -1,0 +1,123 @@
+# Optional Redpanda + dual API names for local Kafka experiments.
+# Primary stack is already Rust-only via docker-compose.yml / docker-compose.prod.yml.
+#   docker compose -f docker-compose.yml -f docker-compose.rust.yml up --build
+
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.4
+    container_name: lcm_redpanda
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp
+      - "1"
+      - --memory
+      - 512M
+      - --reserve-memory
+      - 0M
+      - --node-id
+      - "0"
+      - --check=false
+      - --kafka-addr
+      - INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - INTERNAL://redpanda:9092,EXTERNAL://localhost:19092
+    ports:
+      - "19092:19092"
+    networks:
+      - lcm_network
+    restart: unless-stopped
+
+  api:
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    depends_on:
+      redpanda:
+        condition: service_started
+
+  portal-api:
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+
+  bulk-import-worker:
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    depends_on:
+      redpanda:
+        condition: service_started
+
+  worker-webhooks-rs:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: worker-webhooks
+    container_name: lcm_worker_webhooks_rs
+    environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD:-dev-redis-password}@redis:6379/0
+      KAFKA_BROKERS: redpanda:9092
+      ENVIRONMENT: development
+    depends_on:
+      - redis
+      - redpanda
+    networks:
+      - lcm_network
+    restart: unless-stopped
+
+  worker-accounting-rs:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: worker-accounting
+    container_name: lcm_worker_accounting_rs
+    environment:
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@pgbouncer:5432/logistics
+      REDIS_URL: redis://:${REDIS_PASSWORD:-dev-redis-password}@redis:6379/0
+      KAFKA_BROKERS: redpanda:9092
+      ENVIRONMENT: development
+    depends_on:
+      - api
+      - redis
+      - redpanda
+    networks:
+      - lcm_network
+    restart: unless-stopped
+
+  worker-inbound-rs:
+    build:
+      context: ./backend-rs
+      dockerfile: Dockerfile
+      args:
+        BIN: worker-inbound
+    container_name: lcm_worker_inbound_rs
+    environment:
+      DATABASE_URL: postgres://logistics:${POSTGRES_PASSWORD:-logistics}@pgbouncer:5432/logistics
+      REDIS_URL: redis://:${REDIS_PASSWORD:-dev-redis-password}@redis:6379/0
+      KAFKA_BROKERS: redpanda:9092
+      ENVIRONMENT: development
+      INBOUND_LLM_ENABLED: ${INBOUND_LLM_ENABLED:-false}
+      INBOUND_LLM_API_URL: ${INBOUND_LLM_API_URL:-}
+      INBOUND_LLM_API_KEY: ${INBOUND_LLM_API_KEY:-}
+    depends_on:
+      - api
+      - redis
+      - redpanda
+    networks:
+      - lcm_network
+    restart: unless-stopped
+
+  api-gateway:
+    image: nginx:1.27-alpine
+    container_name: lcm_api_gateway
+    volumes:
+      - ./docker/nginx-rust-gateway.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8090:80"
+    depends_on:
+      - api
+      - portal-api
+    networks:
+      - lcm_network
+    restart: unless-stopped

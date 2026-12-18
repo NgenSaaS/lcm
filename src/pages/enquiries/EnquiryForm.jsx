@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { Textarea } from '../../components/ui/Textarea'
-import { FormField } from '../../components/forms/FormField'
+import { FormField, FieldConfidenceContext, RequiredLegend } from '../../components/forms/FormField'
+import { ErrorSummary } from '../../components/forms/ErrorSummary'
 import { FormActions } from '../../components/forms/FormActions'
 import { Card } from '../../components/ui/Card'
 import { useLocationRegistry } from '../../hooks/useLocationRegistry'
@@ -25,6 +26,7 @@ import {
   STATUS_OPTIONS,
   PRIORITY_OPTIONS,
   SOURCE_OPTIONS,
+  sourceLabel,
   SEA_CONTAINER_TYPES,
   modeOptionsForService,
   syncFormPricingLines,
@@ -37,6 +39,12 @@ import {
 } from './enquiryTemplateConfig'
 import { EnquiryCargoDetailsCard } from './EnquiryCargoDetailsCard'
 import { FreightPricingLineItemsSection, FreightPricingTeamSection } from './FreightPricingSections'
+import { validateGstin } from '../../utils/complianceIds'
+import { apiValidateComplianceIds } from '../../services/crmApi'
+import { isApiMode } from '../../services/apiMode'
+import { selectEnabledModules } from '../../utils/authSession'
+import { isModuleEnabled } from '../../utils/tenantModules'
+import { toast } from 'sonner'
 
 export function EnquiryForm({
   defaultValues,
@@ -53,6 +61,10 @@ export function EnquiryForm({
   accent,
   listPath = '/enquiries',
   isCreate: isCreateProp,
+  confidenceByField,
+  submitTestId,
+  /** Short status shown in the save bar, e.g. draft autosave time. */
+  draftStatus = null,
 }) {
   const navigate = useNavigate()
   const isCreate = isCreateProp ?? submitLabel === 'Create enquiry'
@@ -74,6 +86,21 @@ export function EnquiryForm({
   const form = isControlled ? controlledForm : internalForm
   const setForm = isControlled ? controlledSetForm : setInternalForm
   const [errors, setErrors] = useState({})
+  const [submitAttempted, setSubmitAttempted] = useState(false)
+  const errorSummaryRef = useRef(null)
+  const enabledModules = useAppStore(selectEnabledModules)
+  const toolkitOn = isModuleEnabled(enabledModules, 'compliance_toolkit')
+  const gstHint = toolkitOn ? validateGstin(form.gstTaxId) : null
+  const dgActive = toolkitOn && form.dangerousGoods === 'yes'
+  const dgWarnings = dgActive
+    ? [
+        !String(form.unNumber || '').trim() ? 'UN number is recommended when dangerous goods are declared' : null,
+        !String(form.imoClass || '').trim()
+          ? 'IMO / IATA class is recommended when dangerous goods are declared'
+          : null,
+        'Attach MSDS before handoff to customs partner',
+      ].filter(Boolean)
+    : []
 
   useEffect(() => {
     if (!isControlled) snapshotRef.current = cloneForm(defaultValues)
@@ -143,6 +170,12 @@ export function EnquiryForm({
   function setField(key, value) {
     setForm((f) => ({ ...f, [key]: value }))
   }
+
+  // After the first failed save, re-check as people type so messages clear once fixed.
+  useEffect(() => {
+    if (!submitAttempted) return
+    setErrors(validateEnquiry(syncFormPricingLines(form)))
+  }, [form, submitAttempted])
 
   function setEnquiryTemplate(templateId) {
     const { serviceType, shipmentType } = getServiceShipmentForTemplate(templateId)
@@ -222,7 +255,7 @@ export function EnquiryForm({
     }))
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
     const syncedForm = syncFormPricingLines(isCreate ? { ...form, status: 'New' } : form)
     if (isControlled) {
@@ -232,7 +265,35 @@ export function EnquiryForm({
     }
     const v = validateEnquiry(syncedForm)
     setErrors(v)
-    if (Object.keys(v).length) return
+    setSubmitAttempted(true)
+    if (Object.keys(v).length) {
+      // Bring the list of problems into view instead of failing silently at the bottom.
+      requestAnimationFrame(() => {
+        const el = errorSummaryRef.current
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          el.focus({ preventScroll: true })
+        }
+      })
+      return
+    }
+    if (toolkitOn && isApiMode() && syncedForm.gstTaxId) {
+      try {
+        const res = await apiValidateComplianceIds({ gstin: syncedForm.gstTaxId })
+        if (res?.blocksSave) {
+          toast.error(res.gstin?.message || 'Fix GSTIN before saving')
+          return
+        }
+        if (!res?.gstin?.ok) toast.warning(res.gstin?.message || 'GSTIN looks invalid')
+      } catch {
+        /* soft */
+      }
+    }
+    if (toolkitOn && syncedForm.dangerousGoods === 'yes') {
+      if (!String(syncedForm.unNumber || '').trim() || !String(syncedForm.imoClass || '').trim()) {
+        toast.warning('Dangerous goods: add the UN number and hazard class if you have them, and attach the safety data sheet (MSDS)')
+      }
+    }
     onSubmitRecord(buildEnquiryPayload(syncedForm))
   }
 
@@ -240,10 +301,12 @@ export function EnquiryForm({
     if (isControlled && onControlledReset) {
       onControlledReset()
       setErrors({})
+      setSubmitAttempted(false)
       return
     }
     setInternalForm(cloneForm(snapshotRef.current))
     setErrors({})
+    setSubmitAttempted(false)
   }
 
   const sectionAccent = 'from-[var(--color-va-blue)] to-slate-700'
@@ -252,22 +315,27 @@ export function EnquiryForm({
   const sec = { compliance: 4, mode: 5, timeline: 6, commercial: 7, attachments: 8, internal: 9, linkages: 10 }
 
   return (
+    <FieldConfidenceContext.Provider value={confidenceByField || null}>
     <div className={rootClass}>
       {showPageHeader ? (
         <div className="border-b border-slate-200 pb-5 dark:border-slate-700">
           <div className={`h-1 w-24 bg-gradient-to-r ${accent || 'from-[var(--color-va-blue)] to-slate-600'} rounded-none`} aria-hidden />
           <h2 className="mt-4 text-xl font-bold tracking-tight text-slate-900 dark:text-white">{title}</h2>
           {subtitle ? <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{subtitle}</p> : null}
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            Use <code className="text-[11px]">enquiryId</code> as the business foreign key to quotations, bookings, shipment tracking, and invoices.
-          </p>
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <Card tone={fdCardTone} title="1. Inquiry Master (Basic Details)" subtitle="Top-level record" accent={sectionAccent}>
+      <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+        <RequiredLegend />
+        <ErrorSummary
+          ref={errorSummaryRef}
+          errors={errors}
+          labels={{ clientId: 'Client', commodityDescription: 'Cargo description', lineItems: 'Pricing line items' }}
+          targets={{ commodityDescription: 'cargo-desc-0', lineItems: 'pricing-desc-0' }}
+        />
+        <Card tone={fdCardTone} title="1. Basic details" subtitle="Who, when and how urgent" accent={sectionAccent}>
           <div className="grid gap-4 md:grid-cols-2">
-            <FormField label="Enquiry template" htmlFor="enquiryTemplate" hint="Matches Excel layouts; sets service and shipment defaults.">
+            <FormField label="Enquiry template" htmlFor="enquiryTemplate" hint="Pick the closest match. It pre-fills the service and shipment type.">
               <Select
                 id="enquiryTemplate"
                 value={form.enquiryTemplate || 'others'}
@@ -281,7 +349,7 @@ export function EnquiryForm({
               </Select>
             </FormField>
             <div className="hidden md:block" aria-hidden />
-            <FormField label={templateUi.enquiryRefLabel} htmlFor="enquiryId" hint="Stored as enquiryId — use everywhere as FK">
+            <FormField label={templateUi.enquiryRefLabel} htmlFor="enquiryId" hint="Leave blank and we number it for you.">
               <Input id="enquiryId" value={form.enquiryId} onChange={(e) => setField('enquiryId', e.target.value)} />
             </FormField>
             <FormField label={templateUi.enquiryDateLabel} htmlFor="inquiryDate">
@@ -312,7 +380,7 @@ export function EnquiryForm({
                 </Select>
               </FormField>
             ) : null}
-            <FormField label="Sales channel" htmlFor="salesChannel" hint="Excel sample: Sales / Corporate">
+            <FormField label="Sales channel" htmlFor="salesChannel" hint="Was this a direct sales lead or a corporate account?">
               <Select id="salesChannel" value={form.salesChannel || ''} onChange={(e) => setField('salesChannel', e.target.value)}>
                 {SALES_CHANNEL_OPTIONS.map((o) => (
                   <option key={o.value || 'none'} value={o.value}>
@@ -345,7 +413,7 @@ export function EnquiryForm({
               <Select id="source" value={form.source} onChange={(e) => setField('source', e.target.value)}>
                 {SOURCE_OPTIONS.map((s) => (
                   <option key={s} value={s}>
-                    {s}
+                    {sourceLabel(s)}
                   </option>
                 ))}
               </Select>
@@ -371,7 +439,7 @@ export function EnquiryForm({
           accent={sectionAccent}
         >
           <div className="grid gap-4 md:grid-cols-2">
-            <FormField label="CRM client" htmlFor="clientId" error={errors.clientId} required>
+            <FormField label="Client" htmlFor="clientId" error={errors.clientId} required>
               <Select
                 id="clientId"
                 value={form.clientId}
@@ -411,6 +479,9 @@ export function EnquiryForm({
                 </FormField>
                 <FormField label="GST / Tax ID" htmlFor="gstTaxId">
                   <Input id="gstTaxId" value={form.gstTaxId} onChange={(e) => setField('gstTaxId', e.target.value)} />
+                  {gstHint && !gstHint.ok ? (
+                    <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{gstHint.message}</p>
+                  ) : null}
                 </FormField>
               </>
             ) : null}
@@ -437,7 +508,7 @@ export function EnquiryForm({
         <Card
           tone={fdCardTone}
           title={`${sec.compliance}. Special handling & compliance`}
-          subtitle="Insurance and customs clearance (origin/destination) are controlled from Additional services in Cargo details — values stay in sync with these records."
+          subtitle="Insurance and customs clearance (origin/destination) are controlled from Additional services in Cargo details — the two always match."
           accent={sectionAccent}
         >
           <div className="grid gap-4 md:grid-cols-2">
@@ -450,7 +521,7 @@ export function EnquiryForm({
             <FormField label="UN number" htmlFor="unNumber">
               <Input id="unNumber" value={form.unNumber} onChange={(e) => setField('unNumber', e.target.value)} />
             </FormField>
-            <FormField label="IMO class" htmlFor="imoClass">
+            <FormField label="IMO / IATA class" htmlFor="imoClass">
               <Input id="imoClass" value={form.imoClass} onChange={(e) => setField('imoClass', e.target.value)} />
             </FormField>
             <FormField label="Temperature control" htmlFor="tempControlRequired">
@@ -472,6 +543,13 @@ export function EnquiryForm({
               </FormField>
             </div>
           </div>
+          {dgWarnings.length ? (
+            <ul className="mt-3 list-disc space-y-1 border border-amber-200 bg-amber-50/80 p-3 pl-8 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+              {dgWarnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          ) : null}
         </Card>
 
         {(showAir || showSea || showRoad) && (
@@ -510,7 +588,7 @@ export function EnquiryForm({
               <div className="mb-8 border-b border-slate-200 pb-6 dark:border-slate-700">
                 <p className="mb-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Sea freight</p>
                 <div className="grid gap-4 md:grid-cols-2">
-                  <FormField label="Container type" htmlFor="seaContainerType" hint="ISO-style codes; pick Other if not listed">
+                  <FormField label="Container type" htmlFor="seaContainerType" hint="Pick Other if the type is not listed.">
                     <Select id="seaContainerType" value={form.seaContainerType} onChange={(e) => setField('seaContainerType', e.target.value)}>
                       {seaContainerOptions.map((t) => (
                         <option key={t.value} value={t.value}>
@@ -522,7 +600,7 @@ export function EnquiryForm({
                   <FormField
                     label="Number of containers"
                     htmlFor="seaContainerCount"
-                    hint={templateUi.volumeNosAsContainerCount ? 'Excel “volume in nos” often maps here for sea.' : undefined}
+                    hint={templateUi.volumeNosAsContainerCount ? 'For sea, enter the number of containers here.' : undefined}
                   >
                     <Input
                       id="seaContainerCount"
@@ -583,7 +661,7 @@ export function EnquiryForm({
           <div className="grid gap-4 md:grid-cols-2">
             {templateUi.showRequiredSchedule ? (
               <div className="md:col-span-2">
-                <FormField label="Required schedule" htmlFor="requiredSchedule" hint="Sea import template (Excel).">
+                <FormField label="Required schedule" htmlFor="requiredSchedule" hint={undefined}>
                   <Textarea id="requiredSchedule" rows={2} value={form.requiredSchedule} onChange={(e) => setField('requiredSchedule', e.target.value)} />
                 </FormField>
               </div>
@@ -624,7 +702,7 @@ export function EnquiryForm({
           </div>
         </Card>
 
-        <Card tone={fdCardTone} title={`${sec.attachments}. Attachments & documents`} subtitle="Check what you expect to receive; file upload can be wired to storage later" accent={sectionAccent}>
+        <Card tone={fdCardTone} title={`${sec.attachments}. Attachments & documents`} subtitle="Tick the documents you expect from the customer" accent={sectionAccent}>
           <div className="flex flex-col gap-3 text-sm">
             <label className="flex cursor-pointer items-center gap-2">
               <input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={form.attachHasInvoice} onChange={(e) => setField('attachHasInvoice', e.target.checked)} />
@@ -654,7 +732,7 @@ export function EnquiryForm({
             <FormField
               label="Sales owner (user)"
               htmlFor="assignedSalesUserId"
-              hint="Used for management reports by sales rep. Optional; falls back to matching the text fields above to a user."
+              hint="Who owns this lead. Used for sales reports."
             >
               <Select
                 id="assignedSalesUserId"
@@ -709,7 +787,7 @@ export function EnquiryForm({
         </Card>
 
         {!isCreate ? (
-        <Card tone={fdCardTone} title={`${sec.linkages}. Future linkages`} subtitle="Store related record ids; enquiryId remains the business FK" accent={sectionAccent}>
+        <Card tone={fdCardTone} title={`${sec.linkages}. Related records`} subtitle="Reference numbers of the quote, booking, shipment and invoice for this enquiry" accent={sectionAccent}>
           <div className="grid gap-4 md:grid-cols-2">
             <FormField label="Linked quotation id" htmlFor="linkedQuotationId">
               <Input id="linkedQuotationId" value={form.linkedQuotationId} onChange={(e) => setField('linkedQuotationId', e.target.value)} />
@@ -744,12 +822,13 @@ export function EnquiryForm({
           fdCardTone={fdCardTone}
         />
 
-        <FormActions onReset={reset} onCancel={() => navigate(listPath)}>
-          <Button type="submit" variant="primary">
+        <FormActions onReset={reset} onCancel={() => navigate(listPath)} sticky status={draftStatus}>
+          <Button type="submit" variant="primary" data-testid={submitTestId}>
             {submitLabel}
           </Button>
         </FormActions>
       </form>
     </div>
+    </FieldConfidenceContext.Provider>
   )
 }

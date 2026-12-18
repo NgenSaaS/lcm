@@ -1,0 +1,27 @@
+/* Harbour — light theme. Same three colours: white background, navy text and lines, classic gold for the next action.
+   Gold text on white fails contrast (about 2.1:1), so gold is never used as text here: where the dark theme
+   writes in gold, the light theme writes in navy SemiBold with a gold underline or gold marker. */
+@import url("harbour.css");
+
+:root {
+  --bg: var(--white);
+  --fg: var(--navy);
+  --accent-text: var(--navy);
+  --gold-line: 3px solid var(--gold);
+}
+
+.gold, .kpi.alert .v, .field.missing .hint, .timeline > div.gold-row {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+.kpi.alert .label { font-weight: 600; }
+a { text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.btn, .nav a, .tabs a, .gallery a, .phone .bottomnav a { text-decoration: none; }
+.nav a.on { background: var(--gold); color: var(--navy); border-left-color: var(--navy); }
+.nav a.on .count { background: var(--navy); color: var(--gold); }
+.tabs a.on { border-bottom-width: 4px; }
+.mark { background: var(--gold); color: var(--navy); }
+.nav a.on, .nav a.on .ico { --hi-accent: var(--navy); color: var(--navy); }

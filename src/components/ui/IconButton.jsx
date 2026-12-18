@@ -1,34 +1,74 @@
 /**
- * Icon-only control for table row actions. Colors match action semantics.
+ * Icon-only control for table row actions. Each action maps to a semantic token
+ * pair, so row actions re-colour with the active theme.
+ *
  * @param {'view' | 'edit' | 'delete' | 'pricing' | 'assign'} action
  */
 const actionStyles = {
-  view:
-    'border-slate-300 bg-white text-slate-600 hover:bg-slate-50 hover:border-slate-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700',
-  edit:
-    'border-[var(--color-va-blue)] bg-[var(--color-va-blue-soft)] text-[var(--color-va-blue)] hover:bg-blue-100 dark:border-blue-500 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-950',
+  view: 'border-[var(--lcm-border-strong)] bg-[var(--lcm-surface)] text-[var(--lcm-text-muted)] hover:border-[var(--lcm-primary)] hover:text-[var(--lcm-text)]',
+  edit: 'border-[var(--lcm-primary)] bg-[var(--lcm-primary-soft)] text-[var(--lcm-primary-ink)] hover:bg-[var(--lcm-primary)] hover:text-[var(--lcm-primary-contrast)]',
   delete:
-    'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70',
+    'border-[var(--lcm-danger)] bg-[var(--lcm-danger-soft)] text-[var(--lcm-danger-ink)] hover:bg-[var(--lcm-danger)] hover:text-[var(--lcm-danger-contrast)]',
   pricing:
-    'border-violet-400 bg-violet-50 text-violet-800 hover:bg-violet-100 dark:border-violet-600 dark:bg-violet-950/50 dark:text-violet-200 dark:hover:bg-violet-950/80',
+    'border-[var(--lcm-accent)] bg-[var(--lcm-accent-soft)] text-[var(--lcm-accent-ink)] hover:bg-[var(--lcm-accent)] hover:text-[var(--lcm-accent-contrast)]',
   assign:
-    'border-teal-400 bg-teal-50 text-teal-900 hover:bg-teal-100 dark:border-teal-600 dark:bg-teal-950/50 dark:text-teal-200 dark:hover:bg-teal-950/80',
+    'border-[var(--lcm-info)] bg-[var(--lcm-info-soft)] text-[var(--lcm-info-ink)] hover:bg-[var(--lcm-info)] hover:text-[var(--lcm-info-contrast)]',
 }
 
 const base =
-  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-none border text-sm font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-40'
+  'lcm-transition inline-flex h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 border px-2 text-sm font-medium disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-40'
 
-export function IconButton({ action = 'view', title, className = '', type = 'button', disabled, onClick, children }) {
+/** Short visible word for a row action, so people do not have to guess what an icon does (UX-08). */
+const SHORT_LABELS = {
+  'Add line pricing': 'Price',
+  'Assign pricing team': 'Assign',
+  'Update status / location': 'Update',
+}
+
+export function shortActionLabel(title) {
+  const t = String(title || '').trim()
+  if (!t) return ''
+  if (SHORT_LABELS[t]) return SHORT_LABELS[t]
+  return t.split(/\s+/)[0]
+}
+
+/**
+ * @param {object} props
+ * @param {string} props.title  full description, used for the tooltip and screen readers
+ * @param {string} [props.label]  visible word; defaults to the first word of `title`
+ * @param {boolean} [props.showLabel]  set false for icon-only use outside tables
+ */
+export function IconButton({
+  action = 'view',
+  title,
+  label,
+  showLabel = true,
+  className = '',
+  type = 'button',
+  disabled,
+  onClick,
+  children,
+  ...rest
+}) {
+  const word = showLabel ? (label ?? shortActionLabel(title)) : ''
+  // Keep destructive actions a little apart from the others to avoid mis-clicks.
+  const spacing = action === 'delete' && showLabel ? 'ml-2' : ''
   return (
     <button
+      {...rest}
       type={type}
       title={title}
       aria-label={title}
       disabled={disabled}
       onClick={onClick}
-      className={`${base} ${actionStyles[action] || actionStyles.view} ${className}`}
+      className={`${base} ${actionStyles[action] || actionStyles.view} ${spacing} ${className}`}
     >
       {children}
+      {word ? (
+        <span className="hidden text-xs font-semibold xl:inline" aria-hidden>
+          {word}
+        </span>
+      ) : null}
     </button>
   )
 }

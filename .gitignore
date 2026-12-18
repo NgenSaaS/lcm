@@ -13,11 +13,15 @@ dist-ssr
 *.local
 
 # Environment / secrets (keep *.example templates)
+# NOTE: `.env*` (not just `.env.*`) so stray copies like `.env1` / `.env-old` are never committed.
 .env
-.env.*
+.env*
 !.env.example
 !.env.deploy.example
+!.env.prod.local.example
+!.env.saas.example
 !**/.env.example
+!**/.env.saas.example
 backend/.env
 
 # Backend runtime / dev
@@ -36,13 +40,54 @@ docs/samples/
 # VPS deploy — generated locally from POSTGRES_PASSWORD
 pgbouncer-userlist.txt
 
+# Local TLS material (mkcert / copied wildcard — never commit private keys)
+docker/certs/local/
+docker/certs/exphosted-tmp/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
+.vs/
 .DS_Store
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/e2e/fixtures/.auth/
+
+# Generated unit/integration HTML reports (local / CI artifacts)
+/test-reports/
+
+# Local marketing landing HTML mockup (open in browser; not shipped)
+/landing-preview.html
+
+# OWASP ZAP WebSwing reports / sessions (docker-compose.security.yml)
+pentest_reports/*
+!pentest_reports/.gitkeep
+
+# k6 summary exports (docker-compose.security.yml --profile load)
+load-test-reports/*
+!load-test-reports/.gitkeep
+
+# Local one-off deploy zip (regenerate from scripts/docs as needed)
+docs/logistics-crm-deploy.zip
+
+# Rust backend
+backend-rs/target/
+
+
+# Local scratch / debug output (may contain cookies, tokens or credentials)
+.tmp-*
+*.tmp.txt
+debug-*.log
+.claude-work/
+contrast-audit.json
+contrast-shots/

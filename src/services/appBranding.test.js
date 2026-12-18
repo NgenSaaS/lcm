@@ -27,6 +27,7 @@ describe('appBranding', () => {
   it('splitAppNameForSidebar splits space and camelCase', () => {
     expect(splitAppNameForSidebar('Logistics CRM')).toEqual({ line1: 'Logistics', line2: 'CRM' })
     expect(splitAppNameForSidebar('FreightDesk')).toEqual({ line1: 'Freight', line2: 'Desk' })
+    expect(splitAppNameForSidebar('NgenSaaS')).toEqual({ line1: 'Ngen', line2: 'SaaS' })
   })
 
   it('getSidebarInitials uses first letter of each line', () => {

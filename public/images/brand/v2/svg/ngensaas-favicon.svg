@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="NgenSaaS">
+<rect width="64" height="64" fill="#0B2B5B"/>
+<circle cx="35" cy="25" r="18" fill="#1667D9"/>
+<ellipse cx="35" cy="25" rx="8" ry="18" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.5"/>
+<line x1="17" y1="25" x2="53" y2="25" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.5"/>
+<path d="M7 60 L7 31 C7 25 13 23 17 27 L45 60 L35 60 L17 40 L17 60 Z" fill="#E1232B"/>
+<path d="M38 62 C44 48 48 33 53 18" fill="none" stroke="#3D8BFF" stroke-width="7"/>
+<path d="M49 15 L62 5 L58 21 Z" fill="#FFFFFF"/>
+</svg>

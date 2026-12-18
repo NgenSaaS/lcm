@@ -10,6 +10,8 @@ import {
   previewNextBusinessCode,
 } from '../../services/businessCodeGenerator'
 import { toast } from 'sonner'
+import { isApiMode } from '../../services/apiMode'
+import { SettingsDocumentNumberingServer } from './SettingsDocumentNumberingServer'
 
 const MODULE_LABELS = {
   enquiry: 'Enquiry',
@@ -17,7 +19,16 @@ const MODULE_LABELS = {
   invoice: 'Invoice',
 }
 
+/** With the backend, numbering lives on the server for the whole workspace; locally, in this browser. */
 export function SettingsCodeConventions({ readOnly = false }) {
+  return isApiMode() ? (
+    <SettingsDocumentNumberingServer readOnly={readOnly} />
+  ) : (
+    <BrowserCodeConventions readOnly={readOnly} />
+  )
+}
+
+function BrowserCodeConventions({ readOnly = false }) {
   const codeConventions = useAppStore((s) => s.codeConventions)
   const codeCounters = useAppStore((s) => s.codeCounters)
   const setCodeConvention = useAppStore((s) => s.setCodeConvention)

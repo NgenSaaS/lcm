@@ -9,8 +9,12 @@ const VARIANTS = [
   { value: '', label: 'Auto (from linked enquiry)' },
   { value: 'air_export', label: 'Air export' },
   { value: 'sea_export', label: 'Sea export' },
+  { value: 'road_export', label: 'Road export' },
+  { value: 'multimodal_export', label: 'Multimodal export' },
   { value: 'air_import', label: 'Air import' },
   { value: 'sea_import', label: 'Sea import' },
+  { value: 'road_import', label: 'Road import' },
+  { value: 'multimodal_import', label: 'Multimodal import' },
 ]
 
 export function InvoiceDocumentDownloads({ invoiceId, portal = false }) {
@@ -38,7 +42,8 @@ export function InvoiceDocumentDownloads({ invoiceId, portal = false }) {
     <div className="rounded-none border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-900/40">
       <h3 className="text-sm font-bold text-slate-900 dark:text-white">Printed documents</h3>
       <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-        Freight tax invoice (template by mode) and bill of lading, using company branding from Settings. Formats preserve the shipped PDF layouts; Word uses layout recovery from the PDF.
+        Freight tax invoice (template by mode) and transport docs (BL / AWB / CMR), using company branding from
+        Settings. Multimodal enquiries use combined commercial checklists — not a multi-leg TMS.
       </p>
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         <div className="min-w-[200px] flex-1">
@@ -66,10 +71,13 @@ export function InvoiceDocumentDownloads({ invoiceId, portal = false }) {
             Invoice Word
           </Button>
           <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => void run('bl', 'pdf')}>
-            BL PDF
+            BL / MTD PDF
           </Button>
-          <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => void run('bl', 'doc')}>
-            BL Word
+          <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => void run('awb', 'pdf')}>
+            AWB PDF
+          </Button>
+          <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => void run('cmr', 'pdf')}>
+            CMR PDF
           </Button>
         </div>
       </div>

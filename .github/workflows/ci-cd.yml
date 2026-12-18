@@ -1,68 +1,30 @@
-# CI: tests on push + pull_request. CD: build/push images and deploy on push to main/develop.
+# CI: Vitest, ESLint, npm audit, Playwright smoke, Rust backend.
+# CD: build/push + deploy on push only (no pull_request — avoids duplicate runs
+# when a PR tracks the same branch).
+#   main                         → production
+#   develop                      → staging
+#   feature/rust-backend-rewrite → saas (https://ngensaas.shop)
+# Legacy Python (pytest / bandit / pip-audit) is no longer a CD gate — runtime is Rust.
 name: CI/CD
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, feature/rust-backend-rewrite]
+  # Run the test/lint/security jobs on PRs too; build/deploy jobs stay push-only via their `if:`.
   pull_request:
-    branches: [main, develop]
 
+# Cancel superseded CI on main/develop. On the SaaS branch, queue (do not cancel)
+# so a mid-compose deploy is never aborted by a newer push.
 concurrency:
   group: ci-cd-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/feature/rust-backend-rewrite' }}
 
 env:
-  PYTHON_VERSION: "3.12"
   NODE_VERSION: "22"
   REGISTRY: docker.io
+  SAAS_PUBLIC_URL: https://ngensaas.shop
 
 jobs:
-  backend-test:
-    name: Backend (pytest)
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: logistics
-          POSTGRES_PASSWORD: logistics
-          POSTGRES_DB: logistics_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U logistics -d logistics_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 5
-    env:
-      DATABASE_URL: postgresql+psycopg://logistics:logistics@127.0.0.1:5432/logistics_test
-      REDIS_URL: redis://127.0.0.1:6379/15
-      PDF_ENGINE: story
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
-          cache-dependency-path: backend/requirements-dev.txt
-
-      - name: Install dependencies
-        run: pip install -r backend/requirements-dev.txt
-
-      - name: Run pytest
-        working-directory: backend
-        run: pytest
-
   frontend-test:
     name: Frontend (Vitest)
     runs-on: ubuntu-latest
@@ -91,8 +53,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
 
-  e2e:
-    name: E2E (Playwright)
+  security:
+    name: Security (npm audit)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -103,27 +65,250 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - name: npm audit
+        run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    name: E2E smoke (Playwright)
+    # Playwright does not support ubuntu-latest (Ubuntu 26.04) yet; keep browser jobs on 24.04.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      # Local CRM-only shell smoke — no Python/Rust API required on :8080
+      - run: npm run test:e2e:smoke
         env:
           CI: "true"
+          VITE_LOCAL_CRM_ONLY: "true"
+
+  # Required CD gate: Rust is the production API runtime.
+  rust-backend:
+    name: Rust backend
+    uses: ./.github/workflows/rust-backend.yml
+
+  build-and-push-rust:
+    name: Build & push Rust images
+    needs: [frontend-test, lint, security, e2e, rust-backend]
+    if: >-
+      github.event_name == 'push' && (
+        github.ref == 'refs/heads/main' ||
+        github.ref == 'refs/heads/develop' ||
+        github.ref == 'refs/heads/feature/rust-backend-rewrite'
+      )
+    # Hub credentials live on GitHub Environments (saas / staging / production), not only repo secrets.
+    environment: >-
+      ${{
+        github.ref == 'refs/heads/feature/rust-backend-rewrite' && 'saas' ||
+        github.ref == 'refs/heads/develop' && 'staging' ||
+        'production'
+      }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve Docker Hub user
+        id: docker_user
+        run: |
+          USER="${{ secrets.DOCKERHUB_USERNAME }}"
+          if [ -z "$USER" ]; then
+            echo "::error::Set DOCKERHUB_USERNAME on the job environment (or as a repository secret)"
+            exit 1
+          fi
+          echo "user=$USER" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Sequential builds share local BuildKit layers: multi-bin builder compiles once.
+      - name: Docker metadata (api)
+        id: meta_api
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ steps.docker_user.outputs.user }}/logistics-crm-api
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=staging,enable=${{ github.ref == 'refs/heads/develop' }}
+            type=raw,value=saas,enable=${{ github.ref == 'refs/heads/feature/rust-backend-rewrite' }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend-rs
+          file: backend-rs/Dockerfile
+          push: true
+          tags: ${{ steps.meta_api.outputs.tags }}
+          labels: ${{ steps.meta_api.outputs.labels }}
+          build-args: BIN=crm-api
+          cache-from: type=gha,scope=backend-rs-multibin
+          cache-to: type=gha,mode=max,scope=backend-rs-multibin
+
+      - name: Docker metadata (portal-api)
+        id: meta_portal
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ steps.docker_user.outputs.user }}/logistics-crm-portal-api
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=staging,enable=${{ github.ref == 'refs/heads/develop' }}
+            type=raw,value=saas,enable=${{ github.ref == 'refs/heads/feature/rust-backend-rewrite' }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend-rs
+          file: backend-rs/Dockerfile
+          push: true
+          tags: ${{ steps.meta_portal.outputs.tags }}
+          labels: ${{ steps.meta_portal.outputs.labels }}
+          build-args: BIN=portal-api
+          cache-from: type=gha,scope=backend-rs-multibin
+          cache-to: type=gha,mode=max,scope=backend-rs-multibin
+
+      - name: Docker metadata (seed)
+        id: meta_seed
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ steps.docker_user.outputs.user }}/logistics-crm-seed
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=staging,enable=${{ github.ref == 'refs/heads/develop' }}
+            type=raw,value=saas,enable=${{ github.ref == 'refs/heads/feature/rust-backend-rewrite' }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend-rs
+          file: backend-rs/Dockerfile
+          push: true
+          tags: ${{ steps.meta_seed.outputs.tags }}
+          labels: ${{ steps.meta_seed.outputs.labels }}
+          build-args: BIN=lcm-seed
+          cache-from: type=gha,scope=backend-rs-multibin
+          cache-to: type=gha,mode=max,scope=backend-rs-multibin
+
+      - name: Docker metadata (schema-migrate / lcm-migrate)
+        id: meta_migrate
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ steps.docker_user.outputs.user }}/logistics-crm-migrate
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=staging,enable=${{ github.ref == 'refs/heads/develop' }}
+            type=raw,value=saas,enable=${{ github.ref == 'refs/heads/feature/rust-backend-rewrite' }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend-rs
+          file: backend-rs/Dockerfile
+          push: true
+          tags: ${{ steps.meta_migrate.outputs.tags }}
+          labels: ${{ steps.meta_migrate.outputs.labels }}
+          build-args: BIN=lcm-migrate
+          cache-from: type=gha,scope=backend-rs-multibin
+          cache-to: type=gha,mode=max,scope=backend-rs-multibin
+
+  # Background workers ship as their own images so the deploy stack can run them
+  # (production-readiness gap: previously only api/portal/seed/migrate were published).
+  build-and-push-workers:
+    name: Build & push Rust worker images
+    needs: [build-and-push-rust]
+    if: >-
+      github.event_name == 'push' && (
+        github.ref == 'refs/heads/main' ||
+        github.ref == 'refs/heads/develop' ||
+        github.ref == 'refs/heads/feature/rust-backend-rewrite'
+      )
+    environment: >-
+      ${{
+        github.ref == 'refs/heads/feature/rust-backend-rewrite' && 'saas' ||
+        github.ref == 'refs/heads/develop' && 'staging' ||
+        'production'
+      }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        bin:
+          - worker-bulk-import
+          - worker-doc-extract
+          - worker-accounting
+          - worker-webhooks
+          - worker-inbound
+          - worker-auto-approve
+          - lead-ingest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ secrets.DOCKERHUB_USERNAME }}/logistics-crm-${{ matrix.bin }}
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=staging,enable=${{ github.ref == 'refs/heads/develop' }}
+            type=raw,value=saas,enable=${{ github.ref == 'refs/heads/feature/rust-backend-rewrite' }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend-rs
+          file: backend-rs/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: BIN=${{ matrix.bin }}
+          cache-from: type=gha,scope=backend-rs-multibin
+          cache-to: type=gha,mode=max,scope=backend-rs-workers-${{ matrix.bin }}
 
   build-and-push:
-    name: Build & push Docker images
-    needs: [backend-test, frontend-test, lint, e2e]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+    name: Build & push web images
+    needs: [frontend-test, lint, security, e2e, rust-backend]
+    if: >-
+      github.event_name == 'push' && (
+        github.ref == 'refs/heads/main' ||
+        github.ref == 'refs/heads/develop' ||
+        github.ref == 'refs/heads/feature/rust-backend-rewrite'
+      )
+    environment: >-
+      ${{
+        github.ref == 'refs/heads/feature/rust-backend-rewrite' && 'saas' ||
+        github.ref == 'refs/heads/develop' && 'staging' ||
+        'production'
+      }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - image: logistics-crm-api
-            context: backend
-            dockerfile: backend/Dockerfile
           - image: logistics-crm-web
             context: .
             dockerfile: Dockerfile.web
-            build_args: "VITE_API_BASE_URL="
+            # Multiline only — build-push-action ignores commas, so
+            # "VITE_API_BASE_URL=,VITE_ROOT_DOMAIN=…" baked the second key into the URL.
+            build_args: |
+              VITE_API_BASE_URL=
+              VITE_ROOT_DOMAIN=ngensaas.shop
           - image: logistics-crm-weasyprint
             context: docker/weasyprint_service
             dockerfile: docker/weasyprint_service/Dockerfile
@@ -135,7 +320,7 @@ jobs:
         run: |
           USER="${{ secrets.DOCKERHUB_USERNAME }}"
           if [ -z "$USER" ]; then
-            echo "::error::Set repository secret DOCKERHUB_USERNAME"
+            echo "::error::Set DOCKERHUB_USERNAME on the job environment (or as a repository secret)"
             exit 1
           fi
           echo "user=$USER" >> "$GITHUB_OUTPUT"
@@ -157,6 +342,21 @@ jobs:
             type=sha,prefix=,format=long
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=staging,enable=${{ github.ref == 'refs/heads/develop' }}
+            type=raw,value=saas,enable=${{ github.ref == 'refs/heads/feature/rust-backend-rewrite' }}
+
+      - name: Web image build args (includes optional GA4)
+        if: matrix.image == 'logistics-crm-web'
+        id: web_build_args
+        env:
+          GA_ID: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
+        run: |
+          {
+            echo 'args<<EOF'
+            echo 'VITE_API_BASE_URL='
+            echo 'VITE_ROOT_DOMAIN=ngensaas.shop'
+            echo "VITE_GA_MEASUREMENT_ID=${GA_ID}"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
 
       - uses: docker/build-push-action@v6
         with:
@@ -165,82 +365,495 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: ${{ matrix.build_args || '' }}
+          build-args: ${{ matrix.image == 'logistics-crm-web' && steps.web_build_args.outputs.args || matrix.build_args || '' }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
   deploy-staging:
     name: Deploy (staging)
-    needs: build-and-push
+    needs: [build-and-push-rust, build-and-push-workers, build-and-push]
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     environment: staging
     steps:
       - uses: actions/checkout@v4
 
-      - name: Sync compose file to VPS
+      - name: Stage flat deploy artifacts
+        run: |
+          set -euo pipefail
+          cp scripts/deploy-bootstrap-seed.sh ./deploy-bootstrap-seed.sh
+          chmod +x ./deploy-bootstrap-seed.sh
+
+      - name: Sync compose + bootstrap script to VPS
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: docker-compose.deploy.yml
+          source: docker-compose.deploy.yml,deploy-bootstrap-seed.sh
           target: ${{ secrets.VPS_DEPLOY_PATH }}
+
+      - name: Prepare remote env (base64-safe)
+        id: remote_env
+        env:
+          DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_PATH }}
+          DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          PLATFORM_ADMIN_EMAIL: ${{ secrets.PLATFORM_ADMIN_EMAIL }}
+          PLATFORM_ADMIN_PASSWORD: ${{ secrets.PLATFORM_ADMIN_PASSWORD }}
+          DEMO_TENANT_ADMIN_PASSWORD: ${{ secrets.DEMO_TENANT_ADMIN_PASSWORD }}
+          DEMO_PORTAL_PASSWORD: ${{ secrets.DEMO_PORTAL_PASSWORD }}
+          DEMO_STAFF_PASSWORD: ${{ secrets.DEMO_STAFF_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEMO_PORTAL_PASSWORD:-}" ] || [ -z "${DEMO_STAFF_PASSWORD:-}" ]; then
+            echo "::error::Set DEMO_PORTAL_PASSWORD and DEMO_STAFF_PASSWORD secrets (strong, unique; no defaults since security fix C3)"
+            exit 1
+          fi
+          if [ -z "${PLATFORM_ADMIN_PASSWORD:-}" ] || [ -z "${DEMO_TENANT_ADMIN_PASSWORD:-}" ]; then
+            echo "::error::Set PLATFORM_ADMIN_PASSWORD and DEMO_TENANT_ADMIN_PASSWORD on staging"
+            exit 1
+          fi
+          {
+            echo "deploy_dir_b64=$(printf '%s' "$DEPLOY_DIR" | base64 -w0)"
+            echo "dockerhub_user_b64=$(printf '%s' "$DOCKERHUB_USER" | base64 -w0)"
+            echo "dockerhub_token_b64=$(printf '%s' "$DOCKERHUB_TOKEN" | base64 -w0)"
+            echo "platform_admin_email_b64=$(printf '%s' "${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}" | base64 -w0)"
+            echo "platform_admin_password_b64=$(printf '%s' "$PLATFORM_ADMIN_PASSWORD" | base64 -w0)"
+            echo "demo_tenant_admin_password_b64=$(printf '%s' "$DEMO_TENANT_ADMIN_PASSWORD" | base64 -w0)"
+            echo "demo_portal_password_b64=$(printf '%s' "$DEMO_PORTAL_PASSWORD" | base64 -w0)"
+            echo "demo_staff_password_b64=$(printf '%s' "$DEMO_STAFF_PASSWORD" | base64 -w0)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          DEPLOY_DIR_B64: ${{ steps.remote_env.outputs.deploy_dir_b64 }}
+          DOCKERHUB_USER_B64: ${{ steps.remote_env.outputs.dockerhub_user_b64 }}
+          DOCKERHUB_TOKEN_B64: ${{ steps.remote_env.outputs.dockerhub_token_b64 }}
+          PLATFORM_ADMIN_EMAIL_B64: ${{ steps.remote_env.outputs.platform_admin_email_b64 }}
+          PLATFORM_ADMIN_PASSWORD_B64: ${{ steps.remote_env.outputs.platform_admin_password_b64 }}
+          DEMO_TENANT_ADMIN_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_tenant_admin_password_b64 }}
+          DEMO_PORTAL_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_portal_password_b64 }}
+          DEMO_STAFF_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_staff_password_b64 }}
+          IMAGE_TAG: ${{ github.sha }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          envs: DEPLOY_DIR_B64,DOCKERHUB_USER_B64,DOCKERHUB_TOKEN_B64,PLATFORM_ADMIN_EMAIL_B64,PLATFORM_ADMIN_PASSWORD_B64,DEMO_TENANT_ADMIN_PASSWORD_B64,DEMO_PORTAL_PASSWORD_B64,DEMO_STAFF_PASSWORD_B64,IMAGE_TAG
           script_stop: true
+          command_timeout: 20m
           script: |
             set -euo pipefail
-            export DEPLOY_DIR="${{ secrets.VPS_DEPLOY_PATH }}"
-            export DOCKERHUB_USER="${{ secrets.DOCKERHUB_USERNAME }}"
-            export IMAGE_TAG="${{ github.sha }}"
+            export DEPLOY_DIR="$(printf '%s' "$DEPLOY_DIR_B64" | base64 -d)"
+            export DOCKERHUB_USER="$(printf '%s' "$DOCKERHUB_USER_B64" | base64 -d)"
+            export DOCKERHUB_TOKEN="$(printf '%s' "$DOCKERHUB_TOKEN_B64" | base64 -d)"
+            export PLATFORM_ADMIN_EMAIL="$(printf '%s' "$PLATFORM_ADMIN_EMAIL_B64" | base64 -d)"
+            export PLATFORM_ADMIN_PASSWORD="$(printf '%s' "$PLATFORM_ADMIN_PASSWORD_B64" | base64 -d)"
+            export DEMO_TENANT_ADMIN_PASSWORD="$(printf '%s' "$DEMO_TENANT_ADMIN_PASSWORD_B64" | base64 -d)"
+            export DEMO_PORTAL_PASSWORD="$(printf '%s' "$DEMO_PORTAL_PASSWORD_B64" | base64 -d)"
+            export DEMO_STAFF_PASSWORD="$(printf '%s' "$DEMO_STAFF_PASSWORD_B64" | base64 -d)"
+            export IMAGE_TAG
             cd "$DEPLOY_DIR"
             set -a && [ -f .env ] && . ./.env && set +a
-            printf '"logistics" "%s"\n' "$POSTGRES_PASSWORD" > pgbouncer-userlist.txt
-            docker login -u "$DOCKERHUB_USER" -p "${{ secrets.DOCKERHUB_TOKEN }}"
+            export DOCKERHUB_USER IMAGE_TAG
+            export PLATFORM_ADMIN_EMAIL PLATFORM_ADMIN_PASSWORD DEMO_TENANT_ADMIN_PASSWORD DEMO_PORTAL_PASSWORD DEMO_STAFF_PASSWORD
+            rm -rf pgbouncer-userlist.txt
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
             docker compose -f docker-compose.deploy.yml pull
             docker compose -f docker-compose.deploy.yml up -d --remove-orphans
             docker compose -f docker-compose.deploy.yml ps
+            WEB_PORT="${WEB_PORT:-8080}"
+            ok=0
+            for _ in $(seq 1 24); do
+              if curl -fsS --max-time 10 "http://127.0.0.1:${WEB_PORT}/api/health" >/dev/null; then
+                ok=1
+                break
+              fi
+              sleep 5
+            done
+            if [[ "$ok" != "1" ]]; then
+              echo "Local /api/health failed after staging deploy"
+              exit 1
+            fi
+            # URL-encode for direct Postgres DSN (handles @:# in POSTGRES_PASSWORD)
+            _pw_enc="$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$POSTGRES_PASSWORD")"
+            export DATABASE_DIRECT_URL="postgres://logistics:${_pw_enc}@postgres:5432/logistics"
+            export DATABASE_URL="$DATABASE_DIRECT_URL"
+            docker compose -f docker-compose.deploy.yml pull schema-migrate
+            docker compose -f docker-compose.deploy.yml --profile migrate run --rm schema-migrate
+            chmod +x "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
+            export PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-https://${ROOT_DOMAIN}}"
+            bash "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
+
+      - name: Bootstrap job summary
+        env:
+          PLATFORM_ADMIN_EMAIL: ${{ secrets.PLATFORM_ADMIN_EMAIL }}
+        run: |
+          email="${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}"
+          {
+            echo "## Bootstrap credentials (staging)"
+            echo "Passwords only on VPS: \`BOOTSTRAP_CREDENTIALS.txt\` (chmod 600)."
+            echo "- Platform email: \`${email}\`"
+            echo "- Tenants: alpha / bravo / charlie"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Parallel Rust SaaS stack (does NOT touch FastAPI logistics-crm-deploy on :8080).
+  # VPS_DEPLOY_PATH must be ~/logistics-crm-saas (or similar). Host port forced to 8081.
+  deploy-saas:
+    name: Deploy (ngensaas.shop)
+    needs: [build-and-push-rust, build-and-push-workers, build-and-push]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/rust-backend-rewrite'
+    runs-on: ubuntu-latest
+    environment: saas
+    concurrency:
+      group: deploy-saas-tsvhrms
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate VPS_SSH_KEY (PEM)
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          key="${VPS_SSH_KEY:-}"
+          if [ -z "${key// }" ]; then
+            echo "::error::VPS_SSH_KEY is empty on the saas environment"
+            exit 1
+          fi
+          if ! printf '%s\n' "$key" | grep -q 'BEGIN.*PRIVATE KEY'; then
+            echo "::error::VPS_SSH_KEY must be a full OpenSSH/PEM private key (including BEGIN/END lines)"
+            echo "::error::PowerShell: Get-Content -Raw .\\deploy_saas | Set-Clipboard"
+            exit 1
+          fi
+          tmp="$(mktemp)"
+          printf '%s\n' "$key" > "$tmp"
+          chmod 600 "$tmp"
+          if ! ssh-keygen -y -f "$tmp" >/dev/null 2>&1; then
+            echo "::error::VPS_SSH_KEY could not be parsed by ssh-keygen (corrupt or incomplete paste)"
+            rm -f "$tmp"
+            exit 1
+          fi
+          rm -f "$tmp"
+          echo "VPS_SSH_KEY OK"
+
+      - name: Stage flat deploy artifacts
+        run: |
+          set -euo pipefail
+          cp scripts/deploy-saas-remote.sh ./deploy-saas-remote.sh
+          cp scripts/deploy-bootstrap-seed.sh ./deploy-bootstrap-seed.sh
+          chmod +x ./deploy-saas-remote.sh ./deploy-bootstrap-seed.sh
+
+      - name: Sync compose + deploy script to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: docker-compose.deploy.yml,deploy-saas-remote.sh,deploy-bootstrap-seed.sh
+          target: ${{ secrets.VPS_DEPLOY_PATH }}
+
+      - name: Prepare remote env (base64-safe)
+        id: remote_env
+        env:
+          DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_PATH }}
+          DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          PLATFORM_ADMIN_EMAIL: ${{ secrets.PLATFORM_ADMIN_EMAIL }}
+          PLATFORM_ADMIN_PASSWORD: ${{ secrets.PLATFORM_ADMIN_PASSWORD }}
+          DEMO_TENANT_ADMIN_PASSWORD: ${{ secrets.DEMO_TENANT_ADMIN_PASSWORD }}
+          DEMO_PORTAL_PASSWORD: ${{ secrets.DEMO_PORTAL_PASSWORD }}
+          DEMO_STAFF_PASSWORD: ${{ secrets.DEMO_STAFF_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PLATFORM_ADMIN_PASSWORD:-}" ]; then
+            echo "::error::Set PLATFORM_ADMIN_PASSWORD on the saas environment"
+            exit 1
+          fi
+          if [ -z "${DEMO_PORTAL_PASSWORD:-}" ] || [ -z "${DEMO_STAFF_PASSWORD:-}" ]; then
+            echo "::error::Set DEMO_PORTAL_PASSWORD and DEMO_STAFF_PASSWORD secrets (strong, unique; no defaults since security fix C3)"
+            exit 1
+          fi
+          if [ -z "${DEMO_TENANT_ADMIN_PASSWORD:-}" ]; then
+            echo "::error::Set DEMO_TENANT_ADMIN_PASSWORD on the saas environment"
+            exit 1
+          fi
+          {
+            echo "deploy_dir_b64=$(printf '%s' "$DEPLOY_DIR" | base64 -w0)"
+            echo "dockerhub_user_b64=$(printf '%s' "$DOCKERHUB_USER" | base64 -w0)"
+            echo "dockerhub_token_b64=$(printf '%s' "$DOCKERHUB_TOKEN" | base64 -w0)"
+            echo "platform_admin_email_b64=$(printf '%s' "${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}" | base64 -w0)"
+            echo "platform_admin_password_b64=$(printf '%s' "$PLATFORM_ADMIN_PASSWORD" | base64 -w0)"
+            echo "demo_tenant_admin_password_b64=$(printf '%s' "$DEMO_TENANT_ADMIN_PASSWORD" | base64 -w0)"
+            echo "demo_portal_password_b64=$(printf '%s' "$DEMO_PORTAL_PASSWORD" | base64 -w0)"
+            echo "demo_staff_password_b64=$(printf '%s' "$DEMO_STAFF_PASSWORD" | base64 -w0)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          DEPLOY_DIR_B64: ${{ steps.remote_env.outputs.deploy_dir_b64 }}
+          DOCKERHUB_USER_B64: ${{ steps.remote_env.outputs.dockerhub_user_b64 }}
+          DOCKERHUB_TOKEN_B64: ${{ steps.remote_env.outputs.dockerhub_token_b64 }}
+          PLATFORM_ADMIN_EMAIL_B64: ${{ steps.remote_env.outputs.platform_admin_email_b64 }}
+          PLATFORM_ADMIN_PASSWORD_B64: ${{ steps.remote_env.outputs.platform_admin_password_b64 }}
+          DEMO_TENANT_ADMIN_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_tenant_admin_password_b64 }}
+          DEMO_PORTAL_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_portal_password_b64 }}
+          DEMO_STAFF_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_staff_password_b64 }}
+          IMAGE_TAG: ${{ github.sha }}
+          SAAS_PUBLIC_URL: ${{ env.SAAS_PUBLIC_URL }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: DEPLOY_DIR_B64,DOCKERHUB_USER_B64,DOCKERHUB_TOKEN_B64,PLATFORM_ADMIN_EMAIL_B64,PLATFORM_ADMIN_PASSWORD_B64,DEMO_TENANT_ADMIN_PASSWORD_B64,DEMO_PORTAL_PASSWORD_B64,DEMO_STAFF_PASSWORD_B64,IMAGE_TAG,SAAS_PUBLIC_URL
+          script_stop: true
+          command_timeout: 20m
+          script: |
+            set -euo pipefail
+            export DEPLOY_DIR="$(printf '%s' "$DEPLOY_DIR_B64" | base64 -d)"
+            export DOCKERHUB_USER="$(printf '%s' "$DOCKERHUB_USER_B64" | base64 -d)"
+            export DOCKERHUB_TOKEN="$(printf '%s' "$DOCKERHUB_TOKEN_B64" | base64 -d)"
+            export PLATFORM_ADMIN_EMAIL="$(printf '%s' "$PLATFORM_ADMIN_EMAIL_B64" | base64 -d)"
+            export PLATFORM_ADMIN_PASSWORD="$(printf '%s' "$PLATFORM_ADMIN_PASSWORD_B64" | base64 -d)"
+            export DEMO_TENANT_ADMIN_PASSWORD="$(printf '%s' "$DEMO_TENANT_ADMIN_PASSWORD_B64" | base64 -d)"
+            export DEMO_PORTAL_PASSWORD="$(printf '%s' "$DEMO_PORTAL_PASSWORD_B64" | base64 -d)"
+            export DEMO_STAFF_PASSWORD="$(printf '%s' "$DEMO_STAFF_PASSWORD_B64" | base64 -d)"
+            export IMAGE_TAG
+            export SAAS_PUBLIC_URL
+            chmod +x "$DEPLOY_DIR/deploy-saas-remote.sh" "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
+            bash "$DEPLOY_DIR/deploy-saas-remote.sh"
+
+      - name: Bootstrap job summary
+        env:
+          SAAS_PUBLIC_URL: ${{ env.SAAS_PUBLIC_URL }}
+          PLATFORM_ADMIN_EMAIL: ${{ secrets.PLATFORM_ADMIN_EMAIL }}
+        run: |
+          set -euo pipefail
+          email="${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}"
+          {
+            echo "## Bootstrap credentials"
+            echo "Passwords are written only to the VPS file (Actions masks secret values in logs)."
+            echo ""
+            echo "| Item | Value |"
+            echo "|------|-------|"
+            echo "| Platform login | \`${SAAS_PUBLIC_URL}/login\` |"
+            echo "| Platform email | \`${email}\` |"
+            echo "| Demo tenants | \`alpha\` / \`bravo\` / \`charlie\` on \`{slug}.\` + ROOT_DOMAIN |"
+            echo "| Admin emails | \`admin@{slug}.demo\` |"
+            echo "| VPS credentials | \`\$VPS_DEPLOY_PATH/BOOTSTRAP_CREDENTIALS.txt\` (\`chmod 600\`) |"
+            echo ""
+            echo "On the VPS: \`cat \"\$VPS_DEPLOY_PATH/BOOTSTRAP_CREDENTIALS.txt\"\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # TallyPrime Windows agent: build, test and package on Windows; sign when a certificate is
+  # configured. The installer is never public: it is copied to the VPS and served only by the API
+  # to signed-in workspace admins (GET /api/integrations/tally-agent/download).
+  tally-agent-windows:
+    name: Tally agent (Windows installer)
+    needs: [rust-backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/rust-backend-rewrite'
+    runs-on: windows-latest
+    environment: saas
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: backend-rs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test agent and Tally XML on Windows
+        run: cargo test -p lcm-tally -p tally-agent
+      - name: Build agent
+        run: cargo build --release -p tally-agent
+      - name: Install WiX
+        run: dotnet tool install --global wix --version 5.0.2
+      - name: Package, sign and describe
+        env:
+          PFX_B64: ${{ secrets.WINDOWS_CODESIGN_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Select-String -Path crates/tally-agent/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $exe = 'target/release/tally-agent.exe'
+          $signed = $false
+          $signtool = $null
+          if ($env:PFX_B64) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_B64))
+            $signtool = (Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter signtool.exe | Where-Object FullName -match '\\x64\\' | Select-Object -First 1).FullName
+            & $signtool sign /f $pfx /p $env:PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d "NgenSaaS Tally Agent" $exe
+            if ($LASTEXITCODE -ne 0) { throw 'signing the agent failed' }
+          } else {
+            Write-Host '::warning::WINDOWS_CODESIGN_PFX_BASE64 is not set: the installer is unsigned (Windows SmartScreen will warn).'
+          }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $msi = "NgenSaaS-Tally-Agent-$version.msi"
+          wix build crates/tally-agent/installer/TallyAgent.wxs -arch x64 -d "Version=$version" -d "AgentExe=$exe" -o "dist/$msi"
+          if ($LASTEXITCODE -ne 0) { throw 'wix build failed' }
+          if ($signtool) {
+            & $signtool sign /f $pfx /p $env:PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d "NgenSaaS Tally Agent" "dist/$msi"
+            if ($LASTEXITCODE -ne 0) { throw 'signing the installer failed' }
+            Remove-Item $pfx -Force
+            $signed = $true
+          }
+          $sha = (Get-FileHash "dist/$msi" -Algorithm SHA256).Hash.ToLower()
+          @{ file = $msi; version = $version; sha256 = $sha; signed = $signed; builtAt = (Get-Date).ToUniversalTime().ToString('o') } |
+            ConvertTo-Json | Set-Content -Encoding utf8 dist/manifest.json
+          Get-Content dist/manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tally-agent-dist
+          path: backend-rs/dist/
+          retention-days: 30
+
+  publish-tally-agent:
+    name: Publish Tally agent to ngensaas.shop (private)
+    needs: [tally-agent-windows, deploy-saas]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/rust-backend-rewrite'
+    runs-on: ubuntu-latest
+    environment: saas
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tally-agent-dist
+          path: tally-agent
+      - name: Copy installer to the VPS (served only through the API)
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: tally-agent/*
+          target: ${{ secrets.VPS_DEPLOY_PATH }}
 
   deploy-production:
     name: Deploy (production)
-    needs: build-and-push
+    needs: [build-and-push-rust, build-and-push-workers, build-and-push]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     steps:
       - uses: actions/checkout@v4
 
-      - name: Sync compose file to VPS
+      - name: Stage flat deploy artifacts
+        run: |
+          set -euo pipefail
+          cp scripts/deploy-bootstrap-seed.sh ./deploy-bootstrap-seed.sh
+          chmod +x ./deploy-bootstrap-seed.sh
+
+      - name: Sync compose + bootstrap script to VPS
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: docker-compose.deploy.yml
+          source: docker-compose.deploy.yml,deploy-bootstrap-seed.sh
           target: ${{ secrets.VPS_DEPLOY_PATH }}
+
+      - name: Prepare remote env (base64-safe)
+        id: remote_env
+        env:
+          DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_PATH }}
+          DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          PLATFORM_ADMIN_EMAIL: ${{ secrets.PLATFORM_ADMIN_EMAIL }}
+          PLATFORM_ADMIN_PASSWORD: ${{ secrets.PLATFORM_ADMIN_PASSWORD }}
+          DEMO_TENANT_ADMIN_PASSWORD: ${{ secrets.DEMO_TENANT_ADMIN_PASSWORD }}
+          DEMO_PORTAL_PASSWORD: ${{ secrets.DEMO_PORTAL_PASSWORD }}
+          DEMO_STAFF_PASSWORD: ${{ secrets.DEMO_STAFF_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEMO_PORTAL_PASSWORD:-}" ] || [ -z "${DEMO_STAFF_PASSWORD:-}" ]; then
+            echo "::error::Set DEMO_PORTAL_PASSWORD and DEMO_STAFF_PASSWORD secrets (strong, unique; no defaults since security fix C3)"
+            exit 1
+          fi
+          if [ -z "${PLATFORM_ADMIN_PASSWORD:-}" ] || [ -z "${DEMO_TENANT_ADMIN_PASSWORD:-}" ]; then
+            echo "::error::Set PLATFORM_ADMIN_PASSWORD and DEMO_TENANT_ADMIN_PASSWORD on production"
+            exit 1
+          fi
+          {
+            echo "deploy_dir_b64=$(printf '%s' "$DEPLOY_DIR" | base64 -w0)"
+            echo "dockerhub_user_b64=$(printf '%s' "$DOCKERHUB_USER" | base64 -w0)"
+            echo "dockerhub_token_b64=$(printf '%s' "$DOCKERHUB_TOKEN" | base64 -w0)"
+            echo "platform_admin_email_b64=$(printf '%s' "${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}" | base64 -w0)"
+            echo "platform_admin_password_b64=$(printf '%s' "$PLATFORM_ADMIN_PASSWORD" | base64 -w0)"
+            echo "demo_tenant_admin_password_b64=$(printf '%s' "$DEMO_TENANT_ADMIN_PASSWORD" | base64 -w0)"
+            echo "demo_portal_password_b64=$(printf '%s' "$DEMO_PORTAL_PASSWORD" | base64 -w0)"
+            echo "demo_staff_password_b64=$(printf '%s' "$DEMO_STAFF_PASSWORD" | base64 -w0)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          DEPLOY_DIR_B64: ${{ steps.remote_env.outputs.deploy_dir_b64 }}
+          DOCKERHUB_USER_B64: ${{ steps.remote_env.outputs.dockerhub_user_b64 }}
+          DOCKERHUB_TOKEN_B64: ${{ steps.remote_env.outputs.dockerhub_token_b64 }}
+          PLATFORM_ADMIN_EMAIL_B64: ${{ steps.remote_env.outputs.platform_admin_email_b64 }}
+          PLATFORM_ADMIN_PASSWORD_B64: ${{ steps.remote_env.outputs.platform_admin_password_b64 }}
+          DEMO_TENANT_ADMIN_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_tenant_admin_password_b64 }}
+          DEMO_PORTAL_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_portal_password_b64 }}
+          DEMO_STAFF_PASSWORD_B64: ${{ steps.remote_env.outputs.demo_staff_password_b64 }}
+          IMAGE_TAG: ${{ github.sha }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          envs: DEPLOY_DIR_B64,DOCKERHUB_USER_B64,DOCKERHUB_TOKEN_B64,PLATFORM_ADMIN_EMAIL_B64,PLATFORM_ADMIN_PASSWORD_B64,DEMO_TENANT_ADMIN_PASSWORD_B64,DEMO_PORTAL_PASSWORD_B64,DEMO_STAFF_PASSWORD_B64,IMAGE_TAG
           script_stop: true
+          command_timeout: 20m
           script: |
             set -euo pipefail
-            export DEPLOY_DIR="${{ secrets.VPS_DEPLOY_PATH }}"
-            export DOCKERHUB_USER="${{ secrets.DOCKERHUB_USERNAME }}"
-            export IMAGE_TAG="${{ github.sha }}"
+            export DEPLOY_DIR="$(printf '%s' "$DEPLOY_DIR_B64" | base64 -d)"
+            export DOCKERHUB_USER="$(printf '%s' "$DOCKERHUB_USER_B64" | base64 -d)"
+            export DOCKERHUB_TOKEN="$(printf '%s' "$DOCKERHUB_TOKEN_B64" | base64 -d)"
+            export PLATFORM_ADMIN_EMAIL="$(printf '%s' "$PLATFORM_ADMIN_EMAIL_B64" | base64 -d)"
+            export PLATFORM_ADMIN_PASSWORD="$(printf '%s' "$PLATFORM_ADMIN_PASSWORD_B64" | base64 -d)"
+            export DEMO_TENANT_ADMIN_PASSWORD="$(printf '%s' "$DEMO_TENANT_ADMIN_PASSWORD_B64" | base64 -d)"
+            export DEMO_PORTAL_PASSWORD="$(printf '%s' "$DEMO_PORTAL_PASSWORD_B64" | base64 -d)"
+            export DEMO_STAFF_PASSWORD="$(printf '%s' "$DEMO_STAFF_PASSWORD_B64" | base64 -d)"
+            export IMAGE_TAG
             cd "$DEPLOY_DIR"
             set -a && [ -f .env ] && . ./.env && set +a
-            printf '"logistics" "%s"\n' "$POSTGRES_PASSWORD" > pgbouncer-userlist.txt
-            docker login -u "$DOCKERHUB_USER" -p "${{ secrets.DOCKERHUB_TOKEN }}"
+            export DOCKERHUB_USER IMAGE_TAG
+            export PLATFORM_ADMIN_EMAIL PLATFORM_ADMIN_PASSWORD DEMO_TENANT_ADMIN_PASSWORD DEMO_PORTAL_PASSWORD DEMO_STAFF_PASSWORD
+            rm -rf pgbouncer-userlist.txt
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
             docker compose -f docker-compose.deploy.yml pull
             docker compose -f docker-compose.deploy.yml up -d --remove-orphans
             docker compose -f docker-compose.deploy.yml ps
+            WEB_PORT="${WEB_PORT:-8080}"
+            ok=0
+            for _ in $(seq 1 24); do
+              if curl -fsS --max-time 10 "http://127.0.0.1:${WEB_PORT}/api/health" >/dev/null; then
+                ok=1
+                break
+              fi
+              sleep 5
+            done
+            if [[ "$ok" != "1" ]]; then
+              echo "Local /api/health failed after production deploy"
+              exit 1
+            fi
+            _pw_enc="$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$POSTGRES_PASSWORD")"
+            export DATABASE_DIRECT_URL="postgres://logistics:${_pw_enc}@postgres:5432/logistics"
+            export DATABASE_URL="$DATABASE_DIRECT_URL"
+            docker compose -f docker-compose.deploy.yml pull schema-migrate
+            docker compose -f docker-compose.deploy.yml --profile migrate run --rm schema-migrate
+            chmod +x "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
+            export PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-https://${ROOT_DOMAIN}}"
+            bash "$DEPLOY_DIR/deploy-bootstrap-seed.sh"
+
+      - name: Bootstrap job summary
+        env:
+          PLATFORM_ADMIN_EMAIL: ${{ secrets.PLATFORM_ADMIN_EMAIL }}
+        run: |
+          email="${PLATFORM_ADMIN_EMAIL:-reachpraburaj@gmail.com}"
+          {
+            echo "## Bootstrap credentials (production)"
+            echo "Passwords only on VPS: \`BOOTSTRAP_CREDENTIALS.txt\` (chmod 600)."
+            echo "- Platform email: \`${email}\`"
+            echo "- Tenants: alpha / bravo / charlie"
+          } >> "$GITHUB_STEP_SUMMARY"

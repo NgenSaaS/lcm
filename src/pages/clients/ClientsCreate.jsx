@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { useAppStore } from '../../store/useAppStore'
 import { ClientForm } from './ClientForm'
 import { emptyClient } from './clientShared'

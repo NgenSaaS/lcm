@@ -1,0 +1,40 @@
+# Local production-mode overlay: the full production stack (ENVIRONMENT=production, compiled
+# release images, nginx static web, PgBouncer, workers) on this machine, with TLS on host :8443
+# so Apache/IIS can keep the system :443.
+#
+# Easiest: double-click scripts\local-up-prod.cmd (checks prerequisites, builds, starts, seeds).
+# By hand:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml \
+#     --env-file .env.prod.local -p lcm-prod up --build -d
+#   docker compose -f docker-compose.prod.yml -f docker-compose.prod.local.yml \
+#     --env-file .env.prod.local -p lcm-prod --profile seed run --rm demo-seed
+#
+# Needs:
+# - docker/certs/local/fullchain.pem + privkey.pem (mkcert wildcard for *.<ROOT_DOMAIN>; gitignored)
+# - hosts-file entries for <slug>.<ROOT_DOMAIN> -> 127.0.0.1 (the script prints them)
+# - .env.prod.local (copy .env.prod.local.example; the script fills missing local secrets)
+#
+# lead-ingest refuses to start in production without real tokens and an LLM key, so it is behind
+# the "leads" profile here; the script enables it when ANTHROPIC_API_KEY or OPENAI_API_KEY is set.
+# Demo-seed passwords must meet the password policy (no weak defaults in production mode).
+
+services:
+  web:
+    ports:
+      - "80:80"
+      - "${WEB_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./docker/certs/local/fullchain.pem:/etc/nginx/certs/fullchain.pem:ro
+      - ./docker/certs/local/privkey.pem:/etc/nginx/certs/privkey.pem:ro
+      - ./docker/nginx-web-ssl.conf:/etc/nginx/conf.d/default.conf:ro
+
+  api:
+    environment:
+      # Avoid HSTS locking browsers onto Apache :443 for the same Host names.
+      ENABLE_HSTS: ${ENABLE_HSTS:-false}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
+      # Sign-up needs Brevo to send the verification e-mail; off locally unless configured.
+      SELF_SERVE_SIGNUP_ENABLED: ${SELF_SERVE_SIGNUP_ENABLED:-false}
+
+  lead-ingest:
+    profiles: ["leads"]

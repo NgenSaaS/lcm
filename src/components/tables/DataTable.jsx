@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import {
   flexRender,
   getCoreRowModel,
@@ -9,13 +9,49 @@ import {
 } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useIsLgScreen } from '../../hooks/useMediaQuery'
+import { useAppStore } from '../../store/useAppStore'
+import { DENSITY_OPTIONS } from '../../theme/tokens'
 import { Input } from '../ui/Input'
 import { Select } from '../ui/Select'
 import { Button } from '../ui/Button'
 import { DataTableMobileCards } from './DataTableMobileCards'
 
 const VIRTUALIZE_MIN_ROWS = 80
-const VIRTUAL_ROW_HEIGHT = 48
+
+/** Stable TanStack factories — recreating them every render rebuilds row models. */
+const getCoreRowModelStable = getCoreRowModel()
+const getSortedRowModelStable = getSortedRowModel()
+const getFilteredRowModelStable = getFilteredRowModel()
+const getPaginationRowModelStable = getPaginationRowModel()
+
+/**
+ * Virtual row estimate is read from the density table rather than hardcoded, so
+ * retuning a density cannot silently desync the scroll padding.
+ */
+const VIRTUAL_ROW_HEIGHT = Object.fromEntries(
+  DENSITY_OPTIONS.map((d) => [d.value, Number.parseFloat(d.vars.densityRowH) * 16]),
+)
+
+/**
+ * Row/cell chrome. Vertical padding comes from `--lcm-density-cell-pad-y` via
+ * the `.crm-data-table` rules in index.css, so density switching needs no JS.
+ */
+const ROW_CLASS =
+  'lcm-transition border-b border-[var(--lcm-border)] hover:bg-[var(--lcm-table-hover)]'
+const CELL_CLASS = 'px-3 align-middle text-[var(--lcm-text)] lg:px-4'
+
+/**
+ * Striping is driven by the row index, not `odd:`/`even:`, because the virtual
+ * padding rows shift `nth-child` parity and make the bands flicker while scrolling.
+ */
+const stripeClass = (index) =>
+  index % 2 === 0 ? 'bg-[var(--lcm-card)]' : 'bg-[var(--lcm-table-stripe)]'
+
+/**
+ * Virtual scroll padding rows. They must be exactly the height the virtualizer
+ * asked for, so they opt out of the density row-height and cell-padding rules.
+ */
+const SPACER_CLASS = 'crm-data-table__spacer'
 
 function defaultGlobalFilter(row, _columnId, filterValue) {
   const q = String(filterValue || '').toLowerCase()
@@ -31,6 +67,8 @@ export function DataTable({
   columns,
   data,
   pageSize = 10,
+  /** Client-side First/Prev/Next/Last. Set false when the page uses server Load more instead. */
+  paginate = true,
   enableRowSelection = false,
   globalFilter: controlledGlobal,
   onGlobalFilterChange,
@@ -40,15 +78,18 @@ export function DataTable({
   virtualize = null,
 }) {
   const isLg = useIsLgScreen()
+  const tableUid = useId()
   const [sorting, setSorting] = useState([])
   const [columnFilters, setColumnFilters] = useState([])
   const [rowSelection, setRowSelection] = useState({})
   const [internalGlobal, setInternalGlobal] = useState('')
   const globalFilter = controlledGlobal ?? internalGlobal
   const setGlobalFilter = onGlobalFilterChange ?? setInternalGlobal
+  const density = useAppStore((s) => s.density)
 
   const useVirtual =
     isLg && (virtualize ?? (Array.isArray(data) && data.length >= VIRTUALIZE_MIN_ROWS))
+  const useClientPages = paginate && !useVirtual
 
   const table = useReactTable({
     data,
@@ -60,15 +101,15 @@ export function DataTable({
     onRowSelectionChange: enableRowSelection ? setRowSelection : undefined,
     enableRowSelection,
     globalFilterFn: defaultGlobalFilter,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    ...(useVirtual
-      ? {}
-      : {
-          getPaginationRowModel: getPaginationRowModel(),
+    getCoreRowModel: getCoreRowModelStable,
+    getSortedRowModel: getSortedRowModelStable,
+    getFilteredRowModel: getFilteredRowModelStable,
+    ...(useClientPages
+      ? {
+          getPaginationRowModel: getPaginationRowModelStable,
           initialState: { pagination: { pageSize } },
-        }),
+        }
+      : {}),
   })
 
   const { rows } = table.getRowModel()
@@ -76,7 +117,7 @@ export function DataTable({
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => VIRTUAL_ROW_HEIGHT,
+    estimateSize: () => VIRTUAL_ROW_HEIGHT[density] ?? VIRTUAL_ROW_HEIGHT.comfortable,
     overscan: 8,
   })
 
@@ -95,10 +136,15 @@ export function DataTable({
     <div className="crm-data-table min-w-0 space-y-3">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div className="w-full min-w-0 md:max-w-md">
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <label
+            htmlFor={`${tableUid}-search`}
+            className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--lcm-text-muted)]"
+          >
             Search
           </label>
           <Input
+            id={`${tableUid}-search`}
+            type="search"
             placeholder="Search all columns…"
             value={globalFilter ?? ''}
             onChange={(e) => setGlobalFilter(e.target.value)}
@@ -114,10 +160,14 @@ export function DataTable({
                   if (meta.filter === 'select') {
                     return (
                       <div key={col.id} className="min-w-0 flex-1 sm:min-w-[140px] sm:flex-none">
-                        <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                        <label
+                          htmlFor={`${tableUid}-f-${col.id}`}
+                          className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--lcm-text-muted)]"
+                        >
                           {meta.filterLabel || col.id}
                         </label>
                         <Select
+                          id={`${tableUid}-f-${col.id}`}
                           value={val}
                           onChange={(e) => col.setFilterValue(e.target.value || undefined)}
                         >
@@ -133,10 +183,14 @@ export function DataTable({
                   }
                   return (
                     <div key={col.id} className="min-w-0 flex-1 sm:min-w-[120px] sm:flex-none">
-                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      <label
+                        htmlFor={`${tableUid}-f-${col.id}`}
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--lcm-text-muted)]"
+                      >
                         {meta.filterLabel || col.id}
                       </label>
                       <Input
+                        id={`${tableUid}-f-${col.id}`}
                         value={val}
                         onChange={(e) => col.setFilterValue(e.target.value || undefined)}
                         placeholder="Filter…"
@@ -156,8 +210,8 @@ export function DataTable({
       </div>
 
       {useVirtual ? (
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Showing {rows.length} rows (virtualized scroll). Use filters to narrow results.
+        <p className="text-xs text-[var(--lcm-text-muted)]">
+          Showing {rows.length} rows. Use search or the filters to narrow the list.
         </p>
       ) : null}
 
@@ -166,25 +220,25 @@ export function DataTable({
       ) : (
         <div
           ref={useVirtual ? parentRef : undefined}
-          className={`crm-table-scroll crm-data-table__scroll rounded-none border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:border-slate-700/80 dark:bg-[#1e2130] ${
+          className={`lcm-scrollbar crm-table-scroll crm-data-table__scroll crm-data-table lcm-elev-sm border border-[var(--lcm-border)] bg-[var(--lcm-card)] ${
             useVirtual ? 'max-h-[min(70vh,640px)] overflow-auto' : ''
           }`}
         >
           <table className="w-full min-w-[640px] border-collapse text-left text-sm">
             <thead className={useVirtual ? 'sticky top-0 z-10' : undefined}>
               {table.getHeaderGroups().map((hg) => (
-                <tr key={hg.id} className="border-b border-slate-100 bg-[#f8f9fb] dark:border-slate-700/80 dark:bg-[#262a3d]">
+                <tr key={hg.id} className="border-b border-[var(--lcm-border)] bg-[var(--lcm-table-header)]">
                   {hg.headers.map((header) => {
                     const thMeta = header.column.columnDef.meta?.thClassName ?? ''
                     return (
                       <th
                         key={header.id}
-                        className={`whitespace-nowrap px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 lg:px-4 ${thMeta}`}
+                        className={`whitespace-nowrap px-3 text-xs font-bold uppercase tracking-wider text-[var(--lcm-text-muted)] lg:px-4 ${thMeta}`}
                       >
                         {header.isPlaceholder ? null : (
                           <button
                             type="button"
-                            className="inline-flex max-w-[12rem] items-center gap-1 truncate text-slate-700 transition hover:text-[var(--color-va-blue)] dark:text-slate-200 dark:hover:text-blue-400 xl:max-w-none"
+                            className="lcm-transition inline-flex max-w-[12rem] items-center gap-1 truncate text-[var(--lcm-text)] hover:text-[var(--lcm-primary)] xl:max-w-none"
                             onClick={header.column.getToggleSortingHandler()}
                           >
                             {flexRender(header.column.columnDef.header, header.getContext())}
@@ -203,14 +257,14 @@ export function DataTable({
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length} className="px-3 py-8 text-center text-slate-500">
+                  <td colSpan={columns.length} className="px-3 py-8 text-center text-[var(--lcm-text-muted)]">
                     No rows match your filters.
                   </td>
                 </tr>
               ) : useVirtual ? (
                 <>
                   {paddingTop > 0 ? (
-                    <tr>
+                    <tr className={SPACER_CLASS} aria-hidden>
                       <td colSpan={columns.length} style={{ height: paddingTop }} />
                     </tr>
                   ) : null}
@@ -219,14 +273,14 @@ export function DataTable({
                     return (
                       <tr
                         key={row.id}
-                        className="border-b border-slate-100/90 transition-colors odd:bg-white even:bg-slate-50/50 hover:bg-[var(--color-va-blue-soft)]/50 dark:border-slate-800 dark:odd:bg-[#1e2130] dark:even:bg-[#1a1d2e]/80 dark:hover:bg-blue-950/30"
+                        className={`${ROW_CLASS} ${stripeClass(vRow.index)}`}
                       >
                         {row.getVisibleCells().map((cell) => {
                           const tdMeta = cell.column.columnDef.meta?.tdClassName ?? ''
                           return (
                             <td
                               key={cell.id}
-                              className={`px-3 py-3 align-middle text-slate-700 dark:text-slate-200 lg:px-4 ${tdMeta}`}
+                              className={`${CELL_CLASS} ${tdMeta}`}
                             >
                               {flexRender(cell.column.columnDef.cell, cell.getContext())}
                             </td>
@@ -236,23 +290,23 @@ export function DataTable({
                     )
                   })}
                   {paddingBottom > 0 ? (
-                    <tr>
+                    <tr className={SPACER_CLASS} aria-hidden>
                       <td colSpan={columns.length} style={{ height: paddingBottom }} />
                     </tr>
                   ) : null}
                 </>
               ) : (
-                rows.map((row) => (
+                rows.map((row, index) => (
                   <tr
                     key={row.id}
-                    className="border-b border-slate-100/90 transition-colors odd:bg-white even:bg-slate-50/50 hover:bg-[var(--color-va-blue-soft)]/50 dark:border-slate-800 dark:odd:bg-[#1e2130] dark:even:bg-[#1a1d2e]/80 dark:hover:bg-blue-950/30"
+                    className={`${ROW_CLASS} ${stripeClass(index)}`}
                   >
                     {row.getVisibleCells().map((cell) => {
                       const tdMeta = cell.column.columnDef.meta?.tdClassName ?? ''
                       return (
                         <td
                           key={cell.id}
-                          className={`px-3 py-3 align-middle text-slate-700 dark:text-slate-200 lg:px-4 ${tdMeta}`}
+                          className={`${CELL_CLASS} ${tdMeta}`}
                         >
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
@@ -266,9 +320,9 @@ export function DataTable({
         </div>
       )}
 
-      {!useVirtual ? (
+      {useClientPages ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[var(--lcm-text-muted)]">
             Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount() || 1}
             {enableRowSelection && Object.keys(rowSelection).length
               ? ` · ${Object.keys(rowSelection).length} selected`

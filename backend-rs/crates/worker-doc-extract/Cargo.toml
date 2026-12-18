@@ -1,0 +1,20 @@
+[package]
+name = "worker-doc-extract"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "worker-doc-extract"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+dotenvy.workspace = true
+lcm-db = { path = "../lcm-db" }
+lcm-doc-extract = { path = "../lcm-doc-extract" }
+lcm-kafka = { path = "../lcm-kafka" }
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

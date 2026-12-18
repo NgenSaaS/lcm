@@ -1,18 +1,20 @@
-import { useAppBranding } from '../../hooks/useAppBranding'
+import { useMarketingBrand } from '../../hooks/useMarketingBrand'
 import { splitAppNameForSidebar } from '../../services/appBranding'
-
-const DEFAULT_FAVICON = '/favicon.svg'
+import { BRAND_ICON, defaultBrandLogoUrl } from '../../config/brandAssets'
+import { isMarketingHost } from '../../utils/marketingHost'
 
 /** Centered logo / monogram + split app name for the global request loader. */
 export function AppLoaderBrand() {
-  const { name, logoUrl, faviconUrl } = useAppBranding()
+  const { name, logoUrl, faviconUrl } = useMarketingBrand()
   const { line1, line2 } = splitAppNameForSidebar(name)
-  const initial = (name || 'L').trim().charAt(0).toUpperCase() || 'L'
-  const faviconSrc = faviconUrl || DEFAULT_FAVICON
+  const initial = (name || 'N').trim().charAt(0).toUpperCase() || 'N'
+  const marketing = typeof window !== 'undefined' && isMarketingHost()
+  const effectiveLogo = logoUrl || (marketing ? defaultBrandLogoUrl() : '')
+  const faviconSrc = faviconUrl || (marketing ? BRAND_ICON : '')
 
-  const logoNode = logoUrl ? (
-    <img src={logoUrl} alt="" className="app-request-loader__logo-img" />
-  ) : (
+  const logoNode = effectiveLogo ? (
+    <img src={effectiveLogo} alt="" className="app-request-loader__logo-img" />
+  ) : faviconSrc ? (
     <div className="app-request-loader__monogram">
       <img
         src={faviconSrc}
@@ -28,6 +30,12 @@ export function AppLoaderBrand() {
         }}
       />
       <span className="app-request-loader__monogram-letter" style={{ display: 'none' }}>
+        {initial}
+      </span>
+    </div>
+  ) : (
+    <div className="app-request-loader__monogram">
+      <span className="app-request-loader__monogram-letter" style={{ display: 'flex' }}>
         {initial}
       </span>
     </div>

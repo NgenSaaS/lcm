@@ -1,0 +1,88 @@
+# Invoked only from CI/CD via workflow_call — do not trigger on push/PR
+# (that duplicated rust fmt/clippy/test alongside the reusable job).
+name: rust-backend
+
+on:
+  workflow_call:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: logistics
+          POSTGRES_PASSWORD: logistics
+          POSTGRES_DB: logistics_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U logistics -d logistics_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: backend-rs
+    env:
+      DATABASE_URL: postgres://logistics:logistics@localhost:5432/logistics_test
+      DATABASE_DIRECT_URL: postgres://logistics:logistics@localhost:5432/logistics_test
+      REDIS_URL: redis://localhost:6379/0
+      JWT_SECRET: ci-test-jwt-secret-at-least-32-chars-long!!
+      ENVIRONMENT: development
+      RATE_LIMIT_ENABLED: "false"
+      CARGO_TERM_COLOR: always
+      INBOUND_LLM_ENABLED: "false"
+      # DB-backed suites (tenant isolation, inbound routing) must fail, not skip, in CI.
+      LCM_REQUIRE_DB_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend-rs -> target
+          shared-key: rust-backend
+          cache-on-failure: true
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: >-
+          cargo clippy --workspace --all-targets -- -D warnings
+          -A clippy::type_complexity
+          -A clippy::too_many_arguments
+      - name: Bootstrap baseline + sqlx migrate
+        run: cargo run -p lcm-migrate -- upgrade
+      - name: Unit tests
+        run: cargo test --workspace --lib --bins
+      - name: Ingest integration tests
+        env:
+          INBOUND_LLM_ENABLED: "false"
+          DOC_EXTRACT_FAKE_LLM: "true"
+          DOC_EXTRACT_TEXT_DENSITY_MIN: "0"
+        run: cargo test -p lcm-doc-extract -p lcm-inbound -p crm-api --lib --bins --tests
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Audit
+        run: cargo audit
+        continue-on-error: true
+
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate golden OpenAPI JSON
+        run: node -e "JSON.parse(require('fs').readFileSync('contracts/openapi.v1.json','utf8')); console.log('openapi ok')"

@@ -139,10 +139,20 @@ export function FreightModeSection({ form, setForm, modeTypeHint }) {
 
 /** Route banner derived from origin/destination port + city. */
 export function FreightRouteBannerSection({ form }) {
-  const pol = routeBannerLabel(form.originPortCode, form.originCity) || '—'
-  const pod = routeBannerLabel(form.destPortCode, form.destCity) || '—'
-  const modeSummary = [form.serviceType, form.modeType].filter(Boolean).join(' · ').toUpperCase()
-  const routeSummarySr = [pol, pod, modeSummary ? `(${modeSummary})` : ''].filter(Boolean).join(' ')
+  const origin = routeBannerLabel(form.originPortCode, form.originCity) || '—'
+  const dest = routeBannerLabel(form.destPortCode, form.destCity) || '—'
+  const svc = String(form.serviceType || '').toLowerCase()
+  const usePolPod = svc === 'sea'
+  const originLabel = usePolPod ? 'Origin (loading port)' : 'Origin'
+  const destLabel = usePolPod ? 'Destination (discharge port)' : 'Destination'
+  const modeSummary = [form.serviceType, form.modeType]
+    .filter(Boolean)
+    .map((x) => String(x))
+    .join(' · ')
+  const modeDisplay = modeSummary
+    ? `(${modeSummary.replace(/\bsea\b/gi, 'Sea').replace(/\bSEA\b/g, 'Sea')})`
+    : ''
+  const routeSummarySr = [origin, dest, modeDisplay].filter(Boolean).join(' ')
 
   return (
     <div className="space-y-4">
@@ -154,20 +164,20 @@ export function FreightRouteBannerSection({ form }) {
       >
         <span className="sr-only">{routeSummarySr}</span>
         <div className="fd-route-banner__pol">
-          <span className="fd-route-banner__label">Origin (POL)</span>
-          <span className="fd-route-banner__code">{pol}</span>
+          <span className="fd-route-banner__label">{originLabel}</span>
+          <span className="fd-route-banner__code">{origin}</span>
         </div>
         <div className="fd-route-banner__mid">
           <div className="fd-route-banner__line" aria-hidden />
-          {modeSummary ? <div className="fd-route-banner__mode">({modeSummary})</div> : null}
+          {modeDisplay ? <div className="fd-route-banner__mode">{modeDisplay}</div> : null}
         </div>
         <div className="fd-route-banner__pod">
-          <span className="fd-route-banner__label">Destination (POD)</span>
-          <span className="fd-route-banner__code">{pod}</span>
+          <span className="fd-route-banner__label">{destLabel}</span>
+          <span className="fd-route-banner__code">{dest}</span>
         </div>
       </div>
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        Updates from <strong className="font-medium text-slate-700 dark:text-slate-300">port code + city</strong> in Origin / Destination below.
+        Fills in from the origin and destination you enter below.
       </p>
     </div>
   )
@@ -191,7 +201,7 @@ export function FreightCargoLinesSection({ form, setForm, commodityError }) {
   return (
     <div className="space-y-4">
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        One block per physical cargo line (separate from pricing line items later). At least one description is required.
+        Add one line per type of cargo. At least one line needs a description.
       </p>
       {cargoLines.map((row, i) => (
         <div

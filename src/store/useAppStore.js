@@ -1,7 +1,9 @@
+import { clearAllFormDrafts } from '../utils/formDrafts'
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import { nanoid } from 'nanoid'
 import { STORAGE_KEY } from '../services/storageService'
+import { getImpersonation, isImpersonationTab, showImpersonationEnded } from '../services/impersonation'
 import {
   readUsers,
   createUserRecord,
@@ -15,6 +17,8 @@ import {
 import { createDefaultEmailTemplates, mergeEmailTemplatesWithDefaults } from '../services/defaultEmailTemplates'
 import { clearLastActivityAt } from '../services/sessionIdle'
 import { isApiMode } from '../services/apiMode'
+import { isCompleteAuthUser } from '../utils/authSession'
+import { resetRequestLoading } from '../services/requestLoading'
 import * as crmApi from '../services/crmApi'
 import { clientToApiWrite } from '../services/clientApiWrite'
 import { enquiryToApiWrite } from '../services/enquiryApiWrite'
@@ -28,11 +32,25 @@ import {
   formatBusinessCode,
   normalizeModuleConvention,
 } from '../services/businessCodeGenerator'
+import { DEFAULT_THEME_ID, getPreset, normalizeThemeId, presetFontPairId } from '../theme/presets'
 import {
-  CHROME_THEME_FREIGHT_DESK,
-  applyChromeThemeToDocument,
-  normalizeChromeTheme,
-} from '../theme/chromeThemes'
+  DEFAULT_COLOR_MODE,
+  applyThemeToDocument,
+  normalizeColorMode,
+  resolveMode,
+  sanitizeOverrides,
+} from '../theme/applyTheme'
+import {
+  COLOR_TOKEN_KEYS,
+  DEFAULT_ANIMATION_SPEED,
+  DEFAULT_DENSITY,
+  SCALAR_TOKEN_KEYS,
+  normalizeAnimationSpeed,
+  normalizeDensity,
+  normalizeHex,
+} from '../theme/tokens'
+import { primaryPaletteColor } from '../theme/primaryPalettes'
+import { DEFAULT_FONT_PAIR_ID, normalizeFontPairId } from '../theme/fontPairs'
 import { defaultAppBranding, normalizeAppBranding } from '../services/appBranding'
 import { canEditSettings } from '../utils/permissions'
 import { resolveIsSuperUser } from '../hooks/useIsSuperUser'
@@ -51,14 +69,27 @@ function canPersistBrevoSettings(get) {
   return canEditSettings(user.role, resolveIsSuperUser(user, users))
 }
 
+/** The e-mail settings people can type; used to tell saved from unsaved. */
+export function brevoEditableKey(b) {
+  const v = b || {}
+  return JSON.stringify([v.apiKey || '', v.senderEmail || '', v.senderName || '', v.replyToEmail || '', v.organizationName || ''])
+}
+
+function markBrevoSaved(sent) {
+  useAppStore.setState({ brevoSaved: { ...sent } })
+}
+
 function scheduleBrevoSettingsSync(get) {
   if (!isApiMode() || !canPersistBrevoSettings(get)) return
   clearTimeout(brevoApiSyncTimer)
   brevoApiSyncTimer = setTimeout(async () => {
     brevoApiSyncTimer = null
+    const sent = get().brevoSettings
     try {
-      await crmApi.apiPutBrevoSettings(get().brevoSettings)
+      await crmApi.apiPutBrevoSettings(sent)
+      markBrevoSaved(sent)
     } catch (e) {
+      // Left unsaved: the Settings save bar shows it and Save retries with a visible error.
       console.warn('Brevo settings sync failed', e)
     }
   }, 750)
@@ -71,7 +102,9 @@ export async function flushBrevoSettingsToApi() {
   brevoApiSyncTimer = null
   const state = useAppStore.getState()
   if (!canPersistBrevoSettings(() => state)) return { ok: true, skipped: true }
-  await crmApi.apiPutBrevoSettings(state.brevoSettings)
+  const sent = state.brevoSettings
+  await crmApi.apiPutBrevoSettings(sent)
+  markBrevoSaved(sent)
   return { ok: true }
 }
 
@@ -80,6 +113,19 @@ function nowIso() {
 }
 
 const initialAuth = () => ({ token: null, user: null })
+
+/**
+ * Bumped on every logout so an in-flight `/auth/me` cannot resurrect a session
+ * after the user was already cleared by a 401 elsewhere.
+ */
+let authSessionEpoch = 0
+/** Dedupes concurrent login + MainLayout / Strict Mode shell bootstraps. */
+let bootstrapInFlight = null
+
+function bumpAuthSessionEpoch() {
+  authSessionEpoch += 1
+  return authSessionEpoch
+}
 
 /** @deprecated use seedUsersDefault from usersJsonStorage — kept for external imports */
 export function seedUsers() {
@@ -100,6 +146,8 @@ function hasSessionRole(role) {
 function defaultBrevoSettings() {
   return {
     apiKey: '',
+    apiKeySet: false,
+    apiKeyHint: '',
     senderEmail: '',
     senderName: '',
     replyToEmail: '',
@@ -200,9 +248,33 @@ export const useAppStore = create(
       crmCounts: {},
       listPageSize: 100,
       auth: initialAuth(),
-      uiTheme: 'light',
-      /** Visual chrome: FreightDesk (default) or Vuestic. */
-      chromeTheme: CHROME_THEME_FREIGHT_DESK,
+      /** @deprecated Mirror of the resolved light/dark mode; use `colorMode`. */
+      uiTheme: resolveMode(DEFAULT_COLOR_MODE),
+      /** @deprecated Mirror of `themeId`, kept for older persisted blobs. */
+      chromeTheme: DEFAULT_THEME_ID,
+      /**
+       * True after a successful API shell bootstrap this session.
+       * Not persisted — empty CRM lists are normal; never gate on list lengths.
+       */
+      crmShellReady: false,
+      /** Active theme preset id — see `src/theme/presets`. */
+      themeId: DEFAULT_THEME_ID,
+      /**
+       * True once this user picks their own look (theme menu or Settings). The
+       * workspace appearance from the server then no longer overrides it on
+       * load; "Reset appearance" clears it so the workspace default applies.
+       */
+      appearanceUserSet: false,
+      /** Google Font pair id — see `src/theme/fontPairs` (default Open Sans). */
+      fontPairId: DEFAULT_FONT_PAIR_ID,
+      /** `light` | `dark` | `system` (system follows `prefers-color-scheme`). */
+      colorMode: DEFAULT_COLOR_MODE,
+      /** `comfortable` | `compact` | `dense` — control/row sizing only. */
+      density: DEFAULT_DENSITY,
+      /** `fast` | `normal` | `slow` — scales motion durations. */
+      animationSpeed: DEFAULT_ANIMATION_SPEED,
+      /** Per-mode partial token map layered over the preset: `{ light: {}, dark: {} }`. */
+      themeOverrides: {},
       /** Global guided tour (synced to API ui_settings when in API mode). */
       appTourEnabled: true,
       quickEnquiryBotEnabled: true,
@@ -218,6 +290,8 @@ export const useAppStore = create(
       /** Last used sequence per module; next id uses last+1. */
       codeCounters: { enquiry: 0, quotation: 0, invoice: 0 },
       brevoSettings: defaultBrevoSettings(),
+      /** Last e-mail settings the server accepted (not persisted). */
+      brevoSaved: defaultBrevoSettings(),
       appBranding: defaultAppBranding(),
       emailTemplates: createDefaultEmailTemplates().map(normalizeEmailTemplate),
 
@@ -258,17 +332,112 @@ export const useAppStore = create(
         })
       },
 
-      setUiTheme: (uiTheme) => {
-        set({ uiTheme })
-        if (typeof document !== 'undefined') {
-          document.documentElement.classList.toggle('dark', uiTheme === 'dark')
-        }
+      // —— Appearance / theme engine ——
+      // ThemeProvider is the runtime DOM writer. Setters only update store state
+      // so a single effect applies (avoids double resolveThemeVars per click).
+
+      setThemeId: (themeId) => {
+        const id = normalizeThemeId(themeId)
+        const preset = getPreset(id)
+        set({
+          themeId: id,
+          chromeTheme: id,
+          appearanceUserSet: true,
+          // A three-colour preset brings its own typeface and (for Desk) its paper mode;
+          // the user can still change either afterwards.
+          ...(preset?.fontPairId ? { fontPairId: normalizeFontPairId(preset.fontPairId) } : {}),
+          ...(preset?.preferredMode ? { colorMode: preset.preferredMode, uiTheme: preset.preferredMode } : {}),
+        })
       },
 
+      setFontPairId: (fontPairId) => {
+        set({ fontPairId: normalizeFontPairId(fontPairId), appearanceUserSet: true })
+      },
+
+      setColorMode: (colorMode) => {
+        const mode = normalizeColorMode(colorMode)
+        set({ colorMode: mode, uiTheme: resolveMode(mode), appearanceUserSet: true })
+      },
+
+      /** @deprecated Use `setColorMode`. Retained for existing dark-mode toggles. */
+      setUiTheme: (uiTheme) => {
+        get().setColorMode(uiTheme === 'dark' ? 'dark' : 'light')
+      },
+
+      /** @deprecated Use `setThemeId`. */
       setChromeTheme: (chromeTheme) => {
-        const next = normalizeChromeTheme(chromeTheme)
-        set({ chromeTheme: next })
-        applyChromeThemeToDocument(next)
+        get().setThemeId(chromeTheme)
+      },
+
+      setDensity: (density) => {
+        set({ density: normalizeDensity(density), appearanceUserSet: true })
+      },
+
+      setAnimationSpeed: (animationSpeed) => {
+        set({ animationSpeed: normalizeAnimationSpeed(animationSpeed), appearanceUserSet: true })
+      },
+
+      /**
+       * Override one token for one mode. Pass `null`/`''` to fall back to the
+       * preset value; colour keys are hex, scalar keys are numbers.
+       */
+      setThemeOverride: (mode, key, value) => {
+        const m = mode === 'dark' ? 'dark' : 'light'
+        const isColor = COLOR_TOKEN_KEYS.includes(key)
+        const isScalar = SCALAR_TOKEN_KEYS.includes(key)
+        if (!isColor && !isScalar) return
+        set((s) => {
+          const current = { ...(s.themeOverrides?.[m] || {}) }
+          if (value === null || value === undefined || value === '') delete current[key]
+          else current[key] = isColor ? normalizeHex(value) : Number(value)
+          const next = { ...(s.themeOverrides || {}), [m]: current }
+          if (Object.keys(current).length === 0) delete next[m]
+          return { themeOverrides: next, appearanceUserSet: true }
+        })
+      },
+
+      /** Drop overrides for one mode, or all modes when `mode` is omitted. */
+      resetThemeOverrides: (mode) => {
+        set((s) => {
+          if (!mode) return { themeOverrides: {} }
+          const next = { ...(s.themeOverrides || {}) }
+          delete next[mode === 'dark' ? 'dark' : 'light']
+          return { themeOverrides: next }
+        })
+      },
+
+      /**
+       * Set the brand colour from a named palette. Writes `primary` + `link` for
+       * both modes so the brand survives a light/dark switch; hover, soft tint,
+       * focus ring and readable ink are re-derived downstream.
+       */
+      setPrimaryPalette: (paletteId) => {
+        const light = primaryPaletteColor(paletteId, 'light')
+        const dark = primaryPaletteColor(paletteId, 'dark')
+        if (!light || !dark) return
+        set((s) => ({
+          appearanceUserSet: true,
+          themeOverrides: {
+            ...(s.themeOverrides || {}),
+            light: { ...(s.themeOverrides?.light || {}), primary: light, link: light },
+            dark: { ...(s.themeOverrides?.dark || {}), primary: dark, link: dark },
+          },
+        }))
+      },
+
+      /** Restore the shipped defaults for the whole appearance section. */
+      resetAppearance: () => {
+        set({
+          themeId: DEFAULT_THEME_ID,
+          chromeTheme: DEFAULT_THEME_ID,
+          fontPairId: DEFAULT_FONT_PAIR_ID,
+          colorMode: DEFAULT_COLOR_MODE,
+          density: DEFAULT_DENSITY,
+          animationSpeed: DEFAULT_ANIMATION_SPEED,
+          themeOverrides: {},
+          uiTheme: resolveMode(DEFAULT_COLOR_MODE),
+          appearanceUserSet: false,
+        })
       },
 
       setAppTourEnabled: async (enabled) => {
@@ -382,7 +551,7 @@ export const useAppStore = create(
       /**
        * @returns {Promise<{ ok: true } | { ok: false, error: string }>}
        */
-      login: async (email, password = '') => {
+      login: async (email, password = '', opts = {}) => {
         const em = String(email).trim().toLowerCase()
         if (!isApiMode()) {
           const list = get().users || []
@@ -406,11 +575,24 @@ export const useAppStore = create(
           return { ok: true }
         }
         try {
-          const loginRes = await crmApi.apiLogin(em, password || undefined)
-          const accessToken = loginRes.accessToken ?? loginRes.access_token
+          const loginRes = await crmApi.apiLogin(em, password || undefined, opts)
+          if (loginRes.mfaRequired || loginRes.mfa_required) {
+            return {
+              ok: false,
+              mfaRequired: true,
+              mfaToken: loginRes.mfaToken || loginRes.mfa_token,
+            }
+          }
           const mustChangeFromLogin = Boolean(loginRes.mustChangePassword ?? loginRes.must_change_password)
-          set({ auth: { token: accessToken, user: null } })
-          const me = await crmApi.apiFetchMe()
+          // Prefer httpOnly cookie when same-origin (Vite proxy). Keep Bearer from the login
+          // body when the UI talks cross-origin to the API (e.g. localhost → 127.0.0.1:8000),
+          // because SameSite=Lax cookies are not sent on that XHR and /auth/me would 401.
+          const accessToken = loginRes.access_token || loginRes.accessToken || null
+          // Do not write token-only auth into the store — Login redirects on isAuthed
+          // and would mount ProtectedRoute while bootstrap is still fetching clients.
+          const me = await crmApi.apiFetchMe(
+            accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {},
+          )
           const userObj = {
             id: me.id,
             email: me.email,
@@ -419,6 +601,15 @@ export const useAppStore = create(
             isSuperUser: me.role === 'admin' ? Boolean(me.isSuperUser ?? me.is_super_user) : false,
             clientId: me.clientId ?? null,
             mustChangePassword: Boolean(me.mustChangePassword ?? mustChangeFromLogin),
+            tenantId: me.tenantId ?? me.tenant_id ?? null,
+            tenantSlug: me.tenantSlug ?? me.tenant_slug ?? null,
+            isPlatformAdmin: Boolean(me.isPlatformAdmin ?? me.is_platform_admin),
+            impersonation: me.impersonation || null,
+            enabledModules: Array.isArray(me.enabledModules)
+              ? me.enabledModules
+              : Array.isArray(me.enabled_modules)
+                ? me.enabled_modules
+                : [],
           }
           set({
             auth: {
@@ -426,9 +617,9 @@ export const useAppStore = create(
               user: userObj,
             },
           })
-          if (userObj.role !== 'client_portal') {
-            await get().bootstrapFromApi()
-          } else {
+          // Shell bootstrap is owned by MainLayout (`crmShellReady`) so Login does
+          // not hold the UI on `/clients` while ProtectedRoute re-checks `/me`.
+          if (userObj.role === 'client_portal') {
             const b = await crmApi.apiGetCrmBranding()
             set({ appBranding: normalizeAppBranding(b) })
           }
@@ -440,48 +631,141 @@ export const useAppStore = create(
         }
       },
 
-      bootstrapFromApi: async () => {
+      bootstrapFromApi: async (opts = {}) => {
         if (!isApiMode()) return
-        const b = await crmApi.apiBootstrap()
-        set({
-          clients: b.clients,
-          enquiries: b.enquiries.map((row) => normalizeEnquiry({ ...row, id: row.id })),
-          quotations: b.quotations,
-          invoices: b.invoices,
-          crmCounts: b.crmCounts || {},
-          listPageSize: b.listPageSize || crmApi.DEFAULT_LIST_PAGE_SIZE,
-          users: (b.users || [])
-            .filter((u) => u && typeof u === 'object' && (u.email || u.id))
-            .map((u) => ({
-              id: u.id,
-              email: u.email || '',
-              name: u.name || '',
-              role: u.role || 'sales',
-              isSuperUser: u.role === 'admin' ? Boolean(u.isSuperUser ?? u.is_super_user) : false,
-              avatar_url: u.avatar_url ?? u.avatarUrl ?? null,
-              clientId: u.clientId ?? u.client_id ?? null,
-              mustChangePassword: Boolean(u.mustChangePassword),
-              createdAt: u.createdAt || nowIso(),
-            })),
-          brevoSettings: { ...defaultBrevoSettings(), ...b.brevoSettings },
-          appBranding: normalizeAppBranding(b.appBranding),
-          appTourEnabled: b.uiSettings?.appTourEnabled !== false,
-          quickEnquiryBotEnabled: b.uiSettings?.quickEnquiryBotEnabled !== false,
-          bulkImportSyncLimit: b.uiSettings?.bulkImportSyncLimit ?? 50,
-          bulkImportMaxRows: b.uiSettings?.bulkImportMaxRows ?? 10000,
-          bulkImportWorkerBatchSize: b.uiSettings?.bulkImportWorkerBatchSize ?? 20,
-          emailTemplates: mergeEmailTemplatesWithDefaults(b.emailTemplates).map(normalizeEmailTemplate),
+        if (!opts.force && get().crmShellReady) return
+        if (bootstrapInFlight) {
+          await bootstrapInFlight
+          if (!opts.force && get().crmShellReady) return
+        }
+        bootstrapInFlight = (async () => {
+          const b = await crmApi.apiBootstrap()
+          set({
+            clients: b.clients,
+            enquiries: b.enquiries.map((row) => normalizeEnquiry({ ...row, id: row.id })),
+            quotations: b.quotations,
+            invoices: b.invoices,
+            crmCounts: b.crmCounts || {},
+            listPageSize: b.listPageSize || crmApi.DEFAULT_LIST_PAGE_SIZE,
+            users: (b.users || [])
+              .filter((u) => u && typeof u === 'object' && (u.email || u.id))
+              .map((u) => ({
+                id: u.id,
+                email: u.email || '',
+                name: u.name || '',
+                role: u.role || 'sales',
+                isSuperUser: u.role === 'admin' ? Boolean(u.isSuperUser ?? u.is_super_user) : false,
+                avatar_url: u.avatar_url ?? u.avatarUrl ?? null,
+                clientId: u.clientId ?? u.client_id ?? null,
+                mustChangePassword: Boolean(u.mustChangePassword),
+                createdAt: u.createdAt || nowIso(),
+              })),
+            brevoSettings: { ...defaultBrevoSettings(), ...b.brevoSettings },
+            brevoSaved: { ...defaultBrevoSettings(), ...b.brevoSettings },
+            appBranding: normalizeAppBranding(b.appBranding),
+            ...(b.appearance && !get().appearanceUserSet
+              ? {
+                  themeId: normalizeThemeId(b.appearance.themeId),
+                  chromeTheme: normalizeThemeId(b.appearance.themeId),
+                  colorMode: normalizeColorMode(b.appearance.colorMode),
+                  fontPairId: normalizeFontPairId(
+                    b.appearance.fontPairId || presetFontPairId(b.appearance.themeId, DEFAULT_FONT_PAIR_ID),
+                  ),
+                  density: normalizeDensity(b.appearance.density),
+                  animationSpeed: normalizeAnimationSpeed(b.appearance.animationSpeed),
+                  ...(b.appearance.primaryOverride
+                    ? {
+                        themeOverrides: {
+                          light: { primary: b.appearance.primaryOverride },
+                          dark: { primary: b.appearance.primaryOverride },
+                        },
+                      }
+                    : {}),
+                }
+              : {}),
+            appTourEnabled: b.uiSettings?.appTourEnabled !== false,
+            quickEnquiryBotEnabled: b.uiSettings?.quickEnquiryBotEnabled !== false,
+            bulkImportSyncLimit: b.uiSettings?.bulkImportSyncLimit ?? 50,
+            bulkImportMaxRows: b.uiSettings?.bulkImportMaxRows ?? 10000,
+            bulkImportWorkerBatchSize: b.uiSettings?.bulkImportWorkerBatchSize ?? 20,
+            emailTemplates: mergeEmailTemplatesWithDefaults(b.emailTemplates).map(normalizeEmailTemplate),
+            crmShellReady: true,
+          })
+        })().finally(() => {
+          bootstrapInFlight = null
         })
+        await bootstrapInFlight
       },
 
       logout: () => {
+        bumpAuthSessionEpoch()
+        clearAllFormDrafts()
         clearLastActivityAt()
-        set({ auth: initialAuth() })
+        resetRequestLoading()
+        set({ auth: initialAuth(), crmShellReady: false })
+        if (isApiMode() && getImpersonation()) {
+          // Logging out of an impersonated tab ends the impersonation only; the browser's own
+          // (super admin) session stays signed in.
+          void crmApi.apiLogout().finally(() => showImpersonationEnded('ended'))
+          return
+        }
+        if (isApiMode()) {
+          void crmApi.apiLogout()
+        }
+      },
+
+      /** Rehydrate cookie session after page load (API mode). */
+      restoreSessionFromCookie: async (opts = {}) => {
+        if (!isApiMode()) return false
+        const epoch = authSessionEpoch
+        try {
+          const me = await crmApi.apiFetchMe({ signal: opts.signal })
+          if (epoch !== authSessionEpoch) return false
+          const userObj = {
+            id: me.id,
+            email: me.email,
+            name: me.name,
+            role: me.role,
+            isSuperUser: me.role === 'admin' ? Boolean(me.isSuperUser ?? me.is_super_user) : false,
+            clientId: me.clientId ?? null,
+            mustChangePassword: Boolean(me.mustChangePassword),
+            tenantId: me.tenantId ?? me.tenant_id ?? null,
+            tenantSlug: me.tenantSlug ?? me.tenant_slug ?? null,
+            isPlatformAdmin: Boolean(me.isPlatformAdmin ?? me.is_platform_admin),
+            impersonation: me.impersonation || null,
+            enabledModules: Array.isArray(me.enabledModules)
+              ? me.enabledModules
+              : Array.isArray(me.enabled_modules)
+                ? me.enabled_modules
+                : [],
+          }
+          if (!isCompleteAuthUser(userObj)) {
+            if (epoch === authSessionEpoch) set({ auth: initialAuth() })
+            return false
+          }
+          set({ auth: { token: null, user: userObj } })
+          return true
+        } catch (e) {
+          // StrictMode remount / timeout abort must not wipe a concurrent good session.
+          const canceled =
+            e?.code === 'ERR_CANCELED' ||
+            e?.name === 'CanceledError' ||
+            e?.name === 'AbortError' ||
+            opts.signal?.aborted
+          if (canceled) {
+            // Aborted probe must not treat a persisted profile as an authenticated session.
+            return false
+          }
+          if (epoch === authSessionEpoch) {
+            set({ auth: initialAuth() })
+          }
+          return false
+        }
       },
 
       clearAllData: () => {
         if (isApiMode()) {
-          set({ auth: initialAuth() })
+          set({ auth: initialAuth(), crmShellReady: false })
           if (typeof document !== 'undefined') {
             document.documentElement.classList.remove('dark')
           }
@@ -495,20 +779,16 @@ export const useAppStore = create(
           quotations: [],
           invoices: [],
           auth: initialAuth(),
-          uiTheme: 'light',
-          chromeTheme: CHROME_THEME_FREIGHT_DESK,
           locale: I18N_DEFAULT_LOCALE,
           enabledLocales: [...I18N_ALL_CODES],
           codeConventions: defaultCodeConventions(),
           codeCounters: { enquiry: 0, quotation: 0, invoice: 0 },
           brevoSettings: defaultBrevoSettings(),
+          brevoSaved: defaultBrevoSettings(),
           appBranding: defaultAppBranding(),
           emailTemplates: createDefaultEmailTemplates().map(normalizeEmailTemplate),
         })
-        if (typeof document !== 'undefined') {
-          document.documentElement.classList.remove('dark')
-          applyChromeThemeToDocument(CHROME_THEME_FREIGHT_DESK)
-        }
+        get().resetAppearance()
       },
 
       setAppBranding: (partial) => {
@@ -635,11 +915,13 @@ export const useAppStore = create(
             error: `Cannot delete: client is referenced by ${refs.join(', ')}. Remove those records first.`,
           }
         }
+        const removed = get().clients.find((c) => c.id === id) || null
+        let undoId = null
         if (isApiMode()) {
-          await crmApi.apiDeleteClient(id)
+          undoId = await crmApi.apiDeleteClient(id)
         }
         set((s) => ({ clients: s.clients.filter((c) => c.id !== id) }))
-        return { ok: true }
+        return { ok: true, undoId, removed }
       },
 
       // —— Enquiries ——
@@ -705,10 +987,13 @@ export const useAppStore = create(
       },
 
       deleteEnquiry: async (id) => {
+        const removed = get().enquiries.find((e) => e.id === id) || null
+        let undoId = null
         if (isApiMode()) {
-          await crmApi.apiDeleteEnquiry(id)
+          undoId = await crmApi.apiDeleteEnquiry(id)
         }
         set((s) => ({ enquiries: s.enquiries.filter((e) => e.id !== id) }))
+        return { undoId, removed }
       },
 
       // —— Quotations ——
@@ -802,10 +1087,13 @@ export const useAppStore = create(
       },
 
       deleteQuotation: async (id) => {
+        const removed = get().quotations.find((q) => q.id === id) || null
+        let undoId = null
         if (isApiMode()) {
-          await crmApi.apiDeleteQuotation(id)
+          undoId = await crmApi.apiDeleteQuotation(id)
         }
         set((s) => ({ quotations: s.quotations.filter((q) => q.id !== id) }))
+        return { undoId, removed }
       },
 
       // —— Invoices ——
@@ -854,10 +1142,29 @@ export const useAppStore = create(
       },
 
       deleteInvoice: async (id) => {
+        const removed = get().invoices.find((inv) => inv.id === id) || null
+        let undoId = null
         if (isApiMode()) {
-          await crmApi.apiDeleteInvoice(id)
+          undoId = await crmApi.apiDeleteInvoice(id)
         }
         set((s) => ({ invoices: s.invoices.filter((inv) => inv.id !== id) }))
+        return { undoId, removed }
+      },
+
+      /**
+       * Undo a delete. In API mode the server puts the record (and everything removed with it)
+       * back; the local copy taken at delete time is shown again straight away.
+       * @param {{ undoId?: string|null, entityType: 'client'|'enquiry'|'quotation'|'invoice', removed?: object|null }} args
+       */
+      restoreDeleted: async ({ undoId, entityType, removed }) => {
+        if (isApiMode()) {
+          if (!undoId) throw new Error('Nothing to restore')
+          await crmApi.apiRestoreDeleted(undoId)
+        }
+        const key = { client: 'clients', enquiry: 'enquiries', quotation: 'quotations', invoice: 'invoices' }[entityType]
+        if (key && removed?.id) {
+          set((s) => ({ [key]: [removed, ...s[key].filter((r) => r.id !== removed.id)] }))
+        }
       },
 
       /** Merge one invoice row from GET /api/invoices/:id (deep links, PDF flow). */
@@ -898,7 +1205,8 @@ export const useAppStore = create(
       },
 
       hydrateBrevoSettings: (settings) => {
-        set({ brevoSettings: { ...defaultBrevoSettings(), ...(settings || {}) } })
+        const next = { ...defaultBrevoSettings(), ...(settings || {}) }
+        set({ brevoSettings: next, brevoSaved: next })
       },
 
       resetEmailTemplatesToDefaults: async () => {
@@ -1049,13 +1357,26 @@ export const useAppStore = create(
     }),
     {
       name: STORAGE_KEY,
-      version: 12,
+      // An impersonation tab keeps its state to itself (sessionStorage), never the super admin's.
+      storage: createJSONStorage(() => (isImpersonationTab() ? sessionStorage : localStorage)),
+      version: 17,
       partialize: (state) => {
         const api = isApiMode()
+        // Never persist JWT — cookie session + user profile only
+        const rawUser = state.auth?.user || null
+        const authSafe = {
+          token: null,
+          user: isCompleteAuthUser(rawUser) ? rawUser : null,
+        }
         const base = {
-          auth: state.auth,
-          uiTheme: state.uiTheme,
-          chromeTheme: state.chromeTheme,
+          auth: authSafe,
+          themeId: state.themeId,
+          fontPairId: state.fontPairId,
+          colorMode: state.colorMode,
+          density: state.density,
+          animationSpeed: state.animationSpeed,
+          themeOverrides: state.themeOverrides,
+          appearanceUserSet: state.appearanceUserSet,
           appTourEnabled: state.appTourEnabled,
           quickEnquiryBotEnabled: state.quickEnquiryBotEnabled,
           bulkImportSyncLimit: state.bulkImportSyncLimit,
@@ -1124,7 +1445,7 @@ export const useAppStore = create(
           next.codeCounters = mergePersistedCodeCounters(next.codeCounters)
         }
         if (version < 9) {
-          next.chromeTheme = normalizeChromeTheme(next.chromeTheme)
+          next.chromeTheme = normalizeThemeId(next.chromeTheme)
         }
         if (version < 10) {
           next.appBranding = normalizeAppBranding(next.appBranding)
@@ -1135,14 +1456,71 @@ export const useAppStore = create(
         if (version < 12) {
           next.quickEnquiryBotEnabled = next.quickEnquiryBotEnabled !== false
         }
+        if (version < 13) {
+          // Drop any persisted JWT from older versions
+          if (next.auth && typeof next.auth === 'object') {
+            next.auth = { token: null, user: next.auth.user || null }
+          }
+        }
+        if (version < 14) {
+          // Theme engine: chromeTheme → themeId, uiTheme → colorMode.
+          next.themeId = normalizeThemeId(next.themeId ?? next.chromeTheme)
+          next.chromeTheme = next.themeId
+          next.colorMode = normalizeColorMode(next.colorMode ?? next.uiTheme)
+          next.density = normalizeDensity(next.density)
+          next.animationSpeed = normalizeAnimationSpeed(next.animationSpeed)
+          next.themeOverrides = sanitizeOverrides(next.themeOverrides)
+        }
+        if (version < 15) {
+          next.fontPairId = normalizeFontPairId(next.fontPairId)
+        }
+        if (version < 16) {
+          // Drop incomplete auth.user blobs (SPA HTML misread as `/me`).
+          const u = next.auth?.user
+          if (u && !isCompleteAuthUser(u)) {
+            next.auth = { token: null, user: null }
+          }
+        }
+        if (version < 17) {
+          // Harbour becomes the default look. Users still on the previous house
+          // default (FreightDesk, no custom colours) move to Harbour navy with
+          // Open Sans; anyone who picked another preset or customised keeps it.
+          const onOldDefault =
+            (next.themeId ?? next.chromeTheme ?? 'freightDesk') === 'freightDesk' &&
+            Object.keys(next.themeOverrides || {}).length === 0
+          if (onOldDefault) {
+            next.themeId = 'harbour'
+            next.chromeTheme = 'harbour'
+            next.colorMode = 'dark'
+            next.uiTheme = 'dark'
+            if (!next.fontPairId || next.fontPairId === 'ibmPlex') next.fontPairId = 'openSans'
+          }
+        }
         return next
       },
       onRehydrateStorage: () => (state) => {
-        if (typeof document !== 'undefined') {
-          if (state?.uiTheme === 'dark') document.documentElement.classList.add('dark')
-          else document.documentElement.classList.remove('dark')
-          applyChromeThemeToDocument(state?.chromeTheme ?? CHROME_THEME_FREIGHT_DESK)
+        // Persisted appearance may predate the theme engine or have been edited
+        // by hand, so re-normalize through setState (mutating `state` here would
+        // not reach subscribers) and push it to the DOM immediately.
+        const themeId = normalizeThemeId(state?.themeId ?? state?.chromeTheme)
+        const colorMode = normalizeColorMode(state?.colorMode ?? state?.uiTheme)
+        const fontPairId = normalizeFontPairId(state?.fontPairId)
+        const appearance = {
+          themeId,
+          chromeTheme: themeId,
+          fontPairId,
+          colorMode,
+          uiTheme: resolveMode(colorMode),
+          density: normalizeDensity(state?.density),
+          animationSpeed: normalizeAnimationSpeed(state?.animationSpeed),
+          themeOverrides: sanitizeOverrides(state?.themeOverrides),
         }
+        const scrubAuth =
+          state?.auth?.user && !isCompleteAuthUser(state.auth.user)
+            ? { auth: { token: null, user: null } }
+            : {}
+        useAppStore.setState({ ...appearance, ...scrubAuth })
+        applyThemeToDocument({ ...appearance, overrides: appearance.themeOverrides })
         queueMicrotask(() => {
           useAppStore.getState().hydrateUsersFromJson()
         })

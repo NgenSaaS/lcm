@@ -1,24 +1,28 @@
-﻿import { useState, useEffect } from 'react'
-import { useNavigate, useLocation, Navigate, useSearchParams } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { useNavigate, useLocation, Navigate, useSearchParams } from 'react-router'
 import { motion } from 'framer-motion'
 import { useAppStore } from '../store/useAppStore'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { FormField } from '../components/forms/FormField'
 import { AppBrandMark } from '../components/branding/AppBrandMark'
-import { useAppBranding } from '../hooks/useAppBranding'
+import { useMarketingBrand } from '../hooks/useMarketingBrand'
 import { toast } from 'sonner'
 import { LoginFreightHeroDesktop, LoginFreightHeroMobile } from '../components/login/LoginFreightHero'
 
+import { selectIsAuthenticated } from '../utils/authSession'
+
 export function LoginPage() {
-  const { name } = useAppBranding()
+  const { name } = useMarketingBrand()
   const navigate = useNavigate()
   const location = useLocation()
-  const token = useAppStore((s) => s.auth.token)
+  const isAuthed = useAppStore(selectIsAuthenticated)
   const authUser = useAppStore((s) => s.auth.user)
   const login = useAppStore((s) => s.login)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [mfaCode, setMfaCode] = useState('')
+  const [mfaToken, setMfaToken] = useState('')
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [searchParams] = useSearchParams()
@@ -31,32 +35,52 @@ export function LoginPage() {
   }, [idleLogout])
 
   const fromLoc = location.state?.from
+  const platformRequired = Boolean(location.state?.platformRequired)
   const from = fromLoc
     ? `${fromLoc.pathname || '/'}${fromLoc.search || ''}${fromLoc.hash || ''}`
     : '/dashboard'
 
-  if (token) {
-    const deep =
-      fromLoc &&
-      typeof fromLoc.pathname === 'string' &&
-      fromLoc.pathname !== '/login' &&
-      `${fromLoc.pathname}${fromLoc.search || ''}${fromLoc.hash || ''}`
-    const dest =
-      authUser?.role === 'client_portal'
-        ? authUser.mustChangePassword
-          ? '/portal/change-password'
-          : '/portal/enquiries'
-        : deep && deep !== '/'
-          ? deep
-          : '/dashboard'
-    return <Navigate to={dest} replace />
+  useEffect(() => {
+    if (platformRequired) {
+      toast.info('Platform admin sign-in required for the console.', { duration: 7000 })
+    }
+  }, [platformRequired])
+
+  if (isAuthed && !submitting) {
+    // Visiting /platform|/console without platform rights must not bounce into tenant CRM.
+    if (platformRequired && !authUser?.isPlatformAdmin) {
+      /* fall through to login form — PlatformAdminRoute already cleared the session */
+    } else {
+      const deep =
+        fromLoc &&
+        typeof fromLoc.pathname === 'string' &&
+        fromLoc.pathname !== '/login' &&
+        `${fromLoc.pathname}${fromLoc.search || ''}${fromLoc.hash || ''}`
+      const dest =
+        authUser?.role === 'client_portal'
+          ? authUser.mustChangePassword
+            ? '/portal/change-password'
+            : '/portal/enquiries'
+          : authUser?.isPlatformAdmin
+            ? deep &&
+                (String(deep).startsWith('/platform') || String(deep).startsWith('/console'))
+              ? String(deep).startsWith('/console')
+                ? '/platform'
+                : deep
+              : '/platform'
+            : deep && deep !== '/' && !String(deep).startsWith('/platform')
+              ? deep
+              : '/dashboard'
+      return <Navigate to={dest} replace />
+    }
   }
 
   function validate() {
     const e = {}
     if (!email.trim()) e.email = 'Email is required'
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = 'Invalid email'
-    if (!password) e.password = 'Password is required'
+    if (!mfaToken && !password) e.password = 'Password is required'
+    if (mfaToken && !mfaCode.trim()) e.mfaCode = 'MFA code is required'
     setErrors(e)
     return Object.keys(e).length === 0
   }
@@ -69,19 +93,43 @@ export function LoginPage() {
     }
     setSubmitting(true)
     try {
-      const res = await login(email.trim(), password)
+      const res = await login(
+        email.trim(),
+        password,
+        mfaToken ? { mfaToken, mfaCode: mfaCode.trim() } : {},
+      )
+      if (res.mfaRequired) {
+        setMfaToken(res.mfaToken || '')
+        toast.info('Enter your authenticator code')
+        return
+      }
       if (!res.ok) {
         toast.error(res.error)
         return
       }
-      toast.success('Welcome back!')
       const u = useAppStore.getState().auth.user
+      if (platformRequired && !u?.isPlatformAdmin) {
+        toast.error('This account is not a platform admin.')
+        try {
+          await useAppStore.getState().logout()
+        } catch {
+          /* ignore */
+        }
+        return
+      }
+      toast.success('Welcome back!')
       const dest =
         u?.role === 'client_portal'
           ? u.mustChangePassword
             ? '/portal/change-password'
             : '/portal/enquiries'
-          : from
+          : u?.isPlatformAdmin
+            ? from && String(from).startsWith('/platform')
+              ? from
+              : '/platform'
+            : from && !String(from).startsWith('/platform')
+              ? from
+              : '/dashboard'
       navigate(dest, { replace: true })
     } finally {
       setSubmitting(false)
@@ -137,7 +185,7 @@ export function LoginPage() {
                   className="py-3"
                 />
               </FormField>
-              <FormField label="Password" htmlFor="password" error={errors.password} required>
+              <FormField label="Password" htmlFor="password" error={errors.password} required={!mfaToken}>
                 <Input
                   id="password"
                   type="password"
@@ -147,8 +195,23 @@ export function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   error={errors.password}
                   className="py-3"
+                  disabled={Boolean(mfaToken)}
                 />
               </FormField>
+              {mfaToken ? (
+                <FormField label="Authenticator code" htmlFor="mfaCode" error={errors.mfaCode} required>
+                  <Input
+                    id="mfaCode"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="6-digit code"
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value)}
+                    error={errors.mfaCode}
+                    className="py-3"
+                  />
+                </FormField>
+              ) : null}
 
               <Button
                 type="submit"

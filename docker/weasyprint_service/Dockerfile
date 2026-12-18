@@ -17,6 +17,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY main.py .
 
+RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app
+USER 10001
+
 EXPOSE 8080
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=25s --retries=3 \

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>nGenSaaS Field — all screens</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="gallery-head">
+    <p class="kicker">APPS/MOBILE-V2</p>
+    <h1>nGenSaaS Field mockups</h1>
+    <p>
+      Every screen in the rebuilt field app (Sales, Pricing, Client Portal). FreightDesk skin —
+      IBM Plex, primary <code>#2563eb</code>, zero radius. Open a frame in a new tab for a
+      screenshot-sized 390×844 phone.
+    </p>
+    <nav class="gallery-nav">
+      <a href="#auth">Auth</a>
+      <a href="#sales">Sales</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#portal">Portal</a>
+    </nav>
+  </header>
+
+  <h2 id="auth" class="gallery-head" style="font-size:18px;padding-bottom:0">Auth</h2>
+  <section class="gallery">
+    <figure class="shot">
+      <h2>Tenant</h2>
+      <p>/workspace</p>
+      <div class="shot-frame"><iframe src="01-workspace.html" title="Tenant"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Sign in</h2>
+      <p>/login</p>
+      <div class="shot-frame"><iframe src="02-login.html" title="Sign in"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>MFA</h2>
+      <p>/login (verify)</p>
+      <div class="shot-frame"><iframe src="03-login-mfa.html" title="MFA"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Biometric lock</h2>
+      <p>overlay after background</p>
+      <div class="shot-frame"><iframe src="04-lock.html" title="Lock"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Not found</h2>
+      <p>/+not-found</p>
+      <div class="shot-frame"><iframe src="05-not-found.html" title="Not found"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Denied role</h2>
+      <p>boss / admin → desktop CRM</p>
+      <div class="shot-frame"><iframe src="06-denied-role.html" title="Denied role"></iframe></div>
+    </figure>
+  </section>
+
+  <h2 id="sales" class="gallery-head" style="font-size:18px;padding-bottom:0">Sales</h2>
+  <section class="gallery">
+    <figure class="shot">
+      <h2>Home</h2>
+      <p>/(sales) — status KPIs + recent enquiries</p>
+      <div class="shot-frame"><iframe src="10-sales-home.html" title="Sales home"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Clients</h2>
+      <p>/(sales)/clients</p>
+      <div class="shot-frame"><iframe src="11-sales-clients.html" title="Clients"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>New client</h2>
+      <p>bottom sheet — company, contact, email, phone</p>
+      <div class="shot-frame"><iframe src="12-sales-clients-create.html" title="New client"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Client detail</h2>
+      <p>/client/[id]</p>
+      <div class="shot-frame"><iframe src="13-sales-client-detail.html" title="Client detail"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Enquiries</h2>
+      <p>/(sales)/enquiries — New / In Progress / Quoted / Closed</p>
+      <div class="shot-frame"><iframe src="14-sales-enquiries.html" title="Enquiries"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>New enquiry</h2>
+      <p>compact sheet — not the desktop 800-line form</p>
+      <div class="shot-frame"><iframe src="15-sales-enquiries-create.html" title="New enquiry"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Enquiry detail</h2>
+      <p>/enquiry/[id] — status + assign pricing user</p>
+      <div class="shot-frame"><iframe src="16-sales-enquiry-detail.html" title="Enquiry detail"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Profile</h2>
+      <p>/(sales)/profile</p>
+      <div class="shot-frame"><iframe src="17-sales-profile.html" title="Sales profile"></iframe></div>
+    </figure>
+  </section>
+
+  <h2 id="pricing" class="gallery-head" style="font-size:18px;padding-bottom:0">Pricing</h2>
+  <section class="gallery">
+    <figure class="shot">
+      <h2>Inbox</h2>
+      <p>/(pricing) — assigned enquiries</p>
+      <div class="shot-frame"><iframe src="20-pricing-inbox.html" title="Pricing inbox"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Pricing job</h2>
+      <p>/enquiry/price/[id] — { pricingByUser }</p>
+      <div class="shot-frame"><iframe src="21-pricing-job.html" title="Pricing job"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Profile</h2>
+      <p>/(pricing)/profile</p>
+      <div class="shot-frame"><iframe src="22-pricing-profile.html" title="Pricing profile"></iframe></div>
+    </figure>
+  </section>
+
+  <h2 id="portal" class="gallery-head" style="font-size:18px;padding-bottom:0">Client Portal</h2>
+  <section class="gallery">
+    <figure class="shot">
+      <h2>Quotes</h2>
+      <p>/(portal) — Quote ID, status, amount, enquiry</p>
+      <div class="shot-frame"><iframe src="30-portal-quotes.html" title="Quotes"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Quote detail</h2>
+      <p>/portal/quote/[id]</p>
+      <div class="shot-frame"><iframe src="31-portal-quote-detail.html" title="Quote detail"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Shipments</h2>
+      <p>/(portal)/shipments — tracking, location</p>
+      <div class="shot-frame"><iframe src="32-portal-shipments.html" title="Shipments"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Shipment detail</h2>
+      <p>/portal/shipment/[id] — milestones</p>
+      <div class="shot-frame"><iframe src="33-portal-shipment-detail.html" title="Shipment detail"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Invoices</h2>
+      <p>/(portal)/invoices — invoice ID, payment, total, due</p>
+      <div class="shot-frame"><iframe src="34-portal-invoices.html" title="Invoices"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Invoice detail</h2>
+      <p>/portal/invoice/[id]</p>
+      <div class="shot-frame"><iframe src="35-portal-invoice-detail.html" title="Invoice detail"></iframe></div>
+    </figure>
+    <figure class="shot">
+      <h2>Profile</h2>
+      <p>/(portal)/profile</p>
+      <div class="shot-frame"><iframe src="36-portal-profile.html" title="Portal profile"></iframe></div>
+    </figure>
+  </section>
+</body>
+</html>

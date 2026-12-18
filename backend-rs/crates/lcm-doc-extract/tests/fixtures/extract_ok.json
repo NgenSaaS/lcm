@@ -1,0 +1,15 @@
+{
+  "documentType": "invoice_sheet",
+  "fields": {
+    "customerCompanyName": "Acme Freight",
+    "originCountry": "IN",
+    "hsCode": "8708.99",
+    "commodityDescription": "Auto parts",
+    "internalNotes": "BL: ABC1234567"
+  },
+  "confidence": {
+    "customerCompanyName": 0.95,
+    "hsCode": 0.4,
+    "commodityDescription": 0.91
+  }
+}

@@ -28,9 +28,6 @@ export async function sendTransactionalEmail({
   replyTo,
   attachments,
 }) {
-  if (!apiKey?.trim()) {
-    return { ok: false, error: 'Brevo API key is not configured. Add it in Settings.' }
-  }
   if (!sender?.email?.trim()) {
     return { ok: false, error: 'Sender email is not configured. Set it in Settings → Brevo.' }
   }
@@ -54,14 +51,23 @@ export async function sendTransactionalEmail({
     ...(Array.isArray(attachments) && attachments.length ? { attachment: attachments } : {}),
   }
 
+  // Prefer same-origin / CRM API proxy so the browser never holds the Brevo secret in production.
   const proxied = proxyUrl()
+  if (!proxied && !apiKey?.trim()) {
+    return { ok: false, error: 'Brevo API key is not configured. Add it in Settings.' }
+  }
+
   try {
     const res = await withRequestLoading(async () => {
       if (proxied) {
+        // Dev Vite proxy still accepts apiKey in body; production should use /api/brevo/send (crmApi).
         return fetch(proxied, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ apiKey: apiKey.trim(), payload }),
+          body: JSON.stringify({
+            ...(apiKey?.trim() ? { apiKey: apiKey.trim() } : {}),
+            payload,
+          }),
         })
       }
       return fetch(BREVO_URL, {
@@ -107,8 +113,8 @@ export async function sendTransactionalEmail({
  * Brevo has no simple ping; we validate key format and optional account endpoint.
  * Here we only check local config.
  */
-export function validateBrevoConfig({ apiKey, senderEmail }) {
-  if (!apiKey?.trim()) return { ok: false, error: 'API key is empty' }
+export function validateBrevoConfig({ apiKey, apiKeySet, senderEmail }) {
+  if (!apiKey?.trim() && !apiKeySet) return { ok: false, error: 'API key is empty' }
   if (!senderEmail?.trim()) return { ok: false, error: 'Sender email is empty' }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail.trim())) {
     return { ok: false, error: 'Sender email looks invalid' }

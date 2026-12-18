@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { useAppStore } from '../../store/useAppStore'
 import { useHydrated } from '../../hooks/useHydrated'
 import { Button } from '../../components/ui/Button'
@@ -56,7 +56,7 @@ export function QuoteRespondPage() {
 
     if (isApiMode()) {
       ran.current = true
-      const base = getApiBaseUrl()
+      const base = getApiBaseUrl() || (typeof window !== 'undefined' ? window.location.origin : '')
       if (!base) {
         queueMicrotask(() => setOutcome({ ok: false, error: 'bad_link' }))
         return

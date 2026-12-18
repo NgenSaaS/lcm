@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router'
 import { useAppStore } from '../../store/useAppStore'
 import { isApiMode } from '../../services/apiMode'
 import * as crmApi from '../../services/crmApi'

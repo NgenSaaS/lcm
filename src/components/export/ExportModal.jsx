@@ -135,7 +135,13 @@ export function ExportModal({
         <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
           Cancel
         </Button>
-        <Button type="button" variant="primary" disabled={busy} onClick={() => void onConfirm()}>
+        <Button
+          type="button"
+          variant="primary"
+          data-testid="export-download"
+          disabled={busy}
+          onClick={() => void onConfirm()}
+        >
           {busy ? 'Exporting…' : 'Download Excel file'}
         </Button>
       </div>
@@ -149,7 +155,7 @@ export function ListExportButton({ kind, ...modalProps }) {
   if (!cfg) return null
   return (
     <>
-      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
+      <Button type="button" variant="outline" data-testid="list-export" onClick={() => setOpen(true)}>
         Export
       </Button>
       <ExportModal open={open} onClose={() => setOpen(false)} kind={kind} {...modalProps} />

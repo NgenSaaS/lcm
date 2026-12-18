@@ -41,6 +41,7 @@ export function emptyQuickEnquiryState() {
     serviceType: '',
     seaMode: 'FCL',
     roadMode: 'FTL',
+    airMode: 'Standard',
     originCity: '',
     originCountry: '',
     destCity: '',
@@ -132,7 +133,7 @@ export function validateQuickStep(stepId, state) {
       if (!state.shipmentType) return 'Choose import or export'
       return null
     case 'mode':
-      if (!state.serviceType) return 'Choose air, sea, or road'
+      if (!state.serviceType) return 'Choose air, sea, road, or multimodal'
       return null
     case 'route':
       if (!String(state.originCity || '').trim()) return 'Enter origin city'
@@ -170,7 +171,8 @@ export function validateQuickStep(stepId, state) {
 function modeTypeForState(state) {
   if (state.serviceType === 'sea') return state.seaMode || 'FCL'
   if (state.serviceType === 'road') return state.roadMode || 'FTL'
-  if (state.serviceType === 'air') return 'Standard'
+  if (state.serviceType === 'air') return state.airMode || 'Standard'
+  if (state.serviceType === 'multimodal') return state.seaMode || state.airMode || state.roadMode || 'FCL'
   return ''
 }
 
@@ -264,10 +266,12 @@ export function summarizeQuickEnquiry(state, clients) {
     state.serviceType === 'sea'
       ? `Sea · ${state.seaMode}`
       : state.serviceType === 'air'
-        ? 'Air'
+        ? `Air · ${state.airMode || 'Standard'}`
         : state.serviceType === 'road'
           ? `Road · ${state.roadMode}`
-          : '—'
+          : state.serviceType === 'multimodal'
+            ? 'Multimodal'
+            : '—'
   const route = [state.originCity, state.destCity].filter(Boolean).join(' → ')
   const when =
     state.readyPreset === 'today'

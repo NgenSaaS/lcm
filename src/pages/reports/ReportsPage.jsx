@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useChartColors } from '../../theme/chartColors'
 import {
   BarChart,
   Bar,
@@ -23,6 +24,7 @@ import { Select } from '../../components/ui/Select'
 import { useHydrated } from '../../hooks/useHydrated'
 import { useAppBranding } from '../../hooks/useAppBranding'
 import { Skeleton } from '../../components/ui/Skeleton'
+import { isApiMode } from '../../services/apiMode'
 import { SendBrevoEmailModal } from '../../components/email/SendBrevoEmailModal'
 import { ReportsExportModal } from '../../components/export/ReportsExportModal'
 import { buildReportEmailContext, buildInternalReportEmailContext } from '../../services/emailPlaceholders'
@@ -59,6 +61,7 @@ const TABS = [
 ]
 
 export function ReportsPage() {
+  const { c, tooltip: chartTooltip } = useChartColors()
   const { name: appName } = useAppBranding()
   const hydrated = useHydrated()
   const clients = useAppStore((s) => s.clients)
@@ -84,7 +87,7 @@ export function ReportsPage() {
   const {
     range,
     rangeSubtitle,
-    loading: reportsLoading,
+    loading: _reportsLoading,
     refetching: reportsRefetching,
     reportsError,
     kpis,
@@ -109,7 +112,7 @@ export function ReportsPage() {
     byCustomerType,
     billedVsPaidTrend,
     invoicesByMethod,
-    useServerReports,
+    useServerReports: _useServerReports,
   } = useReportsBundle({
     clients,
     enquiries,
@@ -196,9 +199,13 @@ export function ReportsPage() {
     window.print()
   }
 
-  if (!hydrated) {
+  if (!hydrated && !isApiMode()) {
     return (
       <div className="space-y-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Reports</h1>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">Loading reports…</p>
+        </div>
         <Skeleton className="h-10 w-96" />
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-72 w-full" />
@@ -241,7 +248,7 @@ export function ReportsPage() {
               setMailOpen(true)
             }}
           >
-            Email summary (Brevo)
+            Email summary
           </Button>
           <Button type="button" variant="primary" onClick={handlePrint}>
             Print report pack
@@ -253,8 +260,9 @@ export function ReportsPage() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">Period mode</label>
+              <label htmlFor="rpt-period-mode" className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">Period</label>
               <Select
+                id="rpt-period-mode"
                 value={rangeMode}
                 onChange={(e) => {
                   setRangeMode(e.target.value)
@@ -264,14 +272,15 @@ export function ReportsPage() {
                   }
                 }}
               >
-                <option value="preset">Preset</option>
-                <option value="custom">Custom range</option>
+                <option value="preset">Standard period</option>
+                <option value="custom">Choose dates</option>
               </Select>
             </div>
             {rangeMode === 'preset' ? (
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">Preset</label>
-                <Select value={preset} onChange={(e) => setPreset(e.target.value)}>
+                <label htmlFor="rpt-preset" className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">Which period</label>
+                <Select
+                id="rpt-preset" value={preset} onChange={(e) => setPreset(e.target.value)}>
                   {REPORT_PRESETS.map((p) => (
                     <option key={p.value} value={p.value}>
                       {p.label}
@@ -282,34 +291,34 @@ export function ReportsPage() {
             ) : (
               <>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">From</label>
-                  <Input type="date" value={fromStr ?? ''} onChange={(e) => setFromStr(e.target.value)} />
+                  <label htmlFor="rpt-from" className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">From</label>
+                  <Input id="rpt-from" type="date" value={fromStr ?? ''} onChange={(e) => setFromStr(e.target.value)} />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">To</label>
-                  <Input type="date" value={toStr ?? ''} onChange={(e) => setToStr(e.target.value)} />
+                  <label htmlFor="rpt-to" className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">To</label>
+                  <Input id="rpt-to" type="date" value={toStr ?? ''} onChange={(e) => setToStr(e.target.value)} />
                 </div>
               </>
             )}
             <div className="min-w-[200px] max-w-xs">
-              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
-                Sales rep focus
+              <label htmlFor="rpt-rep" className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                Salesperson
               </label>
               <Select
+                id="rpt-rep"
                 value={salesUserFilter ?? ''}
                 onChange={(e) => setSalesUserFilter(e.target.value)}
                 disabled={reportsRefetching}
               >
-                <option value="">All team — charts aggregate everyone (use Sales tab to compare reps)</option>
+                <option value="">Whole team</option>
                 {salesTeamUsers.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.name} ({u.role})
                   </option>
                 ))}
               </Select>
-              <p className="mt-1 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
-                Choose a rep to filter KPIs, pipeline, and financial charts to their enquiry → quote → invoice chain. Set
-                “Sales owner (user)” on enquiries for accurate attribution; otherwise name/email text is matched.
+              <p className="mt-1 text-xs leading-snug text-slate-500 dark:text-slate-400">
+                Pick one person to see only their enquiries, quotes and invoices.
               </p>
               {salesUserFilter && kpis.enquiries === 0 ? (
                 <p className="mt-2 text-xs text-amber-800 dark:text-amber-200">
@@ -416,15 +425,15 @@ export function ReportsPage() {
             <div className="h-80 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={trend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                  <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                  <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={tooltipStyle} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={c('#e2e8f0')} vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: c('#64748b') }} axisLine={false} tickLine={false} />
+                  <YAxis yAxisId="left" tick={{ fontSize: 11, fill: c('#64748b') }} axisLine={false} tickLine={false} />
+                  <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: c('#64748b') }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ ...tooltipStyle, ...(chartTooltip || {}) }} />
                   <Legend />
-                  <Line yAxisId="left" type="monotone" dataKey="enquiries" name="Enquiries" stroke="#2563eb" strokeWidth={2} dot={{ r: 2 }} />
-                  <Line yAxisId="left" type="monotone" dataKey="quotations" name="Quotations" stroke="#8b5cf6" strokeWidth={2} dot={{ r: 2 }} />
-                  <Line yAxisId="right" type="monotone" dataKey="revenue" name="Paid revenue" stroke="#10b981" strokeWidth={2} dot={{ r: 2 }} />
+                  <Line yAxisId="left" type="monotone" dataKey="enquiries" name="Enquiries" stroke={c('#2563eb')} strokeWidth={2} dot={{ r: 2 }} />
+                  <Line yAxisId="left" type="monotone" dataKey="quotations" name="Quotations" stroke={c('#8b5cf6')} strokeWidth={2} dot={{ r: 2 }} />
+                  <Line yAxisId="right" type="monotone" dataKey="revenue" name="Paid revenue" stroke={c('#10b981')} strokeWidth={2} dot={{ r: 2 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -540,14 +549,14 @@ export function ReportsPage() {
                   }))}
                   margin={{ top: 8, right: 8, left: 8, bottom: 48 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={c('#e2e8f0')} vertical={false} />
                   <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-28} textAnchor="end" height={70} />
                   <YAxis yAxisId="left" allowDecimals={false} tick={{ fontSize: 11 }} />
                   <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} />
-                  <Tooltip contentStyle={tooltipStyle} />
+                  <Tooltip contentStyle={{ ...tooltipStyle, ...(chartTooltip || {}) }} />
                   <Legend />
-                  <Bar yAxisId="left" dataKey="enquiries" name="Enquiries" fill="#2563eb" radius={[0, 0, 0, 0]} />
-                  <Bar yAxisId="right" dataKey="collected" name="Collected ($)" fill="#10b981" radius={[0, 0, 0, 0]} />
+                  <Bar yAxisId="left" dataKey="enquiries" name="Enquiries" fill={c('#2563eb')} radius={[0, 0, 0, 0]} />
+                  <Bar yAxisId="right" dataKey="collected" name="Collected ($)" fill={c('#10b981')} radius={[0, 0, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -590,11 +599,11 @@ export function ReportsPage() {
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={byStatus} layout="vertical" margin={{ left: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={c('#e2e8f0')} horizontal={false} />
                   <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
                   <YAxis type="category" dataKey="name" width={100} tick={{ fontSize: 11 }} />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="count" fill="#2563eb" radius={[0, 2, 2, 0]} />
+                  <Tooltip contentStyle={{ ...tooltipStyle, ...(chartTooltip || {}) }} />
+                  <Bar dataKey="count" fill={c('#2563eb')} radius={[0, 2, 2, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -617,10 +626,10 @@ export function ReportsPage() {
                       label={({ name, count }) => `${name}: ${count}`}
                     >
                       {byService.map((_, i) => (
-                        <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                        <Cell key={i} fill={c(PIE_COLORS[i % PIE_COLORS.length])} />
                       ))}
                     </Pie>
-                    <Tooltip contentStyle={tooltipStyle} />
+                    <Tooltip contentStyle={{ ...tooltipStyle, ...(chartTooltip || {}) }} />
                   </PieChart>
                 </ResponsiveContainer>
               )}
@@ -650,11 +659,11 @@ export function ReportsPage() {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={byTemplate}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={c('#e2e8f0')} vertical={false} />
                   <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-25} textAnchor="end" height={70} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="count" fill="#0d9488" radius={[0, 0, 0, 0]} />
+                  <Tooltip contentStyle={{ ...tooltipStyle, ...(chartTooltip || {}) }} />
+                  <Bar dataKey="count" fill={c('#0d9488')} radius={[0, 0, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -722,10 +731,10 @@ export function ReportsPage() {
                     <PieChart>
                       <Pie data={invPay} dataKey="count" nameKey="name" cx="50%" cy="50%" outerRadius={100} label>
                         {invPay.map((_, i) => (
-                          <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                          <Cell key={i} fill={c(PIE_COLORS[i % PIE_COLORS.length])} />
                         ))}
                       </Pie>
-                      <Tooltip contentStyle={tooltipStyle} />
+                      <Tooltip contentStyle={{ ...tooltipStyle, ...(chartTooltip || {}) }} />
                     </PieChart>
                   </ResponsiveContainer>
                 )}
@@ -764,11 +773,11 @@ export function ReportsPage() {
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={aging}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={c('#e2e8f0')} vertical={false} />
                     <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-20} textAnchor="end" height={80} />
                     <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`$${Number(v).toFixed(2)}`, 'Amount']} />
-                    <Bar dataKey="amount" fill="#ea580c" radius={[0, 0, 0, 0]} />
+                    <Tooltip contentStyle={{ ...tooltipStyle, ...(chartTooltip || {}) }} formatter={(v) => [`$${Number(v).toFixed(2)}`, 'Amount']} />
+                    <Bar dataKey="amount" fill={c('#ea580c')} radius={[0, 0, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -933,10 +942,10 @@ export function ReportsPage() {
                       label={({ name, count }) => `${name}: ${count}`}
                     >
                       {byShipment.map((_, i) => (
-                        <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                        <Cell key={i} fill={c(PIE_COLORS[i % PIE_COLORS.length])} />
                       ))}
                     </Pie>
-                    <Tooltip contentStyle={tooltipStyle} />
+                    <Tooltip contentStyle={{ ...tooltipStyle, ...(chartTooltip || {}) }} />
                   </PieChart>
                 </ResponsiveContainer>
               )}
@@ -950,11 +959,11 @@ export function ReportsPage() {
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={byService}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={c('#e2e8f0')} vertical={false} />
                     <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-20} textAnchor="end" height={70} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="count" fill="#0ea5e9" radius={[0, 0, 0, 0]} />
+                    <Tooltip contentStyle={{ ...tooltipStyle, ...(chartTooltip || {}) }} />
+                    <Bar dataKey="count" fill={c('#0ea5e9')} radius={[0, 0, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               )}
@@ -1003,22 +1012,22 @@ export function ReportsPage() {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={bySalesChannel} layout="vertical" margin={{ left: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={c('#e2e8f0')} horizontal={false} />
                   <XAxis type="number" allowDecimals={false} />
                   <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 10 }} />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="count" fill="#14b8a6" radius={[0, 2, 2, 0]} />
+                  <Tooltip contentStyle={{ ...tooltipStyle, ...(chartTooltip || {}) }} />
+                  <Bar dataKey="count" fill={c('#14b8a6')} radius={[0, 2, 2, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={byCustomerType}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={c('#e2e8f0')} vertical={false} />
                   <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-18} textAnchor="end" height={70} />
                   <YAxis allowDecimals={false} />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="count" fill="#6366f1" radius={[0, 0, 0, 0]} />
+                  <Tooltip contentStyle={{ ...tooltipStyle, ...(chartTooltip || {}) }} />
+                  <Bar dataKey="count" fill={c('#6366f1')} radius={[0, 0, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -1154,13 +1163,13 @@ export function ReportsPage() {
           <div className="h-80 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={billedVsPaidTrend}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`$${Number(v).toFixed(2)}`, '']} />
+                <CartesianGrid strokeDasharray="3 3" stroke={c('#e2e8f0')} vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: c('#64748b') }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: c('#64748b') }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={{ ...tooltipStyle, ...(chartTooltip || {}) }} formatter={(v) => [`$${Number(v).toFixed(2)}`, '']} />
                 <Legend />
-                <Line type="monotone" dataKey="billed" name="Total billed" stroke="#6366f1" strokeWidth={2} dot={{ r: 2 }} />
-                <Line type="monotone" dataKey="paid" name="Cash collected" stroke="#10b981" strokeWidth={2} dot={{ r: 2 }} />
+                <Line type="monotone" dataKey="billed" name="Total billed" stroke={c('#6366f1')} strokeWidth={2} dot={{ r: 2 }} />
+                <Line type="monotone" dataKey="paid" name="Cash collected" stroke={c('#10b981')} strokeWidth={2} dot={{ r: 2 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -1284,11 +1293,11 @@ export function ReportsPage() {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={quoteOutcomes}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={c('#e2e8f0')} vertical={false} />
                   <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-15} textAnchor="end" height={65} />
                   <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`$${Number(v).toFixed(2)}`, 'Value']} />
-                  <Bar dataKey="value" fill="#8b5cf6" radius={[0, 0, 0, 0]} />
+                  <Tooltip contentStyle={{ ...tooltipStyle, ...(chartTooltip || {}) }} formatter={(v) => [`$${Number(v).toFixed(2)}`, 'Value']} />
+                  <Bar dataKey="value" fill={c('#8b5cf6')} radius={[0, 0, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -1354,7 +1363,7 @@ export function ReportsPage() {
         placeholderContextInternal={reportMailContextInternal}
         allowAudienceToggle
         defaultTo={authUser?.email || ''}
-        title="Share report summary (Brevo)"
+        title="Email report summary"
       />
     </div>
   )

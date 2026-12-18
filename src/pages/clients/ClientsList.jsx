@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { createColumnHelper } from '@tanstack/react-table'
 import { format, parseISO } from 'date-fns'
 import { useAppStore } from '../../store/useAppStore'
@@ -9,11 +9,12 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { toastDeletedWithUndo } from '../../utils/undoDelete'
 import { Badge } from '../../components/ui/Badge'
 import { IconButton } from '../../components/ui/IconButton'
 import { icons } from '../../components/icons/TableActionIcons'
 import { useHydrated } from '../../hooks/useHydrated'
-import { Skeleton } from '../../components/ui/Skeleton'
+import { ListPageBody } from '../../components/tables/ListPageBody'
 import { ClientDetailView } from '../../components/detailViews/ReadableEntityDetails'
 import { EntityShareToolbar } from '../../components/share/EntityShareToolbar'
 import { toast } from 'sonner'
@@ -42,8 +43,10 @@ export function ClientsList() {
     hasMore,
     loadMore,
     reload: reloadClients,
+    error: listError,
   } = useCrmPaginatedList(fetchClients, { enabled: isApiMode() })
   const clients = isApiMode() ? apiClients : storeClients
+  const pageLoading = isApiMode() ? listLoading : !hydrated
 
   const [viewRow, setViewRow] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
@@ -109,21 +112,12 @@ export function ClientsList() {
     [navigate],
   )
 
-  if (!hydrated || (isApiMode() && listLoading)) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-10 w-48" />
-        <Skeleton className="h-96" />
-      </div>
-    )
-  }
-
   return (
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Clients</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">Directory — create new records from the button on the right.</p>
+          <h1 className="text-2xl font-bold text-[var(--lcm-text,#0f172a)]">Clients</h1>
+          <p className="text-sm text-[var(--lcm-text-muted,#556174)]">Everyone you do business with. Use Create client to add one.</p>
         </div>
         {role && canUseSalesPipeline(role) ? (
           <div className="flex flex-wrap gap-2">
@@ -146,14 +140,21 @@ export function ClientsList() {
         }
         accent="from-amber-400 to-red-600"
       >
-        <DataTable columns={columns} data={clients} pageSize={8} />
-        {isApiMode() && hasMore ? (
-          <div className="mt-4 flex justify-center">
-            <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
-              {loadingMore ? 'Loading…' : `Load more (${clients.length} / ${crmCounts?.clients ?? clientsTotal})`}
-            </Button>
-          </div>
-        ) : null}
+        <ListPageBody
+          loading={pageLoading}
+          error={isApiMode() ? listError : null}
+          onRetry={reloadClients}
+          loadingSubtitle="Loading directory…"
+        >
+          <DataTable columns={columns} data={clients} pageSize={8} />
+          {isApiMode() && hasMore ? (
+            <div className="mt-4 flex justify-center">
+              <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
+                {loadingMore ? 'Loading…' : `Load more (${clients.length} / ${crmCounts?.clients ?? clientsTotal})`}
+              </Button>
+            </div>
+          ) : null}
+        </ListPageBody>
       </Card>
 
       <Modal open={!!viewRow} title="Client details" onClose={() => setViewRow(null)} wide>
@@ -170,7 +171,7 @@ export function ClientsList() {
       <ConfirmDialog
         open={!!deleteId}
         title="Delete client?"
-        message="This cannot be undone. If the client is referenced elsewhere, delete will be blocked."
+        message="A client that still has enquiries, quotations or invoices cannot be deleted. You can undo this for 30 days from Recently deleted."
         onClose={() => setDeleteId(null)}
         onConfirm={() => {
           void (async () => {
@@ -178,7 +179,7 @@ export function ClientsList() {
               const res = await deleteClient(deleteId)
               if (!res.ok) toast.error(res.error)
               else {
-                toast.success('Client deleted')
+                toastDeletedWithUndo('client', res, isApiMode() ? reloadClients : undefined)
                 if (isApiMode()) void reloadClients()
               }
             } catch (e) {

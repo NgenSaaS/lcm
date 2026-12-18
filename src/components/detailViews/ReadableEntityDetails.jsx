@@ -41,10 +41,10 @@ function Field({ label, value, span }) {
   if (!show) return null
   return (
     <div
-      className={`rounded-none border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/80 px-3 py-2.5 shadow-sm dark:border-slate-600 dark:from-slate-800/90 dark:to-slate-900/80 ${span === 'full' ? 'sm:col-span-2' : ''}`}
+      className={`rounded-none border border-[var(--lcm-border)] bg-[var(--lcm-surface)] px-3 py-2.5 shadow-sm ${span === 'full' ? 'sm:col-span-2' : ''}`}
     >
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p>
-      <p className="mt-1 text-sm font-medium leading-snug text-slate-900 dark:text-slate-100">{value}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--lcm-text-muted)]">{label}</p>
+      <p className="mt-1 text-sm font-medium leading-snug text-[var(--lcm-text)]">{value}</p>
     </div>
   )
 }
@@ -417,7 +417,7 @@ export function UserDetailView({ user }) {
           <img
             src={av}
             alt=""
-            className="h-16 w-16 shrink-0 rounded-full border border-slate-200 bg-slate-50 object-cover shadow-sm dark:border-slate-600 dark:bg-slate-800"
+            className="allow-round lcm-elev-sm h-16 w-16 shrink-0 border border-[var(--lcm-border)] bg-[var(--lcm-table-header)] object-cover"
             loading="lazy"
             referrerPolicy="no-referrer"
           />

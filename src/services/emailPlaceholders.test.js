@@ -58,8 +58,9 @@ describe('buildQuotationEmailContext', () => {
       client: { companyName: 'Buyer' },
       respondBaseUrl: 'https://app.example.com',
     })
-    expect(ctx.quotationClientActions).toContain('/api/public/quotations/q1/respond')
+    expect(ctx.quotationClientActions).toContain('/api/public/quotations/q1/respond/')
     expect(ctx.quotationClientActions).toContain(encodeURIComponent('tok'))
+    expect(ctx.quotationClientActions).not.toContain('token=')
   })
 
   it('omits action buttons for internal copy', () => {

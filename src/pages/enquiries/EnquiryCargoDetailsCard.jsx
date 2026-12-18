@@ -3,6 +3,7 @@ import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { Textarea } from '../../components/ui/Textarea'
 import { FormField } from '../../components/forms/FormField'
+import { HsCodeField } from '../../components/compliance/HsCodeField'
 import { CARGO_CATEGORIES } from './enquiryShared'
 import {
   FreightModeSection,
@@ -27,7 +28,7 @@ export function EnquiryCargoDetailsCard({
     <Card
       tone="freight"
       title={`${sectionNum}. Cargo details`}
-      subtitle="Route, origin & destination, mode, line cargo, services, then HS code and classification — line totals roll up on save."
+      subtitle="Route, cargo and extra services. Totals add up when you save."
       accent={sectionAccent}
     >
       <div className="mb-8 space-y-8 border-b border-slate-200 pb-8 dark:border-slate-700">
@@ -55,9 +56,7 @@ export function EnquiryCargoDetailsCard({
         <FreightServicesAndValiditySection form={form} setForm={setForm} />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <FormField label="HS code" htmlFor="hsCode">
-          <Input id="hsCode" value={form.hsCode} onChange={(e) => setField('hsCode', e.target.value)} />
-        </FormField>
+        <HsCodeField value={form.hsCode} onChange={(v) => setField('hsCode', v)} />
         <FormField label="Cargo type" htmlFor="cargoCategory">
           <Select id="cargoCategory" value={form.cargoCategory} onChange={(e) => setField('cargoCategory', e.target.value)}>
             {CARGO_CATEGORIES.map((o) => (
@@ -96,7 +95,7 @@ export function EnquiryCargoDetailsCard({
           </div>
         ) : null}
         {templateUi.showGrossWeightTons ? (
-          <FormField label="Gross weight (metric tons)" htmlFor="grossWeightTons" hint="Optional; Excel-style weight in tons.">
+          <FormField label="Gross weight (metric tons)" htmlFor="grossWeightTons" hint="Optional. Total weight in metric tons.">
             <Input
               id="grossWeightTons"
               type="number"
@@ -111,7 +110,7 @@ export function EnquiryCargoDetailsCard({
           <Input id="netWeightKg" type="number" min="0" step="0.01" value={form.netWeightKg} onChange={(e) => setField('netWeightKg', e.target.value)} />
         </FormField>
         <div className="md:col-span-2">
-          <FormField label="Remarks" htmlFor="enquiryRemarks" hint="General enquiry remarks (Excel REMARKS).">
+          <FormField label="Remarks" htmlFor="enquiryRemarks" hint="Anything else the pricing team should know.">
             <Textarea id="enquiryRemarks" rows={2} value={form.enquiryRemarks} onChange={(e) => setField('enquiryRemarks', e.target.value)} />
           </FormField>
         </div>

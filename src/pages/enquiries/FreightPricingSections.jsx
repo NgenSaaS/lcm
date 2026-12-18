@@ -55,16 +55,16 @@ export function FreightPricingLineItemsSection({
     <Card
       tone={fdCardTone}
       title="Pricing line items"
-      subtitle="One row per cargo line and per selected additional service — assign a pricing user on each row"
+      subtitle="One row per cargo line and per additional service. Choose who prices each row."
       accent={sectionAccent}
     >
       <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
-        Rows auto-fill from <strong className="font-medium text-slate-800 dark:text-slate-200">§2 cargo lines</strong>{' '}
-        and <strong className="font-medium text-slate-800 dark:text-slate-200">selected additional services</strong>.
+        Rows fill in automatically from your <strong className="font-medium text-slate-800 dark:text-slate-200">cargo lines</strong>{' '}
+        and <strong className="font-medium text-slate-800 dark:text-slate-200">additional services</strong> in section 2.
       </p>
       <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
         Edit descriptions or quantities before submit; pick one pricing user per line (or leave as &ldquo;Not assigned&rdquo;
-        to use enquiry default below). Toggling services in §2 adds or removes matching rows here.
+        to use the default team below). Turning a service on or off in section 2 adds or removes its row here.
       </p>
       {errors?.lineItems ? <p className="mb-2 text-sm text-rose-600">{errors.lineItems}</p> : null}
 
@@ -129,7 +129,7 @@ export function FreightPricingLineItemsSection({
                 </FormField>
                 <LineItemRemoveButton
                   disabled={isSynced || lineItems.length <= 1}
-                  title={isSynced ? 'Synced from §2 — remove cargo line or service instead' : 'Remove line'}
+                  title={isSynced ? 'Filled from section 2 — remove the cargo line or service there instead' : 'Remove line'}
                   onClick={() => removeLine(i)}
                 />
               </div>

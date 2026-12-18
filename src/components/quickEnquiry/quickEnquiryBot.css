@@ -42,6 +42,7 @@
   width: 100%;
   height: 100%;
   pointer-events: auto;
+  border-radius: 50%;
 }
 
 .qeb-lightning-canvas {
@@ -53,12 +54,13 @@
   height: 240px;
   transform: translate(-50%, -50%);
   pointer-events: none;
+  /* Keep lightning visible; do not clip this canvas */
 }
 
 .qeb-fab-ring {
   position: absolute;
   inset: -4px;
-  border-radius: 9999px;
+  border-radius: 50%;
   background: var(--color-va-brand-word-2);
   animation: qeb-ring-pulse 2.4s ease-out infinite;
   pointer-events: none;
@@ -72,14 +74,32 @@
   justify-content: center;
   width: 4rem;
   height: 4rem;
-  border-radius: 9999px;
-  border: 2px solid rgba(255, 255, 255, 0.45);
-  background: var(--color-va-blue);
+  padding: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: transparent;
   color: #fff;
   cursor: grab;
+  clip-path: circle(50% at 50% 50%);
+  -webkit-clip-path: circle(50% at 50% 50%);
+  isolation: isolate;
   box-shadow:
-    0 10px 32px rgba(37, 99, 235, 0.45),
-    0 4px 14px rgba(220, 38, 38, 0.2);
+    0 10px 32px rgba(37, 99, 235, 0.35),
+    0 4px 14px rgba(220, 38, 38, 0.18);
+}
+
+.qeb-fab-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 40%;
+  background: transparent;
+  border-radius: 50%;
+  clip-path: circle(50% at 50% 50%);
+  -webkit-clip-path: circle(50% at 50% 50%);
+  pointer-events: none;
 }
 
 .qeb-fab--dragging {
@@ -382,4 +402,103 @@
   .qeb-overlay {
     padding: 0.75rem;
   }
+}
+
+/*
+ * Harbour: the quick-enquiry assistant in navy, gold and white only — a square
+ * gold button (no mascot, ring or lightning), flat panel with 1px rules, gold for
+ * the selected option. Other presets keep the styles above.
+ */
+html[data-tricolor] .qeb-fab-wrap,
+html[data-tricolor] .qeb-fab,
+html[data-tricolor] .qeb-fab-img {
+  border-radius: 0 !important; /* square, overriding the .allow-round circle */
+}
+html[data-tricolor] .qeb-fab-ring,
+html[data-tricolor] .qeb-lightning-canvas {
+  display: none;
+}
+html[data-tricolor] .qeb-fab {
+  background: var(--lcm-accent);
+  color: var(--lcm-accent-contrast);
+  border: 1px solid var(--lcm-accent);
+  box-shadow: none;
+  --hi-accent: var(--lcm-accent-contrast);
+}
+html[data-tricolor] .qeb-fab:hover,
+html[data-tricolor] .qeb-fab--dragging {
+  box-shadow: 0 0 0 2px var(--lcm-bg), 0 0 0 3px var(--lcm-accent);
+}
+html[data-tricolor] .qeb-panel {
+  background: var(--lcm-surface);
+  border-color: var(--lcm-border);
+  color: var(--lcm-text);
+  box-shadow: none;
+}
+html[data-tricolor] .qeb-header {
+  background: var(--lcm-surface);
+  color: var(--lcm-text);
+  border-bottom: 3px solid var(--lcm-accent);
+}
+html[data-tricolor] .qeb-header :is(.text-white\/85, p) {
+  color: var(--lcm-text);
+}
+html[data-tricolor] :is(.qeb-header-icon, .qeb-header-close) {
+  border-color: var(--lcm-border);
+  background: transparent;
+  color: var(--lcm-text);
+}
+html[data-tricolor] .qeb-header-icon path,
+html[data-tricolor] .qeb-header-icon rect {
+  fill: var(--lcm-accent);
+  stroke: var(--lcm-accent);
+}
+html[data-tricolor] .qeb-header-icon .qe-icon__plus {
+  fill: none;
+  stroke: var(--lcm-accent-contrast);
+}
+html[data-tricolor] .qeb-progress-seg {
+  background: var(--lcm-border);
+  opacity: 0.35;
+}
+html[data-tricolor] .qeb-progress-fill {
+  background: var(--lcm-accent);
+}
+html[data-tricolor] .qeb-footer {
+  background: var(--lcm-surface);
+  border-top-color: var(--lcm-border);
+}
+html[data-tricolor] :is(.qeb-chip, .qeb-tile, .qeb-route-card, .qeb-review-inner, .qeb-skip-tbd) {
+  background: var(--lcm-surface);
+  border-color: var(--lcm-border);
+  color: var(--lcm-text);
+  box-shadow: none;
+}
+html[data-tricolor] :is(.qeb-chip, .qeb-tile, .qeb-skip-tbd):hover {
+  background: var(--lcm-surface);
+  border-color: var(--lcm-accent);
+  box-shadow: none;
+}
+html[data-tricolor] :is(.qeb-chip--active, .qeb-tile--active) {
+  background: var(--lcm-accent);
+  border-color: var(--lcm-accent);
+  color: var(--lcm-accent-contrast);
+  box-shadow: none;
+  --hi-accent: var(--lcm-accent-contrast);
+}
+html[data-tricolor] .qeb-review {
+  background: var(--lcm-accent);
+}
+html[data-tricolor] .qeb-route-arrow {
+  background: none;
+  color: var(--lcm-accent);
+}
+html[data-tricolor][data-mode='light'] .qeb-route-arrow {
+  color: var(--lcm-text);
+}
+html[data-tricolor] :is(.qeb-review-row) {
+  border-bottom-color: var(--lcm-border);
+}
+html[data-tricolor] :is(.qeb-review-label, .qeb-review-value) {
+  color: var(--lcm-text);
 }

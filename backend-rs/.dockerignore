@@ -1,0 +1,10 @@
+target/
+**/*.md
+.git/
+.gitignore
+.cargo/
+**/*~
+**/*.bak
+**/.#*
+.dockerignore
+Dockerfile

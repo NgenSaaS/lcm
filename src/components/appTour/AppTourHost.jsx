@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 import { useAppStore } from '../../store/useAppStore'
 import { useEffectiveRole } from '../../hooks/useEffectiveRole'
 import { AppTour } from './AppTour'
@@ -7,9 +7,10 @@ import {
   APP_TOUR_START_EVENT,
   isTourCompletedForRole,
 } from '../../services/appTour/tourStorage'
+import { selectIsAuthenticated } from '../../utils/authSession'
 
 export function AppTourHost() {
-  const token = useAppStore((s) => s.auth.token)
+  const isAuthed = useAppStore(selectIsAuthenticated)
   const appTourEnabled = useAppStore((s) => s.appTourEnabled)
   const role = useEffectiveRole()
   const location = useLocation()
@@ -17,11 +18,11 @@ export function AppTourHost() {
   const autoStartAttemptedRef = useRef(false)
 
   useEffect(() => {
-    if (!token) autoStartAttemptedRef.current = false
-  }, [token])
+    if (!isAuthed) autoStartAttemptedRef.current = false
+  }, [isAuthed])
 
   useEffect(() => {
-    if (!token || !appTourEnabled || !role) return
+    if (!isAuthed || !appTourEnabled || !role) return
     if (location.pathname === '/login' || location.pathname.startsWith('/q/')) return
     if (autoStartAttemptedRef.current) return
     if (isTourCompletedForRole(role)) {
@@ -31,18 +32,18 @@ export function AppTourHost() {
     autoStartAttemptedRef.current = true
     const t = window.setTimeout(() => setOpen(true), 900)
     return () => window.clearTimeout(t)
-  }, [token, appTourEnabled, role, location.pathname])
+  }, [isAuthed, appTourEnabled, role, location.pathname])
 
   useEffect(() => {
     function onStart() {
-      if (!token || !appTourEnabled || !role) return
+      if (!isAuthed || !appTourEnabled || !role) return
       setOpen(true)
     }
     window.addEventListener(APP_TOUR_START_EVENT, onStart)
     return () => window.removeEventListener(APP_TOUR_START_EVENT, onStart)
-  }, [token, appTourEnabled, role])
+  }, [isAuthed, appTourEnabled, role])
 
-  if (!token || !appTourEnabled) return null
+  if (!isAuthed || !appTourEnabled) return null
 
   return <AppTour role={role} open={open} onClose={() => setOpen(false)} />
 }

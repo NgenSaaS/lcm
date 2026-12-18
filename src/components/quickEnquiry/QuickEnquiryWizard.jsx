@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
@@ -145,7 +145,7 @@ export function QuickEnquiryWizard({ open, onClose }) {
     }
   }
 
-  function useClientHints(clientId) {
+  function applyClientHints(clientId) {
     const last = getLastEnquiryForClient(enquiries, clientId)
     if (last) {
       setState((s) => applyLastEnquiryHints({ ...s, clientId }, last))
@@ -193,7 +193,7 @@ export function QuickEnquiryWizard({ open, onClose }) {
             <Select
               value={state.clientId}
               disabled={clientsLoading}
-              onChange={(e) => useClientHints(e.target.value)}
+              onChange={(e) => applyClientHints(e.target.value)}
               className="w-full"
             >
               <option value="">{clientsLoading ? 'Loading clients…' : 'Select client…'}</option>
@@ -210,7 +210,7 @@ export function QuickEnquiryWizard({ open, onClose }) {
                 <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Recent</p>
                 <div className="flex flex-wrap gap-2">
                   {recentClients.map((c) => (
-                    <QebChip key={c.id} active={state.clientId === c.id} onClick={() => useClientHints(c.id)}>
+                    <QebChip key={c.id} active={state.clientId === c.id} onClick={() => applyClientHints(c.id)}>
                       {c.companyName || c.name}
                     </QebChip>
                   ))}
@@ -241,12 +241,18 @@ export function QuickEnquiryWizard({ open, onClose }) {
 
         {stepId === 'mode' ? (
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <QebTile active={state.serviceType === 'air'} icon="✈️" label="Air" onClick={() => patch({ serviceType: 'air' })} />
               <QebTile active={state.serviceType === 'sea'} icon="🚢" label="Sea" onClick={() => patch({ serviceType: 'sea' })} />
               <QebTile active={state.serviceType === 'road'} icon="🚛" label="Road" onClick={() => patch({ serviceType: 'road' })} />
+              <QebTile
+                active={state.serviceType === 'multimodal'}
+                icon="🔀"
+                label="Multimodal"
+                onClick={() => patch({ serviceType: 'multimodal' })}
+              />
             </div>
-            {state.serviceType === 'sea' ? (
+            {state.serviceType === 'sea' || state.serviceType === 'multimodal' ? (
               <div className="flex flex-wrap gap-2">
                 {['FCL', 'LCL', 'Break-bulk'].map((v) => (
                   <QebChip key={v} active={state.seaMode === v} onClick={() => patch({ seaMode: v })}>
@@ -255,7 +261,16 @@ export function QuickEnquiryWizard({ open, onClose }) {
                 ))}
               </div>
             ) : null}
-            {state.serviceType === 'road' ? (
+            {state.serviceType === 'air' ? (
+              <div className="flex flex-wrap gap-2">
+                {['Standard', 'Express', 'Charter'].map((v) => (
+                  <QebChip key={v} active={(state.airMode || 'Standard') === v} onClick={() => patch({ airMode: v })}>
+                    {v}
+                  </QebChip>
+                ))}
+              </div>
+            ) : null}
+            {state.serviceType === 'road' || state.serviceType === 'multimodal' ? (
               <div className="flex flex-wrap gap-2">
                 <QebChip active={state.roadMode === 'FTL'} onClick={() => patch({ roadMode: 'FTL' })}>
                   Full truck
@@ -346,7 +361,7 @@ export function QuickEnquiryWizard({ open, onClose }) {
 
         {stepId === 'cargoSize' ? (
           <div className="space-y-4">
-            {state.serviceType === 'sea' && state.seaMode === 'FCL' ? (
+            {(state.serviceType === 'sea' || state.serviceType === 'multimodal') && state.seaMode === 'FCL' ? (
               <>
                 <Input
                   type="number"

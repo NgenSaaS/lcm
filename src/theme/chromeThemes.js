@@ -1,27 +1,31 @@
-/** Visual chrome family (fonts, surfaces, accents). Persisted in app store. */
-export const CHROME_THEME_FREIGHT_DESK = 'freightDesk'
-export const CHROME_THEME_VUESTIC = 'vuestic'
+/**
+ * @deprecated Superseded by the theme engine (`./presets`, `./applyTheme`).
+ *
+ * Kept as a thin adapter so persisted `chromeTheme` values and any remaining
+ * call sites resolve onto preset ids. New code should use `themeId` +
+ * `applyThemeToDocument`.
+ */
+import { DEFAULT_THEME_ID, THEME_PRESETS, normalizeThemeId } from './presets'
+import { applyThemeToDocument } from './applyTheme'
 
-export const CHROME_THEME_OPTIONS = [
-  {
-    value: CHROME_THEME_FREIGHT_DESK,
-    label: 'FreightDesk',
-    description: 'IBM Plex typography, monospace form labels, panel-style surfaces (default).',
-  },
-  {
-    value: CHROME_THEME_VUESTIC,
-    label: 'Vuestic',
-    description: 'Original system fonts and Vuestic Admin–style blue chrome.',
-  },
-]
+export const CHROME_THEME_FREIGHT_DESK = DEFAULT_THEME_ID
+export const CHROME_THEME_VUESTIC = 'tailAdmin'
 
-export function normalizeChromeTheme(raw) {
-  const s = String(raw || '').trim()
-  return s === CHROME_THEME_VUESTIC ? CHROME_THEME_VUESTIC : CHROME_THEME_FREIGHT_DESK
-}
+/** @deprecated Use `THEME_PRESETS`. */
+export const CHROME_THEME_OPTIONS = THEME_PRESETS.map((p) => ({
+  value: p.id,
+  label: p.label,
+  description: p.description,
+}))
 
+/** @deprecated Use `normalizeThemeId`. */
+export const normalizeChromeTheme = normalizeThemeId
+
+/** @deprecated Use `applyThemeToDocument`. Preserves the mode already on `<html>`. */
 export function applyChromeThemeToDocument(chromeTheme) {
-  if (typeof document === 'undefined') return
-  const v = normalizeChromeTheme(chromeTheme)
-  document.documentElement.setAttribute('data-chrome', v)
+  const colorMode =
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+      ? 'dark'
+      : 'light'
+  applyThemeToDocument({ themeId: normalizeThemeId(chromeTheme), colorMode })
 }

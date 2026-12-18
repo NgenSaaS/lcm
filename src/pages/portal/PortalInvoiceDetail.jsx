@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router'
 import { isApiMode } from '../../services/apiMode'
 import { apiPortalInvoice } from '../../services/crmApi'
 import { Card } from '../../components/ui/Card'
@@ -53,6 +53,29 @@ export function PortalInvoiceDetail() {
       <Card title={`Invoice ${row.invoiceId || row.id}`} accent="from-amber-500 to-slate-800">
         <InvoiceDetailView invoice={row} portalMode />
       </Card>
+      {isApiMode() && row.paymentStatus !== 'Paid' ? (
+        <Button
+          type="button"
+          variant="primary"
+          onClick={async () => {
+            try {
+              const { apiPortalInvoicePaymentLink } = await import('../../services/crmApi')
+              const link = await apiPortalInvoicePaymentLink(row.id)
+              if (link?.paymentUrl) {
+                window.open(link.paymentUrl, '_blank', 'noopener,noreferrer')
+                toast.success('Opening payment page')
+              } else {
+                toast.error('Payment is not available yet')
+              }
+            } catch (e) {
+              const d = e?.response?.data?.detail
+              toast.error(typeof d === 'string' ? d : e?.message || 'Payment failed')
+            }
+          }}
+        >
+          Pay invoice
+        </Button>
+      ) : null}
       <InvoiceDocumentDownloads invoiceId={row.id} portal />
     </div>
   )

@@ -1,7 +1,7 @@
-import { nanoid } from 'nanoid'
 import { useAppStore } from '../../store/useAppStore'
 import { calcQuoteTotals } from '../../utils/quoteCalculations'
 import { parseStoredDocumentLineItem } from '../../utils/documentLineItems'
+import { isApiMode } from '../../services/apiMode'
 
 export function emptyItem() {
   return { name: '', quantity: 1, price: 0, taxPercent: 0, priceOptionLabel: '' }
@@ -45,7 +45,8 @@ export function buildQuotationPayload(form) {
     ...form,
     clientId: String(form.clientId || '').trim(),
     enquiryId: String(form.enquiryId || '').trim(),
-    quoteId: form.quoteId?.trim() || useAppStore.getState().consumeNextDisplayCode('quotation'),
+    // With the backend the server assigns the number on save (one sequence per workspace).
+    quoteId: form.quoteId?.trim() || (isApiMode() ? '' : useAppStore.getState().consumeNextDisplayCode('quotation')),
     discount: Number(form.discount) || 0,
     items: form.items.map((it) => ({
       ...it,

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useChartColors } from '../../theme/chartColors'
 import {
   Bar,
   BarChart,
@@ -32,17 +33,21 @@ import {
   downloadCsv,
 } from '../../utils/reporting'
 import { PortalApiRequired } from './PortalApiRequired'
+import { PortalPageHeader } from './PortalPageHeader'
+import { useI18n } from '../../i18n/I18nProvider'
 
 function Kpi({ label, value }) {
   return (
-    <div className="rounded-none border border-slate-200 bg-white p-4 dark:border-slate-600 dark:bg-slate-900/50">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white">{value}</p>
+    <div className="rounded-none border border-[var(--lcm-border,#e2e8f0)] bg-[var(--lcm-surface,#ffffff)] p-4 dark:border-slate-600 dark:bg-slate-900/50">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--lcm-text-muted,#64748b)]">{label}</p>
+      <p className="mt-1 text-xl font-bold text-[var(--lcm-text,#0f172a)] dark:text-white">{value}</p>
     </div>
   )
 }
 
 export function PortalReportsPage() {
+  const { c } = useChartColors()
+  const { t } = useI18n()
   const [bundle, setBundle] = useState(null)
   const [loading, setLoading] = useState(true)
   const [preset, setPreset] = useState('ytd')
@@ -112,29 +117,29 @@ export function PortalReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white">Your reports</h2>
-          <p className="text-sm text-slate-600 dark:text-slate-400">{formatRangeSubtitle(range)}</p>
-        </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600" htmlFor="portal-report-preset">
-              Period
-            </label>
-            <Select id="portal-report-preset" value={preset} onChange={(e) => setPreset(e.target.value)}>
-              {REPORT_PRESETS.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </Select>
+      <PortalPageHeader
+        title={t('portal.reports.title')}
+        subtitle={formatRangeSubtitle(range)}
+        actions={
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[var(--lcm-text-muted,#64748b)]" htmlFor="portal-report-preset">
+                Period
+              </label>
+              <Select id="portal-report-preset" value={preset} onChange={(e) => setPreset(e.target.value)}>
+                {REPORT_PRESETS.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <Button type="button" variant="outline" onClick={exportSummary}>
+              Export CSV
+            </Button>
           </div>
-          <Button type="button" variant="outline" onClick={exportSummary}>
-            Export CSV
-          </Button>
-        </div>
-      </div>
+        }
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Kpi label="Enquiries" value={kpis.enquiries} />
@@ -145,7 +150,7 @@ export function PortalReportsPage() {
         <Kpi label="Outstanding" value={kpis.outstanding?.toLocaleString?.() ?? kpis.outstanding} />
       </div>
 
-      <Card title="Activity trend" accent="from-blue-600 to-slate-800">
+      <Card title="Activity trend" accent="from-[var(--lcm-primary,#2563eb)] to-slate-800">
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={trend}>
@@ -154,16 +159,16 @@ export function PortalReportsPage() {
               <YAxis tick={{ fontSize: 11 }} />
               <Tooltip />
               <Legend />
-              <Line type="monotone" dataKey="enquiries" stroke="#2563eb" name="Enquiries" />
-              <Line type="monotone" dataKey="quotations" stroke="#7c3aed" name="Quotations" />
-              <Line type="monotone" dataKey="revenue" stroke="#059669" name="Paid revenue" />
+              <Line type="monotone" dataKey="enquiries" stroke={c('#2563eb')} name="Enquiries" />
+              <Line type="monotone" dataKey="quotations" stroke={c('#0f766e')} name="Quotations" />
+              <Line type="monotone" dataKey="revenue" stroke={c('#059669')} name="Paid revenue" />
             </LineChart>
           </ResponsiveContainer>
         </div>
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Enquiries by status" accent="from-blue-500 to-slate-800">
+        <Card title="Enquiries by status" accent="from-[var(--lcm-primary,#2563eb)] to-slate-800">
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={enquiryStatus}>
@@ -171,12 +176,12 @@ export function PortalReportsPage() {
                 <XAxis dataKey="name" tick={{ fontSize: 10 }} />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="count" fill="#2563eb" />
+                <Bar dataKey="count" fill={c('#2563eb')} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </Card>
-        <Card title="Quotations by status" accent="from-violet-500 to-slate-800">
+        <Card title="Quotations by status" accent="from-teal-600 to-slate-800">
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={quoteStatus}>
@@ -184,7 +189,7 @@ export function PortalReportsPage() {
                 <XAxis dataKey="name" tick={{ fontSize: 10 }} />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="count" fill="#7c3aed" />
+                <Bar dataKey="count" fill={c('#0f766e')} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -199,7 +204,7 @@ export function PortalReportsPage() {
               <XAxis dataKey="name" tick={{ fontSize: 10 }} />
               <YAxis allowDecimals={false} />
               <Tooltip />
-              <Bar dataKey="count" fill="#d97706" />
+              <Bar dataKey="count" fill={c('#d97706')} />
             </BarChart>
           </ResponsiveContainer>
         </div>

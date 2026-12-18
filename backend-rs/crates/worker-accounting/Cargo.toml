@@ -1,0 +1,21 @@
+[package]
+name = "worker-accounting"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "worker-accounting"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+dotenvy.workspace = true
+lcm-auth = { path = "../lcm-auth" }
+lcm-db = { path = "../lcm-db" }
+lcm-integrations = { path = "../lcm-integrations" }
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
